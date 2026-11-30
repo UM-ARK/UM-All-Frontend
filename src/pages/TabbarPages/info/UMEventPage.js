@@ -85,6 +85,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     searchQuery = '',
 }, ref) {
     const scrollViewRef = useRef(null);
+    const hasDraggedListRef = useRef(false);
     const mountedRef = useRef(true);
     const hasVisibleDataRef = useRef(false);
     const requestIdRef = useRef(0);
@@ -201,6 +202,19 @@ const UMEventPage = forwardRef(function UMEventPage({
         };
     }, [getData]);
 
+    useEffect(() => {
+        if (!data || isLoading || hasDraggedListRef.current) {
+            return;
+        }
+        // 快取、網絡資料或頂欄更新後，仍未開始閱讀的列表停在頂部。
+        const frame = requestAnimationFrame(() => {
+            if (!hasDraggedListRef.current) {
+                scrollViewRef.current?.scrollToOffset({ offset: 0, animated: false });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [data, isLoading, topHeaderHeight]);
+
     const filteredData = useMemo(
         () => filterUMOpenDataItemsBySearchQuery(data, searchQuery),
         [data, searchQuery],
@@ -228,11 +242,15 @@ const UMEventPage = forwardRef(function UMEventPage({
                     ref={scrollViewRef}
                     style={{ flex: 1, width: '100%' }}
                     data={filteredData}
+                    maintainVisibleContentPosition={{ disabled: true }}
                     contentContainerStyle={{
                         paddingTop: topHeaderHeight + verticalScale(8),
                         paddingBottom: listBottomPad,
                     }}
                     onScroll={onSearchScroll}
+                    onScrollBeginDrag={() => {
+                        hasDraggedListRef.current = true;
+                    }}
                     scrollEventThrottle={16}
                     // 只關 contentInset 不夠。指示器預設仍會把外層橫向 Pager 的
                     // safe area 疊加上去；17 Pro 貼齊右緣時，這段間距會被算到
