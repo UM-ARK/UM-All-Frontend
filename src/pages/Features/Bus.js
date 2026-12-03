@@ -382,6 +382,8 @@ const BusScreen = ({navigation}) => {
             const response = await axios.get(UM_BUS_LIVE, {
                 signal: controller.signal,
                 timeout: 8000,
+                // 避免 Android OkHttp 的 HTTP 磁碟快取回傳過時的校巴快照。
+                headers: {'Cache-Control': 'no-cache'},
             });
             const live = normalizeBusLive(response.data);
             if (!isBusLiveSnapshotFresh(live)) {
