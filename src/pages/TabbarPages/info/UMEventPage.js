@@ -22,60 +22,18 @@ import {
     writeUMOpenDataCache,
 } from '../../../utils/umOpenDataCache';
 
-import NewsCard, { NewsRowSeparator } from './components/NewsCard';
+import EventAgendaRow from './components/EventAgendaRow';
+import { NewsRowSeparator } from './components/NewsCard';
 import NewsListSkeleton from './components/NewsListSkeleton';
+import { buildEventAgenda, formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
 import { filterUMOpenDataItemsBySearchQuery } from './utils/umOpenDataSearch';
 import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
 import axios from 'axios';
-import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
-
-const orderEventData = result => {
-    const nowTimeStamp = new Date().getTime();
-    const nowMomentDate = moment(nowTimeStamp);
-
-    // 分隔今天/未來的活動 和 過往的活動
-    let resultList = [];
-    let outdatedList = [];
-    result.forEach(itm => {
-        let beginMomentDate = moment(itm.common.dateFrom);
-        if (
-            nowMomentDate.isSame(beginMomentDate, 'day') ||
-            beginMomentDate.isSameOrAfter(nowMomentDate)
-        ) {
-            resultList.push(itm);
-        } else {
-            outdatedList.push(itm);
-        }
-    });
-    // 排序：距離今天最近
-    resultList.sort((a, b) => {
-        return Math.abs(
-            nowTimeStamp - new Date(a.common.dateFrom).getTime(),
-        ) >
-            Math.abs(
-                nowTimeStamp - new Date(b.common.dateFrom).getTime(),
-            )
-            ? 1
-            : -1;
-    });
-    outdatedList.sort((a, b) => {
-        return Math.abs(
-            nowTimeStamp - new Date(a.common.dateFrom).getTime(),
-        ) >
-            Math.abs(
-                nowTimeStamp - new Date(b.common.dateFrom).getTime(),
-            )
-            ? 1
-            : -1;
-    });
-
-    return resultList.concat(outdatedList);
-};
 
 const EventRowSeparator = ({ leadingItem, trailingItem }) => (
     leadingItem?.type === 'event' && trailingItem?.type === 'event'
@@ -83,22 +41,59 @@ const EventRowSeparator = ({ leadingItem, trailingItem }) => (
         : null
 );
 
+const DayHeader = memo(function DayHeader({ day, kind }) {
+    const { theme } = useContext(ThemeContext);
+    const { t, i18n } = useTranslation('common');
+    const language = i18n.resolvedLanguage || i18n.language;
+    const title = kind === 'today'
+        ? t('今天')
+        : kind === 'tomorrow'
+            ? t('明天')
+            : kind === 'past'
+                ? t('已結束')
+                : formatAgendaDate(day, language);
+    const aside = kind === 'today' || kind === 'tomorrow'
+        ? `${formatAgendaDate(day, language)} ${formatAgendaWeekday(day, language)}`
+        : kind === 'day'
+            ? formatAgendaWeekday(day, language)
+            : '';
+
+    return (
+        <View style={styles.dayHeader}>
+            <Text
+                accessibilityRole="header"
+                style={[
+                    styles.dayTitle,
+                    { color: kind === 'past' ? theme.black.third : theme.black.main },
+                ]}>
+                {title}
+            </Text>
+            {aside ? (
+                <Text style={[styles.dayAside, { color: theme.black.third }]}>
+                    {aside}
+                </Text>
+            ) : null}
+        </View>
+    );
+});
+
 const styles = StyleSheet.create({
-    sectionDivider: {
+    dayHeader: {
         flexDirection: 'row',
-        alignItems: 'center',
-        marginHorizontal: scale(16),
-        marginVertical: verticalScale(7),
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        paddingHorizontal: scale(16),
+        paddingTop: verticalScale(14),
+        paddingBottom: verticalScale(2),
     },
-    sectionDividerLine: {
-        flex: 1,
-        height: StyleSheet.hairlineWidth,
-    },
-    sectionDividerText: {
+    dayTitle: {
         ...uiStyle.defaultText,
-        fontSize: scale(10),
+        fontSize: scale(17),
         fontWeight: '700',
-        marginHorizontal: scale(8),
+    },
+    dayAside: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
     },
 });
 
@@ -124,7 +119,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     const listBottomPad = Platform.OS === 'ios'
         ? tabBarHeight + verticalScale(10)
         : verticalScale(10);
-    const { t, i18n } = useTranslation('common');
+    const { i18n } = useTranslation('common');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
 
     const [data, setData] = useState(undefined);
@@ -180,7 +175,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                 return;
             }
             hasVisibleDataRef.current = true;
-            setData(orderEventData(result));
+            setData(result);
             writeUMOpenDataCache(UM_EVENT_CACHE_KEY, result);
         } catch (error) {
             if (!canApply()) {
@@ -212,7 +207,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             }
             if (cached) {
                 hasVisibleDataRef.current = true;
-                setData(orderEventData(cached.items));
+                setData(cached.items);
                 setIsLoading(false);
                 if (cached.isFresh) {
                     return;
@@ -241,64 +236,33 @@ const UMEventPage = forwardRef(function UMEventPage({
         return () => cancelAnimationFrame(frame);
     }, [data, isLoading, topHeaderHeight]);
 
-    const listItems = useMemo(() => {
-        const today = moment().startOf('day');
-        const yesterday = today.clone().subtract(1, 'day');
-        const todayEvents = [];
-        const yesterdayEvents = [];
-        const otherEvents = [];
-
-        filterUMOpenDataItemsBySearchQuery(data, searchQuery).forEach(event => {
-            const start = moment(event.common?.dateFrom ?? null);
-            const row = { type: 'event', key: event._id, event };
-            if (start.isSame(today, 'day')) {
-                todayEvents.push({ ...row, isToday: true });
-            } else if (start.isSame(yesterday, 'day')) {
-                yesterdayEvents.push(row);
-            } else {
-                otherEvents.push(row);
-            }
-        });
-
-        return [
-            ['今天', todayEvents],
-            ['昨天', yesterdayEvents],
-            ['未來及其他', otherEvents],
-        ].flatMap(([label, items]) => (
-            items.length > 0
-                ? [{ type: 'divider', key: `section-${label}`, label }, ...items]
-                : []
-        ));
-    }, [data, searchQuery]);
+    const listItems = useMemo(
+        () => buildEventAgenda(
+            filterUMOpenDataItemsBySearchQuery(data, searchQuery),
+        ),
+        [data, searchQuery],
+    );
 
     // 渲染列表 Item
     const renderItem = useCallback(
         ({ item }) => {
-            if (item.type === 'divider') {
-                const lineStyle = [styles.sectionDividerLine, { backgroundColor: theme.disabled }];
-                return (
-                    <View style={styles.sectionDivider}>
-                        <View style={lineStyle} />
-                        <Text
-                            accessibilityRole="header"
-                            style={[styles.sectionDividerText, { color: theme.black.third }]}>
-                            {t(item.label)}
-                        </Text>
-                        <View style={lineStyle} />
-                    </View>
-                );
+            if (item.type === 'header') {
+                return <DayHeader day={item.day} kind={item.kind} />;
             }
             return (
-                <NewsCard
-                    data={item.event}
-                    type={'event'}
+                <EventAgendaRow
+                    event={item.event}
+                    timeStart={item.timeStart}
+                    timeEnd={item.timeEnd}
+                    dateFrom={item.dateFrom}
+                    dateTo={item.dateTo}
+                    dimmed={item.dimmed}
                     language={currentLanguage}
                     searchQuery={searchQuery}
-                    todayLabel={item.isToday ? t('今天') : undefined}
                 />
             );
         },
-        [currentLanguage, searchQuery, t, theme.black.third, theme.disabled],
+        [currentLanguage, searchQuery],
     );
 
     // 渲染主要內容
@@ -368,7 +332,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                 backgroundColor: bg_color,
             }}>
             {isLoading ? (
-                <NewsListSkeleton contentTopInset={topHeaderHeight} />
+                <NewsListSkeleton contentTopInset={topHeaderHeight} variant="agenda" />
             ) : (
                 data != undefined && renderPage()
             )}

@@ -4,9 +4,58 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../../../components/ThemeContext';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
+import { agendaRowStyles } from './EventAgendaRow';
 import { NewsRowSeparator, newsRowStyles } from './NewsCard';
 
 const DEFAULT_ROW_COUNT = 6;
+
+/** 活動行程列骨架，佈局對齊 EventAgendaRow */
+const AgendaRowSkeleton = memo(function AgendaRowSkeleton({ tonal }) {
+    return (
+        <View style={agendaRowStyles.row}>
+            <View style={agendaRowStyles.timeColumn}>
+                <View
+                    style={[
+                        styles.timeLine,
+                        { backgroundColor: tonal.primary15 },
+                    ]}
+                />
+                <View
+                    style={[
+                        styles.timeLineShort,
+                        { backgroundColor: tonal.primary08 },
+                    ]}
+                />
+            </View>
+            <View style={agendaRowStyles.textColumn}>
+                <View
+                    style={[
+                        styles.titleLine,
+                        { width: '92%', backgroundColor: tonal.primary15 },
+                    ]}
+                />
+                <View
+                    style={[
+                        styles.titleLine,
+                        { width: '70%', backgroundColor: tonal.primary08 },
+                    ]}
+                />
+                <View
+                    style={[
+                        styles.dateLine,
+                        { backgroundColor: tonal.primary08 },
+                    ]}
+                />
+            </View>
+            <View
+                style={[
+                    agendaRowStyles.thumbnail,
+                    { backgroundColor: tonal.primary15 },
+                ]}
+            />
+        </View>
+    );
+});
 
 /** 單列新聞／活動骨架，佈局對齊 NewsCard */
 const NewsRowSkeleton = memo(function NewsRowSkeleton({
@@ -96,12 +145,14 @@ const TopNewsSkeleton = memo(function TopNewsSkeleton({ bg_color, tonal, height,
  * @param {number} [topNewsHeight=0] - 頭條大圖高度（新聞頁）
  * @param {number} [topNewsFadeHeight=0] - 頭條大圖底緣漸變高度
  * @param {number} [contentTopInset=0] - 懸浮頁頭所需的頂部間距
+ * @param {'news'|'agenda'} [variant='news'] - 活動頁用行程列骨架
  */
 const NewsListSkeleton = ({
     count = DEFAULT_ROW_COUNT,
     topNewsHeight = 0,
     topNewsFadeHeight = 0,
     contentTopInset = 0,
+    variant = 'news',
 }) => {
     const { theme } = useTheme();
     const { bg_color, tonal } = theme;
@@ -131,12 +182,16 @@ const NewsListSkeleton = ({
             {Array.from({ length: count }, (_, index) => (
                 <React.Fragment key={`news-skeleton-${index}`}>
                     {index > 0 && <NewsRowSeparator />}
-                    <NewsRowSkeleton
-                        tonal={tonal}
-                        titleWidths={
-                            titleWidthSets[index % titleWidthSets.length]
-                        }
-                    />
+                    {variant === 'agenda' ? (
+                        <AgendaRowSkeleton tonal={tonal} />
+                    ) : (
+                        <NewsRowSkeleton
+                            tonal={tonal}
+                            titleWidths={
+                                titleWidthSets[index % titleWidthSets.length]
+                            }
+                        />
+                    )}
                 </React.Fragment>
             ))}
         </View>
@@ -152,6 +207,17 @@ const styles = StyleSheet.create({
     titleLine: {
         height: moderateScale(15),
         borderRadius: scale(4),
+    },
+    timeLine: {
+        height: moderateScale(13),
+        width: '80%',
+        borderRadius: scale(4),
+    },
+    timeLineShort: {
+        height: moderateScale(12),
+        width: '62%',
+        borderRadius: scale(4),
+        marginTop: scale(4),
     },
     dateLine: {
         height: moderateScale(12),

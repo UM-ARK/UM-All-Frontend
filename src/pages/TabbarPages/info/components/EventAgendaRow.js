@@ -1,0 +1,202 @@
+import React, { memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
+import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { trigger } from '../../../../utils/trigger';
+import {
+    formatAgendaDateRange,
+    readEventDetailText,
+} from '../utils/umEventAgenda';
+import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
+import SearchHighlightText from './SearchHighlightText';
+
+import { NavigationContext } from '@react-navigation/native';
+import { Image } from 'expo-image';
+import { moderateScale, scale } from 'react-native-size-matters';
+
+const TIME_COLUMN_WIDTH = scale(48);
+const THUMBNAIL_SIZE = scale(60);
+
+export const agendaRowStyles = StyleSheet.create({
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'stretch',
+        paddingHorizontal: scale(16),
+        paddingVertical: scale(10),
+        columnGap: scale(10),
+    },
+    timeColumn: {
+        width: TIME_COLUMN_WIDTH,
+        flexShrink: 0,
+    },
+    textColumn: {
+        flex: 1,
+        minWidth: 0,
+        justifyContent: 'center',
+        rowGap: scale(3),
+    },
+    thumbnail: {
+        width: THUMBNAIL_SIZE,
+        height: THUMBNAIL_SIZE,
+        borderRadius: scale(6),
+        overflow: 'hidden',
+        flexShrink: 0,
+    },
+});
+
+const styles = StyleSheet.create({
+    timeStart: {
+        ...uiStyle.defaultText,
+        fontSize: moderateScale(13),
+        lineHeight: moderateScale(16),
+        fontWeight: '700',
+        fontVariant: ['tabular-nums'],
+    },
+    timeEnd: {
+        ...uiStyle.defaultText,
+        fontSize: moderateScale(12),
+        lineHeight: moderateScale(16),
+        fontWeight: '600',
+        fontVariant: ['tabular-nums'],
+    },
+    timePlaceholder: {
+        opacity: 0,
+    },
+    image: {
+        width: '100%',
+        height: '100%',
+    },
+});
+
+const EventAgendaRow = ({
+    event,
+    timeStart = null,
+    timeEnd = null,
+    dateFrom = '',
+    dateTo = '',
+    dimmed = false,
+    language = 'tc',
+    searchQuery = '',
+}) => {
+    const navigation = useContext(NavigationContext);
+    const { theme } = useTheme();
+    const { black, themeColor, accentForeground, imagePlaceholder, bg_color } = theme;
+    const [imageError, setImageError] = useState(false);
+
+    const posterUrl = event?.common?.posterUrl;
+    const thumbnailUri = typeof posterUrl === 'string'
+        ? posterUrl.replace('http:', 'https:')
+        : '';
+
+    useEffect(() => {
+        setImageError(false);
+    }, [thumbnailUri]);
+
+    const { title, alternateTitle } = useMemo(
+        () => pickDisplayedTitles(event?.details, language, searchQuery),
+        [event?.details, language, searchQuery],
+    );
+    const highlightStyle = useMemo(
+        () => ({ color: themeColor, fontWeight: '700' }),
+        [themeColor],
+    );
+    const meta = useMemo(() => {
+        const range = formatAgendaDateRange(dateFrom, dateTo, language);
+        const venue = readEventDetailText(event?.details, language, 'venues');
+        const organiser = readEventDetailText(event?.details, language, 'organizedBys');
+        return [range, venue, organiser].filter(Boolean).join(' · ');
+    }, [dateFrom, dateTo, event?.details, language]);
+
+    const titleColor = dimmed ? black.third : black.second;
+    const timeColor = dimmed ? black.third : accentForeground;
+    const endColor = timeStart || dimmed ? black.third : accentForeground;
+
+    const handlePress = useCallback(() => {
+        trigger();
+        setTimeout(() => {
+            navigation.navigate('UMEventDetail', { data: event });
+        }, 50);
+    }, [event, navigation]);
+
+    return (
+        <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={[timeStart, timeEnd, title, meta].filter(Boolean).join(' ')}
+            style={agendaRowStyles.row}
+            onPress={handlePress}>
+            <View style={agendaRowStyles.timeColumn}>
+                {timeEnd && !timeStart ? (
+                    <Text style={[styles.timeStart, styles.timePlaceholder]}>{timeEnd}</Text>
+                ) : null}
+                {timeStart ? (
+                    <Text style={[styles.timeStart, { color: timeColor }]}>{timeStart}</Text>
+                ) : null}
+                {timeEnd ? (
+                    <Text style={[styles.timeEnd, { color: endColor }]}>{timeEnd}</Text>
+                ) : null}
+            </View>
+            <View style={agendaRowStyles.textColumn}>
+                {title.length > 0 && (
+                    <SearchHighlightText
+                        text={title}
+                        query={searchQuery}
+                        highlightStyle={highlightStyle}
+                        numberOfLines={2}
+                        style={{
+                            ...uiStyle.defaultText,
+                            color: titleColor,
+                            fontSize: moderateScale(15),
+                            lineHeight: moderateScale(21),
+                            fontWeight: '600',
+                        }}
+                    />
+                )}
+                {alternateTitle.length > 0 && (
+                    <SearchHighlightText
+                        text={alternateTitle}
+                        query={searchQuery}
+                        highlightStyle={highlightStyle}
+                        numberOfLines={1}
+                        style={{
+                            ...uiStyle.defaultText,
+                            color: black.third,
+                            fontSize: moderateScale(13),
+                            lineHeight: moderateScale(18),
+                        }}
+                    />
+                )}
+                {meta.length > 0 && (
+                    <Text
+                        numberOfLines={1}
+                        style={{
+                            ...uiStyle.defaultText,
+                            color: black.third,
+                            fontSize: moderateScale(12),
+                            lineHeight: moderateScale(16),
+                        }}>
+                        {meta}
+                    </Text>
+                )}
+            </View>
+            {thumbnailUri ? (
+                <View style={[agendaRowStyles.thumbnail, { backgroundColor: bg_color }]}>
+                    <Image
+                        source={{ uri: thumbnailUri }}
+                        style={[styles.image, imageError && { opacity: 0.3 }]}
+                        contentFit="cover"
+                        recyclingKey={thumbnailUri}
+                        placeholder={imagePlaceholder}
+                        placeholderContentFit="cover"
+                        transition={200}
+                        onError={() => setImageError(true)}
+                    />
+                </View>
+            ) : null}
+        </ScalePressable>
+    );
+};
+
+export default memo(EventAgendaRow);
