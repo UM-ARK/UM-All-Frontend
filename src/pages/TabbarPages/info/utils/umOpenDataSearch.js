@@ -100,15 +100,19 @@ export function buildTitleHighlightParts(text, searchQuery) {
 /**
  * 目前介面語言的標題優先。
  * 它本身未命中時，另回傳第一個命中的其他語言標題（英、繁中、葡）。
+ * 若介面語言缺少標題，也沒有搜尋命中，則採用指定的後備語言。
  */
-export function pickDisplayedTitles(details, language, searchQuery) {
+export function pickDisplayedTitles(details, language, searchQuery, fallbackLocale) {
     const titleLocale = language === 'tc' ? 'zh_TW' : 'en_US';
     const list = Array.isArray(details) ? details : [];
-    const primary = list.find(item => item?.locale === titleLocale)?.title;
-    const title = typeof primary === 'string' ? primary : '';
+    const findTitle = locale => list.find(item => (
+        item?.locale === locale && typeof item?.title === 'string' && item.title.trim()
+    ))?.title || '';
+    const title = findTitle(titleLocale);
+    const fallbackTitle = !title && fallbackLocale ? findTitle(fallbackLocale) : '';
     const query = String(searchQuery || '').trim();
     if (!query || titleMatchesSearchQuery(title, query)) {
-        return { title, alternateTitle: '' };
+        return { title: title || fallbackTitle, alternateTitle: '' };
     }
 
     const matching = list
@@ -125,7 +129,7 @@ export function pickDisplayedTitles(details, language, searchQuery) {
         });
     const alternateTitle = matching[0]?.title || '';
     if (!title) {
-        return { title: alternateTitle, alternateTitle: '' };
+        return { title: alternateTitle || fallbackTitle, alternateTitle: '' };
     }
     return { title, alternateTitle };
 }

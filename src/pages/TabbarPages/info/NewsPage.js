@@ -259,7 +259,7 @@ const NewsPage = forwardRef(function NewsPage({
     }, [getData]);
 
     const topNewsContent = useMemo(
-        () => pickDisplayedTitles(topNews.details, currentLanguage, searchQuery),
+        () => pickDisplayedTitles(topNews.details, currentLanguage, searchQuery, 'en_US'),
         [currentLanguage, searchQuery, topNews.details],
     );
 

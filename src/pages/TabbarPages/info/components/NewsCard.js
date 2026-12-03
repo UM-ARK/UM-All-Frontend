@@ -81,8 +81,8 @@ const NewsCard = ({ data, type = 'news', language = 'en', searchQuery = '' }) =>
         : beginMomentDate.format('MMM D');
 
     const { title, alternateTitle } = useMemo(
-        () => pickDisplayedTitles(data.details, language, searchQuery),
-        [data.details, language, searchQuery],
+        () => pickDisplayedTitles(data.details, language, searchQuery, type === 'news' ? 'en_US' : undefined),
+        [data.details, language, searchQuery, type],
     );
     const highlightStyle = useMemo(
         () => ({
