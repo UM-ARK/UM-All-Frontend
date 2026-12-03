@@ -11,7 +11,6 @@ import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import moment from 'moment-timezone';
-import { useTranslation } from 'react-i18next';
 import { moderateScale, scale } from 'react-native-size-matters';
 
 const ROW_HORIZONTAL_INSET = scale(16);
@@ -62,20 +61,17 @@ export const NewsRowSeparator = () => {
     return <View style={[styles.separator, { backgroundColor: theme.disabled }]} />;
 };
 
-const NewsCard = ({ data, type = 'news', language = 'en', searchQuery = '' }) => {
+const NewsCard = ({ data, type = 'news', language = 'en', searchQuery = '', todayLabel }) => {
     // NavigationContext 可在非基頁拿到路由資訊
     const navigation = useContext(NavigationContext);
-    const { t } = useTranslation('common');
     const { theme } = useTheme();
-    const { black, themeColor, accentForeground, imagePlaceholder } = theme;
+    const { black, themeColor, imagePlaceholder } = theme;
 
     const [imageError, setImageError] = useState(false);
 
     const beginDate =
         type === 'event' ? data.common.dateFrom : data.common.publishDate;
     const beginMomentDate = useMemo(() => moment(beginDate), [beginDate]);
-    const nowMomentDate = useMemo(() => moment(new Date()), []);
-    const isToday = type === 'event' && beginMomentDate.isSame(nowMomentDate, 'day');
     const dateLabel = language === 'tc'
         ? beginMomentDate.format('M月D日')
         : beginMomentDate.format('MMM D');
@@ -95,7 +91,7 @@ const NewsCard = ({ data, type = 'news', language = 'en', searchQuery = '' }) =>
         ...uiStyle.defaultText,
         fontSize: moderateScale(12),
         lineHeight: moderateScale(16),
-        color: black.third,
+        color: todayLabel ? theme.accentForeground : black.third,
     };
 
     const thumbnailUrl = type === 'event' ? data.common.posterUrl : data.common.imageUrls?.[0];
@@ -153,15 +149,7 @@ const NewsCard = ({ data, type = 'news', language = 'en', searchQuery = '' }) =>
                     />
                 )}
                 <View style={newsRowStyles.metaRow}>
-                    {isToday ? (
-                        <Text style={[metaTextStyle, { color: accentForeground }]}>
-                            {t('今天')}
-                        </Text>
-                    ) : null}
-                    {isToday ? (
-                        <Text style={metaTextStyle}>·</Text>
-                    ) : null}
-                    <Text style={metaTextStyle}>{dateLabel}</Text>
+                    <Text style={metaTextStyle}>{todayLabel || dateLabel}</Text>
                 </View>
             </View>
             {thumbnailUri ? (

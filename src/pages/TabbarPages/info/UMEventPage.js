@@ -9,10 +9,11 @@ import React, {
     useImperativeHandle,
     useMemo,
 } from 'react';
-import { Platform, View, RefreshControl } from 'react-native';
+import { Platform, View, RefreshControl, StyleSheet } from 'react-native';
 import { AnimatedFlashList } from '@shopify/flash-list';
 
-import { ThemeContext } from '../../../components/ThemeContext';
+import Text from '../../../components/AppText';
+import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
 import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
 import { UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
 import {
@@ -31,7 +32,7 @@ import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { verticalScale } from 'react-native-size-matters';
+import { scale, verticalScale } from 'react-native-size-matters';
 
 const orderEventData = result => {
     const nowTimeStamp = new Date().getTime();
@@ -76,6 +77,31 @@ const orderEventData = result => {
     return resultList.concat(outdatedList);
 };
 
+const EventRowSeparator = ({ leadingItem, trailingItem }) => (
+    leadingItem?.type === 'event' && trailingItem?.type === 'event'
+        ? <NewsRowSeparator />
+        : null
+);
+
+const styles = StyleSheet.create({
+    sectionDivider: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginHorizontal: scale(16),
+        marginVertical: verticalScale(7),
+    },
+    sectionDividerLine: {
+        flex: 1,
+        height: StyleSheet.hairlineWidth,
+    },
+    sectionDividerText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(10),
+        fontWeight: '700',
+        marginHorizontal: scale(8),
+    },
+});
+
 /**
  * 澳大活動列表
  */
@@ -98,7 +124,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     const listBottomPad = Platform.OS === 'ios'
         ? tabBarHeight + verticalScale(10)
         : verticalScale(10);
-    const { i18n } = useTranslation('common');
+    const { t, i18n } = useTranslation('common');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
 
     const [data, setData] = useState(undefined);
@@ -215,22 +241,64 @@ const UMEventPage = forwardRef(function UMEventPage({
         return () => cancelAnimationFrame(frame);
     }, [data, isLoading, topHeaderHeight]);
 
-    const filteredData = useMemo(
-        () => filterUMOpenDataItemsBySearchQuery(data, searchQuery),
-        [data, searchQuery],
-    );
+    const listItems = useMemo(() => {
+        const today = moment().startOf('day');
+        const yesterday = today.clone().subtract(1, 'day');
+        const todayEvents = [];
+        const yesterdayEvents = [];
+        const otherEvents = [];
+
+        filterUMOpenDataItemsBySearchQuery(data, searchQuery).forEach(event => {
+            const start = moment(event.common?.dateFrom ?? null);
+            const row = { type: 'event', key: event._id, event };
+            if (start.isSame(today, 'day')) {
+                todayEvents.push({ ...row, isToday: true });
+            } else if (start.isSame(yesterday, 'day')) {
+                yesterdayEvents.push(row);
+            } else {
+                otherEvents.push(row);
+            }
+        });
+
+        return [
+            ['今天', todayEvents],
+            ['昨天', yesterdayEvents],
+            ['未來及其他', otherEvents],
+        ].flatMap(([label, items]) => (
+            items.length > 0
+                ? [{ type: 'divider', key: `section-${label}`, label }, ...items]
+                : []
+        ));
+    }, [data, searchQuery]);
 
     // 渲染列表 Item
     const renderItem = useCallback(
-        ({ item }) => (
-            <NewsCard
-                data={item}
-                type={'event'}
-                language={currentLanguage}
-                searchQuery={searchQuery}
-            />
-        ),
-        [currentLanguage, searchQuery],
+        ({ item }) => {
+            if (item.type === 'divider') {
+                const lineStyle = [styles.sectionDividerLine, { backgroundColor: theme.disabled }];
+                return (
+                    <View style={styles.sectionDivider}>
+                        <View style={lineStyle} />
+                        <Text
+                            accessibilityRole="header"
+                            style={[styles.sectionDividerText, { color: theme.black.third }]}>
+                            {t(item.label)}
+                        </Text>
+                        <View style={lineStyle} />
+                    </View>
+                );
+            }
+            return (
+                <NewsCard
+                    data={item.event}
+                    type={'event'}
+                    language={currentLanguage}
+                    searchQuery={searchQuery}
+                    todayLabel={item.isToday ? t('今天') : undefined}
+                />
+            );
+        },
+        [currentLanguage, searchQuery, t, theme.black.third, theme.disabled],
     );
 
     // 渲染主要內容
@@ -241,7 +309,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                 <AnimatedFlashList
                     ref={scrollViewRef}
                     style={{ flex: 1, width: '100%' }}
-                    data={filteredData}
+                    data={listItems}
                     maintainVisibleContentPosition={{ disabled: true }}
                     contentContainerStyle={{
                         paddingTop: topHeaderHeight + verticalScale(8),
@@ -262,9 +330,10 @@ const UMEventPage = forwardRef(function UMEventPage({
                         bottom: tabBarHeight,
                         right: 1,
                     }}
-                    keyExtractor={item => item._id}
+                    keyExtractor={item => item.key}
+                    getItemType={item => item.type}
                     renderItem={renderItem}
-                    ItemSeparatorComponent={NewsRowSeparator}
+                    ItemSeparatorComponent={EventRowSeparator}
                     drawDistance={500}
                     refreshControl={
                         <RefreshControl
