@@ -52,7 +52,6 @@ const CourseMoreMenu = forwardRef(({
         bg_color,
         white,
         unread,
-        pressOverlay,
         featuresScreen,
     } = theme;
 
@@ -79,7 +78,7 @@ const CourseMoreMenu = forwardRef(({
                 backgroundColor: bg_color,
             },
             sheetIndicator: {
-                backgroundColor: pressOverlay,
+                backgroundColor: black.third,
                 width: scale(34),
                 height: verticalScale(3.5),
                 marginTop: verticalScale(8),
@@ -179,7 +178,6 @@ const CourseMoreMenu = forwardRef(({
             black.second,
             black.third,
             featuresScreen.divider,
-            pressOverlay,
             white,
         ],
     );

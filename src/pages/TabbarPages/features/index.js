@@ -989,7 +989,6 @@ function FeatureListPage({ navigation }) {
                 bottomInset={0}
                 topCornerRadius={scale(26)}
                 handleIndicatorStyle={{
-                    backgroundColor: pressOverlay,
                     width: scale(34),
                     height: verticalScale(3.5),
                 }}
