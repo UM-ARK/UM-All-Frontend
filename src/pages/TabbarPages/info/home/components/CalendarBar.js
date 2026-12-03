@@ -25,6 +25,9 @@ const WAKE_WIDTH = scale(84);
 const MAX_WAKE_STEP = scale(44);
 const WATER_DRIFT = scale(21);
 const WATER_HEIGHT = BOAT_SIZE + verticalScale(8);
+const DATE_TOP_GAP = verticalScale(8);
+const WATER_OVERLAP = verticalScale(4);
+const WATER_TOUCH_HEIGHT = WATER_HEIGHT - WATER_OVERLAP;
 const SHALLOW_WAVE = `${COAST_WAVE_EDGE} V38 H0 Z`;
 const SAIL_EASING = Easing.inOut(Easing.sin);
 const SUMMARY_EASING = Easing.bezier(0.23, 1, 0.32, 1);
@@ -293,17 +296,19 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
                 accessibilityState={{ selected: isThisDateSelected }}
                 accessibilityLabel={[accessibleDate, ...eventNames, isImportant ? t('重要日期') : null].filter(Boolean).join(' · ')}
                 onPress={() => selectDate(index)}>
-                <View style={styles.dateLabelWrap}>
-                    <Text {...calendarTextProps} style={[styles.date, isThisDateSelected && styles.selectedDate, { color: textColor }]}>
-                        {displayDate}
+                <View style={styles.dateContent}>
+                    <View style={styles.dateLabelWrap}>
+                        <Text {...calendarTextProps} style={[styles.date, isThisDateSelected && styles.selectedDate, { color: textColor }]}>
+                            {displayDate}
+                        </Text>
+                        {isImportant ? (
+                            <View style={[styles.importantDot, { backgroundColor: warning }]} />
+                        ) : null}
+                    </View>
+                    <Text {...calendarTextProps} style={[styles.week, { color: textColor }]}>
+                        {displayWeek}
                     </Text>
-                    {isImportant ? (
-                        <View style={[styles.importantDot, { backgroundColor: warning }]} />
-                    ) : null}
                 </View>
-                <Text {...calendarTextProps} style={[styles.week, { color: textColor }]}>
-                    {displayWeek}
-                </Text>
             </ScalePressable>
         );
     };
@@ -325,8 +330,12 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
     });
 
     return [
-        <View key="dates" onLayout={onDeepSeaLayout} style={{ paddingTop: topInset + verticalScale(8) }}>
-            <View onTouchStart={handleDateTouchStart} onTouchEnd={handleDateTouchEnd} onTouchCancel={handleDateTouchEnd}>
+        <View key="dates" onLayout={onDeepSeaLayout} style={{ paddingTop: topInset }}>
+            <View
+                style={styles.dateTrack}
+                onTouchStart={handleDateTouchStart}
+                onTouchEnd={handleDateTouchEnd}
+                onTouchCancel={handleDateTouchEnd}>
                 <AnimatedCalendarList
                     data={segments}
                     ref={calScrollRef}
@@ -342,8 +351,7 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
                     directionalLockEnabled
                     showsHorizontalScrollIndicator={false}
                     snapToOffsets={snapOffsets}
-                    decelerationRate="fast"
-                    disableIntervalMomentum
+                    decelerationRate="normal"
                     onLayout={handleListLayout}
                     onScroll={handleDateScroll}
                     onScrollBeginDrag={handleScrollBeginDrag}
@@ -354,38 +362,38 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
                     getItemCount={getItemCount}
                     keyExtractor={(item, index) => item.startDate + index}
                 />
-            </View>
-            <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.water}>
-                <Animated.View style={[styles.swell, waterStyle]}>
-                    <Svg width="100%" height="100%" viewBox={COAST_WAVE_VIEW_BOX} preserveAspectRatio="none">
-                        <Defs>
-                            <LinearGradient id="calendar-swell" x1="0%" y1="0%" x2="0%" y2="100%">
-                                <Stop offset="0%" stopColor={themeColor} stopOpacity={0.14} />
-                                <Stop offset="42%" stopColor={themeColor} stopOpacity={0} />
-                            </LinearGradient>
-                        </Defs>
-                        <Path d={SHALLOW_WAVE} fill={homeCoast.shallow} />
-                        <Path d={SHALLOW_WAVE} fill="url(#calendar-swell)" />
-                        <Path d={COAST_WAVE_EDGE} fill="none" stroke={theme.isLight ? trueWhite : themeColorLight} strokeOpacity={0.68} strokeWidth={1.15} />
-                    </Svg>
-                </Animated.View>
-                <Animated.View style={[styles.boat, boatStyle]}>
-                    <Animated.View style={[styles.wake, wakeStyle]}>
-                        <Svg width={WAKE_WIDTH} height={verticalScale(10)} viewBox="0 0 84 12" preserveAspectRatio="none">
-                            <Path d="M6 5 C16 9 25 2 33 3 Q40 3 44 5 M17 9 C26 12 31 7 36 8 Q41 8 45 7" fill="none" stroke={trueWhite} strokeOpacity={0.9} strokeLinecap="round" strokeWidth={1.5} />
-                            <Path d="M3 8 Q8 11 13 9 M24 5 Q28 4 32 5" fill="none" stroke={accentForeground} strokeOpacity={0.48} strokeLinecap="round" strokeWidth={1} />
+                <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.water}>
+                    <Animated.View style={[styles.swell, waterStyle]}>
+                        <Svg width="100%" height="100%" viewBox={COAST_WAVE_VIEW_BOX} preserveAspectRatio="none">
+                            <Defs>
+                                <LinearGradient id="calendar-swell" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <Stop offset="0%" stopColor={themeColor} stopOpacity={0.14} />
+                                    <Stop offset="42%" stopColor={themeColor} stopOpacity={0} />
+                                </LinearGradient>
+                            </Defs>
+                            <Path d={SHALLOW_WAVE} fill={homeCoast.shallow} />
+                            <Path d={SHALLOW_WAVE} fill="url(#calendar-swell)" />
+                            <Path d={COAST_WAVE_EDGE} fill="none" stroke={theme.isLight ? trueWhite : themeColorLight} strokeOpacity={0.68} strokeWidth={1.15} />
                         </Svg>
                     </Animated.View>
-                    <View style={styles.ripple}>
-                        <Svg width={scale(42)} height={verticalScale(7)} viewBox="0 0 42 9" preserveAspectRatio="none">
-                            <Path d="M4 5 C10 7 16 2 23 3 S33 5 38 3 M12 8 Q19 5 29 7" fill="none" stroke={trueWhite} strokeOpacity={0.8} strokeLinecap="round" strokeWidth={1.4} />
-                        </Svg>
-                    </View>
-                    <Animated.View style={[styles.sail, sailStyle]}>
-                        <SailboatIcon size={BOAT_SIZE} weight="fill" color={sand} />
-                        <SailboatIcon size={BOAT_SIZE} weight="regular" color={accentForeground} style={StyleSheet.absoluteFill} />
+                    <Animated.View style={[styles.boat, boatStyle]}>
+                        <Animated.View style={[styles.wake, wakeStyle]}>
+                            <Svg width={WAKE_WIDTH} height={verticalScale(10)} viewBox="0 0 84 12" preserveAspectRatio="none">
+                                <Path d="M6 5 C16 9 25 2 33 3 Q40 3 44 5 M17 9 C26 12 31 7 36 8 Q41 8 45 7" fill="none" stroke={trueWhite} strokeOpacity={0.9} strokeLinecap="round" strokeWidth={1.5} />
+                                <Path d="M3 8 Q8 11 13 9 M24 5 Q28 4 32 5" fill="none" stroke={accentForeground} strokeOpacity={0.48} strokeLinecap="round" strokeWidth={1} />
+                            </Svg>
+                        </Animated.View>
+                        <View style={styles.ripple}>
+                            <Svg width={scale(42)} height={verticalScale(7)} viewBox="0 0 42 9" preserveAspectRatio="none">
+                                <Path d="M4 5 C10 7 16 2 23 3 S33 5 38 3 M12 8 Q19 5 29 7" fill="none" stroke={trueWhite} strokeOpacity={0.8} strokeLinecap="round" strokeWidth={1.4} />
+                            </Svg>
+                        </View>
+                        <Animated.View style={[styles.sail, sailStyle]}>
+                            <SailboatIcon size={BOAT_SIZE} weight="fill" color={sand} />
+                            <SailboatIcon size={BOAT_SIZE} weight="regular" color={accentForeground} style={StyleSheet.absoluteFill} />
+                        </Animated.View>
                     </Animated.View>
-                </Animated.View>
+                </View>
             </View>
         </View>,
         <View key="summary" style={[styles.summaryBand, { backgroundColor: homeCoast.shallow }]}>
@@ -408,15 +416,17 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
 };
 
 const styles = StyleSheet.create({
+    dateTrack: { position: 'relative' },
     dateList: { flexGrow: 0 },
     dateListContent: { paddingHorizontal: CALENDAR_INSET },
-    dateButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: scale(4) },
+    dateButton: { paddingTop: DATE_TOP_GAP, paddingBottom: WATER_TOUCH_HEIGHT, paddingHorizontal: scale(4), alignItems: 'center' },
+    dateContent: { width: '100%', minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     dateLabelWrap: { position: 'relative', maxWidth: '100%' },
     date: { ...uiStyle.defaultText, fontSize: moderateScale(13), fontVariant: ['tabular-nums'], fontWeight: '500' },
     selectedDate: { fontWeight: '700' },
     week: { ...uiStyle.defaultText, fontSize: moderateScale(9), marginTop: verticalScale(1) },
     importantDot: { position: 'absolute', top: -scale(1), right: -scale(6), width: scale(4), height: scale(4), borderRadius: scale(2) },
-    water: { height: WATER_HEIGHT, marginTop: -verticalScale(4), overflow: 'hidden' },
+    water: { position: 'absolute', left: 0, right: 0, bottom: 0, height: WATER_HEIGHT, overflow: 'hidden' },
     swell: { position: 'absolute', left: -WATER_DRIFT, right: -WATER_DRIFT, top: 0, bottom: -verticalScale(4) },
     boat: { position: 'absolute', left: 0, top: verticalScale(2.5), width: WAKE_WIDTH },
     wake: { position: 'absolute', top: BOAT_SIZE - verticalScale(4) },
