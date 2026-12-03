@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Platform, ScrollView, StyleSheet, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
@@ -32,14 +32,15 @@ const BUS_PANEL_COLLAPSED_EMPTY = 114;
 const BUS_PANEL_COLLAPSED = 116;
 const BUS_PANEL_DESTINATION_HEIGHT = 20;
 const BUS_PANEL_SECONDARY_ETA_HEIGHT = 22;
+const BUS_PANEL_HANDLE_HEIGHT = 15;
 // 展開態需容納站點 chips + 統計列 + 至少一張完整車輛卡（Android 字高通常比 iOS 高）
-export const BUS_PANEL_EXPANDED = 520;
+const BUS_PANEL_EXPANDED = 520;
 // 底部內容內距；高度與 paddingBottom 必須用同一值，否則車輛卡會被裁切
 const BUS_PANEL_BOTTOM_PAD = 10;
 // Android 部分機型 insets.bottom 為 0 但仍有手勢條，需保底
 const BUS_PANEL_ANDROID_MIN_SAFE_BOTTOM = 24;
 
-export const getBusPanelBottomInset = (safeBottom = 0) => (
+const getBusPanelBottomInset = (safeBottom = 0) => (
     BUS_PANEL_BOTTOM_PAD + Math.max(
         safeBottom || 0,
         Platform.OS === 'android'
@@ -48,7 +49,7 @@ export const getBusPanelBottomInset = (safeBottom = 0) => (
     )
 );
 
-export const getBusPanelCollapsedHeight = (
+const getBusPanelCollapsedHeight = (
     hasVehicles,
     hasDestination,
     hasSecondaryEta = false,
@@ -103,7 +104,9 @@ const departureText = (display, translate) => {
 
 const BusArrivalPanel = ({
     expanded,
+    maxHeight,
     now,
+    onCollapsedHeightChange,
     onOpenMap,
     onOpenStats,
     onRefresh,
@@ -120,6 +123,9 @@ const BusArrivalPanel = ({
     translate,
 }) => {
     const insets = useSafeAreaInsets();
+    const [summaryHeight, setSummaryHeight] = useState(0);
+    const [hintHeight, setHintHeight] = useState(0);
+    const scrollRef = useRef(null);
     const {
         black,
         featureIconTones,
@@ -141,28 +147,29 @@ const BusArrivalPanel = ({
         vehicle => vehicle.vehiclePlateNumber === selectedVehiclePlate,
     ) || vehicles[0];
     const bottomInset = getBusPanelBottomInset(insets.bottom);
-    const expandedHeight = BUS_PANEL_EXPANDED + bottomInset;
+    const expandedHeight = Math.min(BUS_PANEL_EXPANDED + bottomInset, maxHeight);
 
     const styles = useMemo(() => StyleSheet.create({
         container: {
             backgroundColor: white,
             borderTopLeftRadius: 22,
             borderTopRightRadius: 22,
-            paddingTop: 7,
             paddingHorizontal: 16,
             paddingBottom: bottomInset,
             overflow: 'hidden',
             ...floatingShadow,
         },
         handleHit: {
+            height: BUS_PANEL_HANDLE_HEIGHT,
             alignItems: 'center',
+            justifyContent: 'flex-end',
             paddingBottom: 4,
         },
         handle: {
             width: 38,
             height: 4,
             borderRadius: 2,
-            backgroundColor: pressOverlay,
+            backgroundColor: black.third,
         },
         headingButton: {
             minHeight: 45,
@@ -237,17 +244,13 @@ const BusArrivalPanel = ({
             marginTop: 4,
             marginBottom: 8,
         },
-        expandableWrap: {
-            flex: 1,
-            position: 'relative',
-        },
-        hintOverlay: {
+        hiddenHint: {
             position: 'absolute',
             top: 0,
             left: 0,
             right: 0,
         },
-        expandableContent: {
+        scroll: {
             flex: 1,
         },
         stopGrid: {
@@ -308,9 +311,6 @@ const BusArrivalPanel = ({
         },
         list: {
             marginTop: 3,
-            flex: 1,
-        },
-        listContent: {
             paddingBottom: 8,
         },
         vehicleRow: {
@@ -511,13 +511,22 @@ const BusArrivalPanel = ({
     const summaryEtaPresentation = selectedStop && headingVehicle
         ? renderVehicleEta(headingVehicle)
         : null;
-    const collapsedHeight = getBusPanelCollapsedHeight(
+    const defaultCollapsedHeight = getBusPanelCollapsedHeight(
         hasVehicles,
         Boolean(selectedStopInfo),
         Boolean(summaryEtaPresentation?.secondary),
-    ) + bottomInset;
+    );
+    const collapsedContentHeight = BUS_PANEL_HANDLE_HEIGHT + summaryHeight + (selectedStopInfo ? 0 : hintHeight);
+    const collapsedHeight = Math.min(
+        Math.max(defaultCollapsedHeight, collapsedContentHeight) + bottomInset,
+        expandedHeight * 0.8,
+    );
     const panelHeight = useSharedValue(expanded ? expandedHeight : collapsedHeight);
     const dragStartHeight = useSharedValue(0);
+
+    useLayoutEffect(() => {
+        onCollapsedHeightChange(collapsedHeight);
+    }, [collapsedHeight, onCollapsedHeightChange]);
 
     useEffect(() => {
         panelHeight.value = withSpring(
@@ -525,6 +534,12 @@ const BusArrivalPanel = ({
             PANEL_SPRING,
         );
     }, [collapsedHeight, expanded, expandedHeight, panelHeight]);
+
+    useEffect(() => {
+        if (!expanded) {
+            scrollRef.current?.scrollTo({y: 0, animated: false});
+        }
+    }, [expanded]);
 
     const commitExpanded = useCallback(nextExpanded => {
         if (nextExpanded === expanded) {
@@ -576,6 +591,7 @@ const BusArrivalPanel = ({
             Extrapolation.CLAMP,
         );
         return {
+            display: progress > 0 ? 'flex' : 'none',
             opacity: interpolate(progress, [0.04, 0.45], [0, 1], Extrapolation.CLAMP),
             transform: [
                 {
@@ -593,9 +609,9 @@ const BusArrivalPanel = ({
             Extrapolation.CLAMP,
         );
         return {
-            opacity: interpolate(progress, [0, 0.14], [1, 0], Extrapolation.CLAMP),
+            opacity: expanded ? 0 : interpolate(progress, [0, 0.14], [1, 0], Extrapolation.CLAMP),
         };
-    }, [collapsedHeight, expandedHeight]);
+    }, [collapsedHeight, expanded, expandedHeight]);
 
     return (
         <Animated.View style={[styles.container, animatedContainerStyle]}>
@@ -613,6 +629,17 @@ const BusArrivalPanel = ({
                         style={styles.handleHit}>
                         <View style={styles.handle} />
                     </ScalePressable>
+                </Animated.View>
+            </GestureDetector>
+
+            <ScrollView
+                ref={scrollRef}
+                style={styles.scroll}
+                automaticallyAdjustContentInsets={false}
+                contentInsetAdjustmentBehavior="never"
+                bounces={false}
+                showsVerticalScrollIndicator={false}>
+                <View onLayout={event => setSummaryHeight(event.nativeEvent.layout.height)}>
                     <View style={styles.headingButton}>
                         <ScalePressable
                             accessibilityRole="button"
@@ -753,16 +780,14 @@ const BusArrivalPanel = ({
                             {officialNextDepartureText}
                         </Text>
                     </View>
-                </Animated.View>
-            </GestureDetector>
-
-            <View style={styles.expandableWrap}>
-                {!selectedStop ? (
+                </View>
+                {!selectedStopInfo ? (
                     <Animated.View
                         pointerEvents="none"
                         accessibilityElementsHidden={expanded}
                         importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
-                        style={[styles.hintOverlay, animatedHintStyle]}>
+                        onLayout={event => setHintHeight(event.nativeEvent.layout.height)}
+                        style={[expanded && styles.hiddenHint, animatedHintStyle]}>
                         <Text style={styles.hint}>{translate('點選路線上的車站查看預計到站時間')}</Text>
                     </Animated.View>
                 ) : null}
@@ -771,7 +796,7 @@ const BusArrivalPanel = ({
                     pointerEvents={expanded ? 'auto' : 'none'}
                     accessibilityElementsHidden={!expanded}
                     importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
-                    style={[styles.expandableContent, animatedExpandableStyle]}>
+                    style={animatedExpandableStyle}>
                     <View style={styles.stopGrid}>
                         {BUS_STOPS.map(stop => {
                             const selected = selectedStop === stop.code;
@@ -819,11 +844,7 @@ const BusArrivalPanel = ({
                         </ScalePressable>
                     ) : null}
 
-                    <ScrollView
-                        style={styles.list}
-                        nestedScrollEnabled
-                        showsVerticalScrollIndicator={false}
-                        contentContainerStyle={styles.listContent}>
+                    <View style={styles.list}>
                         {vehicles.length > 0 ? vehicles.map(vehicle => {
                             const selected = selectedVehiclePlate === vehicle.vehiclePlateNumber;
                             const etaPresentation = renderVehicleEta(vehicle);
@@ -872,9 +893,9 @@ const BusArrivalPanel = ({
                                 </Text>
                             </View>
                         )}
-                    </ScrollView>
+                    </View>
                 </Animated.View>
-            </View>
+            </ScrollView>
         </Animated.View>
     );
 };

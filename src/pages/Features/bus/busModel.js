@@ -7,7 +7,7 @@ export const BUS_STOPS = [
     {code: 'E11', name: '工學院、信息學院、理學院', shortName: '工學院、信息學院、理學院', x: 77.5, y: 193, labelSide: 'right'},
     {code: 'E21', name: '人文社科樓', shortName: '人文社科樓', x: 77.5, y: 314, labelSide: 'right'},
     {code: 'E32', name: '法學院', shortName: '法學院', x: 77.5, y: 461, labelSide: 'right'},
-    {code: 'S4', name: '研究生宿舍南四座', shortName: '研究生宿舍南四座', terminalLabel: '終', x: 205, y: 607, labelSide: 'top'},
+    {code: 'S4', name: '研究生宿舍南四座', shortName: '研究生宿舍南四座', terminalLabel: '終', x: 205, y: 607, labelSide: 'bottom'},
 ];
 
 export const BUS_POSITIONS = [
