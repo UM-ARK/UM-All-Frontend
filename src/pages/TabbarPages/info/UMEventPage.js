@@ -9,10 +9,11 @@ import React, {
     useImperativeHandle,
     useMemo,
 } from 'react';
-import { Platform, View, RefreshControl } from 'react-native';
+import { Platform, View, RefreshControl, StyleSheet } from 'react-native';
 import { AnimatedFlashList } from '@shopify/flash-list';
 
-import { ThemeContext } from '../../../components/ThemeContext';
+import Text from '../../../components/AppText';
+import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
 import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
 import { UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
 import {
@@ -21,60 +22,80 @@ import {
     writeUMOpenDataCache,
 } from '../../../utils/umOpenDataCache';
 
-import NewsCard, { NewsRowSeparator } from './components/NewsCard';
+import EventAgendaRow from './components/EventAgendaRow';
+import { NewsRowSeparator } from './components/NewsCard';
 import NewsListSkeleton from './components/NewsListSkeleton';
+import { buildEventAgenda, formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
 import { filterUMOpenDataItemsBySearchQuery } from './utils/umOpenDataSearch';
 import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
 import axios from 'axios';
-import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { verticalScale } from 'react-native-size-matters';
+import { scale, verticalScale } from 'react-native-size-matters';
 
-const orderEventData = result => {
-    const nowTimeStamp = new Date().getTime();
-    const nowMomentDate = moment(nowTimeStamp);
+const EventRowSeparator = ({ leadingItem, trailingItem }) => (
+    leadingItem?.type === 'event' && trailingItem?.type === 'event'
+        ? <NewsRowSeparator />
+        : null
+);
 
-    // 分隔今天/未來的活動 和 過往的活動
-    let resultList = [];
-    let outdatedList = [];
-    result.forEach(itm => {
-        let beginMomentDate = moment(itm.common.dateFrom);
-        if (
-            nowMomentDate.isSame(beginMomentDate, 'day') ||
-            beginMomentDate.isSameOrAfter(nowMomentDate)
-        ) {
-            resultList.push(itm);
-        } else {
-            outdatedList.push(itm);
-        }
-    });
-    // 排序：距離今天最近
-    resultList.sort((a, b) => {
-        return Math.abs(
-            nowTimeStamp - new Date(a.common.dateFrom).getTime(),
-        ) >
-            Math.abs(
-                nowTimeStamp - new Date(b.common.dateFrom).getTime(),
-            )
-            ? 1
-            : -1;
-    });
-    outdatedList.sort((a, b) => {
-        return Math.abs(
-            nowTimeStamp - new Date(a.common.dateFrom).getTime(),
-        ) >
-            Math.abs(
-                nowTimeStamp - new Date(b.common.dateFrom).getTime(),
-            )
-            ? 1
-            : -1;
-    });
+const DayHeader = memo(function DayHeader({ day, kind }) {
+    const { theme } = useContext(ThemeContext);
+    const { t, i18n } = useTranslation('common');
+    const language = i18n.resolvedLanguage || i18n.language;
+    const title = kind === 'today'
+        ? t('今天')
+        : kind === 'tomorrow'
+            ? t('明天')
+            : kind === 'past'
+                ? t('已結束')
+                : formatAgendaDate(day, language);
+    const aside = kind === 'today' || kind === 'tomorrow'
+        ? `${formatAgendaDate(day, language)} ${formatAgendaWeekday(day, language)}`
+        : kind === 'day'
+            ? formatAgendaWeekday(day, language)
+            : '';
 
-    return resultList.concat(outdatedList);
-};
+    return (
+        <View style={styles.dayHeader}>
+            <Text
+                accessibilityRole="header"
+                style={[
+                    styles.dayTitle,
+                    { color: kind === 'past' ? theme.black.third : theme.black.main },
+                ]}>
+                {title}
+            </Text>
+            {aside ? (
+                <Text style={[styles.dayAside, { color: theme.black.third }]}>
+                    {aside}
+                </Text>
+            ) : null}
+        </View>
+    );
+});
+
+const styles = StyleSheet.create({
+    dayHeader: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        paddingHorizontal: scale(16),
+        paddingTop: verticalScale(14),
+        paddingBottom: verticalScale(2),
+    },
+    dayTitle: {
+        ...uiStyle.defaultText,
+        fontSize: scale(17),
+        fontWeight: '700',
+    },
+    dayAside: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+    },
+});
 
 /**
  * 澳大活動列表
@@ -85,6 +106,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     searchQuery = '',
 }, ref) {
     const scrollViewRef = useRef(null);
+    const hasDraggedListRef = useRef(false);
     const mountedRef = useRef(true);
     const hasVisibleDataRef = useRef(false);
     const requestIdRef = useRef(0);
@@ -153,7 +175,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                 return;
             }
             hasVisibleDataRef.current = true;
-            setData(orderEventData(result));
+            setData(result);
             writeUMOpenDataCache(UM_EVENT_CACHE_KEY, result);
         } catch (error) {
             if (!canApply()) {
@@ -185,7 +207,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             }
             if (cached) {
                 hasVisibleDataRef.current = true;
-                setData(orderEventData(cached.items));
+                setData(cached.items);
                 setIsLoading(false);
                 if (cached.isFresh) {
                     return;
@@ -201,21 +223,45 @@ const UMEventPage = forwardRef(function UMEventPage({
         };
     }, [getData]);
 
-    const filteredData = useMemo(
-        () => filterUMOpenDataItemsBySearchQuery(data, searchQuery),
+    useEffect(() => {
+        if (!data || isLoading || hasDraggedListRef.current) {
+            return;
+        }
+        // 快取、網絡資料或頂欄更新後，仍未開始閱讀的列表停在頂部。
+        const frame = requestAnimationFrame(() => {
+            if (!hasDraggedListRef.current) {
+                scrollViewRef.current?.scrollToOffset({ offset: 0, animated: false });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [data, isLoading, topHeaderHeight]);
+
+    const listItems = useMemo(
+        () => buildEventAgenda(
+            filterUMOpenDataItemsBySearchQuery(data, searchQuery),
+        ),
         [data, searchQuery],
     );
 
     // 渲染列表 Item
     const renderItem = useCallback(
-        ({ item }) => (
-            <NewsCard
-                data={item}
-                type={'event'}
-                language={currentLanguage}
-                searchQuery={searchQuery}
-            />
-        ),
+        ({ item }) => {
+            if (item.type === 'header') {
+                return <DayHeader day={item.day} kind={item.kind} />;
+            }
+            return (
+                <EventAgendaRow
+                    event={item.event}
+                    timeStart={item.timeStart}
+                    timeEnd={item.timeEnd}
+                    dateFrom={item.dateFrom}
+                    dateTo={item.dateTo}
+                    dimmed={item.dimmed}
+                    language={currentLanguage}
+                    searchQuery={searchQuery}
+                />
+            );
+        },
         [currentLanguage, searchQuery],
     );
 
@@ -227,12 +273,16 @@ const UMEventPage = forwardRef(function UMEventPage({
                 <AnimatedFlashList
                     ref={scrollViewRef}
                     style={{ flex: 1, width: '100%' }}
-                    data={filteredData}
+                    data={listItems}
+                    maintainVisibleContentPosition={{ disabled: true }}
                     contentContainerStyle={{
                         paddingTop: topHeaderHeight + verticalScale(8),
                         paddingBottom: listBottomPad,
                     }}
                     onScroll={onSearchScroll}
+                    onScrollBeginDrag={() => {
+                        hasDraggedListRef.current = true;
+                    }}
                     scrollEventThrottle={16}
                     // 只關 contentInset 不夠。指示器預設仍會把外層橫向 Pager 的
                     // safe area 疊加上去；17 Pro 貼齊右緣時，這段間距會被算到
@@ -244,9 +294,10 @@ const UMEventPage = forwardRef(function UMEventPage({
                         bottom: tabBarHeight,
                         right: 1,
                     }}
-                    keyExtractor={item => item._id}
+                    keyExtractor={item => item.key}
+                    getItemType={item => item.type}
                     renderItem={renderItem}
-                    ItemSeparatorComponent={NewsRowSeparator}
+                    ItemSeparatorComponent={EventRowSeparator}
                     drawDistance={500}
                     refreshControl={
                         <RefreshControl
@@ -281,7 +332,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                 backgroundColor: bg_color,
             }}>
             {isLoading ? (
-                <NewsListSkeleton contentTopInset={topHeaderHeight} />
+                <NewsListSkeleton contentTopInset={topHeaderHeight} variant="agenda" />
             ) : (
                 data != undefined && renderPage()
             )}

@@ -1,5 +1,5 @@
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {Image, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {Image, StyleSheet, View} from 'react-native';
 import Animated, {
     cancelAnimation,
     Easing,
@@ -181,6 +181,7 @@ const VehicleMarker = ({
     accentColor,
     headlightColor,
     isLight,
+    markerScale,
     motionEnabled,
     observedAt,
     onSelect,
@@ -373,9 +374,9 @@ const VehicleMarker = ({
                                 style={{
                                     position: 'absolute',
                                     // 俯視圖的車頭朝上，側視圖的車頭朝左。光束與車身共用旋轉和翻轉。
-                                    left: inTransit ? '50%' : 3 - headlightWidth * svgScale,
+                                    left: inTransit ? '50%' : 3 * markerScale - headlightWidth * svgScale,
                                     marginLeft: inTransit ? -headlightHalfSpread * svgScale : 0,
-                                    top: (inTransit ? 2 : 22) - (inTransit ? headlightHeight : headlightHalfSpread) * svgScale,
+                                    top: (inTransit ? 2 : 22) * markerScale - (inTransit ? headlightHeight : headlightHalfSpread) * svgScale,
                                 }}>
                                 <G fill={headlightColor}>
                                     <Polygon points={headlightPoints(headlightReach, headlightHalfSpread)} opacity={0.1 * headlightStrength} />
@@ -399,7 +400,7 @@ const VehicleMarker = ({
                     ) : null}
                     {vehicle.countAtPosition > 1 && vehicle.groupIndex === 0 ? (
                         <View style={styles.vehicleCount}>
-                            <Text style={styles.vehicleCountText}>
+                            <Text allowFontScaling={false} style={styles.vehicleCountText}>
                                 {vehicle.countAtPosition}
                             </Text>
                         </View>
@@ -413,6 +414,7 @@ const VehicleMarker = ({
 const BusRouteMap = ({
     countdownEnabled,
     maxHeight,
+    maxWidth,
     motionEnabled,
     observedAt,
     onSelectStop,
@@ -424,25 +426,22 @@ const BusRouteMap = ({
     translate,
     vehicles,
 }) => {
-    const {height: windowHeight, width: windowWidth} = useWindowDimensions();
     const reducedMotion = useAppReducedMotion();
-    const availableWidth = windowWidth - 24;
-    const minimumReadableWidth = Math.min(
-        Math.min(windowHeight, windowWidth) >= 600 ? MAP_MAX_DISPLAY_WIDTH : MAP_DISPLAY_WIDTH,
-        availableWidth,
-    );
-    const heightConstrainedWidth = maxHeight === null
-        ? MAP_MAX_DISPLAY_WIDTH
-        : maxHeight * MAP_WIDTH / MAP_HEIGHT;
-    const routeDisplayWidth = Math.min(
+    const canvasWidth = Math.min(maxWidth, MAP_MAX_CANVAS_WIDTH);
+    const availableWidth = canvasWidth - Math.min(24, canvasWidth / 2);
+    const preferredRouteWidth = Math.min(
         MAP_MAX_DISPLAY_WIDTH,
         availableWidth,
-        Math.max(minimumReadableWidth, heightConstrainedWidth),
+        Math.max(MAP_DISPLAY_WIDTH, maxHeight * MAP_WIDTH / MAP_HEIGHT),
     );
-    const mapDisplayWidth = Math.min(windowWidth, MAP_MAX_CANVAS_WIDTH);
-    const mapScale = routeDisplayWidth / MAP_DISPLAY_WIDTH;
-    const svgScale = routeDisplayWidth / MAP_WIDTH;
-    const viewBoxWidth = mapDisplayWidth / svgScale;
+    // 保留底圖的橫向構圖，空間不足時整個畫布一起縮小。
+    const preferredSvgScale = preferredRouteWidth / MAP_WIDTH;
+    const svgScale = Math.min(preferredSvgScale, maxHeight / MAP_HEIGHT);
+    const fitScale = svgScale / preferredSvgScale;
+    const mapDisplayWidth = canvasWidth * fitScale;
+    const mapScale = svgScale * MAP_WIDTH / MAP_DISPLAY_WIDTH;
+    const markerScale = Math.min(1, mapScale);
+    const viewBoxWidth = canvasWidth / preferredSvgScale;
     const sideInset = (viewBoxWidth - MAP_WIDTH) / 2;
     // 按兩側多出的寬度展開路線，並用同一套座標放置站點和車標。
     const horizontalScale = 1 + Math.min(sideInset / 165, 0.36);
@@ -528,54 +527,54 @@ const BusRouteMap = ({
             position: 'absolute',
             left: 0,
             top: 0,
-            marginLeft: -22,
-            marginTop: -34,
-            // 高於站碼標籤，避免 S4 等 top 標籤蓋住車身
+            marginLeft: -22 * markerScale,
+            marginTop: -34 * markerScale,
+            // 車標在站碼標籤上方，行駛時保留車身輪廓。
             zIndex: 4,
         },
         vehicleAnchorMoving: {
-            marginLeft: -MOVING_VEHICLE_HIT_WIDTH / 2,
-            marginTop: -MOVING_VEHICLE_LENGTH / 2,
+            marginLeft: -MOVING_VEHICLE_HIT_WIDTH * markerScale / 2,
+            marginTop: -MOVING_VEHICLE_LENGTH * markerScale / 2,
         },
         vehicle: {
-            width: 44,
+            width: 44 * markerScale,
             alignItems: 'center',
         },
         vehicleMoving: {
-            width: MOVING_VEHICLE_HIT_WIDTH,
+            width: MOVING_VEHICLE_HIT_WIDTH * markerScale,
         },
         vehicleImage: {
-            width: 44,
-            height: 29,
+            width: 44 * markerScale,
+            height: 29 * markerScale,
         },
         vehicleImageMoving: {
-            width: 24,
-            height: MOVING_VEHICLE_LENGTH,
+            width: 24 * markerScale,
+            height: MOVING_VEHICLE_LENGTH * markerScale,
         },
         vehiclePin: {
-            width: 10,
-            height: 10,
-            borderRadius: 5,
-            borderWidth: 2,
+            width: 10 * markerScale,
+            height: 10 * markerScale,
+            borderRadius: 5 * markerScale,
+            borderWidth: 2 * markerScale,
             borderColor: white,
             backgroundColor: secondThemeColor,
         },
         vehiclePinMoving: {
             position: 'absolute',
             alignSelf: 'center',
-            bottom: 3,
+            bottom: 3 * markerScale,
         },
         vehiclePinSelected: {
             borderColor: black.main,
         },
         vehicleCount: {
             position: 'absolute',
-            right: -5,
-            top: -3,
-            minWidth: 17,
-            height: 17,
-            paddingHorizontal: 3,
-            borderRadius: 9,
+            right: -5 * markerScale,
+            top: -3 * markerScale,
+            minWidth: 17 * markerScale,
+            height: 17 * markerScale,
+            paddingHorizontal: 3 * markerScale,
+            borderRadius: 9 * markerScale,
             backgroundColor: black.main,
             alignItems: 'center',
             justifyContent: 'center',
@@ -583,10 +582,10 @@ const BusRouteMap = ({
         vehicleCountText: {
             ...uiStyle.defaultText,
             color: white,
-            fontSize: 9,
+            fontSize: 9 * markerScale,
             fontWeight: '700',
         },
-    }), [black.main, floatingShadow, mapScale, pressOverlay, secondThemeColor, white]);
+    }), [black.main, floatingShadow, mapScale, markerScale, pressOverlay, secondThemeColor, white]);
 
     // 巴士目前停在站點上的站碼集合（positionCode 等於站點碼）
     const arrivedStopCodes = useMemo(() => {
@@ -995,7 +994,7 @@ const BusRouteMap = ({
                 const labelHalf = labelSlot / 2;
                 const labelHeight = 36 * mapScale;
                 // 選中圓半徑 8.5 map 單位，螢幕上再留 2px，避免白底站碼壓住點位。
-                const stopClearance = 8.5 * svgScale + 2;
+                const stopClearance = 8.5 * svgScale + 2 * markerScale;
                 const verticalGap = labelHeight / 2;
                 const anchorStyle = stop.labelSide === 'right'
                     ? {left: x + stopClearance, top: y - verticalGap}
@@ -1047,7 +1046,7 @@ const BusRouteMap = ({
                                         visible={Boolean(selectedStopCountdown)}
                                     />
                                 ) : null}
-                                <Text numberOfLines={1} style={[styles.stopLabelText, {color: labelForeground}]}>
+                                <Text allowFontScaling={false} numberOfLines={1} style={[styles.stopLabelText, {color: labelForeground}]}>
                                     {stop.code}
                                 </Text>
                             </View>
@@ -1066,6 +1065,7 @@ const BusRouteMap = ({
                         accentColor={secondThemeColor}
                         headlightColor={sand}
                         isLight={isLight}
+                        markerScale={markerScale}
                         motionEnabled={motionEnabled && !reducedMotion}
                         observedAt={observedAt}
                         onSelect={onSelectVehicle}
@@ -1084,4 +1084,4 @@ const BusRouteMap = ({
     );
 };
 
-export default BusRouteMap;
+export default React.memo(BusRouteMap);

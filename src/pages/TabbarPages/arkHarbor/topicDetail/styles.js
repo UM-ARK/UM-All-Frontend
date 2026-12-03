@@ -1137,6 +1137,75 @@ const styles = StyleSheet.create({
         fontSize: scale(13),
         fontWeight: '600',
     },
+    courseMentionSingleWrap: {
+        marginTop: verticalScale(10),
+        marginBottom: verticalScale(6),
+    },
+    courseMentionCarousel: {
+        marginHorizontal: -scale(16),
+        marginTop: verticalScale(6),
+        marginBottom: verticalScale(2),
+    },
+    courseMentionCarouselContent: {
+        paddingHorizontal: scale(16),
+        paddingVertical: verticalScale(4),
+    },
+    courseMentionCarouselCardGap: {
+        marginRight: scale(10),
+    },
+    courseMentionCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: scale(12),
+        paddingHorizontal: scale(11),
+        paddingVertical: verticalScale(9),
+    },
+    courseMentionIconBox: {
+        width: scale(36),
+        height: scale(36),
+        borderRadius: scale(10),
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: scale(10),
+        flexShrink: 0,
+    },
+    courseMentionBody: {
+        flex: 1,
+        minWidth: 0,
+        marginRight: scale(6),
+    },
+    courseMentionTopRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: scale(5),
+    },
+    courseMentionCodePrefix: {
+        ...uiStyle.defaultText,
+        fontSize: scale(13),
+        fontWeight: '600',
+    },
+    courseMentionCodeSuffix: {
+        ...uiStyle.defaultText,
+        fontSize: scale(14),
+        fontWeight: '700',
+    },
+    courseMentionBadge: {
+        borderRadius: scale(6),
+        paddingHorizontal: scale(6),
+        paddingVertical: verticalScale(1.5),
+    },
+    courseMentionBadgeText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(10),
+        fontWeight: '700',
+    },
+    courseMentionSubtitle: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        lineHeight: scale(17),
+        marginTop: verticalScale(2),
+    },
 });
 
 export default styles;

@@ -110,6 +110,9 @@ const EatingSchedule = () => {
     const activeSample = useMemo(() => selectedSample ?? getTimeSample(events, clockMinute),
         [selectedSample, events, clockMinute]);
     const buildingCounts = useMemo(() => getBuildingCounts(events, activeSample), [events, activeSample]);
+    const hasBuildings = buildingCounts.buildings.length > 0;
+    const unassignedLabel = buildingCounts.unassigned ?
+        t('未標示教室：{{count}} 個 Section', { count: buildingCounts.unassigned }) : null;
     const timeDetail = t('{{window}} · {{count}} 個 Section', {
         window: formatWindow(activeSample.minute),
         count: activeSample.count,
@@ -210,26 +213,16 @@ const EatingSchedule = () => {
                                         </ScalePressable>
                                     ) : null}
                                 </View>
-                                {buildingCounts.buildings.length ? (
-                                    <>
-                                        <Text style={styles.axisLabel}>{t('Section 數')}</Text>
-                                        <BuildingChart
-                                            buildings={buildingCounts.buildings}
-                                            accessibilityLabel={buildingCounts.buildings.map(([building, count]) =>
-                                                t('{{building}}：{{count}} 個 Section', { building, count }),
-                                            ).join('，')}
-                                        />
-                                        <Text style={styles.buildingAxisLabel}>{t('建築物')}</Text>
-                                    </>
-                                ) : null}
-                                {buildingCounts.unassigned ? (
-                                    <Text style={styles.axisLabel}>
-                                        {t('未標示教室：{{count}} 個 Section', { count: buildingCounts.unassigned })}
-                                    </Text>
-                                ) : null}
-                                {activeSample.count === 0 ? (
-                                    <Text style={styles.axisLabel}>{t('這段時間沒有排課')}</Text>
-                                ) : null}
+                                <Text style={styles.axisLabel}>{hasBuildings ? t('Section 數') : '\u00a0'}</Text>
+                                <BuildingChart
+                                    buildings={buildingCounts.buildings}
+                                    emptyLabel={activeSample.count === 0 ? t('這段時間沒有排課') : unassignedLabel}
+                                    accessibilityLabel={buildingCounts.buildings.map(([building, count]) =>
+                                        t('{{building}}：{{count}} 個 Section', { building, count }),
+                                    ).join('，')}
+                                />
+                                <Text style={styles.buildingAxisLabel}>{hasBuildings ? t('建築物') : '\u00a0'}</Text>
+                                <Text style={styles.axisLabel}>{(hasBuildings && unassignedLabel) || '\u00a0'}</Text>
                             </View>
                         </>
                     ) : (
@@ -354,6 +347,7 @@ const getStyles = theme => ({
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: scale(6),
+        minHeight: 44,
         marginBottom: verticalScale(3),
     },
     buildingTitle: {

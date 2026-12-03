@@ -1,17 +1,27 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
-import { View, ScrollView, FlatList, Alert } from 'react-native';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import { View, ScrollView, FlatList, Alert, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from 'i18next';
 
 import Text from '../../../../../../components/AppText';
+import ScalePressable from '../../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import { getDeepLinkShareHeaderOptions } from '../../../../../../components/DeepLinkShareButton';
 import { useAppShare } from '../../../../../../contexts/AppShareContext';
+import { useAppReducedMotion } from '../../../../../../contexts/ReducedMotionContext';
 import NativeHeaderSegmentControl from '../../../../../../components/NativeHeaderSegmentControl';
-import { ARK_COURSE_SHARE_URL, ARK_WIKI_SEARCH } from '../../../../../../utils/pathMap';
+import {
+    ARK_COURSE_SHARE_URL,
+    ARK_WIKI_SEARCH,
+    getOfficialCourseSearchUrl,
+    WHAT_2_REG,
+} from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
+import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { trigger } from '../../../../../../utils/trigger';
+import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
 import {
     getCourseCatalog,
     getPostgraduateCatalog,
@@ -20,7 +30,9 @@ import { getLocalStorage } from '../../../../../../utils/storageKits';
 import {
     adddropCatalog,
     postgraduateCatalog,
+    preenrollCatalog,
 } from '../../../../../../static/UMCourses/courseCatalogs';
+import PhosphorFeatureIcon from '../../../../info/home/search/components/PhosphorFeatureIcon';
 import { useProgrammeLevel } from '../../../../../../contexts/ProgrammeLevelContext';
 import {
     getCoursePlanStorageKey,
@@ -242,23 +254,46 @@ const daySort = (objArr) => {
 const LocalCourse = (props) => {
     const { theme } = useTheme();
     const { openShare } = useAppShare();
-    const { themeColor, black, bg_color, white, tonal } = theme;
+    const reducedMotion = useAppReducedMotion();
+    const {
+        themeColor,
+        secondThemeColor,
+        black,
+        bg_color,
+        white,
+        tonal,
+        viewShadow,
+    } = theme;
     const insets = useSafeAreaInsets();
+    const headerHeight = useHeaderHeight();
+    const overlayHeaderHeight = isLiquidGlassSupported ? headerHeight : 0;
     const { programmeLevel: preferredProgrammeLevel } = useProgrammeLevel();
 
     const { navigation } = props;
+    const scrollViewRef = useRef(null);
+    const hasScrolledToFocusRef = useRef(false);
 
     // 狀態管理
     const routeParams = props.route.params;
     const selectedProgrammeLevel = isProgrammeLevel(routeParams?.programmeLevel)
         ? routeParams.programmeLevel
         : preferredProgrammeLevel;
+    const requestedCatalogSource = routeParams?.catalogSource;
     const planStorageKey = getCoursePlanStorageKey(selectedProgrammeLevel);
-    const [courseCode] = useState(
-        typeof routeParams === 'string'
-            ? routeParams
-            : routeParams?.courseCode,
-    );
+    const [courseCode] = useState(() => {
+        const rawCode =
+            typeof routeParams === 'string'
+                ? routeParams
+                : routeParams?.courseCode;
+        return String(rawCode || '').trim().toUpperCase();
+    });
+    const focusSection = useMemo(() => {
+        const raw = String(routeParams?.focusSection || '').trim();
+        if (!raw) {
+            return '';
+        }
+        return /^\d{1,3}$/.test(raw) ? raw.padStart(3, '0') : raw;
+    }, [routeParams?.focusSection]);
     const sectionStatuses = useMemo(
         () => routeParams?.sectionStatuses &&
             typeof routeParams.sectionStatuses === 'object'
@@ -272,10 +307,14 @@ const LocalCourse = (props) => {
             ? postgraduateCatalog
             : adddropCatalog,
     );
+    const [localPreenrollCatalog, setLocalPreenrollCatalog] = useState(
+        preenrollCatalog,
+    );
     const [groupChoice, setGroupChoice] = useState('section');
     const [relateSectionObj, setRelateSectionObj] = useState(null);
     const [relateTeacherObj, setRelateTeacherObj] = useState(null);
     const [courseInfo, setCourseInfo] = useState(null);
+    const [preenrollCourseInfo, setPreenrollCourseInfo] = useState(null);
     const [selectedSections, setSelectedSections] = useState([]);
 
     useFocusEffect(
@@ -341,11 +380,26 @@ const LocalCourse = (props) => {
     useEffect(() => {
         const init = async () => {
             try {
-                const storageCoursePlanList =
-                    selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate
-                        ? (await getPostgraduateCatalog()).catalog
-                        : await getCourseCatalog('adddrop');
-                setLocalAdddropCatalog(storageCoursePlanList);
+                if (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
+                    const pgCatalog = (await getPostgraduateCatalog()).catalog;
+                    setLocalAdddropCatalog(pgCatalog);
+                } else if (requestedCatalogSource === 'preenroll') {
+                    const preenrollData = await getCourseCatalog('preenroll');
+                    setLocalPreenrollCatalog(preenrollData);
+                } else {
+                    const adddropData = await getCourseCatalog('adddrop');
+                    setLocalAdddropCatalog(adddropData);
+                    const hasAdddropMatch = (adddropData?.Courses || []).some(
+                        itm =>
+                            String(itm['Course Code'] || '')
+                                .trim()
+                                .toUpperCase() === courseCode,
+                    );
+                    if (!hasAdddropMatch) {
+                        const preenrollData = await getCourseCatalog('preenroll');
+                        setLocalPreenrollCatalog(preenrollData);
+                    }
+                }
             } catch (error) {
                 Alert.alert(JSON.stringify(error));
             } finally {
@@ -354,22 +408,46 @@ const LocalCourse = (props) => {
         };
 
         init();
-    }, [selectedProgrammeLevel]);
+    }, [courseCode, requestedCatalogSource, selectedProgrammeLevel]);
 
     const adddropSlots = useMemo(() => {
-        return localAdddropCatalog.Courses || [];
+        return localAdddropCatalog?.Courses || [];
     }, [localAdddropCatalog]);
 
     const relateList = useMemo(() => {
+        if (requestedCatalogSource === 'preenroll') {
+            return [];
+        }
         return adddropSlots.filter(itm =>
-            itm['Course Code'].toUpperCase().includes(courseCode)
+            String(itm['Course Code'] || '').trim().toUpperCase() === courseCode,
         );
-    }, [adddropSlots, courseCode]);
+    }, [adddropSlots, courseCode, requestedCatalogSource]);
+
+    const matchedPreenrollCourse = useMemo(() => {
+        if (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
+            return null;
+        }
+        const preenrollCourses = localPreenrollCatalog?.Courses || [];
+        return (
+            preenrollCourses.find(
+                itm =>
+                    String(itm['Course Code'] || '').trim().toUpperCase() ===
+                    courseCode,
+            ) || null
+        );
+    }, [courseCode, localPreenrollCatalog, selectedProgrammeLevel]);
 
     useEffect(() => {
         if (isLoading) {return;}
-        // 預選有，但課表時間Excel沒有的課程，直接跳轉選咩課
+        // 預選有、本學期 Add/Drop 尚無課表時間的課程，直接在本地呈現預選資訊卡
         if (relateList.length === 0) {
+            if (matchedPreenrollCourse) {
+                setPreenrollCourseInfo(matchedPreenrollCourse);
+                setRelateSectionObj(null);
+                setRelateTeacherObj(null);
+                setCourseInfo(null);
+                return;
+            }
             let URL = ARK_WIKI_SEARCH + encodeURIComponent(courseCode);
             setIsLoading(true);
             if (navigation.canGoBack()) {
@@ -380,12 +458,13 @@ const LocalCourse = (props) => {
             // 按section分離課程數據
             const relateSectionObj_ = groupBy(relateList, 'Section');
             const relateTeacherObj_ = groupBy(relateList, 'Teacher Information');
+            setPreenrollCourseInfo(null);
             setRelateSectionObj(relateSectionObj_);
             setRelateTeacherObj(relateTeacherObj_);
             setCourseInfo(relateList[0]);
             setIsLoading(false);
         }
-    }, [relateList, isLoading, courseCode, navigation]);
+    }, [relateList, matchedPreenrollCourse, isLoading, courseCode, navigation]);
 
     // ClubPage 風格區塊標題（左側主題色豎條 + 粗體標題）
     const renderClubStyleSectionHeader = (title, isFirstSection) => (
@@ -429,14 +508,40 @@ const LocalCourse = (props) => {
             <>
                 {schedulesArr.map(itm => {
                     const slots = daySort([...(schedulesObj[itm] ?? [])]);
+                    const isFocusedSection = Boolean(focusSection) && focusSection === itm;
                     return (
-                        <View key={itm}>
+                        <View
+                            key={itm}
+                            onLayout={
+                                isFocusedSection
+                                    ? ({ nativeEvent }) => {
+                                        if (hasScrolledToFocusRef.current) {
+                                            return;
+                                        }
+                                        hasScrolledToFocusRef.current = true;
+                                        const targetY = nativeEvent.layout.y - overlayHeaderHeight - verticalScale(12);
+                                        // 班別已靠近頁首時，保留捲動容器原有的安全區偏移。
+                                        if (targetY <= 0) {
+                                            return;
+                                        }
+                                        requestAnimationFrame(() => {
+                                            scrollViewRef.current?.scrollTo({
+                                                y: targetY,
+                                                animated: !reducedMotion,
+                                            });
+                                        });
+                                    }
+                                    : undefined
+                            }>
                             <View style={{ alignItems: 'center' }}>
                                 <LocalCourseOfferingMenuCard
                                     navigation={navigation}
                                     slots={slots}
                                     variant="section"
-                                    highlightStatus={sectionStatuses[itm]}
+                                    highlightStatus={
+                                        sectionStatuses[itm] ||
+                                        (isFocusedSection ? 'mentioned' : undefined)
+                                    }
                                     isSelected={selectedSections.includes(itm)}
                                 />
                             </View>
@@ -482,7 +587,12 @@ const LocalCourse = (props) => {
                                             navigation={navigation}
                                             slots={slots}
                                             variant="teacher"
-                                            highlightStatus={sectionStatuses[itm]}
+                                            highlightStatus={
+                                                sectionStatuses[itm] ||
+                                                (focusSection === itm
+                                                    ? 'mentioned'
+                                                    : undefined)
+                                            }
                                             isSelected={selectedSections.includes(itm)}
                                         />
                                     );
@@ -515,8 +625,242 @@ const LocalCourse = (props) => {
                     themeColor={themeColor}
                     insets={insets}
                 />
+            ) : preenrollCourseInfo ? (
+                <ScrollView
+                    contentContainerStyle={{
+                        paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
+                        paddingBottom: insets.bottom + scale(24),
+                    }}
+                    contentInsetAdjustmentBehavior="automatic">
+                    <View style={{ alignItems: 'center', paddingTop: scale(4) }}>
+                        <Text style={{ ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600', color: black.main, textAlign: 'center' }}>
+                            {getCourseDisplayTitle(courseCode, preenrollCourseInfo['Course Title'])}
+                        </Text>
+                        {preenrollCourseInfo['Course Title Chi'] ? (
+                            <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(12), color: black.third, textAlign: 'center' }}>
+                                {getCourseDisplayTitle(courseCode, preenrollCourseInfo['Course Title Chi'])}
+                            </Text>
+                        ) : null}
+                        <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(10), color: black.third }}>
+                            {preenrollCourseInfo['Offering Unit']}
+                            {preenrollCourseInfo['Offering Department']
+                                ? ` - ${preenrollCourseInfo['Offering Department']}`
+                                : ''}
+                            {preenrollCourseInfo['Credit Units']
+                                ? ` · ${preenrollCourseInfo['Credit Units']} Credit`
+                                : ''}
+                        </Text>
+                    </View>
+
+                    <View
+                        style={{
+                            alignSelf: 'center',
+                            marginTop: scale(10),
+                            borderRadius: scale(999),
+                            backgroundColor: tonal.secondary15,
+                            paddingHorizontal: scale(12),
+                            paddingVertical: scale(4),
+                        }}>
+                        <Text
+                            style={{
+                                ...uiStyle.defaultText,
+                                fontSize: scale(11),
+                                fontWeight: '600',
+                                color: secondThemeColor,
+                            }}>
+                            {t('預選課程 · 本學期暫無時間表', { ns: 'catalog' })}
+                        </Text>
+                    </View>
+
+                    {(preenrollCourseInfo['Enrolled Year Level (on or above)'] ||
+                        preenrollCourseInfo['For Incoming Exchange Students'] ||
+                        preenrollCourseInfo['Course For Info'] ||
+                        preenrollCourseInfo.Remarks) ? (
+                        <View
+                            style={[
+                                {
+                                    marginTop: scale(14),
+                                    backgroundColor: white,
+                                    borderRadius: scale(16),
+                                    padding: scale(14),
+                                    gap: scale(10),
+                                },
+                                viewShadow,
+                            ]}>
+                            {preenrollCourseInfo['Enrolled Year Level (on or above)'] ? (
+                                <View>
+                                    <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), fontWeight: '600', color: black.third }}>
+                                        {t('修讀年級要求', { ns: 'catalog' })}
+                                    </Text>
+                                    <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(13), color: black.main }}>
+                                        Year {preenrollCourseInfo['Enrolled Year Level (on or above)']}+
+                                    </Text>
+                                </View>
+                            ) : null}
+                            {preenrollCourseInfo['For Incoming Exchange Students'] ? (
+                                <View>
+                                    <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), fontWeight: '600', color: black.third }}>
+                                        {t('開放交換生修讀', { ns: 'catalog' })}
+                                    </Text>
+                                    <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(13), color: black.main }}>
+                                        {preenrollCourseInfo['For Incoming Exchange Students'] === 'Y'
+                                            ? t('是', { ns: 'catalog' })
+                                            : t('否', { ns: 'catalog' })}
+                                    </Text>
+                                </View>
+                            ) : null}
+                            {preenrollCourseInfo['Course For Info'] ? (
+                                <View>
+                                    <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), fontWeight: '600', color: black.third }}>
+                                        {t('選課對象說明', { ns: 'catalog' })}
+                                    </Text>
+                                    <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(12), lineHeight: scale(18), color: black.second }}>
+                                        {String(preenrollCourseInfo['Course For Info']).trim()}
+                                    </Text>
+                                </View>
+                            ) : null}
+                            {preenrollCourseInfo.Remarks ? (
+                                <View>
+                                    <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), fontWeight: '600', color: black.third }}>
+                                        {t('備註', { ns: 'catalog' })}
+                                    </Text>
+                                    <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(12), lineHeight: scale(18), color: black.second }}>
+                                        {String(preenrollCourseInfo.Remarks).trim()}
+                                    </Text>
+                                </View>
+                            ) : null}
+                        </View>
+                    ) : null}
+
+                    <View
+                        style={{
+                            flexDirection: 'row',
+                            flexWrap: 'wrap',
+                            gap: scale(8),
+                            marginTop: scale(14),
+                        }}>
+                        <ScalePressable
+                            onPress={() => {
+                                trigger();
+                                if (Platform.OS === 'web') {
+                                    openLink(ARK_WIKI_SEARCH + encodeURIComponent(courseCode));
+                                } else {
+                                    navigateToWikiSearch(navigation, courseCode, { autoOpenUnique: true });
+                                }
+                            }}
+                            style={{
+                                flexGrow: 1,
+                                minWidth: '45%',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: scale(6),
+                                backgroundColor: tonal.primary15,
+                                borderRadius: scale(12),
+                                paddingVertical: scale(10),
+                                paddingHorizontal: scale(12),
+                            }}>
+                            <PhosphorFeatureIcon
+                                name="book-open"
+                                size={scale(16)}
+                                color={themeColor}
+                                weight="duotone"
+                            />
+                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600', color: themeColor }}>
+                                ARK Wiki
+                            </Text>
+                        </ScalePressable>
+
+                        <ScalePressable
+                            onPress={() => {
+                                trigger();
+                                openLink(`${WHAT_2_REG}/course/${encodeURIComponent(courseCode)}`);
+                            }}
+                            style={{
+                                flexGrow: 1,
+                                minWidth: '45%',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: scale(6),
+                                backgroundColor: tonal.primary15,
+                                borderRadius: scale(12),
+                                paddingVertical: scale(10),
+                                paddingHorizontal: scale(12),
+                            }}>
+                            <PhosphorFeatureIcon
+                                name="sparkles"
+                                size={scale(16)}
+                                color={themeColor}
+                                weight="duotone"
+                            />
+                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600', color: themeColor }}>
+                                {t('選咩課', { ns: 'catalog' })}
+                            </Text>
+                        </ScalePressable>
+
+                        <ScalePressable
+                            onPress={() => {
+                                trigger();
+                                openLink(getOfficialCourseSearchUrl(courseCode, false));
+                            }}
+                            style={{
+                                flexGrow: 1,
+                                minWidth: '45%',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: scale(6),
+                                backgroundColor: tonal.primary15,
+                                borderRadius: scale(12),
+                                paddingVertical: scale(10),
+                                paddingHorizontal: scale(12),
+                            }}>
+                            <PhosphorFeatureIcon
+                                name="graduation-cap"
+                                size={scale(16)}
+                                color={themeColor}
+                                weight="duotone"
+                            />
+                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600', color: themeColor }}>
+                                {t('官方', { ns: 'catalog' })}
+                            </Text>
+                        </ScalePressable>
+
+                        {Platform.OS !== 'web' ? (
+                            <ScalePressable
+                                onPress={() => {
+                                    trigger();
+                                    navigation.navigate('HarborSearch', { query: courseCode });
+                                }}
+                                style={{
+                                    flexGrow: 1,
+                                    minWidth: '45%',
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: scale(6),
+                                    backgroundColor: tonal.primary15,
+                                    borderRadius: scale(12),
+                                    paddingVertical: scale(10),
+                                    paddingHorizontal: scale(12),
+                                }}>
+                                <PhosphorFeatureIcon
+                                    name="messages-square"
+                                    size={scale(16)}
+                                    color={themeColor}
+                                    weight="duotone"
+                                />
+                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600', color: themeColor }}>
+                                    {t('討論', { ns: 'catalog' })}
+                                </Text>
+                            </ScalePressable>
+                        ) : null}
+                    </View>
+                </ScrollView>
             ) : (
                 <ScrollView
+                    ref={scrollViewRef}
                     contentContainerStyle={{
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
                         // 避開 Android 系統導航列 / iOS Home Indicator

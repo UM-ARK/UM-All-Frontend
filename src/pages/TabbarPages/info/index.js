@@ -128,30 +128,43 @@ export default function NewsScreen() {
 
     const activeTabKey = TAB_KEYS[pageIndex] ?? 'home';
     const showNativeHomeSearchButton = useNativeHeader && activeTabKey === 'home';
-    const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home';
+    const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home' || activeTabKey === 'news';
     const nativeToolbarEstimate = getDefaultHeaderHeight(frame, false, insets.top);
-    // 切頁後原生高度可能仍是上一個分頁的值，依高度辨認導覽列是否含搜尋列。
-    const nativeHeaderKind = nativeHeaderHeight >= nativeToolbarEstimate + SEARCH_FIELD_MIN_HEIGHT / 2
-        ? 'stacked'
-        : 'toolbar';
-    const measurements = nativeHeaderMeasurements?.toolbarEstimate === nativeToolbarEstimate
-        ? nativeHeaderMeasurements
-        : null;
-    const nativeToolbarHeight = (nativeHeaderKind === 'toolbar' && nativeHeaderHeight)
-        || measurements?.toolbar || nativeToolbarEstimate;
-    const nativeStackedHeight = (nativeHeaderKind === 'stacked' && nativeHeaderHeight)
-        || measurements?.stacked || (nativeToolbarHeight + NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT);
+    const nativeHeaderKind = activeTabKey === 'home' ? 'toolbar' : 'stacked';
+    const nativeHeaderGeometry = `${frame.width}:${frame.height}:${insets.top}`;
+    const measuredStackedHeight = nativeHeaderMeasurements?.stacked;
+    const nativeToolbarHeight = nativeHeaderMeasurements?.toolbar
+        ?? (measuredStackedHeight
+            ? Math.max(nativeToolbarEstimate, measuredStackedHeight - NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT)
+            : nativeToolbarEstimate);
+    const nativeStackedHeight = measuredStackedHeight
+        ?? (nativeToolbarHeight + NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT);
 
     useLayoutEffect(() => {
         if (!useNativeHeader || !nativeHeaderHeight) {
             return;
         }
-        setNativeHeaderMeasurements(previous => ({
-            ...(previous?.toolbarEstimate === nativeToolbarEstimate ? previous : null),
-            toolbarEstimate: nativeToolbarEstimate,
-            [nativeHeaderKind]: nativeHeaderHeight,
-        }));
-    }, [nativeHeaderHeight, nativeHeaderKind, nativeToolbarEstimate, useNativeHeader]);
+        setNativeHeaderMeasurements(previous => {
+            // 切頁或旋轉時 Context 仍可能沿用上一筆高度，等原生更新再記錄。
+            if (previous?.lastHeight === nativeHeaderHeight) {
+                return previous;
+            }
+            const measurements = previous?.geometry === nativeHeaderGeometry ? previous : null;
+            // iPad 的高度已包含浮動 Tab Bar；用同一視窗的原生測量值排除切頁過渡值。
+            if (
+                (nativeHeaderKind === 'stacked' && nativeHeaderHeight <= measurements?.toolbar) ||
+                (nativeHeaderKind === 'toolbar' && nativeHeaderHeight >= measurements?.stacked)
+            ) {
+                return previous;
+            }
+            return {
+                ...measurements,
+                geometry: nativeHeaderGeometry,
+                lastHeight: nativeHeaderHeight,
+                [nativeHeaderKind]: nativeHeaderHeight,
+            };
+        });
+    }, [nativeHeaderGeometry, nativeHeaderHeight, nativeHeaderKind, useNativeHeader]);
 
     const homeSeaColor = theme.homeCoast.deep;
     const homeHeaderStyle = useAnimatedStyle(() => ({ opacity: homeHeaderTint.get() }));

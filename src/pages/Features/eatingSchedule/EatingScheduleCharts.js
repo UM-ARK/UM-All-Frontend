@@ -6,7 +6,8 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { useTheme } from '../../../components/ThemeContext';
+import Text from '../../../components/AppText';
+import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { DAY_END, HALF_WINDOW_MINUTES, SAMPLE_MINUTES, formatTime } from './eatingScheduleModel';
 
 const AXIS_LEFT = scale(30);
@@ -201,24 +202,25 @@ export const TimeChart = ({
     );
 };
 
-export const BuildingChart = ({ buildings, accessibilityLabel }) => {
+export const BuildingChart = ({ buildings, emptyLabel, accessibilityLabel }) => {
     const { theme } = useTheme();
     const [width, setWidth] = useState(0);
+    const hasBuildings = buildings.length > 0;
     const right = width - AXIS_RIGHT;
-    const slot = (right - AXIS_LEFT) / buildings.length;
+    const slot = hasBuildings ? (right - AXIS_LEFT) / buildings.length : 0;
     const barWidth = Math.min(scale(32), slot * 0.66);
-    const peak = buildings[0][1];
+    const peak = buildings[0]?.[1] ?? 0;
     const step = [1, 2, 5, 10, 20, 25, 50, 100].find(tick => tick * 4 >= peak) ?? Math.ceil(peak / 4);
     const rotateLabels = slot < scale(28);
     const labelY = BUILDING_BOTTOM + verticalScale(rotateLabels ? 7 : 18);
 
     return (
         <View
-            style={{ height: BUILDING_HEIGHT }}
+            style={styles.buildingPlot}
             onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={accessibilityLabel}>
+            accessible={hasBuildings}
+            accessibilityRole={hasBuildings ? 'image' : undefined}
+            accessibilityLabel={hasBuildings ? accessibilityLabel : undefined}>
             {slot > 0 ? (
                 <Svg width={width} height={BUILDING_HEIGHT}>
                     <CountGrid right={right} top={BUILDING_TOP} bottom={BUILDING_BOTTOM} step={step} theme={theme} />
@@ -242,6 +244,21 @@ export const BuildingChart = ({ buildings, accessibilityLabel }) => {
                     })}
                 </Svg>
             ) : null}
+            {!hasBuildings && emptyLabel ? (
+                <Text style={[styles.buildingEmptyLabel, { color: theme.black.third }]}>{emptyLabel}</Text>
+            ) : null}
         </View>
     );
 };
+
+const styles = StyleSheet.create({
+    buildingPlot: {
+        height: BUILDING_HEIGHT,
+        justifyContent: 'center',
+    },
+    buildingEmptyLabel: {
+        ...uiStyle.defaultText,
+        fontSize: AXIS_FONT_SIZE,
+        textAlign: 'center',
+    },
+});

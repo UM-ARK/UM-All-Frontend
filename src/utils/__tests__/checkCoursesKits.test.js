@@ -4,6 +4,7 @@ import {
     HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX,
     POSTGRADUATE_CATALOG_STORAGE_KEYS,
     buildHistoricalCourseCatalog,
+    getCourseCatalogUpdateVersion,
     getCourseCatalogs,
     getHistoricalCourseCatalog,
     getPostgraduateCatalog,
@@ -11,9 +12,12 @@ import {
     isBundledCatalogNewer,
     isValidCourseCatalog,
     pruneHistoricalCourseData,
+    refreshActiveCourseCatalogs,
     refreshCourseCatalogs,
     refreshPostgraduateCatalog,
+    subscribeCourseCatalogUpdate,
 } from '../checkCoursesKits';
+import { PROGRAMME_LEVEL_STORAGE_KEY } from '../courseProgramme';
 import {
     getLocalStorage,
     getLocalStorageKeys,
@@ -83,12 +87,30 @@ const setStorageValues = values => {
 };
 
 describe('v2 course catalog adapter', () => {
+    const onCatalogUpdate = jest.fn();
+    let initialVersion;
+    let unsubscribe;
+
     beforeEach(() => {
         jest.clearAllMocks();
+        axios.get.mockReset();
+        getLocalStorage.mockReset();
+        onCatalogUpdate.mockReset();
         getLocalStorageKeys.mockResolvedValue([]);
         removeLocalStorageItems.mockResolvedValue('ok');
         setLocalStorage.mockResolvedValue('ok');
+        initialVersion = getCourseCatalogUpdateVersion();
+        unsubscribe = subscribeCourseCatalogUpdate(onCatalogUpdate);
     });
+
+    afterEach(() => unsubscribe?.());
+
+    const expectCatalogUpdates = count => {
+        expect(getCourseCatalogUpdateVersion()).toBe(initialVersion + count);
+        expect(onCatalogUpdate.mock.calls).toEqual(
+            Array.from({length: count}, (_, index) => [initialVersion + index + 1]),
+        );
+    };
 
     test('只接受包含完整 metadata 的 v2 catalog', () => {
         expect(isValidCourseCatalog(
@@ -204,6 +226,30 @@ describe('v2 course catalog adapter', () => {
             COURSE_CATALOG_STORAGE_KEYS.preenroll,
             expect.anything(),
         );
+        expectCatalogUpdates(1);
+    });
+
+    test('本科打包種子抬升寫入失敗時仍回傳新種子但不發通知', async () => {
+        setStorageValues({
+            [COURSE_CATALOG_STORAGE_KEYS.adddrop]: makeCatalog(
+                'adddrop',
+                'adddrop-2026-03-01-old',
+                'STALE-AD',
+                '2026-03-01',
+            ),
+            [COURSE_CATALOG_STORAGE_KEYS.preenroll]: makeCatalog(
+                'preenroll',
+                'preenroll-2026-05-01-cloud',
+                'CLOUD-PRE',
+                '2026-05-01',
+            ),
+        });
+        setLocalStorage.mockResolvedValueOnce(new Error('storage full'));
+
+        const catalogs = await getCourseCatalogs();
+
+        expect(catalogs.adddropCatalog.Courses[0]['Course Code']).toBe('BUNDLED-AD');
+        expectCatalogUpdates(0);
     });
 
     test('緩存不舊於打包種子時維持緩存且不寫入', async () => {
@@ -247,6 +293,7 @@ describe('v2 course catalog adapter', () => {
         });
         expect(axios.get).not.toHaveBeenCalled();
         expect(setLocalStorage).not.toHaveBeenCalled();
+        expectCatalogUpdates(0);
     });
 
     test('force refresh 略過六小時限制並送出版本 headers 與 ETag', async () => {
@@ -283,6 +330,7 @@ describe('v2 course catalog adapter', () => {
             COURSE_CATALOG_STORAGE_KEYS.adddrop,
             COURSE_CATALOG_STORAGE_KEYS.metadata,
         ]);
+        expectCatalogUpdates(0);
     });
 
     test('cache 缺失時不沿用舊 ETag，意外 304 會 unconditional retry', async () => {
@@ -349,12 +397,176 @@ describe('v2 course catalog adapter', () => {
 
         expect(result.preenrollCatalog.Courses[0]['Course Code']).toBe('LEGACY-PRE');
         expect(result.adddropCatalog.Courses[0]['Course Code']).toBe('LEGACY-AD');
+        expect(result.metadata.lastCheckedAt).toEqual(expect.any(String));
+        expectCatalogUpdates(1);
         expect(axios.get.mock.calls.map(([url]) => url)).not.toEqual(
             expect.arrayContaining([
                 expect.stringMatching(/\/version$/),
                 expect.stringMatching(/\/pre$/),
             ]),
         );
+    });
+
+    test.each(['adddrop', 'preenroll'])('本科 %s 的 revision 更新時通知一次', async mode => {
+        const current = {
+            preenroll: makeCatalog('preenroll', 'pre-cache'),
+            adddrop: makeCatalog('adddrop', 'ad-cache'),
+        };
+        setStorageValues({
+            [COURSE_CATALOG_STORAGE_KEYS.preenroll]: current.preenroll,
+            [COURSE_CATALOG_STORAGE_KEYS.adddrop]: current.adddrop,
+        });
+        axios.get.mockImplementation(async url => {
+            const requestedMode = url.split('/').pop();
+            return {
+                status: 200,
+                data: requestedMode === mode
+                    ? makeCatalog(mode, `${mode}-remote`)
+                    : current[requestedMode],
+            };
+        });
+
+        await refreshCourseCatalogs();
+        expectCatalogUpdates(1);
+    });
+
+    test.each([undefined, '2020-01-01T00:00:00.000Z'])(
+        '本科請求全敗不寫磁碟、單邊失敗不鎖六小時冷卻，雙邊成功才更新檢查時間 (%s)',
+        async lastCheckedAt => {
+            const preenroll = makeCatalog('preenroll', 'pre-cache');
+            const adddrop = makeCatalog('adddrop', 'ad-cache');
+            const values = {
+                [COURSE_CATALOG_STORAGE_KEYS.preenroll]: preenroll,
+                [COURSE_CATALOG_STORAGE_KEYS.adddrop]: adddrop,
+                [COURSE_CATALOG_STORAGE_KEYS.metadata]: {
+                    schemaVersion: 2,
+                    lastCheckedAt,
+                    preenroll: {revision: preenroll.revision},
+                    adddrop: {revision: adddrop.revision},
+                },
+            };
+            setStorageValues(values);
+            setLocalStorage.mockImplementation(async (key, value) => {
+                values[key] = value;
+                return 'ok';
+            });
+            axios.get.mockRejectedValue(new Error('offline'));
+
+            await expect(refreshCourseCatalogs()).resolves.toMatchObject({
+                preenrollCatalog: preenroll,
+                adddropCatalog: adddrop,
+                metadata: {lastCheckedAt},
+            });
+            expect(axios.get.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+                '/v2/catalog/preenroll', '/v2/catalog/adddrop', '/adddrop', '/timetable',
+            ]);
+            expect(setLocalStorage).not.toHaveBeenCalled();
+            expect(values[COURSE_CATALOG_STORAGE_KEYS.metadata].lastCheckedAt).toBe(lastCheckedAt);
+            expectCatalogUpdates(0);
+
+            axios.get.mockImplementation(async url => {
+                if (url.endsWith('/v2/catalog/adddrop')) {
+                    return {status: 200, data: adddrop};
+                }
+                if (url.endsWith('/adddrop')) {
+                    return {status: 500, data: {Courses: []}};
+                }
+                throw new Error('offline');
+            });
+            const partial = await refreshCourseCatalogs();
+
+            expect(partial.metadata.lastCheckedAt).toBe(lastCheckedAt);
+            expect(setLocalStorage.mock.calls.map(([key]) => key)).toEqual([
+                COURSE_CATALOG_STORAGE_KEYS.adddrop,
+                COURSE_CATALOG_STORAGE_KEYS.metadata,
+            ]);
+            expectCatalogUpdates(0);
+
+            axios.get.mockImplementation(async url => {
+                const requestedMode = url.split('/').pop();
+                return {
+                    status: 200,
+                    data: requestedMode === 'adddrop' ? adddrop : preenroll,
+                };
+            });
+            const retried = await refreshCourseCatalogs();
+
+            expect(retried.metadata.lastCheckedAt).toEqual(expect.any(String));
+            expect(retried.metadata.lastCheckedAt).not.toBe(lastCheckedAt);
+            expectCatalogUpdates(0);
+        },
+    );
+
+    test('單一訂閱者拋錯後仍通知其他訂閱者，並可取消訂閱', async () => {
+        const notified = jest.fn();
+        const unsubscribeThrowing = subscribeCourseCatalogUpdate(() => {
+            throw new Error('訂閱者失敗');
+        });
+        const unsubscribeNotified = subscribeCourseCatalogUpdate(notified);
+        setStorageValues({
+            [POSTGRADUATE_CATALOG_STORAGE_KEYS.catalog]: makeCatalog(
+                'postgraduate', 'stale-pg', 'STALE-PG', '2026-08-17',
+            ),
+        });
+        axios.get.mockResolvedValue({
+            status: 200,
+            data: makeCatalog('postgraduate', 'remote-pg', 'REMOTE-PG', '2026-08-20'),
+        });
+
+        try {
+            await getPostgraduateCatalog();
+            expect(notified.mock.calls).toEqual([[initialVersion + 1]]);
+            unsubscribeNotified();
+
+            setStorageValues({});
+            await refreshPostgraduateCatalog();
+            expectCatalogUpdates(2);
+            expect(notified).toHaveBeenCalledTimes(1);
+        } finally {
+            unsubscribeThrowing();
+            unsubscribeNotified();
+        }
+    });
+
+    test.each([
+        [undefined, ['preenroll', 'adddrop'], POSTGRADUATE_CATALOG_STORAGE_KEYS],
+        ['invalid-level', ['preenroll', 'adddrop'], POSTGRADUATE_CATALOG_STORAGE_KEYS],
+        ['undergraduate', ['preenroll', 'adddrop'], POSTGRADUATE_CATALOG_STORAGE_KEYS],
+        ['postgraduate', ['postgraduate'], COURSE_CATALOG_STORAGE_KEYS],
+    ])('按目前學位 %s 啟動時只刷新對應目錄並支援 force 透傳', async (level, modes, otherKeys) => {
+        const now = new Date().toISOString();
+        const freshPre = makeCatalog('preenroll', 'pre-fresh');
+        const freshAd = makeCatalog('adddrop', 'ad-fresh');
+        const freshPg = makeCatalog('postgraduate', 'pg-fresh', 'PG-FRESH', '2026-08-19');
+        setStorageValues({
+            ...(level !== undefined ? {[PROGRAMME_LEVEL_STORAGE_KEY]: level} : {}),
+            [COURSE_CATALOG_STORAGE_KEYS.preenroll]: freshPre,
+            [COURSE_CATALOG_STORAGE_KEYS.adddrop]: freshAd,
+            [COURSE_CATALOG_STORAGE_KEYS.metadata]: {
+                schemaVersion: 2,
+                lastCheckedAt: now,
+                preenroll: {revision: freshPre.revision},
+                adddrop: {revision: freshAd.revision},
+            },
+            [POSTGRADUATE_CATALOG_STORAGE_KEYS.catalog]: freshPg,
+            [POSTGRADUATE_CATALOG_STORAGE_KEYS.metadata]: {
+                schemaVersion: 2,
+                lastCheckedAt: now,
+                postgraduate: {revision: freshPg.revision},
+            },
+        });
+        axios.get.mockImplementation(async url => {
+            const mode = url.split('/').pop();
+            return {status: 200, data: makeCatalog(mode, `${mode}-remote`)};
+        });
+
+        await refreshActiveCourseCatalogs({force: true});
+
+        expect(axios.get.mock.calls.map(([url]) => url.split('/').pop())).toEqual(modes);
+        Object.values(otherKeys).forEach(key => {
+            expect(getLocalStorage).not.toHaveBeenCalledWith(key);
+            expect(setLocalStorage).not.toHaveBeenCalledWith(key, expect.anything());
+        });
     });
 
     test('研究生緩存缺失時只讀 bundled catalog', async () => {
@@ -365,6 +577,27 @@ describe('v2 course catalog adapter', () => {
         expect(result.catalog.Courses[0]['Course Code']).toBe('BUNDLED-PG');
         expect(axios.get).not.toHaveBeenCalled();
         expect(setLocalStorage).not.toHaveBeenCalled();
+    });
+
+    test('研究生打包種子抬升後寫入目錄與 metadata，再發出通知', async () => {
+        setStorageValues({
+            [POSTGRADUATE_CATALOG_STORAGE_KEYS.catalog]: makeCatalog(
+                'postgraduate', 'stale-pg', 'STALE-PG', '2026-08-17',
+            ),
+        });
+        let keysAtNotification;
+        onCatalogUpdate.mockImplementationOnce(() => {
+            keysAtNotification = setLocalStorage.mock.calls.map(([key]) => key);
+        });
+
+        const {catalog} = await getPostgraduateCatalog();
+
+        expect(catalog.Courses[0]['Course Code']).toBe('BUNDLED-PG');
+        expect(keysAtNotification).toEqual([
+            POSTGRADUATE_CATALOG_STORAGE_KEYS.catalog,
+            POSTGRADUATE_CATALOG_STORAGE_KEYS.metadata,
+        ]);
+        expectCatalogUpdates(1);
     });
 
     test('研究生 catalog 六小時內不重複請求', async () => {
@@ -388,6 +621,23 @@ describe('v2 course catalog adapter', () => {
         });
         expect(axios.get).not.toHaveBeenCalled();
         expect(setLocalStorage).not.toHaveBeenCalled();
+        expectCatalogUpdates(0);
+    });
+
+    test('研究生 304 回應保留緩存與版本號', async () => {
+        const catalog = makeCatalog('postgraduate', 'pg-cache', 'CACHE-PG', '2026-08-19');
+        setStorageValues({
+            [POSTGRADUATE_CATALOG_STORAGE_KEYS.catalog]: catalog,
+            [POSTGRADUATE_CATALOG_STORAGE_KEYS.metadata]: {
+                schemaVersion: 2,
+                postgraduate: {revision: catalog.revision, etag: '"sha256-pg"'},
+            },
+        });
+        axios.get.mockResolvedValue({status: 304});
+
+        await expect(refreshPostgraduateCatalog()).resolves.toMatchObject({catalog});
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        expectCatalogUpdates(0);
     });
 
     test('研究生刷新成功時先寫 catalog 再寫獨立 metadata', async () => {
@@ -442,6 +692,7 @@ describe('v2 course catalog adapter', () => {
                 etag: '"sha256-pg-new"',
             },
         });
+        expectCatalogUpdates(1);
     });
 
     test('研究生刷新失敗保留 fallback 且不走本科 legacy route', async () => {
@@ -477,6 +728,7 @@ describe('v2 course catalog adapter', () => {
             }),
         );
         expect(setLocalStorage.mock.calls[0][1].lastCheckedAt).toBeUndefined();
+        expectCatalogUpdates(0);
     });
 
     test('最近兩學年只列出已到達的學期', () => {

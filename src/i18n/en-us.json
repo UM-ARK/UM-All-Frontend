@@ -63,6 +63,11 @@
         "更新": "Update",
         "搜索": "Search",
         "搜索澳大活動": "Search UM events",
+        "今天": "Today",
+        "昨天": "Yesterday",
+        "明天": "Tomorrow",
+        "已結束": "Ended",
+        "未來及其他": "Upcoming and other events",
         "搜索澳大新聞": "Search UM news",
         "澳大新聞": "UM News",
         "清除搜尋": "Clear search",
@@ -655,7 +660,8 @@
         "組隊活動": "Team event",
         "查看活動詳情與共享課表": "View event details and shared timetables",
         "在 ARK ALL 內開啟": "Open in ARK ALL",
-        "查看個人檔案": "View profile"
+        "查看個人檔案": "View profile",
+        "已在課表": "In Timetable"
     },
     "my": {
         "個人中心": "Profile",
@@ -1261,7 +1267,15 @@
         "歷史開課資料按最新課程目錄辨認本科／研究生，僅供規劃參考。": "Historical offerings use the latest course catalog to identify UG and PG courses and are for planning reference only.",
         "本機緩存日期：{{date}}": "Cached on: {{date}}",
         "無法載入歷史課表": "Unable to load historical timetable",
-        "請檢查網絡後再試；已下載的歷史課表仍可離線使用。": "Check your connection and try again. Downloaded historical timetables remain available offline."
+        "請檢查網絡後再試；已下載的歷史課表仍可離線使用。": "Check your connection and try again. Downloaded historical timetables remain available offline.",
+        "貼文提及": "Mentioned",
+        "預選課程 · 本學期暫無時間表": "Pre-Enroll · No timetable this term",
+        "修讀年級要求": "Year level requirement",
+        "開放交換生修讀": "Open to exchange students",
+        "是": "Yes",
+        "否": "No",
+        "選課對象說明": "Target students",
+        "備註": "Remarks"
     },
     "timetable": {
         "課表模擬": "Timetable Simulation",
@@ -1475,6 +1489,7 @@
         "預選課": "PreEnroll",
         "預選表格": "PreEnroll Excel",
         "重要日期": "Important Dates",
+        "同時：{{events}}": "Also: {{events}}",
         "全人發展": "Whole Person",
         "交流": "Exchange",
         "獎學金": "Scholarship",

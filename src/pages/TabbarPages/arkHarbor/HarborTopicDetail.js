@@ -31,6 +31,7 @@ import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
 import { openLink } from '../../../utils/browser';
+import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import {
     HARBOR_TOPIC_NOTIFICATION_LEVELS,
     stripHtml,
@@ -60,6 +61,7 @@ import {
     getReactionCount,
 } from './topicDetail/harborTopicModels';
 import styles from './topicDetail/styles';
+import useHarborCourseMentions from './topicDetail/useHarborCourseMentions';
 import useHarborTopicActions from './topicDetail/useHarborTopicActions';
 import useHarborTopicReading from './topicDetail/useHarborTopicReading';
 import useHarborTopicData from './topicDetail/useHarborTopicData';
@@ -258,6 +260,17 @@ const HarborTopicDetail = ({
             posts.find(post => Number(post.post_number) === 1) || posts[0] || null,
         [posts],
     );
+    const mentionedCourses = useHarborCourseMentions({
+        topic,
+        firstPost,
+    });
+    const listExtraData = useMemo(
+        () => ({
+            currentPostNumber,
+            mentionedCourses,
+        }),
+        [currentPostNumber, mentionedCourses],
+    );
     const firstPostLikeAction = getLikeAction(firstPost);
     const firstPostLiked = Boolean(firstPostLikeAction?.acted);
     const firstPostReactionCount = getReactionCount(firstPost);
@@ -322,6 +335,31 @@ const HarborTopicDetail = ({
     const openImage = useCallback(index => {
         imageViewerRef.current?.handleOpenImage(index);
     }, []);
+
+    const openMentionedCourse = useCallback(
+        course => {
+            if (!course?.courseCode) {
+                return;
+            }
+            logToFirebase('harbor_course_card_click', {
+                courseCode: course.courseCode,
+                source: course.source,
+                programmeLevel: course.programmeLevel,
+                hasSection: Boolean(course.mentionedSection),
+            });
+            navigation.navigate('LocalCourse', {
+                courseCode: course.courseCode,
+                programmeLevel: course.programmeLevel,
+                ...(course.source === 'preenroll'
+                    ? { catalogSource: 'preenroll' }
+                    : {}),
+                ...(course.matchedSection
+                    ? { focusSection: course.matchedSection }
+                    : {}),
+            });
+        },
+        [navigation],
+    );
 
     const openHarborLink = useCallback(
         url => {
@@ -785,6 +823,9 @@ const HarborTopicDetail = ({
                         onPressBookmark={openBookmarkEditor}
                         onPressCategory={openCategory}
                         onPressComposeReply={openPostReplyComposer}
+                        onPressMentionedCourse={
+                            isFirstPost ? openMentionedCourse : undefined
+                        }
                         onPressCopyContent={copyPostContent}
                         onPressCopy={copyPostPermalink}
                         onPressDelete={confirmDeletePost}
@@ -864,6 +905,9 @@ const HarborTopicDetail = ({
                         reactionsEnabled={validReactions.length > 0}
                         isPostCollapsed={isPostCollapsed}
                         isPostLong={isPostLong}
+                        mentionedCourses={
+                            isFirstPost ? mentionedCourses : undefined
+                        }
                     />
                 </View>
             );
@@ -887,6 +931,7 @@ const HarborTopicDetail = ({
             openFlagEditor,
             openHarborLink,
             openImage,
+            openMentionedCourse,
             openNotificationLevels,
             openOriginalTopic,
             openPostMoreMenu,
@@ -912,6 +957,7 @@ const HarborTopicDetail = ({
             toggleNestedReplies,
             unreadAfterPostNumber,
             validReactions,
+            mentionedCourses,
         ],
     );
 
@@ -995,7 +1041,7 @@ const HarborTopicDetail = ({
                     return 'post';
                 }}
                 contentContainerStyle={listContentContainerStyle}
-                extraData={currentPostNumber}
+                extraData={listExtraData}
                 contentInsetAdjustmentBehavior={
                     isLiquidGlassSupported ? 'never' : 'automatic'
                 }

@@ -27,6 +27,7 @@ import { UserCircle } from 'phosphor-react-native/src/icons/UserCircle';
 import { trigger } from './utils/trigger';
 import { uiStyle } from './components/ThemeContext';
 import { isLiquidGlassSupported } from './utils/glassEffect';
+import { useWindowSizeClass } from './utils/windowSizeClass';
 import { createTabNativeStack } from './navigation/createTabNativeStack';
 import { COURSE_HOME_ROUTE } from './utils/courseNavigation';
 import { useHarborSession } from './contexts/HarborSessionContext';
@@ -88,10 +89,18 @@ const iosTabScreen = {
     MyTabbar: MyScreen,
 };
 
+const IPAD_FLOATING_TAB_BAR_FALLBACK_HEIGHT = 50;
+
 const IOSNativeTabScreen = props => {
     const Screen = iosTabScreen[props.route.name];
     const parentInsets = useSafeAreaInsets();
     const [tabTopInset, setTabTopInset] = useState(parentInsets.top);
+    const { isLarge } = useWindowSizeClass();
+    const needsFloatingTabInset =
+        props.route.name === 'CourseTab' &&
+        isLarge &&
+        Platform.isPad &&
+        Number.parseInt(Platform.Version, 10) >= 26;
 
     // iPadOS 原生浮動頂部 Tab Bar（tabSidebar）只反映在 Tab 子視圖的
     // safeAreaInsets.top；只合併頂部安全區，保留外層 bottom 與水平 inset 避免與底欄高度疊加
@@ -103,7 +112,11 @@ const IOSNativeTabScreen = props => {
     }, []);
 
     const mergedInsets = useMemo(() => {
-        const top = Math.max(parentInsets.top, tabTopInset);
+        const measuredTop = Math.max(parentInsets.top, tabTopInset);
+        // 選課分屏沒有原生導覽列；若子視圖只回報狀態列，先預留浮動 Tab Bar 的高度。
+        const top = needsFloatingTabInset && measuredTop === parentInsets.top
+            ? parentInsets.top + IPAD_FLOATING_TAB_BAR_FALLBACK_HEIGHT
+            : measuredTop;
         if (top === parentInsets.top) {
             return parentInsets;
         }
@@ -111,7 +124,7 @@ const IOSNativeTabScreen = props => {
             ...parentInsets,
             top,
         };
-    }, [parentInsets, tabTopInset]);
+    }, [needsFloatingTabInset, parentInsets, tabTopInset]);
 
     return (
         <SafeAreaView style={{ flex: 1 }} edges={{ left: true, right: true }}>

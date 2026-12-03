@@ -320,6 +320,13 @@ const CourseTabContent = () => {
 
     useLayoutEffect(() => {
         if (!useNativeHeader) {
+            if (Platform.OS === 'ios') {
+                navigation.setOptions({
+                    headerShown: false,
+                    headerTitle: undefined,
+                    headerRight: undefined,
+                });
+            }
             return;
         }
         navigation.setOptions({

@@ -15,6 +15,7 @@ import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContex
 import { getWeek } from '../../../../../static/UMCalendar/CalendarConst';
 import { UMCalendar } from '../../../../../static/UMCalendar/UMCalendar';
 import { trigger } from '../../../../../utils/trigger';
+import { buildCalendarSegments, getCurrentSelection, getDisplayDateRange } from './calendarSegments';
 import { COAST_WAVE_EDGE, COAST_WAVE_VIEW_BOX } from './coastWave';
 
 const AnimatedCalendarList = Animated.createAnimatedComponent(VirtualizedList);
@@ -24,12 +25,12 @@ const WAKE_WIDTH = scale(84);
 const MAX_WAKE_STEP = scale(44);
 const WATER_DRIFT = scale(21);
 const WATER_HEIGHT = BOAT_SIZE + verticalScale(8);
+const DATE_TOP_GAP = verticalScale(8);
+const WATER_OVERLAP = verticalScale(4);
+const WATER_TOUCH_HEIGHT = WATER_HEIGHT - WATER_OVERLAP;
 const SHALLOW_WAVE = `${COAST_WAVE_EDGE} V38 H0 Z`;
 const SAIL_EASING = Easing.inOut(Easing.sin);
 const SUMMARY_EASING = Easing.bezier(0.23, 1, 0.32, 1);
-
-const calItemWidth = Math.max(scale(54), 48);
-const calRangeItemWidth = Math.max(scale(83), 83);
 
 const calendarTextProps = {
     adjustsFontSizeToFit: true,
@@ -40,8 +41,19 @@ const calendarTextProps = {
 
 const getItem = (data, index) => data[index];
 const getItemCount = data => data.length;
-const getCalItemWidth = item => moment(item.endDate).diff(item.startDate, 'day') > 1 ? calRangeItemWidth : calItemWidth;
+// 依日期與星期字數估算每格寬度，讓短日期（1/4）與長區間（12/14–17）之間保持均勻間距。
+const getCalItemWidth = item => {
+    const { isRange, label } = getDisplayDateRange(item);
+    const digits = (label.match(/\d/g) || []).length;
+    const symbols = label.length - digits;
+    const dateWidth = moderateScale(digits * 8.2 + symbols * 5.5);
+    const minContentWidth = isRange ? moderateScale(44) : 0;
+    return Math.max(48, Math.ceil(Math.max(dateWidth, minContentWidth) + scale(24)));
+};
 const getCalItemCenter = layout => layout ? CALENDAR_INSET + layout.offset + layout.length / 2 : 0;
+const getEventName = (event, isTc) => isTc ? event.summary_cn || event.summary : event.summary;
+const spansBeyondSegment = (event, segment) => moment.parseZone(event.startDate).isBefore(segment.startDate)
+    || moment.parseZone(event.endDate).isAfter(segment.endDate);
 
 // 依滾動位移找最近的日期格，讓小船停在可見焦點上。
 const findNearestCalIndex = (offset, offsets) => {
@@ -59,15 +71,6 @@ const findNearestCalIndex = (offset, offsets) => {
     return best;
 };
 
-// 延續校曆原有規則，優先顯示當前或下一個日程。
-const getCurrentSelection = cal => {
-    const now = moment();
-    const lastIndex = cal.length - 1;
-    if (lastIndex < 0 || now.isBefore(cal[0].startDate)) {return 0;}
-    if (now.isSameOrAfter(cal[lastIndex].startDate)) {return lastIndex;}
-    return Math.max(0, cal.findIndex(item => now.isBefore(item.endDate)));
-};
-
 const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDateTouchChange }) => {
     const { theme } = useTheme();
     const { black, accentForeground, themeColor, themeColorLight, trueWhite, warning, sand, homeCoast } = theme;
@@ -75,31 +78,20 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
     const reducedMotion = useAppReducedMotion();
     const calScrollRef = useRef(null);
     const programmaticScrollTimer = useRef(null);
-    const cal = useMemo(() => {
-        const seenEvents = new Set();
-
-        return UMCalendar.filter(item => {
-            const eventKey = `${item.endDate}\u0000${item.summary}\u0000${item.summary_cn || ''}`;
-
-            if (seenEvents.has(eventKey)) {return false;}
-
-            seenEvents.add(eventKey);
-            return true;
-        });
-    }, []);
+    const segments = useMemo(() => buildCalendarSegments(UMCalendar), []);
     const calItemLayouts = useMemo(() => {
         let offset = 0;
 
-        return cal.map((item, index) => {
+        return segments.map((item, index) => {
             const length = getCalItemWidth(item);
             const layout = { length, offset, index };
 
             offset += length;
             return layout;
         });
-    }, [cal]);
+    }, [segments]);
 
-    const [selectDay, setSelectDay] = useState(() => getCurrentSelection(cal));
+    const [selectDay, setSelectDay] = useState(() => getCurrentSelection(segments));
     const [listWidth, setListWidth] = useState(0);
     const initialIndex = useRef(selectDay).current;
     const lastRefresh = useRef(refreshTrigger);
@@ -215,7 +207,7 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
     useEffect(() => {
         if (lastRefresh.current === refreshTrigger) {return;}
         lastRefresh.current = refreshTrigger;
-        const index = getCurrentSelection(cal);
+        const index = getCurrentSelection(segments);
         const layout = calItemLayouts[index];
         if (!layout) {return;}
 
@@ -226,7 +218,7 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
         scrollX.set(layout.offset);
         calScrollRef.current?.scrollToOffset({ offset: layout.offset, animated: false });
         scrollSelectEnabled.set(true);
-    }, [applySelection, cal, calItemLayouts, refreshTrigger, scrollSelectEnabled, scrollX, summaryProgress]);
+    }, [applySelection, calItemLayouts, refreshTrigger, scrollSelectEnabled, scrollX, segments, summaryProgress]);
 
     useEffect(() => {
         if (reducedMotion) {boatCenter.set(getCalItemCenter(calItemLayouts[selectDay]));}
@@ -289,17 +281,12 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
     }, []);
 
     const renderCal = (item, index) => {
-        const startDate = moment.parseZone(item.startDate);
-        const lastDate = moment.parseZone(item.endDate).subtract(1, 'days');
-        const isDateRange = lastDate.isAfter(startDate, 'day');
-        const endFormat = startDate.isSame(lastDate, 'month') ? 'D' : 'M/D';
-        const displayDate = isDateRange ? `${startDate.format('M/D')}–${lastDate.format(endFormat)}` : startDate.format('M/D');
+        const { start: startDate, last: lastDate, isRange: isDateRange, label: displayDate } = getDisplayDateRange(item);
         const displayWeek = isDateRange ? `${getWeek(startDate)}–${getWeek(lastDate)}` : getWeek(startDate);
         const isThisDateSelected = selectDay === index;
-        const summaryUpper = item.summary.toUpperCase();
-        const isImportant = summaryUpper.includes('EXAM') || (summaryUpper.includes('SEMESTER') && !summaryUpper.includes('BREAK'));
+        const { isImportant } = item;
         const accessibleDate = isDateRange ? `${startDate.format('YYYY-MM-DD')} – ${lastDate.format('YYYY-MM-DD')}` : startDate.format('YYYY-MM-DD');
-        const eventName = isTc ? item.summary_cn || item.summary : item.summary;
+        const eventNames = item.events.map(event => getEventName(event, isTc));
         const textColor = isThisDateSelected ? accentForeground : black.second;
 
         return (
@@ -307,31 +294,50 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
                 style={[styles.dateButton, { width: getCalItemWidth(item) }]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isThisDateSelected }}
-                accessibilityLabel={[accessibleDate, eventName, isImportant ? t('重要日期') : null].filter(Boolean).join(' · ')}
+                accessibilityLabel={[accessibleDate, ...eventNames, isImportant ? t('重要日期') : null].filter(Boolean).join(' · ')}
                 onPress={() => selectDate(index)}>
-                <Text {...calendarTextProps} style={[styles.date, { color: textColor, fontWeight: isThisDateSelected ? '700' : '500' }]}>
-                    {displayDate}
-                </Text>
-                <Text {...calendarTextProps} style={[styles.week, { color: textColor }]}>
-                    {displayWeek}
-                </Text>
-                {isImportant ? (
-                    <View style={[styles.importantDot, { backgroundColor: warning }]} />
-                ) : null}
+                <View style={styles.dateContent}>
+                    <View style={styles.dateLabelWrap}>
+                        <Text {...calendarTextProps} style={[styles.date, isThisDateSelected && styles.selectedDate, { color: textColor }]}>
+                            {displayDate}
+                        </Text>
+                        {isImportant ? (
+                            <View style={[styles.importantDot, { backgroundColor: warning }]} />
+                        ) : null}
+                    </View>
+                    <Text {...calendarTextProps} style={[styles.week, { color: textColor }]}>
+                        {displayWeek}
+                    </Text>
+                </View>
             </ScalePressable>
         );
     };
 
-    const selected = cal[selectDay];
+    const selected = segments[selectDay];
     if (!selected) {return null;}
-    const title = isTc ? selected.summary_cn || selected.summary : selected.summary;
-    const translation = isTc ? selected.summary : selected.summary_cn;
+    const { primaryEvent, secondaryEvents } = selected;
+    const title = getEventName(primaryEvent, isTc);
+    const translation = isTc ? primaryEvent.summary : primaryEvent.summary_cn;
+    const month = monthFormatter.format(new Date(selected.startDate));
+    const fullRange = secondaryEvents.length === 0 && spansBeyondSegment(primaryEvent, selected)
+        ? getDisplayDateRange(primaryEvent).label
+        : null;
+    const concurrentEvents = secondaryEvents.map(event => {
+        const name = getEventName(event, isTc);
+        if (!spansBeyondSegment(event, selected)) {return name;}
+        const { label } = getDisplayDateRange(event);
+        return isTc ? `${name}（${label}）` : `${name} (${label})`;
+    });
 
     return [
-        <View key="dates" onLayout={onDeepSeaLayout} style={{ paddingTop: topInset + verticalScale(8) }}>
-            <View onTouchStart={handleDateTouchStart} onTouchEnd={handleDateTouchEnd} onTouchCancel={handleDateTouchEnd}>
+        <View key="dates" onLayout={onDeepSeaLayout} style={{ paddingTop: topInset }}>
+            <View
+                style={styles.dateTrack}
+                onTouchStart={handleDateTouchStart}
+                onTouchEnd={handleDateTouchEnd}
+                onTouchCancel={handleDateTouchEnd}>
                 <AnimatedCalendarList
-                    data={cal}
+                    data={segments}
                     ref={calScrollRef}
                     style={styles.dateList}
                     contentContainerStyle={dateListContentStyle}
@@ -345,8 +351,7 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
                     directionalLockEnabled
                     showsHorizontalScrollIndicator={false}
                     snapToOffsets={snapOffsets}
-                    decelerationRate="fast"
-                    disableIntervalMomentum
+                    decelerationRate="normal"
                     onLayout={handleListLayout}
                     onScroll={handleDateScroll}
                     onScrollBeginDrag={handleScrollBeginDrag}
@@ -357,48 +362,53 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
                     getItemCount={getItemCount}
                     keyExtractor={(item, index) => item.startDate + index}
                 />
-            </View>
-            <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.water}>
-                <Animated.View style={[styles.swell, waterStyle]}>
-                    <Svg width="100%" height="100%" viewBox={COAST_WAVE_VIEW_BOX} preserveAspectRatio="none">
-                        <Defs>
-                            <LinearGradient id="calendar-swell" x1="0%" y1="0%" x2="0%" y2="100%">
-                                <Stop offset="0%" stopColor={themeColor} stopOpacity={0.14} />
-                                <Stop offset="42%" stopColor={themeColor} stopOpacity={0} />
-                            </LinearGradient>
-                        </Defs>
-                        <Path d={SHALLOW_WAVE} fill={homeCoast.shallow} />
-                        <Path d={SHALLOW_WAVE} fill="url(#calendar-swell)" />
-                        <Path d={COAST_WAVE_EDGE} fill="none" stroke={theme.isLight ? trueWhite : themeColorLight} strokeOpacity={0.68} strokeWidth={1.15} />
-                    </Svg>
-                </Animated.View>
-                <Animated.View style={[styles.boat, boatStyle]}>
-                    <Animated.View style={[styles.wake, wakeStyle]}>
-                        <Svg width={WAKE_WIDTH} height={verticalScale(10)} viewBox="0 0 84 12" preserveAspectRatio="none">
-                            <Path d="M6 5 C16 9 25 2 33 3 Q40 3 44 5 M17 9 C26 12 31 7 36 8 Q41 8 45 7" fill="none" stroke={trueWhite} strokeOpacity={0.9} strokeLinecap="round" strokeWidth={1.5} />
-                            <Path d="M3 8 Q8 11 13 9 M24 5 Q28 4 32 5" fill="none" stroke={accentForeground} strokeOpacity={0.48} strokeLinecap="round" strokeWidth={1} />
+                <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.water}>
+                    <Animated.View style={[styles.swell, waterStyle]}>
+                        <Svg width="100%" height="100%" viewBox={COAST_WAVE_VIEW_BOX} preserveAspectRatio="none">
+                            <Defs>
+                                <LinearGradient id="calendar-swell" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <Stop offset="0%" stopColor={themeColor} stopOpacity={0.14} />
+                                    <Stop offset="42%" stopColor={themeColor} stopOpacity={0} />
+                                </LinearGradient>
+                            </Defs>
+                            <Path d={SHALLOW_WAVE} fill={homeCoast.shallow} />
+                            <Path d={SHALLOW_WAVE} fill="url(#calendar-swell)" />
+                            <Path d={COAST_WAVE_EDGE} fill="none" stroke={theme.isLight ? trueWhite : themeColorLight} strokeOpacity={0.68} strokeWidth={1.15} />
                         </Svg>
                     </Animated.View>
-                    <View style={styles.ripple}>
-                        <Svg width={scale(42)} height={verticalScale(7)} viewBox="0 0 42 9" preserveAspectRatio="none">
-                            <Path d="M4 5 C10 7 16 2 23 3 S33 5 38 3 M12 8 Q19 5 29 7" fill="none" stroke={trueWhite} strokeOpacity={0.8} strokeLinecap="round" strokeWidth={1.4} />
-                        </Svg>
-                    </View>
-                    <Animated.View style={[styles.sail, sailStyle]}>
-                        <SailboatIcon size={BOAT_SIZE} weight="fill" color={sand} />
-                        <SailboatIcon size={BOAT_SIZE} weight="regular" color={accentForeground} style={StyleSheet.absoluteFill} />
+                    <Animated.View style={[styles.boat, boatStyle]}>
+                        <Animated.View style={[styles.wake, wakeStyle]}>
+                            <Svg width={WAKE_WIDTH} height={verticalScale(10)} viewBox="0 0 84 12" preserveAspectRatio="none">
+                                <Path d="M6 5 C16 9 25 2 33 3 Q40 3 44 5 M17 9 C26 12 31 7 36 8 Q41 8 45 7" fill="none" stroke={trueWhite} strokeOpacity={0.9} strokeLinecap="round" strokeWidth={1.5} />
+                                <Path d="M3 8 Q8 11 13 9 M24 5 Q28 4 32 5" fill="none" stroke={accentForeground} strokeOpacity={0.48} strokeLinecap="round" strokeWidth={1} />
+                            </Svg>
+                        </Animated.View>
+                        <View style={styles.ripple}>
+                            <Svg width={scale(42)} height={verticalScale(7)} viewBox="0 0 42 9" preserveAspectRatio="none">
+                                <Path d="M4 5 C10 7 16 2 23 3 S33 5 38 3 M12 8 Q19 5 29 7" fill="none" stroke={trueWhite} strokeOpacity={0.8} strokeLinecap="round" strokeWidth={1.4} />
+                            </Svg>
+                        </View>
+                        <Animated.View style={[styles.sail, sailStyle]}>
+                            <SailboatIcon size={BOAT_SIZE} weight="fill" color={sand} />
+                            <SailboatIcon size={BOAT_SIZE} weight="regular" color={accentForeground} style={StyleSheet.absoluteFill} />
+                        </Animated.View>
                     </Animated.View>
-                </Animated.View>
+                </View>
             </View>
         </View>,
         <View key="summary" style={[styles.summaryBand, { backgroundColor: homeCoast.shallow }]}>
             <Animated.View style={[styles.summary, summaryStyle]}>
                 <View style={styles.summaryRow}>
                     <Text selectable style={[styles.summaryTitle, { color: black.main }]}>{title}</Text>
-                    <Text style={[styles.month, { color: black.second }]}>{monthFormatter.format(new Date(selected.startDate))}</Text>
+                    <Text style={[styles.month, { color: black.second }]}>{fullRange ? `${month} · ${fullRange}` : month}</Text>
                 </View>
                 {translation && translation !== title ? (
                     <Text selectable style={[styles.summaryTranslation, { color: black.second }]}>{translation}</Text>
+                ) : null}
+                {concurrentEvents.length ? (
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.summaryTranslation, { color: black.second }]}>
+                        {t('同時：{{events}}', { defaultValue: '同時：{{events}}', events: concurrentEvents.join(isTc ? '、' : ', ') })}
+                    </Text>
                 ) : null}
             </Animated.View>
         </View>,
@@ -406,13 +416,17 @@ const CalendarBar = ({ topInset, onDeepSeaLayout, refreshTrigger = 0, tide, onDa
 };
 
 const styles = StyleSheet.create({
+    dateTrack: { position: 'relative' },
     dateList: { flexGrow: 0 },
     dateListContent: { paddingHorizontal: CALENDAR_INSET },
-    dateButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: scale(4) },
-    date: { ...uiStyle.defaultText, fontSize: moderateScale(13), fontVariant: ['tabular-nums'] },
+    dateButton: { paddingTop: DATE_TOP_GAP, paddingBottom: WATER_TOUCH_HEIGHT, paddingHorizontal: scale(4), alignItems: 'center' },
+    dateContent: { width: '100%', minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+    dateLabelWrap: { position: 'relative', maxWidth: '100%' },
+    date: { ...uiStyle.defaultText, fontSize: moderateScale(13), fontVariant: ['tabular-nums'], fontWeight: '500' },
+    selectedDate: { fontWeight: '700' },
     week: { ...uiStyle.defaultText, fontSize: moderateScale(9), marginTop: verticalScale(1) },
-    importantDot: { position: 'absolute', top: scale(6), right: scale(5), width: scale(4), height: scale(4), borderRadius: scale(2) },
-    water: { height: WATER_HEIGHT, marginTop: -verticalScale(4), overflow: 'hidden' },
+    importantDot: { position: 'absolute', top: -scale(1), right: -scale(6), width: scale(4), height: scale(4), borderRadius: scale(2) },
+    water: { position: 'absolute', left: 0, right: 0, bottom: 0, height: WATER_HEIGHT, overflow: 'hidden' },
     swell: { position: 'absolute', left: -WATER_DRIFT, right: -WATER_DRIFT, top: 0, bottom: -verticalScale(4) },
     boat: { position: 'absolute', left: 0, top: verticalScale(2.5), width: WAKE_WIDTH },
     wake: { position: 'absolute', top: BOAT_SIZE - verticalScale(4) },
