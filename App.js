@@ -4,7 +4,7 @@ import { Dimensions, Alert, Appearance, StyleSheet, View } from 'react-native';
 // 本地引用
 import Nav from './src/Nav';
 import { uiStyle } from './src/components/ThemeContext';
-import { refreshCourseCatalogs } from './src/utils/checkCoursesKits';
+import { refreshActiveCourseCatalogs } from './src/utils/checkCoursesKits';
 import { getLocalStorage } from './src/utils/storageKits';
 import { ThemeProvider, themes } from './src/components/ThemeContext';
 import { getPreciseDeviceName } from './src/utils/iosModel';
@@ -85,7 +85,7 @@ const App = () => {
                 const strUserInfo = await AsyncStorage.getItem('userInfo');
                 const userInfo = strUserInfo ? JSON.parse(strUserInfo) : {};
 
-                refreshCourseCatalogs().catch(error => {
+                refreshActiveCourseCatalogs().catch(error => {
                     console.error('課程資料檢查失敗:', error);
                 });
             } catch (e) {

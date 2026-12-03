@@ -6,7 +6,7 @@ import { Appearance, StyleSheet, View } from 'react-native';
 // 本地引用
 import Nav from './src/Nav';
 import { uiStyle, ThemeProvider, themes } from './src/components/ThemeContext';
-import { refreshCourseCatalogs } from './src/utils/checkCoursesKits';
+import { refreshActiveCourseCatalogs } from './src/utils/checkCoursesKits';
 import { getLocalStorage } from './src/utils/storageKits';
 
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -60,7 +60,7 @@ const App = () => {
 
     // 初始化：只做課程目錄檢查，web 端不上報 Firebase
     useEffect(() => {
-        refreshCourseCatalogs().catch(error => {
+        refreshActiveCourseCatalogs().catch(error => {
             console.error('課程資料檢查失敗:', error);
         });
     }, []);

@@ -77,7 +77,7 @@ const useHarborCourseMentions = ({ topic, firstPost }) => {
 
     // 若索引已在記憶體暖機，先同步得出基礎課程卡，避免重新進入帖子時畫面跳動
     const syncResolvedCourses = useMemo(() => {
-        if (!hasCandidates) {
+        if (!hasCandidates || catalogVersion !== getCourseCatalogUpdateVersion()) {
             return EMPTY_COURSES;
         }
         const warmIndex = getCachedCourseMentionIndex();
@@ -87,7 +87,7 @@ const useHarborCourseMentions = ({ topic, firstPost }) => {
         return resolveCourseMentions(candidates, warmIndex, {
             preferredProgrammeLevel: programmeLevel,
         });
-    }, [candidates, hasCandidates, programmeLevel]);
+    }, [candidates, catalogVersion, hasCandidates, programmeLevel]);
 
     const [resolvedState, setResolvedState] = useState({
         key: '',

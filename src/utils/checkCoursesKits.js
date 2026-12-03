@@ -15,6 +15,7 @@ import {
 import { getLocalAppVersion } from './appUpdateKits';
 import {
     getCoursePlanStorageKey,
+    getCourseProgrammeLevel,
     getCourseWeekPlanStorageKey,
     PROGRAMME_LEVELS,
 } from './courseProgramme';
@@ -65,7 +66,7 @@ const notifyCourseCatalogUpdated = () => {
 /** 取得本會話課程目錄更新版本號（僅記憶體遞增，零 I/O） */
 export const getCourseCatalogUpdateVersion = () => courseCatalogUpdateVersion;
 
-/** 訂閱雲端課程目錄更新完成事件，回傳取消訂閱函式 */
+/** 訂閱課程目錄更新完成事件，回傳取消訂閱函式 */
 export const subscribeCourseCatalogUpdate = listener => {
     if (typeof listener !== 'function') {
         return () => {};
@@ -543,6 +544,7 @@ async function requestCourseCatalog(mode, currentCatalog, metadata) {
         }
         if (response.status === 304) {
             return {
+                succeeded: true,
                 catalog: currentCatalog,
                 metadata: {
                     ...getCatalogMetadata(currentCatalog),
@@ -554,6 +556,7 @@ async function requestCourseCatalog(mode, currentCatalog, metadata) {
             throw new Error('Invalid v2 course catalog');
         }
         return {
+            succeeded: true,
             catalog: response.data,
             metadata: {
                 ...getCatalogMetadata(response.data),
@@ -564,7 +567,7 @@ async function requestCourseCatalog(mode, currentCatalog, metadata) {
         try {
             const legacyPath = mode === 'adddrop' ? '/timetable' : '/adddrop';
             const response = await axios.get(COURSE_API_CF_WORKERS + legacyPath);
-            if (!Array.isArray(response?.data?.Courses)) {
+            if (response?.status !== 200 || !Array.isArray(response.data?.Courses)) {
                 throw error;
             }
             const catalog = buildLegacyFallbackCatalog(
@@ -573,11 +576,13 @@ async function requestCourseCatalog(mode, currentCatalog, metadata) {
                 currentCatalog,
             );
             return {
+                succeeded: true,
                 catalog,
                 metadata: getCatalogMetadata(catalog),
             };
         } catch {
             return {
+                succeeded: false,
                 catalog: currentCatalog,
                 metadata: {
                     ...getCatalogMetadata(currentCatalog),
@@ -643,7 +648,10 @@ export async function getCourseCatalogs() {
             ),
         );
         // 寫入失敗仍回傳抬升結果，至少本次會話顯示新種子
-        await Promise.all(persistTasks);
+        const saveResults = await Promise.all(persistTasks);
+        if (saveResults.every(result => result === 'ok')) {
+            notifyCourseCatalogUpdated();
+        }
     }
 
     return {
@@ -691,26 +699,40 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
         );
         const [preenrollResult, adddropResult] = results;
 
-        const preenrollSaveResult = await setLocalStorage(
-            COURSE_CATALOG_STORAGE_KEYS.preenroll,
-            preenrollResult.catalog,
-        );
-        if (preenrollSaveResult !== 'ok') {
-            throw preenrollSaveResult;
+        if (!preenrollResult.succeeded && !adddropResult.succeeded) {
+            return current;
         }
-        const adddropSaveResult = await setLocalStorage(
-            COURSE_CATALOG_STORAGE_KEYS.adddrop,
-            adddropResult.catalog,
-        );
-        if (adddropSaveResult !== 'ok') {
-            throw adddropSaveResult;
+
+        if (preenrollResult.succeeded) {
+            const preenrollSaveResult = await setLocalStorage(
+                COURSE_CATALOG_STORAGE_KEYS.preenroll,
+                preenrollResult.catalog,
+            );
+            if (preenrollSaveResult !== 'ok') {
+                throw preenrollSaveResult;
+            }
+        }
+        if (adddropResult.succeeded) {
+            const adddropSaveResult = await setLocalStorage(
+                COURSE_CATALOG_STORAGE_KEYS.adddrop,
+                adddropResult.catalog,
+            );
+            if (adddropSaveResult !== 'ok') {
+                throw adddropSaveResult;
+            }
         }
 
         const nextMetadata = {
             schemaVersion: 2,
-            lastCheckedAt: new Date().toISOString(),
-            preenroll: preenrollResult.metadata,
-            adddrop: adddropResult.metadata,
+            lastCheckedAt: preenrollResult.succeeded && adddropResult.succeeded
+                ? new Date().toISOString()
+                : current.metadata?.lastCheckedAt,
+            preenroll: preenrollResult.succeeded
+                ? preenrollResult.metadata
+                : current.metadata?.preenroll,
+            adddrop: adddropResult.succeeded
+                ? adddropResult.metadata
+                : current.metadata?.adddrop,
         };
         const metadataSaveResult = await setLocalStorage(
             COURSE_CATALOG_STORAGE_KEYS.metadata,
@@ -796,6 +818,8 @@ export async function getPostgraduateCatalog() {
     if (metadataSaveResult !== 'ok') {
         throw metadataSaveResult;
     }
+
+    notifyCourseCatalogUpdated();
 
     return {catalog, metadata: nextMetadata};
 }
@@ -942,4 +966,14 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
     } finally {
         refreshPostgraduateCatalogPromise = null;
     }
+}
+
+/**
+ * 依目前儲存的學位模式刷新對應課程目錄，避免啟動時下載非當前學位目錄。
+ */
+export async function refreshActiveCourseCatalogs({ force = false } = {}) {
+    const programmeLevel = await getCourseProgrammeLevel();
+    return programmeLevel === PROGRAMME_LEVELS.postgraduate
+        ? refreshPostgraduateCatalog({ force })
+        : refreshCourseCatalogs({ force });
 }
