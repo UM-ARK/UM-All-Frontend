@@ -28,6 +28,7 @@ import HarborLikeFeedback, {
     useHarborLikeFeedback,
 } from './HarborLikeFeedback';
 import HarborPostContent from './HarborPostContent';
+import HarborPostCourseCards from './HarborPostCourseCards';
 import HarborPostEventCard from './HarborPostEventCard';
 import HarborReactionControl, {
     getHarborReactionLabel,
@@ -110,6 +111,7 @@ const HarborPostCard = memo(
         onPressBookmark,
         onPressCategory,
         onPressComposeReply,
+        onPressMentionedCourse,
         onPressCopyContent,
         onPressCopy,
         onPressDelete,
@@ -147,6 +149,7 @@ const HarborPostCard = memo(
         reactionsEnabled,
         isPostCollapsed,
         isPostLong,
+        mentionedCourses,
     }) => {
         const { theme } = useTheme();
         const { t, i18n } = useTranslation('harbor');
@@ -991,6 +994,15 @@ const HarborPostCard = memo(
                         </View>
 
                         {postContentToggle}
+
+                        {Array.isArray(mentionedCourses) &&
+                        mentionedCourses.length > 0 ? (
+                            <HarborPostCourseCards
+                                courses={mentionedCourses}
+                                contentWidth={contentWidth}
+                                onPressCourse={onPressMentionedCourse}
+                            />
+                        ) : null}
 
                         {hasTopicTags ? (
                             <View

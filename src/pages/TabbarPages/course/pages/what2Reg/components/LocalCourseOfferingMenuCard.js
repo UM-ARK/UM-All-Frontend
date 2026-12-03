@@ -69,7 +69,9 @@ const LocalCourseOfferingMenuCard = ({
         ? t('有衝突', { ns: 'catalog' })
         : highlightStatus === 'time'
             ? t('符合時段', { ns: 'catalog' })
-            : t('不衝突', { ns: 'catalog' });
+            : highlightStatus === 'mentioned'
+                ? t('貼文提及', { ns: 'catalog' })
+                : t('不衝突', { ns: 'catalog' });
 
     // 原生 UIButton 會吃掉子層 pressIn，故縮放回饋改由選單開合驅動
     // hook 必須在 courseRow 提前 return 之前呼叫

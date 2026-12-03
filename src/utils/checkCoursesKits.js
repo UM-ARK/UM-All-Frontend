@@ -48,6 +48,33 @@ const bundledCatalogs = {
 let refreshCourseCatalogsPromise = null;
 let refreshPostgraduateCatalogPromise = null;
 const historicalCourseCatalogPromises = new Map();
+let courseCatalogUpdateVersion = 0;
+const courseCatalogUpdateListeners = new Set();
+
+const notifyCourseCatalogUpdated = () => {
+    courseCatalogUpdateVersion += 1;
+    courseCatalogUpdateListeners.forEach(listener => {
+        try {
+            listener(courseCatalogUpdateVersion);
+        } catch {
+            // 單一訂閱者失敗不得阻斷其餘通知或刷新主流程
+        }
+    });
+};
+
+/** 取得本會話課程目錄更新版本號（僅記憶體遞增，零 I/O） */
+export const getCourseCatalogUpdateVersion = () => courseCatalogUpdateVersion;
+
+/** 訂閱雲端課程目錄更新完成事件，回傳取消訂閱函式 */
+export const subscribeCourseCatalogUpdate = listener => {
+    if (typeof listener !== 'function') {
+        return () => {};
+    }
+    courseCatalogUpdateListeners.add(listener);
+    return () => {
+        courseCatalogUpdateListeners.delete(listener);
+    };
+};
 
 const OPEN_DATA_PAGE_SIZE = 100;
 const OPEN_DATA_PAGE_BATCH_SIZE = 4;
@@ -693,6 +720,15 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
             throw metadataSaveResult;
         }
 
+        if (
+            preenrollResult.catalog?.revision !==
+                current.preenrollCatalog?.revision ||
+            adddropResult.catalog?.revision !==
+                current.adddropCatalog?.revision
+        ) {
+            notifyCourseCatalogUpdated();
+        }
+
         return {
             preenrollCatalog: preenrollResult.catalog,
             adddropCatalog: adddropResult.catalog,
@@ -886,6 +922,13 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
         );
         if (metadataSaveResult !== 'ok') {
             throw metadataSaveResult;
+        }
+
+        if (
+            result.succeeded &&
+            result.catalog?.revision !== current.catalog?.revision
+        ) {
+            notifyCourseCatalogUpdated();
         }
 
         return {
