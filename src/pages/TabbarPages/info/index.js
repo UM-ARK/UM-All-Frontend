@@ -128,7 +128,7 @@ export default function NewsScreen() {
 
     const activeTabKey = TAB_KEYS[pageIndex] ?? 'home';
     const showNativeHomeSearchButton = useNativeHeader && activeTabKey === 'home';
-    const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home';
+    const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home' || activeTabKey === 'news';
     const nativeToolbarEstimate = getDefaultHeaderHeight(frame, false, insets.top);
     const nativeHeaderKind = activeTabKey === 'home' ? 'toolbar' : 'stacked';
     const nativeHeaderGeometry = `${frame.width}:${frame.height}:${insets.top}`;

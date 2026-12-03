@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../../../components/ThemeContext';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
@@ -48,12 +49,12 @@ const NewsRowSkeleton = memo(function NewsRowSkeleton({
 });
 
 /** 新聞頁頭條大圖骨架 */
-const TopNewsSkeleton = memo(function TopNewsSkeleton({ white, tonal }) {
+const TopNewsSkeleton = memo(function TopNewsSkeleton({ bg_color, tonal, height, fadeHeight }) {
     return (
         <View
             style={[
                 styles.topNews,
-                { backgroundColor: white },
+                { height, backgroundColor: bg_color },
             ]}>
             <View
                 style={[
@@ -61,7 +62,11 @@ const TopNewsSkeleton = memo(function TopNewsSkeleton({ white, tonal }) {
                     { backgroundColor: tonal.primary15 },
                 ]}
             />
-            <View style={styles.topNewsOverlay}>
+            <LinearGradient
+                colors={[`${bg_color}00`, bg_color]}
+                style={[styles.topNewsFade, { height: fadeHeight }]}
+            />
+            <View style={[styles.topNewsOverlay, { paddingBottom: verticalScale(14) }]}>
                 <View
                     style={[
                         styles.topNewsBadge,
@@ -88,16 +93,18 @@ const TopNewsSkeleton = memo(function TopNewsSkeleton({ white, tonal }) {
 /**
  * 澳大新聞／活動列表共用骨架
  * @param {number} [count=6] - 列表列數
- * @param {boolean} [showTopNews=false] - 是否顯示頭條大圖骨架（新聞頁）
+ * @param {number} [topNewsHeight=0] - 頭條大圖高度（新聞頁）
+ * @param {number} [topNewsFadeHeight=0] - 頭條大圖底緣漸變高度
  * @param {number} [contentTopInset=0] - 懸浮頁頭所需的頂部間距
  */
 const NewsListSkeleton = ({
     count = DEFAULT_ROW_COUNT,
-    showTopNews = false,
+    topNewsHeight = 0,
+    topNewsFadeHeight = 0,
     contentTopInset = 0,
 }) => {
     const { theme } = useTheme();
-    const { white, tonal } = theme;
+    const { bg_color, tonal } = theme;
     const titleWidthSets = [
         ['92%', '78%', '54%'],
         ['84%', '48%'],
@@ -111,12 +118,14 @@ const NewsListSkeleton = ({
         <View
             style={[
                 styles.container,
-                { paddingTop: contentTopInset + verticalScale(5) },
+                { paddingTop: topNewsHeight ? 0 : contentTopInset + verticalScale(5) },
             ]}>
-            {showTopNews ? (
+            {topNewsHeight ? (
                 <TopNewsSkeleton
-                    white={white}
+                    bg_color={bg_color}
                     tonal={tonal}
+                    height={topNewsHeight}
+                    fadeHeight={topNewsFadeHeight}
                 />
             ) : null}
             {Array.from({ length: count }, (_, index) => (
@@ -150,19 +159,20 @@ const styles = StyleSheet.create({
         borderRadius: scale(4),
     },
     topNews: {
-        borderRadius: scale(12),
         overflow: 'hidden',
-        marginHorizontal: scale(16),
-        marginTop: verticalScale(4),
-        marginBottom: verticalScale(2),
-        height: verticalScale(188),
     },
     topNewsFill: {
         ...StyleSheet.absoluteFillObject,
     },
+    topNewsFade: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+    },
     topNewsOverlay: {
         ...StyleSheet.absoluteFillObject,
-        padding: verticalScale(15),
+        paddingHorizontal: scale(16),
         justifyContent: 'flex-end',
     },
     topNewsBadge: {

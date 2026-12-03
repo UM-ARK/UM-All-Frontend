@@ -50,6 +50,8 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import lodash from 'lodash';
 
 const AnimatedVirtualizedList = Animated.createAnimatedComponent(VirtualizedList);
+const TOP_NEWS_BODY_HEIGHT = verticalScale(210);
+const TOP_NEWS_FADE_HEIGHT = verticalScale(165);
 
 // 整理需要返回的數據給renderItem
 // 此處返回的數據會成為renderItem({item})獲取到的數據。。。
@@ -96,30 +98,36 @@ const NewsPage = forwardRef(function NewsPage({
         : verticalScale(10);
     const { t, i18n } = useTranslation('common');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
-    const { white, bg_color, black, themeColor, trueWhite, trueBlack, imagePlaceholder } = theme;
+    const { bg_color, black, themeColor, accentForeground, imagePlaceholder } = theme;
+    const topNewsHeight = topHeaderHeight + TOP_NEWS_BODY_HEIGHT;
     const styles = StyleSheet.create({
         topNewsContainer: {
-            borderRadius: scale(12),
             overflow: 'hidden',
-            marginHorizontal: scale(16),
-            marginTop: verticalScale(4),
-            marginBottom: verticalScale(2),
-            height: verticalScale(188),
-            backgroundColor: white,
+            backgroundColor: bg_color,
+        },
+        topNewsPressable: {
+            justifyContent: 'flex-end',
         },
         topNewsOverlay: {
+            paddingHorizontal: scale(16),
+            paddingBottom: verticalScale(14),
+        },
+        topNewsChromeFade: {
             position: 'absolute',
             top: 0,
             left: 0,
             right: 0,
+        },
+        topNewsFade: {
+            position: 'absolute',
+            left: 0,
+            right: 0,
             bottom: 0,
-            paddingHorizontal: scale(14),
-            paddingBottom: verticalScale(12),
-            justifyContent: 'flex-end',
+            height: TOP_NEWS_FADE_HEIGHT,
         },
         topNewsText: {
             ...uiStyle.defaultText,
-            color: trueWhite,
+            color: accentForeground,
             fontWeight: '600',
             fontSize: verticalScale(12),
             lineHeight: verticalScale(16),
@@ -283,22 +291,16 @@ const NewsPage = forwardRef(function NewsPage({
         }
         const { title, alternateTitle } = topNewsContent;
         const heroHighlightStyle = {
-            color: black.main,
-            backgroundColor: trueWhite,
-            fontWeight: 'bold',
+            color: themeColor,
+            fontWeight: '700',
         };
 
         return (
-            <View style={{ marginTop: verticalScale(5) }}>
-                <ScalePressable
-                    style={styles.topNewsContainer}
-                    onPress={() => {
-                        trigger();
-                        navigation.navigate('NewsDetail', { data: topNews });
-                    }}>
+            <View style={styles.topNewsContainer}>
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                     <Image
                         source={topNewsImage ? { uri: topNewsImage } : null}
-                        style={{ width: '100%', height: '100%' }}
+                        style={StyleSheet.absoluteFill}
                         contentFit="cover"
                         cachePolicy="memory-disk"
                         recyclingKey={topNews?._id || 'top-news'}
@@ -308,9 +310,32 @@ const NewsPage = forwardRef(function NewsPage({
                         priority="high"
                     />
                     <LinearGradient
-                        colors={[`${trueBlack}00`, `${trueBlack}E0`]}
-                        locations={[0.42, 1]}
-                        style={styles.topNewsOverlay}>
+                        colors={[`${bg_color}99`, `${bg_color}66`, `${bg_color}00`]}
+                        locations={[0, 0.56, 1]}
+                        style={[styles.topNewsChromeFade, { height: topHeaderHeight + verticalScale(16) }]}
+                    />
+                    <LinearGradient
+                        colors={[
+                            `${bg_color}00`,
+                            `${bg_color}1A`,
+                            `${bg_color}59`,
+                            `${bg_color}B8`,
+                            `${bg_color}EB`,
+                            `${bg_color}FA`,
+                            bg_color,
+                        ]}
+                        locations={[0, 0.2, 0.4, 0.58, 0.74, 0.88, 1]}
+                        style={styles.topNewsFade}
+                    />
+                </View>
+                <ScalePressable
+                    accessibilityRole="button"
+                    style={[styles.topNewsPressable, { minHeight: topNewsHeight, paddingTop: topHeaderHeight }]}
+                    onPress={() => {
+                        trigger();
+                        navigation.navigate('NewsDetail', { data: topNews });
+                    }}>
+                    <View style={styles.topNewsOverlay}>
                         <Text style={styles.topNewsText}>
                             {t('澳大焦點')}
                         </Text>
@@ -322,7 +347,7 @@ const NewsPage = forwardRef(function NewsPage({
                                 numberOfLines={2}
                                 style={{
                                     ...uiStyle.defaultText,
-                                    color: trueWhite,
+                                    color: black.main,
                                     fontWeight: 'bold',
                                     fontSize: verticalScale(17),
                                     lineHeight: verticalScale(23),
@@ -336,7 +361,7 @@ const NewsPage = forwardRef(function NewsPage({
                                     numberOfLines={1}
                                     style={{
                                         ...uiStyle.defaultText,
-                                        color: trueWhite,
+                                        color: black.third,
                                         fontSize: verticalScale(13),
                                         lineHeight: verticalScale(18),
                                         marginTop: verticalScale(4),
@@ -344,11 +369,11 @@ const NewsPage = forwardRef(function NewsPage({
                                 />
                             ) : null}
                         </View>
-                    </LinearGradient>
+                    </View>
                 </ScalePressable>
-            </View >
+            </View>
         );
-    }, [black.main, imagePlaceholder, navigation, searchQuery, styles.topNewsContainer, styles.topNewsOverlay, styles.topNewsText, t, topNews, topNewsContent, topNewsImage, trueBlack, trueWhite]);
+    }, [bg_color, black.main, black.third, imagePlaceholder, navigation, searchQuery, styles.topNewsChromeFade, styles.topNewsContainer, styles.topNewsFade, styles.topNewsOverlay, styles.topNewsPressable, styles.topNewsText, t, themeColor, topHeaderHeight, topNews, topNewsContent, topNewsHeight, topNewsImage]);
 
     return (
         <View style={{
@@ -363,7 +388,7 @@ const NewsPage = forwardRef(function NewsPage({
             {/* {isLoading ? null : renderGoTopButton()} */}
 
             {isLoading ? (
-                <NewsListSkeleton showTopNews contentTopInset={topHeaderHeight} />
+                <NewsListSkeleton topNewsHeight={topNewsHeight} topNewsFadeHeight={TOP_NEWS_FADE_HEIGHT} />
             ) : (
                 <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
                     <AnimatedVirtualizedList
@@ -391,7 +416,7 @@ const NewsPage = forwardRef(function NewsPage({
                         ItemSeparatorComponent={NewsRowSeparator}
                         contentContainerStyle={{
                             width: '100%',
-                            paddingTop: topHeaderHeight + verticalScale(8),
+                            paddingTop: renderTopNews ? 0 : topHeaderHeight + verticalScale(8),
                             paddingBottom: listBottomPad,
                         }}
                         keyExtractor={item => item._id}
