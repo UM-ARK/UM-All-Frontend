@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { View, ScrollView, FlatList, Alert, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from 'i18next';
 
@@ -20,6 +21,7 @@ import {
 import { openLink } from '../../../../../../utils/browser';
 import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { trigger } from '../../../../../../utils/trigger';
+import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
 import {
     getCourseCatalog,
     getPostgraduateCatalog,
@@ -263,6 +265,8 @@ const LocalCourse = (props) => {
         viewShadow,
     } = theme;
     const insets = useSafeAreaInsets();
+    const headerHeight = useHeaderHeight();
+    const overlayHeaderHeight = isLiquidGlassSupported ? headerHeight : 0;
     const { programmeLevel: preferredProgrammeLevel } = useProgrammeLevel();
 
     const { navigation } = props;
@@ -515,10 +519,11 @@ const LocalCourse = (props) => {
                                             return;
                                         }
                                         hasScrolledToFocusRef.current = true;
-                                        const targetY = Math.max(
-                                            nativeEvent.layout.y - verticalScale(12),
-                                            0,
-                                        );
+                                        const targetY = nativeEvent.layout.y - overlayHeaderHeight - verticalScale(12);
+                                        // 班別已靠近頁首時，保留捲動容器原有的安全區偏移。
+                                        if (targetY <= 0) {
+                                            return;
+                                        }
                                         requestAnimationFrame(() => {
                                             scrollViewRef.current?.scrollTo({
                                                 y: targetY,
