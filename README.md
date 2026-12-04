@@ -87,7 +87,7 @@
 
 ## 🚀 快速開始與開發環境
 
-開發規範、架構說明與 AI 協作指引請參閱 [`AGENTS.md`](./AGENTS.md)；常見報錯與排雷請見 [除錯手冊](./README/debugging_doc.md)。
+開發規範、架構說明與 AI 協作指引請參閱 [`AGENTS.md`](./AGENTS.md)；常見報錯與排雷請見 [除錯手冊](./README/debugging_doc.md)；發版與更新說明格式請見 [Release Notes 撰寫指南](./README/release_notes_guide.md)。
 
 ### 前置環境
 
