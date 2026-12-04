@@ -16,6 +16,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
+import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
 import { ProgrammeLevelProvider } from './src/contexts/ProgrammeLevelContext';
 import { ReducedMotionProvider } from './src/contexts/ReducedMotionContext';
 import HarborAuthorizationLoadingOverlay from './src/components/HarborAuthorizationLoadingOverlay';
@@ -147,7 +148,9 @@ const App = () => {
                                 <SchedulingSessionProvider>
                                     <View style={styles.appContainer}>
                                         <ReducedMotionProvider>
-                                            <Nav />
+                                            <AppUpdateProvider>
+                                                <Nav />
+                                            </AppUpdateProvider>
                                             <HarborAuthorizationLoadingOverlay />
                                         </ReducedMotionProvider>
                                     </View>

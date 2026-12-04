@@ -3,7 +3,6 @@ import {
     Animated,
     ScrollView,
     View,
-    Pressable,
     TouchableOpacity,
     RefreshControl,
     TouchableWithoutFeedback,
@@ -33,8 +32,7 @@ import {
 import EventPage from './EventPage.js';
 import ModalBottom from '../../../../components/ModalBottom.js';
 import { setAPPInfo, handleLogout } from '../../../../utils/storageKits.js';
-import { getAppUpdateChannels, getAppUpdateHint, getAppUpdateSectionTitle, getLocalAppVersion, isLocalAppOlderThanServer, openAppUpdateUrl, showAppStoreUpdateAlert } from '../../../../utils/appUpdateKits.js';
-import HomeCard from './components/HomeCard.js';
+import { useAppUpdate } from '../../../../contexts/AppUpdateContext';
 import { trigger } from '../../../../utils/trigger.js';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics.js';
 import { openLink } from '../../../../utils/browser.js';
@@ -65,7 +63,6 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 
 const MIN_REFRESH_DURATION = 800;
 const DONATE_PROBE_TIMEOUT_MS = 2500;
-const DEBUG_SHOW_UPDATE_INFO = __DEV__ && false;
 const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
 
 const openDonateLink = async () => {
@@ -112,8 +109,9 @@ const HomeScreen = forwardRef(function HomeScreen({
     headerTint,
 }, ref) {
     const { theme } = useTheme();
-    const { white, bg_color, black, themeColor, themeColorLight, themeColorUltraLight, viewShadow, TIME_TABLE_COLOR, homeCoast } = theme;
+    const { white, bg_color, black, themeColor, viewShadow, TIME_TABLE_COLOR, homeCoast } = theme;
     const { t, i18n } = useTranslation(['common', 'home']);
+    const { hasUpdate, isPreviewMode, serverInfo, summaryLine, syncServerInfo, openUpdateSheet } = useAppUpdate();
     const { programmeLevel } = useProgrammeLevel();
     const isTc = i18n.language === 'tc';
     const featureFontSize = isTc ? verticalScale(8) : verticalScale(7);
@@ -215,12 +213,6 @@ const HomeScreen = forwardRef(function HomeScreen({
     const [isShowModal, setIsShowModal] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [showUpdateInfo, setShowUpdateInfo] = useState(DEBUG_SHOW_UPDATE_INFO);
-    const [app_version, setAppVersion] = useState({
-        lastest: DEBUG_SHOW_UPDATE_INFO ? 'DEBUG' : '',
-        local: getLocalAppVersion(),
-    });
-    const [version_info, setVersionInfo] = useState(DEBUG_SHOW_UPDATE_INFO ? '這是開發模式的更新提示預覽，用於檢查版面與下載入口。' : null);
     const [networkError, setNetworkError] = useState(false);
     const [isLoadMore, setIsLoadMore] = useState(false);
     const [inputText, setInputText] = useState('');
@@ -322,18 +314,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                 }
             }
 
-            // APP 版本滯後，提示下載新版本（與設定頁共用 appUpdateKits）
-            if (isLocalAppOlderThanServer(serverInfo)) {
-                setShowUpdateInfo(true);
-                setAppVersion({
-                    lastest: serverInfo.app_version,
-                    local: getLocalAppVersion(),
-                });
-                showAppStoreUpdateAlert(serverInfo);
-                if ('version_info' in serverInfo) {
-                    setVersionInfo(serverInfo.version_info);
-                }
-            }
+            await syncServerInfo(serverInfo);
         } catch (e) {
             // console.error(e);
         }
@@ -560,9 +541,9 @@ const HomeScreen = forwardRef(function HomeScreen({
         );
     };
 
-    const updateChannels = useMemo(() => getAppUpdateChannels(), []);
-    const updateHint = useMemo(() => getAppUpdateHint(), []);
-    const updateSectionTitle = useMemo(() => getAppUpdateSectionTitle(), []);
+    const updateTitle = hasUpdate && serverInfo
+        ? t('ARK v{{version}} 現已推出', { ns: 'common', version: serverInfo.app_version })
+        : '';
 
     // 主渲染
     return (
@@ -611,146 +592,71 @@ const HomeScreen = forwardRef(function HomeScreen({
                 </HomeCoast>
 
                 {/* 更新提示 */}
-                {showUpdateInfo ?
-                    <HomeCard style={{ alignSelf: 'center' }}>
-                        <View style={{ padding: scale(4) }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <View style={{
-                                    width: scale(38),
-                                    height: scale(38),
-                                    borderRadius: scale(8),
-                                    backgroundColor: themeColorUltraLight,
-                                    justifyContent: 'center',
-                                    alignItems: 'center',
-                                    marginRight: scale(10),
-                                }}>
-                                    <Ionicons name="arrow-up-circle" size={scale(24)} color={themeColor} />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={{
-                                        ...uiStyle.defaultText,
-                                        color: black.main,
-                                        fontSize: scale(16),
-                                        fontWeight: 'bold',
-                                    }}>
-                                        新版本現已推出
-                                    </Text>
-                                    <Text style={{
-                                        ...uiStyle.defaultText,
-                                        color: black.third,
-                                        fontSize: scale(11),
-                                        marginTop: verticalScale(2),
-                                    }}>
-                                        更新以取得最新功能與修正
-                                    </Text>
-                                </View>
-                                {DEBUG_SHOW_UPDATE_INFO ? (
-                                    <Text style={{
-                                        ...uiStyle.defaultText,
-                                        color: theme.warning,
-                                        fontSize: scale(9),
-                                        fontWeight: 'bold',
-                                    }}>
-                                        DEBUG
-                                    </Text>
-                                ) : null}
-                            </View>
-
-                            <View style={{
+                {hasUpdate && serverInfo ? (
+                    <View style={{
+                        width: '100%',
+                        backgroundColor: theme.homeCoast.beach,
+                        paddingTop: verticalScale(8),
+                        paddingBottom: verticalScale(10),
+                        alignItems: 'center',
+                    }}>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={updateTitle}
+                            accessibilityHint={t('查看', { ns: 'common' })}
+                            onPress={() => {
+                                trigger();
+                                openUpdateSheet();
+                            }}
+                            style={{
+                                ...viewShadow,
+                                width: '95%',
+                                borderRadius: scale(14),
+                                backgroundColor: white,
                                 flexDirection: 'row',
-                                marginTop: verticalScale(12),
+                                alignItems: 'center',
+                                minHeight: scale(48),
+                                paddingHorizontal: scale(10),
+                                paddingVertical: verticalScale(8),
                                 gap: scale(8),
                             }}>
-                                <View style={{
-                                    flex: 1,
-                                    backgroundColor: bg_color,
-                                    borderRadius: scale(8),
-                                    padding: scale(10),
-                                }}>
-                                    <Text style={{ ...uiStyle.defaultText, color: black.third, fontSize: scale(10) }}>目前版本</Text>
-                                    <Text style={{ ...uiStyle.defaultText, color: black.second, fontWeight: 'bold', marginTop: verticalScale(2) }}>
-                                        {app_version.local || '—'}
-                                    </Text>
-                                </View>
-                                <View style={{
-                                    flex: 1,
-                                    backgroundColor: white,
-                                    borderWidth: 1,
-                                    borderColor: themeColor,
-                                    borderRadius: scale(8),
-                                    padding: scale(10),
-                                }}>
-                                    <Text style={{ ...uiStyle.defaultText, color: themeColor, fontSize: scale(10) }}>最新版本</Text>
-                                    <Text style={{ ...uiStyle.defaultText, color: themeColor, fontWeight: 'bold', marginTop: verticalScale(2) }}>
-                                        {app_version.lastest || '—'}
-                                    </Text>
-                                </View>
-                            </View>
-
-                            {version_info ? (
-                                <View style={{ marginTop: verticalScale(12) }}>
-                                    <Text style={{ ...uiStyle.defaultText, color: black.second, fontWeight: 'bold' }}>更新內容</Text>
-                                    <Text style={{
-                                        ...uiStyle.defaultText,
-                                        color: black.third,
-                                        fontSize: scale(11),
-                                        lineHeight: scale(17),
-                                        marginTop: verticalScale(4),
-                                    }}>
-                                        {version_info}
-                                    </Text>
-                                </View>
-                            ) : null}
-
-                            <Text style={{
-                                ...uiStyle.defaultText,
-                                color: black.second,
-                                fontWeight: 'bold',
-                                marginTop: verticalScale(12),
-                                marginBottom: verticalScale(6),
+                            <View style={{
+                                width: scale(36),
+                                height: scale(36),
+                                borderRadius: scale(10),
+                                backgroundColor: theme.tonal.primary15,
+                                justifyContent: 'center',
+                                alignItems: 'center',
                             }}>
-                                {updateSectionTitle}
-                            </Text>
-                            {updateHint ? (
-                                <Text style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.third,
-                                    fontSize: scale(10),
-                                    lineHeight: scale(15),
-                                    marginBottom: verticalScale(4),
-                                }}>
-                                    {updateHint}
+                                <Ionicons name="sparkles" size={scale(19)} color={themeColor} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(5) }}>
+                                    <Text numberOfLines={1} style={{ ...uiStyle.defaultText, flexShrink: 1, color: black.main, fontSize: scale(13), fontWeight: 'bold' }}>
+                                        {updateTitle}
+                                    </Text>
+                                    {isPreviewMode ? (
+                                        <Text numberOfLines={1} style={{
+                                            ...uiStyle.defaultText,
+                                            backgroundColor: bg_color,
+                                            borderRadius: scale(10),
+                                            paddingHorizontal: scale(5),
+                                            color: theme.warning,
+                                            fontSize: scale(10),
+                                            fontWeight: 'bold',
+                                        }}>
+                                            {t('測試預覽', { ns: 'common' })}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                                <Text numberOfLines={1} style={{ ...uiStyle.defaultText, color: black.third, fontSize: scale(11), marginTop: verticalScale(2) }}>
+                                    {summaryLine}
                                 </Text>
-                            ) : null}
-                            {updateChannels.map(item => (
-                                <Pressable
-                                    key={item.label}
-                                    style={({ pressed }) => ({
-                                        flexDirection: 'row',
-                                        alignItems: 'center',
-                                        minHeight: verticalScale(48),
-                                        backgroundColor: bg_color,
-                                        opacity: pressed ? 0.7 : 1,
-                                        borderRadius: scale(8),
-                                        paddingHorizontal: scale(12),
-                                        paddingVertical: verticalScale(8),
-                                        marginTop: verticalScale(5),
-                                    })}
-                                    onPress={() => {
-                                        trigger();
-                                        openAppUpdateUrl(item.url);
-                                    }}>
-                                    <Ionicons name={item.icon} size={scale(21)} color={themeColor} />
-                                    <View style={{ flex: 1, marginLeft: scale(10) }}>
-                                        <Text style={{ ...uiStyle.defaultText, color: black.main, fontWeight: 'bold' }}>{item.label}</Text>
-                                        <Text style={{ ...uiStyle.defaultText, color: black.third, fontSize: scale(10), marginTop: verticalScale(1) }}>{item.detail}</Text>
-                                    </View>
-                                    <Ionicons name="chevron-forward" size={scale(18)} color={black.third} />
-                                </Pressable>
-                            ))}
-                        </View>
-                    </HomeCard>
-                    : null}
+                            </View>
+                            <Ionicons name="chevron-forward" size={scale(16)} color={themeColor} />
+                        </ScalePressable>
+                    </View>
+                ) : null}
 
                 {/* 活動頁 */}
                 {networkError ? (

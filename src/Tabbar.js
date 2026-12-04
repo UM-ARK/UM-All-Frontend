@@ -31,6 +31,7 @@ import { useWindowSizeClass } from './utils/windowSizeClass';
 import { createTabNativeStack } from './navigation/createTabNativeStack';
 import { COURSE_HOME_ROUTE } from './utils/courseNavigation';
 import { useHarborSession } from './contexts/HarborSessionContext';
+import { useAppUpdate } from './contexts/AppUpdateContext';
 import { fetchHarborForumBadgeSnapshot } from './utils/harbor/harborApi';
 import {
     acknowledgeHarborForumBadgeState,
@@ -429,6 +430,7 @@ export const tabbarFactory = (
 
 const Tabbar = () => {
     const { theme } = useTheme();
+    const { hasUpdate } = useAppUpdate();
     const { t } = useTranslation(['common', 'home']);
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
@@ -640,6 +642,7 @@ const Tabbar = () => {
 
     const badges = useMemo(
         () => ({
+            NewsTabbar: hasUpdate ? '•' : undefined,
             ForumTabbar: formatHarborTabBadge(
                 forumNewTopicsSinceEntry,
             ),
@@ -648,6 +651,7 @@ const Tabbar = () => {
         [
             forumNewTopicsSinceEntry,
             myTabBadgeTotal,
+            hasUpdate,
         ],
     );
 

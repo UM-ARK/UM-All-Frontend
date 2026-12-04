@@ -1,13 +1,16 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
     View,
     ScrollView,
     Linking,
     Alert,
     Platform,
+    Switch,
 } from 'react-native';
 import { useTheme } from '../../components/ThemeContext';
+import AppText from '../../components/AppText';
 import { useHarborSession } from '../../contexts/HarborSessionContext';
+import { useAppUpdate } from '../../contexts/AppUpdateContext';
 import { openLink } from '../../utils/browser';
 import { trigger } from '../../utils/trigger';
 // @expo/ui MenuView 用 SwiftUI Host + matchContents 反向量測，無明確寬度會塌陷。
@@ -25,18 +28,12 @@ import {
     ARK_HARBOR_FEEDBACK_CATEGORY_ID,
     ARK_HARBOR_FEEDBACK_CATEGORY_SLUG,
 } from '../../utils/pathMap';
-import { verticalScale } from 'react-native-size-matters';
+import { scale, verticalScale } from 'react-native-size-matters';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reloadAppAsync } from 'expo';
 import { useTranslation } from 'react-i18next';
 import { useProgrammeLevel } from '../../contexts/ProgrammeLevelContext';
 import { PROGRAMME_LEVELS } from '../../utils/courseProgramme';
-import {
-    fetchAppInfoFromServer,
-    getLocalAppVersion,
-    isLocalAppOlderThanServer,
-    showAppStoreUpdateAlert,
-} from '../../utils/appUpdateKits';
 import {
     SettingSection,
     SettingSectionCard,
@@ -55,6 +52,13 @@ const SettingPage = ({ navigation }) => {
     const { t, i18n } = useTranslation(['setting', 'about', 'common', 'my']);
     const { status, user, login } = useHarborSession();
     const { programmeLevel, setProgrammeLevel } = useProgrammeLevel();
+    const {
+        hasUpdate, isPreviewMode, serverInfo, localVersion, checkForUpdate,
+        openUpdateSheet, enablePreviewMode, togglePreviewMode,
+        schedulePreviewAutoPrompt, resetUpdateCooldown,
+    } = useAppUpdate();
+    const [showUpdateTester, setShowUpdateTester] = useState(__DEV__ && Platform.OS !== 'web');
+    const versionTaps = useRef({ startedAt: 0, count: 0 });
 
     /**
      * 處理主題變更
@@ -209,12 +213,12 @@ const SettingPage = ({ navigation }) => {
         );
     };
 
-    /**
-     * 向伺服器查詢 app_version，若有新版本則與首頁相同方式 Alert 並可跳轉商店／官網
-     */
-    const handleCheckUpdate = useCallback(async () => {
-        trigger();
-        const result = await fetchAppInfoFromServer();
+    const handleCheckUpdate = async () => {
+        if (isPreviewMode) {
+            openUpdateSheet();
+            return;
+        }
+        const result = await checkForUpdate({ force: true, openIfAvailable: true });
         if (!result.ok) {
             Alert.alert(
                 t('setting:Check Update'),
@@ -222,12 +226,22 @@ const SettingPage = ({ navigation }) => {
             );
             return;
         }
-        if (isLocalAppOlderThanServer(result.content)) {
-            showAppStoreUpdateAlert(result.content);
-        } else {
+        if (!result.hasUpdate) {
             Alert.alert(t('setting:Check Update'), t('setting:Latest Version'));
         }
-    }, [t]);
+    };
+
+    const handleVersionPress = () => {
+        const now = Date.now();
+        if (now - versionTaps.current.startedAt > 5000) {
+            versionTaps.current = { startedAt: now, count: 0 };
+        }
+        versionTaps.current.count += 1;
+        if (versionTaps.current.count === 5) {
+            setShowUpdateTester(true);
+            Alert.alert(t('已開啟更新測試工具', { ns: 'common' }));
+        }
+    };
 
     // 主題選項配置
     const themeOptions = [
@@ -377,8 +391,26 @@ const SettingPage = ({ navigation }) => {
                         icon="cloud-arrow-down"
                         iconColor={featureIconTones.green.foreground}
                         title={t('setting:Check Update')}
-                        subtitle={`v${getLocalAppVersion()}`}
+                        subtitle={hasUpdate && serverInfo?.app_version
+                            ? `v${localVersion} → v${serverInfo.app_version}`
+                            : `v${localVersion}`}
                         onPress={handleCheckUpdate}
+                        rightElement={hasUpdate ? (
+                            <View style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: scale(4),
+                                borderRadius: scale(12),
+                                paddingHorizontal: scale(7),
+                                paddingVertical: verticalScale(3),
+                                backgroundColor: theme.tonal.unread15,
+                            }}>
+                                <View style={{ width: scale(5), height: scale(5), borderRadius: scale(3), backgroundColor: theme.unread }} />
+                                <AppText style={{ color: theme.unreadForeground, fontSize: scale(10), fontWeight: '600' }}>
+                                    {t('有新版本', { ns: 'common' })}
+                                </AppText>
+                            </View>
+                        ) : null}
                     />
                     <SettingItem
                         grouped
@@ -406,8 +438,9 @@ const SettingPage = ({ navigation }) => {
                         }
                         iconColor={black.main}
                         title={t('setting:Version')}
-                        subtitle={`v${getLocalAppVersion()}`}
+                        subtitle={`v${localVersion}`}
                         showArrow={false}
+                        onPress={Platform.OS === 'web' || showUpdateTester ? undefined : handleVersionPress}
                     />
                     <SettingItem
                         grouped
@@ -526,6 +559,71 @@ const SettingPage = ({ navigation }) => {
                         }}
                     />
                 </SettingSectionCard>
+
+                {showUpdateTester ? (
+                    <>
+                        <SettingSection title={t('更新測試工具', { ns: 'common' })} icon="wrench" />
+
+                        <SettingSectionCard>
+                            <SettingItem
+                                grouped
+                                icon="sparkles"
+                                iconColor={themeColor}
+                                title={t('模擬有新版本', { ns: 'common' })}
+                                subtitle={t('開啟後將顯示首頁膠囊、資訊紅點與設定標記', { ns: 'common' })}
+                                showArrow={false}
+                                rightElement={
+                                    <Switch
+                                        accessibilityLabel={t('模擬有新版本', { ns: 'common' })}
+                                        value={isPreviewMode}
+                                        trackColor={{ false: theme.themeColorUltraLight, true: themeColor }}
+                                        ios_backgroundColor={theme.themeColorUltraLight}
+                                        onValueChange={enabled => {
+                                            trigger(enabled ? 'toggleOn' : 'toggleOff');
+                                            togglePreviewMode();
+                                        }}
+                                    />
+                                }
+                            />
+                            <SettingItem
+                                grouped
+                                icon="eye"
+                                iconColor={themeColor}
+                                title={t('立即預覽更新彈窗', { ns: 'common' })}
+                                subtitle={t('檢視新版更新底部卡片樣式', { ns: 'common' })}
+                                onPress={() => {
+                                    if (isPreviewMode) {
+                                        openUpdateSheet();
+                                    } else {
+                                        enablePreviewMode({ openSheetNow: true });
+                                    }
+                                }}
+                            />
+                            <SettingItem
+                                grouped
+                                icon="bell"
+                                iconColor={themeColor}
+                                title={t('3 秒後模擬自動彈出', { ns: 'common' })}
+                                subtitle={t('點擊後切回首頁，3 秒自動彈出更新卡片', { ns: 'common' })}
+                                onPress={() => {
+                                    trigger();
+                                    schedulePreviewAutoPrompt(3000);
+                                }}
+                            />
+                            <SettingItem
+                                grouped
+                                icon="clock-counter-clockwise"
+                                iconColor={themeColor}
+                                title={t('重置自動彈窗冷卻', { ns: 'common' })}
+                                subtitle={t('清除 5 天冷卻紀錄以便測試自動提醒', { ns: 'common' })}
+                                onPress={async () => {
+                                    await resetUpdateCooldown();
+                                    Alert.alert(t('已清除自動彈窗冷卻紀錄', { ns: 'common' }));
+                                }}
+                            />
+                        </SettingSectionCard>
+                    </>
+                ) : null}
 
                 {/* 底部間距 */}
                 <View style={{ height: verticalScale(30) }} />
