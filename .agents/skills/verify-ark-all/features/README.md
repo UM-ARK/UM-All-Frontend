@@ -1,0 +1,9 @@
+# ARK ALL 行動端流程
+
+| 流程 | 使用時機 | 驗收方式 |
+| --- | --- | --- |
+| [搵課與課表持久化](course-plan.md) | 課程搜尋、班別選單或課表儲存有改動 | Maestro |
+| [冷啟動與主分頁](navigation.md) | 升級 Expo、React Navigation 或改動主分頁 | agent-device |
+| [外部課程分享連結](course-link.md) | 改動 App 連結、域名關聯或課程詳情路由 | agent-device 與外部連結 |
+| [校巴地圖和到站面板](campus-bus.md) | 改動地圖、面板、深色模式或寬屏佈局 | agent-device |
+| [更新提醒](app-update.md) | 改動首頁更新膠囊、更新彈窗或版本預覽 | agent-device 與 App 內的更新測試工具 |
