@@ -41,6 +41,9 @@ jest.mock('axios', () => ({
         },
     }),
 }));
+jest.mock('../appUpdateKits', () => ({
+    getLocalAppVersion: () => '9.8.7',
+}));
 jest.mock('../storageKits', () => ({
     getLocalStorage: jest.fn(),
     setLocalStorage: jest.fn(),
