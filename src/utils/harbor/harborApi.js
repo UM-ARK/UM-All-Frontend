@@ -1809,6 +1809,7 @@ export async function fetchHarborSearch({
                 params: {
                     term: normalizedUserQuery,
                     include_blurbs: true,
+                    skip_search_log: true,
                 },
                 signal,
             });
@@ -1841,6 +1842,18 @@ export async function fetchHarborSearch({
         normalizedPage,
         additionalUsers,
     );
+}
+
+export async function trackHarborSearchTopicClick(searchLogId, topicId) {
+    if (!Number.isSafeInteger(searchLogId) || searchLogId <= 0 ||
+        !Number.isSafeInteger(topicId) || topicId <= 0) {
+        return;
+    }
+    await harborApi.post('/search/click.json', {
+        search_log_id: searchLogId,
+        search_result_type: 'topic',
+        search_result_id: topicId,
+    });
 }
 
 export function readCachedHarborCategories() {

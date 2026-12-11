@@ -47,6 +47,7 @@ const LocalCourseOfferingMenuCard = ({
     variant,
     highlightStatus,
     isSelected = false,
+    onMenuOpen,
 }) => {
     const { width: windowWidth } = useWindowDimensions();
     // Section 單卡置中：用螢幕寬扣除左右邊距
@@ -157,7 +158,7 @@ const LocalCourseOfferingMenuCard = ({
                     wikiQuery = prof;
                     logToFirebase('checkCourse', {
                         courseCode: cc,
-                        profName: prof,
+                        teacher_lookup: 1,
                         action: 'ark-wiki',
                     });
                 } else {
@@ -190,7 +191,7 @@ const LocalCourseOfferingMenuCard = ({
                         encodeURIComponent(lodash.deburr(profName));
                     logToFirebase('checkCourse', {
                         courseCode: courseCode_,
-                        profName,
+                        teacher_lookup: 1,
                         action: 'what2reg',
                     });
                     openLink(URI);
@@ -242,6 +243,7 @@ const LocalCourseOfferingMenuCard = ({
             onOpenMenu={() => {
                 trigger('context');
                 cardScale.value = withSpring(0.96, COURSE_CARD_SPRING);
+                onMenuOpen?.();
             }}
             onCloseMenu={() => {
                 cardScale.value = withSpring(1, COURSE_CARD_SPRING);

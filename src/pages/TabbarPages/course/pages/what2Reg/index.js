@@ -367,10 +367,16 @@ const What2Reg = ({ isSplitPane = false }) => {
 
     const onPressSearchAction = useCallback(eventId => {
         trigger();
+        const normalizedCode = inputText.trim().toUpperCase();
+        const catalogCourse = [activeCourseList, preenrollCatalog?.Courses]
+            .some(rows => rows?.some(item =>
+                (item['Course Code'] || item.New_code) === normalizedCode,
+            ));
+        const courseParams = catalogCourse ? { courseCode: normalizedCode } : {};
         switch (eventId) {
             case 'harbor-discuss': {
                 logToFirebase('checkCourse', {
-                    courseCode: inputText,
+                    ...courseParams,
                     action: 'harbor-discuss',
                 });
                 navigation.navigate('HarborSearch', { query: inputText });
@@ -378,27 +384,28 @@ const What2Reg = ({ isSplitPane = false }) => {
             }
             case 'wiki': {
                 logToFirebase('checkCourse', {
-                    courseCode: inputText,
+                    ...courseParams,
                     action: 'ark-wiki',
                 });
                 navigateToWikiSearch(navigation, inputText, { autoOpenUnique: true });
                 break;
             }
             case 'what2reg': {
+                logToFirebase('checkCourse', { ...courseParams, action: 'what2reg' });
                 openLink(`${searchHost}${encodeURIComponent(inputText)}`);
                 break;
             }
             case 'official': {
                 const courseCode = encodeURIComponent(inputText);
                 const uri = getOfficialCourseSearchUrl(courseCode, isPostgraduate);
-                logToFirebase('checkCourse', { courseCode: `Official ${courseCode}` });
+                logToFirebase('checkCourse', { ...courseParams, action: 'official' });
                 openLink(uri);
                 break;
             }
             default:
                 break;
         }
-    }, [inputText, isPostgraduate, navigation, searchHost]);
+    }, [activeCourseList, inputText, isPostgraduate, navigation, preenrollCatalog, searchHost]);
 
     const onClearInput = useCallback(() => {
         trigger();

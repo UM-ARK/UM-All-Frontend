@@ -17,6 +17,10 @@ export function normalizeAppSharePayload(payload) {
         title,
         url,
         message: shareMessage,
+        ...(payload.teamInviteSource === 'management_sheet' ||
+        payload.teamInviteSource === 'detail_header'
+            ? {teamInviteSource: payload.teamInviteSource}
+            : {}),
     };
 }
 

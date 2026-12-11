@@ -26,6 +26,8 @@ import {
     fetchHarborPendingPosts,
 } from '../../../utils/harbor/harborApi';
 import {publishHarborTopicUpdate} from '../../../utils/harbor/harborTopicUpdates';
+import {logToFirebase} from '../../../utils/firebaseAnalytics';
+import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {
     ARK_HARBOR_NEW_TOPIC,
     ARK_HARBOR_TOPIC_URL,
@@ -48,6 +50,7 @@ const HarborComposerPage = ({route, navigation}) => {
     const categorySheetRef = useRef(null);
     const tagSheetRef = useRef(null);
     const deletingRef = useRef(false);
+    const composerOpenLoggedRef = useRef(false);
     const webImageAlertShownRef = useRef(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [pendingPostCount, setPendingPostCount] = useState(0);
@@ -100,6 +103,19 @@ const HarborComposerPage = ({route, navigation}) => {
         user,
         visibleTextLength,
     } = useHarborComposer({route, t});
+
+    useFocusEffect(
+        useCallback(() => {
+            if (composerOpenLoggedRef.current) {
+                return;
+            }
+            composerOpenLoggedRef.current = true;
+            logToFirebase('harbor_composer_open', {
+                mode,
+                source: route.params?.fromDraftBox ? 'draft_box' : 'composer_entry',
+            });
+        }, [mode, route.params?.fromDraftBox]),
+    );
 
     const {
         images,
@@ -200,8 +216,10 @@ const HarborComposerPage = ({route, navigation}) => {
                         trigger();
                         try {
                             await discardDraftAndExit();
+                            logToFirebase('harbor_draft', {action: 'discard', mode});
                             Toast.show(t('草稿已放棄。'));
-                        } catch {
+                        } catch (error) {
+                            logHarborOperation('draft_discard', 'failure', {mode, error, stage: 'local_storage'});
                             Toast.show(
                                 t('草稿放棄失敗，請稍後再試。'),
                             );
@@ -210,7 +228,7 @@ const HarborComposerPage = ({route, navigation}) => {
                 },
             ],
         );
-    }, [discardDraftAndExit, t]);
+    }, [discardDraftAndExit, mode, t]);
 
     const handleOpenWebComposer = useCallback(() => {
         trigger();
@@ -536,6 +554,7 @@ const HarborComposerPage = ({route, navigation}) => {
         minimumPostLength,
         minimumTagCount,
         minimumTitleLength,
+        mode,
         onLogin: handleLogin,
         onPending: handlePending,
         onPublished: clearDraftAfterPublish,

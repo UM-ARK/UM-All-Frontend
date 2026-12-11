@@ -30,6 +30,7 @@ import {
     setHarborCredentialRejectedHandler,
 } from '../utils/harbor/harborApi';
 import { fetchHarborReviewCount } from '../utils/harbor/harborReview';
+import { logHarborOperation } from '../utils/harbor/harborAnalytics';
 import {
     clearHarborCredentials,
     clearPendingHarborRevocation,
@@ -422,6 +423,7 @@ export const HarborSessionProvider = ({ children }) => {
                     setError(null);
                     setStatus('signedIn');
                     lastValidationRef.current = Date.now();
+                    logHarborOperation('session_profile_load', 'success');
                 }
                 logHarborAuthEvent('profile.refresh.success', {
                     durationMs: Date.now() - startedAt,
@@ -439,6 +441,7 @@ export const HarborSessionProvider = ({ children }) => {
                     isHarborCredentialRejected(requestError, true) ||
                     requestError.code === 'INVALID_HARBOR_SESSION'
                 ) {
+                    logHarborOperation('session_profile_load', 'failure', {error: requestError});
                     await expireSession(credentials.userApiKey);
                     throw requestError;
                 }
@@ -450,6 +453,7 @@ export const HarborSessionProvider = ({ children }) => {
                 setUser(cachedUser || createFallbackUser());
                 setError(requestError);
                 setStatus('signedIn');
+                logHarborOperation('session_profile_load', cachedUser ? 'partial_success' : 'failure', {error: requestError});
                 return cachedUser;
             }
         },
@@ -604,6 +608,7 @@ export const HarborSessionProvider = ({ children }) => {
                     return;
                 }
                 if (mountedRef.current) {
+                    logHarborOperation('session_restore', 'failure', {error: restoreError});
                     setError(restoreError);
                     applySignedOutState('signedOut', false);
                 }
@@ -831,6 +836,7 @@ export const HarborSessionProvider = ({ children }) => {
                 durationMs: Date.now() - startedAt,
             });
             await clearHarborLoginIntent();
+            logHarborOperation('login', 'success');
             return true;
         } catch (authError) {
             // 取消時保留 login intent，方便 OEM deep link 晚到後仍可導回目標頁。
@@ -849,6 +855,7 @@ export const HarborSessionProvider = ({ children }) => {
             logHarborAuthError('login.failed', authError, {
                 durationMs: Date.now() - startedAt,
             });
+            logHarborOperation('login', 'failure', {error: authError});
             if (mountedRef.current) {
                 setError(authError);
                 setStatus(credentialsRef.current ? 'signedIn' : 'signedOut');

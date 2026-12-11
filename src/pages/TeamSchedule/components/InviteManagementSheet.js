@@ -125,8 +125,9 @@ const InviteManagementSheet = ({
                 title: eventTitle || '',
                 url,
                 message,
+                teamInviteSource: 'management_sheet',
             });
-            logToFirebase('team_schedule_invite_share', {
+            logToFirebase('team_schedule_invite_share_open', {
                 source: 'management_sheet',
             });
         });

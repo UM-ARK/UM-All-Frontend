@@ -21,6 +21,7 @@ import {
 import { openLink } from '../../../../../../utils/browser';
 import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { trigger } from '../../../../../../utils/trigger';
+import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
 import {
     getCourseCatalog,
@@ -272,6 +273,7 @@ const LocalCourse = (props) => {
     const { navigation } = props;
     const scrollViewRef = useRef(null);
     const hasScrolledToFocusRef = useRef(false);
+    const courseViewLoggedRef = useRef(false);
 
     // 狀態管理
     const routeParams = props.route.params;
@@ -316,6 +318,33 @@ const LocalCourse = (props) => {
     const [courseInfo, setCourseInfo] = useState(null);
     const [preenrollCourseInfo, setPreenrollCourseInfo] = useState(null);
     const [selectedSections, setSelectedSections] = useState([]);
+
+    const logSectionView = useCallback((section, source) => {
+        if (!section || !relateSectionObj?.[section]?.length) {
+            return;
+        }
+        const { academicYear, sem } = localAdddropCatalog || {};
+        logToFirebase('course_section_view', {
+            course_code: courseCode,
+            programme_level: selectedProgrammeLevel,
+            ...(academicYear ? { academic_year: academicYear } : {}),
+            ...(sem ? { semester: String(sem) } : {}),
+            section_code: `Section ${section}`,
+            source,
+        });
+    }, [courseCode, localAdddropCatalog, relateSectionObj, selectedProgrammeLevel]);
+
+    useEffect(() => {
+        if (courseViewLoggedRef.current || (!courseInfo && !preenrollCourseInfo)) {
+            return;
+        }
+        courseViewLoggedRef.current = true;
+        logToFirebase('course_detail_view', {
+            course_code: courseCode,
+            programme_level: selectedProgrammeLevel,
+            catalog_source: preenrollCourseInfo ? 'preenroll' : 'add_drop',
+        });
+    }, [courseCode, courseInfo, preenrollCourseInfo, selectedProgrammeLevel]);
 
     useFocusEffect(
         useCallback(() => {
@@ -519,6 +548,7 @@ const LocalCourse = (props) => {
                                             return;
                                         }
                                         hasScrolledToFocusRef.current = true;
+                                        logSectionView(itm, 'focused_section');
                                         const targetY = nativeEvent.layout.y - overlayHeaderHeight - verticalScale(12);
                                         // 班別已靠近頁首時，保留捲動容器原有的安全區偏移。
                                         if (targetY <= 0) {
@@ -538,6 +568,7 @@ const LocalCourse = (props) => {
                                     navigation={navigation}
                                     slots={slots}
                                     variant="section"
+                                    onMenuOpen={() => logSectionView(itm, 'section_menu')}
                                     highlightStatus={
                                         sectionStatuses[itm] ||
                                         (isFocusedSection ? 'mentioned' : undefined)
@@ -587,6 +618,7 @@ const LocalCourse = (props) => {
                                             navigation={navigation}
                                             slots={slots}
                                             variant="teacher"
+                                            onMenuOpen={() => logSectionView(itm, 'teacher_menu')}
                                             highlightStatus={
                                                 sectionStatuses[itm] ||
                                                 (focusSection === itm

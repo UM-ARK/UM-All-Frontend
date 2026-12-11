@@ -2592,6 +2592,7 @@ describe('Harbor API 資料正規化', () => {
             params: {
                 term: 'Harbor',
                 include_blurbs: true,
+                skip_search_log: true,
             },
             signal: undefined,
         });

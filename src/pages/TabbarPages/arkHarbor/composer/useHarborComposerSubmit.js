@@ -6,6 +6,7 @@ import {
 
 import Toast from 'react-native-simple-toast';
 
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     createHarborPost,
     updateHarborPost,
@@ -36,6 +37,7 @@ export function useHarborComposerSubmit({
     minimumPostLength,
     minimumTagCount,
     minimumTitleLength,
+    mode,
     onLogin,
     onPending,
     onPublished,
@@ -188,6 +190,7 @@ export function useHarborComposerSubmit({
 
         const validationError = validateForm({beforeUpload: true});
         if (validationError) {
+            logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation'});
             setSubmitError(validationError);
             Toast.show(validationError);
             return;
@@ -197,6 +200,8 @@ export function useHarborComposerSubmit({
         setIsSubmitting(true);
         setSubmitError('');
 
+        let stage = 'image_upload';
+        let submitted = false;
         try {
             const submissionImages =
                 supportsImages && hasUnreadyImages
@@ -208,6 +213,7 @@ export function useHarborComposerSubmit({
                     image => image.status !== 'uploaded',
                 );
             if (stillUnready) {
+                logHarborOperation('composer_submit', 'failure', {mode, stage});
                 const uploadError = t(
                     '部分圖片上傳失敗，請重試或移除後再發布。',
                 );
@@ -223,10 +229,12 @@ export function useHarborComposerSubmit({
                 unreadyImages: false,
             });
             if (finalValidationError) {
+                logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation'});
                 setSubmitError(finalValidationError);
                 Toast.show(finalValidationError);
                 return;
             }
+            stage = 'submit';
             const result = isEdit
                 ? await updateHarborPost(route.params?.postId, {
                     raw: submissionRaw,
@@ -274,6 +282,8 @@ export function useHarborComposerSubmit({
                 });
             const composerResult = getHarborComposerResult(result);
             if (composerResult.pending) {
+                submitted = true;
+                logHarborOperation('composer_submit', 'pending_review', {mode, stage});
                 await onPublished();
                 trigger('success');
                 Toast.show(
@@ -309,6 +319,8 @@ export function useHarborComposerSubmit({
                 throw resultError;
             }
 
+            submitted = true;
+            logHarborOperation('composer_submit', 'success', {mode, stage});
             publishHarborTopicUpdate(resultTopicId, {
                 invalidateActivity: true,
                 invalidateDetail: true,
@@ -327,6 +339,7 @@ export function useHarborComposerSubmit({
             onSuccess(resultTopicId, resultPostNumber);
         } catch (error) {
             if (error?.harborPostUpdated) {
+                logHarborOperation('composer_submit', 'partial_success', {mode, stage, error});
                 const partialResult = getHarborComposerResult(
                     error.harborUpdatedPost,
                 );
@@ -358,6 +371,11 @@ export function useHarborComposerSubmit({
                 onSuccess(resultTopicId, resultPostNumber);
                 return;
             }
+            logHarborOperation(submitted ? 'composer_finalize' : 'composer_submit', 'failure', {
+                mode,
+                stage: submitted ? 'after_submit' : stage,
+                error,
+            });
             const message = getComposerErrorMessage(error, t);
             trigger('error');
             setSubmitError(message);
@@ -375,6 +393,7 @@ export function useHarborComposerSubmit({
         isEditingFirstPost,
         isNewTopic,
         isReply,
+        mode,
         onLogin,
         onPending,
         onPublished,

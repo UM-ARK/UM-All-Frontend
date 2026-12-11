@@ -26,6 +26,8 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
+import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
+import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {
     deleteHarborComposerDraft,
     getHarborDraftAccountId,
@@ -139,6 +141,7 @@ const HarborDraftsPage = ({
         try {
             const localDrafts = await getLocalHarborDrafts(accountId);
             if (!controller.signal.aborted) {
+                logHarborOperation('draft_list_load', 'success', {stage: 'local_storage'});
                 setDrafts(
                     [...localDrafts].sort(
                         (first, second) =>
@@ -146,8 +149,9 @@ const HarborDraftsPage = ({
                     ),
                 );
             }
-        } catch {
+        } catch (error) {
             if (!controller.signal.aborted) {
+                logHarborOperation('draft_list_load', 'failure', {error, stage: 'local_storage'});
                 setLoadError(t('草稿載入失敗，請稍後再試。'));
             }
         } finally {
@@ -232,8 +236,10 @@ const HarborDraftsPage = ({
                                         'Harbor draft deletion failed',
                                     );
                                 }
+                                logToFirebase('harbor_draft', {action: 'discard', mode: draft.mode});
                                 Toast.show(t('草稿已放棄。'));
-                            } catch {
+                            } catch (error) {
+                                logHarborOperation('draft_discard', 'failure', {mode: draft.mode, error, stage: 'local_storage'});
                                 setDrafts(current =>
                                     current.some(
                                         item =>

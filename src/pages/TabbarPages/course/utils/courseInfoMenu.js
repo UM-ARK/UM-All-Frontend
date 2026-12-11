@@ -84,7 +84,7 @@ export function handleCourseInfoMenuAction({actionId, course, navigation}) {
                 wikiQuery = profName;
                 logToFirebase('checkCourse', {
                     courseCode,
-                    profName,
+                    teacher_lookup: 1,
                     action: 'ark-wiki',
                 });
             } else {
@@ -110,6 +110,11 @@ export function handleCourseInfoMenuAction({actionId, course, navigation}) {
                 encodeURIComponent(courseCode) +
                 '/' +
                 encodeURIComponent(lodash.deburr(profName || ''));
+            logToFirebase('checkCourse', {
+                courseCode,
+                action: 'what2reg',
+                ...(profName ? {teacher_lookup: 1} : {}),
+            });
             openLink(URI);
             return true;
         }

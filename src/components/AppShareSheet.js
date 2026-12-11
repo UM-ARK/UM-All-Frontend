@@ -24,6 +24,7 @@ import {
     getSystemAppSharePayload,
 } from '../utils/appShare';
 import {sendHarborChatMessage} from '../utils/harbor/harborApi';
+import {logToFirebase} from '../utils/firebaseAnalytics';
 import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
@@ -156,19 +157,44 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         hideSheet(() => {
             Share.share(
                 getSystemAppSharePayload(sharePayload, Platform.OS),
-            ).catch(() => Toast.show(t('分享失敗，請稍後再試')));
+            ).then(result => {
+                if (sharePayload.teamInviteSource && Platform.OS === 'ios' && result.action === Share.sharedAction) {
+                    logToFirebase('share', {
+                        method: 'system',
+                        content_type: 'team_schedule_invite',
+                        source: sharePayload.teamInviteSource,
+                    });
+                }
+            }).catch(() => Toast.show(t('分享失敗，請稍後再試')));
+            if (sharePayload.teamInviteSource) {
+                logToFirebase('team_schedule_invite_system_share_open', {
+                    source: sharePayload.teamInviteSource,
+                });
+            }
         });
     }, [hideSheet, payload, t]);
 
-    const handleCopyLink = useCallback(() => {
+    const handleCopyLink = useCallback(async () => {
         if (!payload?.url) {
             return;
         }
         trigger();
-        Clipboard.setStringAsync(payload.url);
-        Toast.show(t('已複製連結'));
-        hideSheet();
-    }, [hideSheet, payload?.url, t]);
+        try {
+            if (!await Clipboard.setStringAsync(payload.url)) {
+                Toast.show(t('分享失敗，請稍後再試'));
+                return;
+            }
+            if (payload.teamInviteSource) {
+                logToFirebase('team_schedule_invite_link_copy', {
+                    source: payload.teamInviteSource,
+                });
+            }
+            Toast.show(t('已複製連結'));
+            hideSheet();
+        } catch {
+            Toast.show(t('分享失敗，請稍後再試'));
+        }
+    }, [hideSheet, payload, t]);
 
     const handleSend = useCallback(async () => {
         const message = getHarborAppShareMessage(payload);
@@ -179,6 +205,13 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         setIsSending(true);
         try {
             await sendHarborChatMessage(selectedChannel.id, message);
+            if (payload.teamInviteSource) {
+                logToFirebase('share', {
+                    method: 'harbor_chat',
+                    content_type: 'team_schedule_invite',
+                    source: payload.teamInviteSource,
+                });
+            }
             Toast.show(t('已傳送給 {{name}}', {name: selectedChannel.title}));
             hideSheet();
         } catch {

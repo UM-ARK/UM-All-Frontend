@@ -218,6 +218,37 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         importFromISW,
     } = useCoursePlan();
 
+    const academicYear = catalogMetadata?.active?.academicYear;
+    const semester = catalogMetadata?.active?.sem;
+    const logAddedCourseSections = useCallback((courseCode, nextSlots, source) => {
+        const selectedSections = new Set(planList
+            .filter(item => item['Course Code'] === courseCode)
+            .map(item => item.Section));
+        for (const slot of nextSlots) {
+            const section = slot.Section;
+            if (slot['Course Code'] !== courseCode || !section || selectedSections.has(section)) {
+                continue;
+            }
+            selectedSections.add(section);
+            logToFirebase('course_timetable_add', {
+                course_code: courseCode,
+                programme_level: programmeLevel,
+                ...(academicYear ? { academic_year: academicYear } : {}),
+                ...(semester ? { semester: String(semester) } : {}),
+                // 保留 001 等班別代碼的前導零，避免 GA4 當成數字。
+                section_code: `Section ${section}`,
+                section_count: 1,
+                source,
+            });
+        }
+    }, [academicYear, planList, programmeLevel, semester]);
+
+    const addCourseToTimetable = useCallback((courseRow, source) => {
+        const nextSlots = addCourse(courseRow);
+        logAddedCourseSections(courseRow['Course Code'], nextSlots, source);
+        return nextSlots;
+    }, [addCourse, logAddedCourseSections]);
+
     // 首次 lazy 掛載若已帶 check，必須用初始 index 打開 sheet。
     // snapToIndex 在 layout 未完成時會被 gorhom 直接忽略。
     const initialCheckCode =
@@ -659,7 +690,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             if (route.params?.add) {
                 const { add } = route.params;
                 trigger();
-                playCourseChange(() => addCourse(add));
+                playCourseChange(() => addCourseToTimetable(add, 'navigation'));
                 // 執行任務後，重置參數
                 navigation.setParams({ add: undefined });
             }
@@ -688,7 +719,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             }
 
             return undefined;
-        }, [route, navigation, addCourse, playCourseChange]),
+        }, [route, navigation, addCourseToTimetable, playCourseChange]),
     );
 
     const collapseCourseSearch = () => {
@@ -2604,10 +2635,12 @@ E11-0000
                                         ]}
                                         onPress={() => {
                                             trigger();
-                                            showAddedCourses(() => addAllSections(
-                                                i['Course Code'],
-                                                sectionObj,
-                                            ));
+                                            showAddedCourses(() => {
+                                                const courseCode = i['Course Code'];
+                                                const nextSlots = addAllSections(courseCode, sectionObj);
+                                                logAddedCourseSections(courseCode, nextSlots, 'timetable_add_all');
+                                                return nextSlots;
+                                            });
                                             setSearchText(i['Course Code']);
                                             verScroll.current?.scrollTo({
                                                 y: 0,
@@ -2693,7 +2726,7 @@ E11-0000
                                                         ]}
                                                         onPress={() => {
                                                             trigger();
-                                                            showAddedCourses(() => addCourse(courseInfo));
+                                                            showAddedCourses(() => addCourseToTimetable(courseInfo, 'timetable_search'));
                                                         }}>
                                                         {courseInfo[
                                                             'Course Code'

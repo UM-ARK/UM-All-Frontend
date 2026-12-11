@@ -239,7 +239,7 @@ export const getLocalHarborDraft = async (accountId, draftKey) => {
     return drafts.find(draft => draft.draftKey === draftKey) || null;
 };
 
-export const saveLocalHarborDraft = (accountId, draft) => {
+export const saveLocalHarborDraft = (accountId, draft, onCreated) => {
     if (!accountId) {
         return Promise.resolve(null);
     }
@@ -273,6 +273,9 @@ export const saveLocalHarborDraft = (accountId, draft) => {
             ),
         };
         await writeStore(store);
+        if (!existingDraft) {
+            onCreated?.();
+        }
         return nextDraft;
     });
 };

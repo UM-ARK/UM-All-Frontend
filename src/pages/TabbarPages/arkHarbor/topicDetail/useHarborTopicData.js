@@ -9,6 +9,7 @@ import {
 import Toast from 'react-native-simple-toast';
 
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     fetchHarborNestedPostChildren,
     fetchHarborNestedTopicRoots,
@@ -299,6 +300,7 @@ const useHarborTopicData = ({
         } = {}) => {
             const requestGeneration = ++requestGenerationRef.current;
             const requestSessionStatus = sessionStatusRef.current;
+            const stage = refresh ? 'refresh' : 'initial';
 
             const freshTopic = !force
                 ? readHarborQueryCache(topicCacheKey, {
@@ -371,6 +373,7 @@ const useHarborTopicData = ({
                 ) {
                     return;
                 }
+                logHarborOperation('topic_load', 'success', {stage});
                 setTopicSessionStatus(requestSessionStatus);
 
                 if (refresh) {
@@ -419,7 +422,8 @@ const useHarborTopicData = ({
                 latestTopicRef.current = nextTopic;
                 setTopic(nextTopic);
             } catch (error) {
-                if (!isCanceledRequest(error)) {
+                if (requestGeneration === requestGenerationRef.current && !isCanceledRequest(error)) {
+                    logHarborOperation('topic_load', 'failure', {stage, error});
                     setErrorMessage(t('帖子載入失敗，請檢查網絡後再試'));
                     if (refresh) {
                         Toast.show(t('帖子更新失敗，請稍後再試'));
@@ -535,6 +539,7 @@ const useHarborTopicData = ({
                         },
                         topicId,
                     });
+                    logHarborOperation('replies_load', 'success', {stage: 'more'});
                     setTopic(current => {
                         if (!current?.is_nested_view) {
                             return current;
@@ -573,6 +578,7 @@ const useHarborTopicData = ({
                     });
                 } catch (error) {
                     if (!isCanceledRequest(error)) {
+                        logHarborOperation('replies_load', 'failure', {stage: 'more', error});
                         Toast.show(t('帖子載入失敗，請稍後再試'));
                     }
                 } finally {
@@ -638,8 +644,10 @@ const useHarborTopicData = ({
                     postIds,
                 );
                 setTopic(current => appendTopicPosts(current, nextPosts));
+                logHarborOperation('replies_load', 'success', {stage: 'more'});
             } catch (error) {
                 if (!isCanceledRequest(error)) {
+                    logHarborOperation('replies_load', 'failure', {stage: 'more', error});
                     Toast.show(t('帖子載入失敗，請稍後再試'));
                 }
             } finally {
@@ -749,6 +757,7 @@ const useHarborTopicData = ({
                     };
                 });
                 revealReplies();
+                logHarborOperation('replies_load', 'success', {stage: 'expand'});
             } catch (error) {
                 if (isCanceledRequest(error)) {
                     return;
@@ -756,8 +765,10 @@ const useHarborTopicData = ({
                 if (
                     loadedReplyCount <= visibleReplyCount
                 ) {
+                    logHarborOperation('replies_load', 'failure', {stage: 'expand', error});
                     Toast.show(t('回覆載入失敗，請稍後再試'));
                 } else {
+                    logHarborOperation('replies_load', 'partial_success', {stage: 'expand', error});
                     revealReplies();
                 }
             } finally {
@@ -807,8 +818,10 @@ const useHarborTopicData = ({
             if (latestPostNumber > 0) {
                 onNewRepliesLoaded(latestPostNumber);
             }
+            logHarborOperation('replies_load', 'success', {stage: 'new_replies'});
         } catch (error) {
             if (!isCanceledRequest(error)) {
+                logHarborOperation('replies_load', 'failure', {stage: 'new_replies', error});
                 Toast.show(t('新回覆載入失敗，請稍後再試'));
             }
         } finally {

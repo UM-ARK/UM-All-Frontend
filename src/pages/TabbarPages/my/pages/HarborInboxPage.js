@@ -23,6 +23,7 @@ import ScalePressable from '../../../../components/ScalePressable';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {openLink} from '../../../../utils/browser';
 import {
     calculateHarborInboxUnreadCount,
@@ -234,6 +235,7 @@ const HarborInboxPage = ({
             }
             const controller = new AbortController();
             controllerRef.current = controller;
+            const stage = append ? 'more' : refresh ? 'refresh' : 'initial';
             const unreadCountRequestId =
                 !append
                     ? unreadCountRequestRef.current + 1
@@ -253,6 +255,7 @@ const HarborInboxPage = ({
 
             try {
                 let nextItems;
+                let partialError = false;
                 if (append) {
                     const page = await fetchHarborNotificationPage({
                         filter: notificationFilter,
@@ -359,6 +362,7 @@ const HarborInboxPage = ({
                     if (!applyPage(payload)) {
                         return;
                     }
+                    partialError = payload.partialError;
                     nextItems = payload.items;
                     const canPublishUnreadCount =
                         !payload.partialError &&
@@ -379,6 +383,7 @@ const HarborInboxPage = ({
                     }
                 }
                 if (!controller.signal.aborted) {
+                    logHarborOperation('inbox_load', partialError ? 'partial_success' : 'success', {stage});
                     setItems(currentItems =>
                         append
                             ? sortInboxItems([
@@ -397,6 +402,7 @@ const HarborInboxPage = ({
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
+                    logHarborOperation('inbox_load', 'failure', {stage, error});
                     setLoadError(true);
                 }
             } finally {

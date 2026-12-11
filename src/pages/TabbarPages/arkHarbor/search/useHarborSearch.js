@@ -10,12 +10,14 @@ import {Keyboard} from 'react-native';
 import lodash from 'lodash';
 
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     fetchHarborCategories,
     fetchHarborSearch,
     fetchHarborTags,
     readCachedHarborCategories,
     readCachedHarborTags,
+    trackHarborSearchTopicClick,
 } from '../../../../utils/harbor/harborApi';
 import {
     fetchHarborQueryCache,
@@ -43,6 +45,25 @@ const SEARCH_CACHE_STALE_MS = 10 * 60 * 1000;
 
 setHarborQueryNamespaceLimit('search', 30);
 
+const linkSearchLog = result => result.items.map(item => ({
+    ...item,
+    searchLogId: item.topicId ? result.searchLogId : null,
+}));
+
+const logSearchResults = (search, resultTab) => {
+    if (search.logged) {
+        return;
+    }
+    search.logged = true;
+    const resultCount = search.counts[resultTab] || 0;
+    logToFirebase('harbor_search', {
+        ...search.params,
+        resultTab,
+        result_count: resultCount,
+        zero_results: resultCount === 0 ? 1 : 0,
+    });
+};
+
 const fetchSearchWithFallback = async ({
     searchQuery,
     alternateSearchQueries,
@@ -69,14 +90,14 @@ const fetchSearchWithFallback = async ({
                 page,
                 signal,
             });
-            let result = originalResult;
+            let result = {...originalResult, items: linkSearchLog(originalResult)};
 
             if (
                 alternateSearchQueries.length > 0 &&
                 countHarborSearchContentItems(originalResult.items) <
                     HARBOR_SEARCH_FALLBACK_THRESHOLD
             ) {
-                let mergedItems = originalResult.items;
+                let mergedItems = result.items;
                 let hasMore = originalResult.hasMore;
 
                 for (const alternateSearchQuery of alternateSearchQueries) {
@@ -104,7 +125,7 @@ const fetchSearchWithFallback = async ({
 
                     mergedItems = mergeHarborSearchItems(
                         mergedItems,
-                        alternateResult.items,
+                        linkSearchLog(alternateResult),
                     );
                     hasMore = hasMore || alternateResult.hasMore;
                 }
@@ -133,6 +154,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     const controllerRef = useRef(null);
     const requestGenerationRef = useRef(0);
     const activeSearchRef = useRef(null);
+    const displayedSearchRef = useRef(null);
     const loadingMoreRef = useRef(false);
     const runSearchRef = useRef(null);
     const debouncedLiveSearchRef = useRef(null);
@@ -192,6 +214,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             if (tagResult.status === 'fulfilled') {
                 setTags(tagResult.value.items);
             }
+            const filterFailure = [categoryResult, tagResult].find(result => result.status === 'rejected');
+            logHarborOperation('search_filters_load', filterFailure ? 'failure' : 'success', {
+                error: filterFailure?.reason,
+            });
             setFilterOptionsError(
                 categoryResult.status === 'rejected' ||
                     tagResult.status === 'rejected',
@@ -206,6 +232,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         controllerRef.current?.abort();
         controllerRef.current = null;
         loadingMoreRef.current = false;
+        displayedSearchRef.current = null;
         setHasSearched(false);
         setCommittedQuery('');
         setItems([]);
@@ -227,6 +254,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             // 防抖即時搜尋：不收鍵盤、不清空現有結果、不寫入歷史
             silent = false,
             skipHistory = false,
+            source = silent ? 'live' : 'submit',
         } = {}) => {
             const normalizedQuery = (
                 queryOverride === undefined ? query : queryOverride
@@ -324,20 +352,24 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                 if (historyQuery && !skipHistory) {
                     addHarborSearchHistory(historyQuery).then(setHistory);
                 }
-                logToFirebase('harbor_search', {
-                    hasCategory: Boolean(category),
-                    hasTag: Boolean(tag),
-                    hasAuthor: Boolean(normalizedAuthor),
-                    timeRange,
-                    order: normalizedOrder,
-                    resultTab,
-                    silent,
-                });
             }
 
             const requestGeneration = ++requestGenerationRef.current;
             const controller = new AbortController();
             controllerRef.current = controller;
+            const stage = append ? 'more' : source;
+            const searchAnalytics = {
+                logged: false,
+                params: {
+                    hasCategory: category ? 1 : 0,
+                    hasTag: tag ? 1 : 0,
+                    hasAuthor: normalizedAuthor ? 1 : 0,
+                    timeRange,
+                    order: normalizedOrder,
+                    silent: silent ? 1 : 0,
+                    source,
+                },
+            };
 
             try {
                 const {cachedResult, request} =
@@ -363,6 +395,15 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     }
                     if (!append) {
                         setCommittedQuery(userQuery);
+                        const userCount = result.items.filter(item => item.kind === 'user').length;
+                        searchAnalytics.counts = {
+                            topics: result.items.length - userCount,
+                            users: userCount,
+                        };
+                        displayedSearchRef.current = searchAnalytics;
+                        if (!silent) {
+                            logSearchResults(searchAnalytics, resultTab);
+                        }
                     }
                     setItems(currentItems => {
                         if (!append) {
@@ -381,9 +422,12 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     return;
                 }
                 const result = await request;
-                applyResult(result);
+                if (applyResult(result)) {
+                    logHarborOperation('search_load', 'success', {stage});
+                }
             } catch (requestError) {
-                if (!controller.signal.aborted) {
+                if (!controller.signal.aborted && requestGeneration === requestGenerationRef.current) {
+                    logHarborOperation('search_load', 'failure', {stage, error: requestError});
                     if (append) {
                         setLoadMoreError(requestError);
                     } else {
@@ -411,6 +455,21 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         ],
     );
     runSearchRef.current = runSearch;
+
+    const trackResultOpen = useCallback(item => {
+        const search = displayedSearchRef.current;
+        if (search) {
+            const resultType = item.kind === 'user' ? 'user' : 'topic';
+            logSearchResults(search, resultType === 'user' ? 'users' : 'topics');
+            logToFirebase('harbor_search_result_click', {
+                source: search.params.source,
+                result_type: resultType,
+            });
+        }
+        if (item.topicId) {
+            trackHarborSearchTopicClick(item.searchLogId, item.topicId).catch(() => {});
+        }
+    }, []);
 
     const debouncedLiveSearch = useMemo(
         () =>
@@ -453,7 +512,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             }
             debouncedLiveSearch.cancel();
             if (hasSearched && activeSearchRef.current) {
-                runSearch({orderOverride: nextOrder});
+                runSearch({orderOverride: nextOrder, source: 'sort'});
                 return;
             }
             setOrder(nextOrder);
@@ -572,6 +631,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             setOrder,
             selectOrder,
             selectResultTab,
+            trackResultOpen,
             runSearch: runSearchAction,
             invalidateSearchResults,
             resetFilters,

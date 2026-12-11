@@ -221,7 +221,7 @@ const HarborSearchResults = ({
                     <HarborSearchResultCard
                         user={item.user}
                         onPress={onAuthorPress}
-                        onAvatarPress={onProfilePress}
+                        onAvatarPress={username => onProfilePress(username, item)}
                     />
                 );
             }

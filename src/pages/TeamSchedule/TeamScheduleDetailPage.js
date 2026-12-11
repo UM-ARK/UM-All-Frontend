@@ -969,8 +969,9 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             title: event?.title || '',
             url,
             message,
+            teamInviteSource: 'detail_header',
         });
-        logToFirebase('team_schedule_invite_share', {
+        logToFirebase('team_schedule_invite_share_open', {
             source: 'detail_header',
         });
     }, [event?.title, eventClosed, eventId, inviteLink, openShare, t]);

@@ -9,6 +9,8 @@ import {Alert, AppState} from 'react-native';
 
 import Toast from 'react-native-simple-toast';
 
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     deleteHarborComposerDraft,
     getHarborComposerDraftKey,
@@ -112,6 +114,8 @@ export function useHarborDraft({
     const loadControllerRef = useRef(null);
     const draftRef = useRef(null);
     const savedSignatureRef = useRef('');
+    const restoredDraftLoggedRef = useRef(null);
+    const draftSaveFailedRef = useRef(false);
     const autosaveTimerRef = useRef(null);
     const draftGenerationRef = useRef(0);
     const completedRef = useRef(false);
@@ -269,19 +273,28 @@ export function useHarborDraft({
         ) {
             return draftRef.current;
         }
-        const localDraft = await saveLocalHarborDraft(
-            accountId,
-            record,
-        );
-        draftRef.current = localDraft;
-        draftGenerationRef.current += 1;
-        savedSignatureRef.current = signature;
-        return localDraft;
+        try {
+            const localDraft = await saveLocalHarborDraft(accountId, record, () => {
+                logToFirebase('harbor_draft', {action: 'first_save', mode});
+            });
+            draftSaveFailedRef.current = false;
+            draftRef.current = localDraft;
+            draftGenerationRef.current += 1;
+            savedSignatureRef.current = signature;
+            return localDraft;
+        } catch (error) {
+            if (!draftSaveFailedRef.current) {
+                draftSaveFailedRef.current = true;
+                logHarborOperation('draft_save', 'failure', {mode, error, stage: 'local_storage'});
+            }
+            throw error;
+        }
     }, [
         accountId,
         buildDraftRecord,
         draftKey,
         hasDraftContent,
+        mode,
     ]);
 
     const discardCurrentDraft = useCallback(async () => {
@@ -428,6 +441,10 @@ export function useHarborDraft({
                         );
                     }
                     setHasRestoredDraft(true);
+                    if (restoredDraftLoggedRef.current !== draftKey) {
+                        restoredDraftLoggedRef.current = draftKey;
+                        logToFirebase('harbor_draft', {action: 'resume', mode});
+                    }
                 };
                 if (
                     isTopicDetailEdit &&
@@ -488,8 +505,9 @@ export function useHarborDraft({
                 }
                 restoreDraft();
             })
-            .catch(() => {
+            .catch(error => {
                 if (!controller.signal.aborted) {
+                    logHarborOperation('draft_load', 'failure', {mode, error, stage: 'restore'});
                     Toast.show(t('草稿載入失敗，請稍後再試。'));
                 }
             })

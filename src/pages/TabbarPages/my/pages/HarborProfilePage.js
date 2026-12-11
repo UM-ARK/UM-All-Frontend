@@ -33,6 +33,7 @@ import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useSchedulingSession } from '../../../../contexts/SchedulingSessionContext';
 import HarborAvatarPickerModal from '../components/HarborAvatarPickerModal';
@@ -355,11 +356,13 @@ const HarborProfilePage = ({ navigation, route }) => {
         fetchHarborProfileQuery(requestedUsername)
             .then(nextUser => {
                 if (isActive) {
+                    logHarborOperation('profile_load', 'success');
                     setViewedUser(nextUser);
                 }
             })
             .catch(error => {
                 if (isActive && error?.name !== 'CanceledError') {
+                    logHarborOperation('profile_load', cachedProfile ? 'partial_success' : 'failure', { error });
                     setProfileError(!cachedProfile);
                 }
             })

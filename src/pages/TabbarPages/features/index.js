@@ -265,7 +265,7 @@ function FeatureListPage({ navigation }) {
         searchInputRef.current?.blur();
         logToFirebase('funcUse', {
             funcName: 'searchBar_web',
-            searchBarDetail: query,
+            source: 'features_search',
         });
         openLink({ URL: getUmWebSearchUrl(query), mode: 'fullScreen' });
         addSearchHistory(query);
@@ -346,7 +346,7 @@ function FeatureListPage({ navigation }) {
         item => {
             searchInputRef.current?.blur();
             logToFirebase('funcUse', {
-                funcName: item.fn_name,
+                funcName: item.key_name || item.fn_name,
             });
 
             const { go_where, webview_param, needLogin, loginRoute } = item;

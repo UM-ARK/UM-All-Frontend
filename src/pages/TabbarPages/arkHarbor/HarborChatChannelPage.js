@@ -29,6 +29,7 @@ import TextInput from '../../../components/AppTextInput';
 import HyperlinkText from '../../../components/HyperlinkText';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
+import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
 import {
     fetchHarborChatMessages,
@@ -660,8 +661,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 });
                 setCanLoadMorePast(result.canLoadMorePast);
                 setError(false);
-            } catch {
                 if (!poll) {
+                    logHarborOperation('chat_messages_load', 'success', {stage: 'latest'});
+                }
+            } catch (error) {
+                if (!poll) {
+                    logHarborOperation('chat_messages_load', 'failure', {stage: 'latest', error});
                     setError(true);
                 }
             } finally {
@@ -704,7 +709,9 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 ...current,
                 canLoadMorePast: result.canLoadMorePast,
             }));
-        } catch {
+            logHarborOperation('chat_messages_load', 'success', {stage: 'older'});
+        } catch (error) {
+            logHarborOperation('chat_messages_load', 'failure', {stage: 'older', error});
             Alert.alert(
                 t('無法載入較早訊息'),
                 t('請檢查網絡後再試。'),
@@ -724,6 +731,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
         setIsSending(true);
         try {
             const messageId = await sendHarborChatMessage(channelId, content);
+            logHarborOperation('chat_send', 'success');
             draftRef.current = '';
             setDraft('');
             flushDraft('');
@@ -754,7 +762,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
             }
             await loadLatest();
             requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}));
-        } catch {
+        } catch (error) {
+            logHarborOperation('chat_send', 'failure', {error});
             Alert.alert(
                 t('訊息傳送失敗'),
                 t('訊息仍保留在輸入框，請稍後再試。'),

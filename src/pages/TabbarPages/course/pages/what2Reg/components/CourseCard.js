@@ -237,7 +237,7 @@ const CourseCard = memo(
                         wikiQuery = prof_info.name;
                         logToFirebase('checkCourse', {
                             courseCode: courseCode,
-                            profName: prof_info.name,
+                            teacher_lookup: 1,
                             action: 'ark-wiki',
                         });
                     } else {
@@ -267,7 +267,7 @@ const CourseCard = memo(
                             encodeURIComponent(lodash.deburr(prof_info.name));
                         logToFirebase('checkCourse', {
                             courseCode: courseCode,
-                            profName: prof_info.name,
+                            teacher_lookup: 1,
                             action: 'what2reg',
                         });
                         openLink(URI);
@@ -284,7 +284,7 @@ const CourseCard = memo(
                 case 'official': {
                     const URI = getOfficialCourseSearchUrl(courseCode, isPostgraduate);
                     logToFirebase('checkCourse', {
-                        courseCode: 'Official ' + courseCode,
+                        courseCode: courseCode,
                         action: 'official',
                     });
                     openLink(URI);

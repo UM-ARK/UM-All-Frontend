@@ -238,7 +238,7 @@ const SearchScreen = ({ navigation }) => {
             await saveHistory(capturedQuery, item.key_name || item.fn_name);
             logToFirebase('funcUse', {
                 funcName: 'searchBar_features',
-                searchBarDetail: `${capturedQuery}-${item.fn_name}`,
+                ...(item.key_name ? {feature_id: item.key_name} : {}),
             });
             // 同步寫入服務頁常用紀錄
             recordFeatureUsage(item.key_name || item.fn_name);
@@ -278,7 +278,7 @@ const SearchScreen = ({ navigation }) => {
         await saveHistory(capturedQuery);
         logToFirebase('funcUse', {
             funcName: 'searchBar_web',
-            searchBarDetail: capturedQuery,
+            source: 'home_search',
         });
         openLink({
             URL: getUmWebSearchUrl(capturedQuery),

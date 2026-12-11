@@ -29,7 +29,7 @@ describe('Firebase Analytics 封裝', () => {
         );
     });
 
-    it('清理 checkCourse 的教授名稱首尾空白', async () => {
+    it('即使 checkCourse 帶有教授名稱也不送往 Firebase', async () => {
         const analytics = {};
         getAnalytics.mockReturnValue(analytics);
 
@@ -43,7 +43,6 @@ describe('Firebase Analytics 封裝', () => {
             'checkCourse',
             {
                 courseCode: 'TEST1000',
-                profName: 'TEST PROFESSOR',
             },
         );
     });

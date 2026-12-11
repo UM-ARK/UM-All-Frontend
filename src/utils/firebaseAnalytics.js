@@ -19,15 +19,8 @@ export async function logToFirebase(eventName, optionObj) {
             optionObj &&
             Object.prototype.hasOwnProperty.call(optionObj, 'profName')
         ) {
-            const profName = typeof optionObj.profName === 'string'
-                ? optionObj.profName.trim()
-                : '';
             normalizedOptionObj = {...optionObj};
-            if (profName) {
-                normalizedOptionObj.profName = profName;
-            } else {
-                delete normalizedOptionObj.profName;
-            }
+            delete normalizedOptionObj.profName;
         }
         const a = getAnalytics();
         logEvent(a, eventName, normalizedOptionObj);

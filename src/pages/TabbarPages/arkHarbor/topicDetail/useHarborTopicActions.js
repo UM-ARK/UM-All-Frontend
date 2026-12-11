@@ -6,6 +6,7 @@ import {
 
 import Toast from 'react-native-simple-toast';
 
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     createHarborPostBookmark,
     deleteHarborBookmark,
@@ -404,11 +405,13 @@ const useHarborTopicActions = ({
                 const updatedPost = nextLiked
                     ? await likeHarborPost(post.id)
                     : await unlikeHarborPost(post.id);
+                logHarborOperation('post_like', 'success', {stage: nextLiked ? 'add' : 'remove'});
                 updateTopicPost(post.id, current => ({
                     ...current,
                     ...updatedPost,
                 }));
             } catch (error) {
+                logHarborOperation('post_like', 'failure', {stage: nextLiked ? 'add' : 'remove', error});
                 updateTopicPost(post.id, current => ({
                     ...current,
                     like_count: post.like_count,
@@ -579,6 +582,7 @@ const useHarborTopicActions = ({
                     post.id,
                     reactionId,
                 );
+                logHarborOperation('post_reaction', 'success');
                 updateTopicPost(post.id, current => ({
                     ...current,
                     ...updatedPost,
@@ -588,6 +592,7 @@ const useHarborTopicActions = ({
                     ...lookup,
                 });
             } catch (error) {
+                logHarborOperation('post_reaction', 'failure', {error});
                 updateTopicPost(post.id, current => ({
                     ...current,
                     reactions: post.reactions,
@@ -683,8 +688,10 @@ const useHarborTopicActions = ({
                     bookmark_id: result.id,
                 }));
             }
+            logHarborOperation('post_bookmark', 'success', {stage: editor.bookmarkId ? 'update' : 'add'});
             Toast.show(t('收藏已儲存'));
         } catch (error) {
+            logHarborOperation('post_bookmark', 'failure', {stage: editor.bookmarkId ? 'update' : 'add', error});
             updateTopicPost(editor.postId, current => ({
                 ...current,
                 ...editor.previous,
@@ -722,8 +729,10 @@ const useHarborTopicActions = ({
 
         try {
             await deleteHarborBookmark(editor.bookmarkId);
+            logHarborOperation('post_bookmark', 'success', {stage: 'remove'});
             Toast.show(t('已取消收藏'));
         } catch (error) {
+            logHarborOperation('post_bookmark', 'failure', {stage: 'remove', error});
             updateTopicPost(editor.postId, current => ({
                 ...current,
                 ...editor.previous,

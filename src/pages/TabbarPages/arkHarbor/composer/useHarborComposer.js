@@ -21,6 +21,7 @@ import {
     isHarborRateLimited,
 } from '../../../../utils/harbor/harborRateLimit';
 import {getComposerErrorMessage} from './harborComposerErrors';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     COMPOSER_MODES,
     getEditPost,
@@ -112,6 +113,7 @@ export function useHarborComposer({route, t}) {
         loadControllerRef.current = controller;
         setLoadError('');
         setPublishRestriction('');
+        const stage = forceRefresh ? 'retry' : 'initial';
         if (
             forceRefresh ||
             isEdit ||
@@ -154,6 +156,7 @@ export function useHarborComposer({route, t}) {
                     );
                     return defaultCategory?.id ?? null;
                 });
+                logHarborOperation('composer_load', 'success', {mode, stage});
                 return;
             }
 
@@ -194,6 +197,7 @@ export function useHarborComposer({route, t}) {
                         t('你目前沒有權限回覆這個話題。'),
                     );
                 }
+                logHarborOperation('composer_load', 'success', {mode, stage});
                 return;
             }
 
@@ -207,6 +211,7 @@ export function useHarborComposer({route, t}) {
                 }
                 const post = getEditPost(result);
                 if (!post.canEdit) {
+                    logHarborOperation('composer_load', 'blocked', {mode, stage: 'permission'});
                     setLoadError(
                         t('你目前沒有權限編輯這篇貼文。'),
                     );
@@ -301,9 +306,11 @@ export function useHarborComposer({route, t}) {
                     setSelectedTags(normalizedPostTags);
                 }
                 setEditMetadata(post);
+                logHarborOperation('composer_load', 'success', {mode, stage});
             }
         } catch (error) {
             if (!controller.signal.aborted) {
+                logHarborOperation('composer_load', 'failure', {mode, stage, error});
                 if (isHarborRateLimited(error)) {
                     clearTimeout(retryTimerRef.current);
                     setIsRetryBlocked(true);
@@ -326,6 +333,7 @@ export function useHarborComposer({route, t}) {
         isEdit,
         isNewTopic,
         isReply,
+        mode,
         route.params?.postId,
         route.params?.fromDraftBox,
         route.params?.categoryId,
