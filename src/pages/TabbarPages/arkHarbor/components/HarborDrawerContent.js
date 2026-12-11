@@ -466,7 +466,7 @@ const HarborDrawerContent = ({ navigation }) => {
                         accessibilityLabel={t('Harbor 職涯港')}
                         onPress={() => {
                             trigger();
-                            logToFirebase('openPage', { page: 'harbor_web' });
+                            logToFirebase('funcUse', { funcName: 'harbor_web' });
                             openLink({ URL: ARK_HARBOR, mode: 'fullScreen' });
                         }}
                         style={styles.brandPressable}>

@@ -1,6 +1,5 @@
 import React, {
     useCallback,
-    useEffect,
     useMemo,
     useRef,
     useState,
@@ -37,7 +36,6 @@ import {
     useTheme,
 } from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
-import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../utils/trigger';
 
 const HERO_HEIGHT = verticalScale(340);
@@ -706,10 +704,6 @@ const UMEventDetail = ({ navigation, route }) => {
     const handleImagePress = useCallback(() => {
         trigger();
         imageScrollViewer.current?.handleOpenImage(0);
-    }, []);
-
-    useEffect(() => {
-        logToFirebase('openPage', { page: 'UMEvent' });
     }, []);
 
     return (

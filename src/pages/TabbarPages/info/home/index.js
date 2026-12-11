@@ -162,7 +162,7 @@ const HomeScreen = forwardRef(function HomeScreen({
             iconTone: 'academic',
             function_name: t('Moodle', { ns: 'home' }),
             func: () => {
-                logToFirebase('openPage', { page: 'moodle' });
+                logToFirebase('funcUse', { funcName: 'moodle' });
                 recordFeatureUsage('Moodle');
                 openLink(UM_Moodle);
             },

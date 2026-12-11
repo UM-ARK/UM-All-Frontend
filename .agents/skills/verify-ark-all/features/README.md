@@ -7,3 +7,4 @@
 | [外部課程分享連結](course-link.md) | 改動 App 連結、域名關聯或課程詳情路由 | agent-device 與外部連結 |
 | [校巴地圖和到站面板](campus-bus.md) | 改動地圖、面板、深色模式或寬屏佈局 | agent-device |
 | [更新提醒](app-update.md) | 改動首頁更新膠囊、更新彈窗或版本預覽 | agent-device 與 App 內的更新測試工具 |
+| [頁面瀏覽與事件埋點](analytics-screen-view.md) | 改動導覽路由、Firebase 埋點、外鏈入口或寬屏分欄 | Jest 與 Firebase DebugView |

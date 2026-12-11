@@ -57,6 +57,7 @@ src/
 - **註冊新頁面**：
   - 僅 Stack 頁 → 註冊至 `src/Nav.js`（若 Web 端也需開啟再同步考量 `Nav.web.js`）。
   - 底部標籤頁 → 同步更新 `src/Tabbar.js` 的 `tabIconDescription`、`tabScreen` 與 iOS／Android 圖示映射。
+  - 頁面埋點 → 新註冊的 Stack／Tab 路由由 `src/utils/navigationAnalytics.js` 自動上報 `screen_view`；若新增平台分流包裝路由（如 iOS `createTabNativeStack`）或非路由子視圖（如 `PagerView`、寬屏分欄），須同步更新 `ROUTE_SCREEN_NAME_MAP`／`DELEGATED_SCREEN_ROUTES` 或在具 focus 保護處呼叫 `logScreenViewToFirebase` 並補齊測試。
 
 ### Web 端邊界（`src/Nav.web.js` + `src/Tabbar.web.js`）
 

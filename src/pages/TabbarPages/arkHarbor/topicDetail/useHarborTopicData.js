@@ -8,7 +8,6 @@ import {
 
 import Toast from 'react-native-simple-toast';
 
-import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     fetchHarborNestedPostChildren,
@@ -482,10 +481,6 @@ const useHarborTopicData = ({
         if (!isTopicSessionReady) {
             return undefined;
         }
-        logToFirebase('openPage', {
-            page: 'HarborTopicDetail',
-            topicId,
-        });
         const cachedTopic = readHarborQueryCache(topicCacheKey, {
             namespace: TOPIC_CACHE_NAMESPACE,
             maxAgeMs: TOPIC_CACHE_STALE_MS,

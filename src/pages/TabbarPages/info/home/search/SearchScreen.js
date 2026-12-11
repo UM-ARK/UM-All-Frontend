@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
     Alert,
     Keyboard,
@@ -221,10 +221,6 @@ const SearchScreen = ({ navigation }) => {
             };
         }, [navigation]),
     );
-
-    useEffect(() => {
-        logToFirebase('screen_view', { screen_name: 'HomeSearch' });
-    }, []);
 
     const saveHistory = useCallback(async (searchQuery, selectedKey) => {
         const nextHistory = await addSearchHistory(searchQuery, selectedKey);

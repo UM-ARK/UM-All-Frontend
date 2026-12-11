@@ -31,7 +31,7 @@ import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
 import { openLink } from '../../../utils/browser';
-import { logToFirebase } from '../../../utils/firebaseAnalytics';
+import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
 import {
     HARBOR_TOPIC_NOTIFICATION_LEVELS,
     stripHtml,
@@ -141,6 +141,7 @@ const HarborTopicDetail = ({
     const pendingReplyDraftFrameRef = useRef(null);
     const readingBridgeRef = useRef({});
     const sessionStatusRef = useRef(sessionStatus);
+    const lastSplitPaneTopicIdRef = useRef(null);
     const resetTopicReading = useCallback(() => {
         readingBridgeRef.current.resetTopicReading?.();
     }, []);
@@ -291,6 +292,19 @@ const HarborTopicDetail = ({
     );
     const showPostNavigation =
         isCurrentPostLong && !isCurrentPostCollapsed;
+
+    useEffect(() => {
+        if (!isSplitPane || !topicId) {
+            lastSplitPaneTopicIdRef.current = null;
+            return;
+        }
+        if (lastSplitPaneTopicIdRef.current === topicId) {
+            return;
+        }
+        lastSplitPaneTopicIdRef.current = topicId;
+        // 寬螢幕分欄切換話題不會觸發 Stack 路由推入，改由此處補記一次 screen_view
+        logScreenViewToFirebase('HarborTopicDetail');
+    }, [isSplitPane, topicId]);
 
     useEffect(() => {
         setPostBodyHeights({});

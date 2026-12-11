@@ -12,7 +12,6 @@ import ARKImageView from '../../components/ARKImageView';
 import ScalePressable from '../../components/ScalePressable';
 import {UM_BUS_LIVE, UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS_STATS, UM_MAP} from '../../utils/pathMap';
 import {openLink} from '../../utils/browser';
-import {logToFirebase} from '../../utils/firebaseAnalytics';
 import {getLocalStorage, setLocalStorageSilently} from '../../utils/storageKits';
 import {trigger} from '../../utils/trigger';
 import {useWindowSizeClass} from '../../utils/windowSizeClass';
@@ -306,7 +305,6 @@ const BusScreen = ({navigation}) => {
     }, [snapshot]);
 
     useEffect(() => {
-        logToFirebase('openPage', {page: 'bus'});
         getLocalStorage(BUS_SELECTED_STOP_KEY).then(value => {
             if (typeof value === 'string') {
                 setSelectedStop(value);

@@ -21,13 +21,16 @@ import { useHarborSession } from './contexts/HarborSessionContext';
 import { usePushRegistration } from './contexts/PushRegistrationContext';
 import { useAppReducedMotion } from './contexts/ReducedMotionContext';
 import { APP_LINKING } from './utils/appLinks';
+import { createNavigationScreenTracker } from './utils/navigationAnalytics';
 import { logPushEvent } from './utils/pushLogger';
 import { getHarborPushNavigationTarget } from './utils/pushNavigation';
+import { useWindowSizeClass } from './utils/windowSizeClass';
 
 const Stack = createNativeStackNavigator();
 
 const Nav = () => {
     const { theme } = useTheme();
+    const { isLarge } = useWindowSizeClass();
     const reducedMotion = useAppReducedMotion();
     const { t } = useTranslation(['common', 'features', 'event', 'home', 'my']);
     const {
@@ -43,6 +46,10 @@ const Nav = () => {
         pendingNotificationResponse,
     } = usePushRegistration();
     const navigationRef = useNavigationContainerRef();
+    const screenTrackerRef = useRef(null);
+    if (!screenTrackerRef.current) {
+        screenTrackerRef.current = createNavigationScreenTracker();
+    }
     // 冷啟動：首 render 就暫存 initial，避免 onReady 早於 useEffect 而漏導航
     const pendingQuickActionRef = useRef(QuickActions.initial ?? null);
     const handledLoginIntentRef = useRef(null);
@@ -207,7 +214,17 @@ const Nav = () => {
         t,
     ]);
 
+    const trackCurrentRoute = useCallback(() => {
+        if (!navigationRef.isReady()) {
+            return;
+        }
+        screenTrackerRef.current.trackRoute(navigationRef.getCurrentRoute(), {
+            isLarge,
+        });
+    }, [isLarge, navigationRef]);
+
     const handleNavigationReady = useCallback(() => {
+        trackCurrentRoute();
         flushPendingQuickAction();
         flushPendingLoginIntent();
         flushPendingNotificationResponse();
@@ -215,6 +232,7 @@ const Nav = () => {
         flushPendingLoginIntent,
         flushPendingNotificationResponse,
         flushPendingQuickAction,
+        trackCurrentRoute,
     ]);
 
     useEffect(() => {
@@ -264,12 +282,18 @@ const Nav = () => {
         flushPendingNotificationResponse();
     }, [flushPendingNotificationResponse]);
 
+    // 窗口寬度切換（如 iPad 分屏）時重新檢查當前路由是否需要上報
+    useEffect(() => {
+        trackCurrentRoute();
+    }, [trackCurrentRoute]);
+
     return (
         <NavigationContainer
             ref={navigationRef}
             theme={navigationTheme}
             linking={APP_LINKING}
-            onReady={handleNavigationReady}>
+            onReady={handleNavigationReady}
+            onStateChange={trackCurrentRoute}>
             <Stack.Navigator
                 initialRouteName="Tabbar"
                 screenOptions={getNativeStackScreenOptions({

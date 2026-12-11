@@ -318,10 +318,6 @@ const What2Reg = ({ isSplitPane = false }) => {
 
     // 課程資料的載入與版本同步已上移到容器，此處只還原本段落自己的篩選條件
     useEffect(() => {
-        logToFirebase('openPage', { page: 'chooseCourses' });
-    }, []);
-
-    useEffect(() => {
         let cancelled = false;
 
         setLoadedFilterStorageKey(null);

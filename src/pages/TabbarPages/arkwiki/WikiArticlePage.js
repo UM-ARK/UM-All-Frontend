@@ -20,7 +20,6 @@ import ARKImageView from '../../../components/ARKImageView';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { openLink } from '../../../utils/browser';
-import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { ARK_WIKI } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import {
@@ -109,7 +108,6 @@ const WikiArticlePage = ({route, navigation}) => {
 
     useEffect(() => {
         loadArticle();
-        logToFirebase('openPage', {page: 'WikiArticle', title});
         return () => requestControllerRef.current?.abort();
     }, [loadArticle, title]);
 

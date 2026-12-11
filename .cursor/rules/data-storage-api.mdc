@@ -35,13 +35,22 @@ alwaysApply: false
 
 ## 四、Firebase Analytics（`src/utils/firebaseAnalytics.js`）
 
-統一使用 `logToFirebase(eventName, optionObj)` 記錄事件（內部已做 try/catch，不阻塞主流程；Web 端由 `src/web-stubs/firebase-analytics.js` 靜默替身）：
+統一透過 `src/utils/firebaseAnalytics.js` 匯出的 `logToFirebase(eventName, optionObj)` 與 `logScreenViewToFirebase(screenName, extraParams)` 上報（內部已做 try/catch，不阻塞主流程；Web 端由 `src/web-stubs/firebase-analytics.js` 靜默替身）：
+
+- **頁面瀏覽（`screen_view`）**：統一由 `src/Nav.js`（及 `src/Nav.web.js`）透過 `src/utils/navigationAnalytics.js` 自動上報，底層呼叫 `logScreenViewToFirebase(screenName, extraParams)`（內部使用 `logEvent(a, 'screen_view', { screen_name, screen_class })`）；**禁止新增 `openPage` 事件**，亦**禁止呼叫已棄用的 `logScreenView` API**（與 `src/web-stubs/firebase-analytics.js` 不相容）。
+- **非路由子視圖**：僅對 React Navigation 感知不到的子頁（如資訊頁 `PagerView` 四分頁、論壇寬屏右側 `HarborTopicDetail`）手動呼叫 `logScreenViewToFirebase`，且必須具備 focus／去重保護，不可在 `useEffect(..., [])` 無條件打點。
+- **外鏈與互動事件**：以 `openLink` 開啟外部網頁／InAppBrowser（如 Moodle、Harbor Web）屬於互動動作，一律走 `funcUse` 等自訂事件，**不可記為 `screen_view`**。
+- **參數與基數規範**：禁止將高基數或敏感字串（教授姓名 `profName`、原始搜尋詞、無上限文章標題、`topicId` 等）放進 `screen_name` 或未控管的事件參數；`screen_name` 與 `screen_class` 須同時傳入且長度上限 100 字元。
+- **原生自動上報關閉**：已於 `app.json`（`FirebaseAutomaticScreenReportingEnabled: false`）與 `plugins/withFirebaseScreenReporting.js`（Android `google_analytics_automatic_screen_reporting_enabled = false`）關閉原生層自動上報，避免與 JS 集中追蹤重複計數或產生 `RNSScreen`/`MainActivity` 雜訊。
 
 ```javascript
-import { logToFirebase } from '../../utils/firebaseAnalytics';
+import { logToFirebase, logScreenViewToFirebase } from '../../utils/firebaseAnalytics';
 
-logToFirebase('openPage', { value: 'arkCourse' });
-logToFirebase('button_click', { button_name: 'submit' });
+// 一般互動事件與外鏈點擊（不可記為 screen_view）
+logToFirebase('funcUse', { funcName: 'moodle' });
+
+// 僅供 React Navigation 無法感知的子視圖於 focused 且已去重時呼叫
+logScreenViewToFirebase('InfoNews');
 ```
 
 ## 五、常用工具庫

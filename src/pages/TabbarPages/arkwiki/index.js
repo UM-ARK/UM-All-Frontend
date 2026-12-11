@@ -31,7 +31,6 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { openLink } from '../../../utils/browser';
-import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { ARK_WIKI } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import { fetchRandomWikiTitle, fetchWikiRecentChanges } from '../../../utils/wikiApi';
@@ -116,7 +115,6 @@ const WikiHome = ({navigation}) => {
                 }
             })
             .finally(() => setIsLoadingRecent(false));
-        logToFirebase('openPage', {page: 'WikiHome'});
         return () => controller.abort();
     }, [navigation]);
 

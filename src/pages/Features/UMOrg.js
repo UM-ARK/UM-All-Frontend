@@ -6,7 +6,6 @@ import Text from '../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../components/ThemeContext';
 import { UM_API_TOKEN, UM_ORG } from '../../utils/pathMap';
 import { openLink } from '../../utils/browser';
-import { logToFirebase } from '../../utils/firebaseAnalytics';
 import { trigger } from '../../utils/trigger';
 
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -206,7 +205,6 @@ const UMOrg = ({ navigation }) => {
     }
 
     useEffect(() => {
-        logToFirebase('openPage', { page: 'UMOrg' });
         getUMOrg();
 
         return () => {

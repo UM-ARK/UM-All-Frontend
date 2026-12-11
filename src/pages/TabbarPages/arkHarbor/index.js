@@ -412,7 +412,6 @@ const ForumPage = ({ navigation }) => {
     const blockTopicPressUntilRef = useRef(0);
     const capabilitiesRef = useRef(null);
     const capabilitiesControllerRef = useRef(null);
-    const hasLoggedHomeRef = useRef(false);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [selectedTopic, setSelectedTopic] = useState(null);
     const [detailPaneWidth, setDetailPaneWidth] = useState(0);
@@ -431,16 +430,6 @@ const ForumPage = ({ navigation }) => {
     const [hasUnseenPane, setHasUnseenPane] = useState(false);
     const hasUnreadTopics =
         status === 'signedIn' && (hasUnseenLatest || hasUnseenPane);
-
-    useEffect(() => {
-        // 僅在首次聚焦時打點；iOS Native Tabs 會預先掛載，
-        // 且從詳情頁返回也會再次聚焦，兩者都不可重複計算。
-        if (!isFocused || hasLoggedHomeRef.current) {
-            return;
-        }
-        hasLoggedHomeRef.current = true;
-        logToFirebase('openPage', { page: 'HarborNativeHome' });
-    }, [isFocused]);
 
     const loadCapabilities = useCallback(() => {
         capabilitiesControllerRef.current?.abort();

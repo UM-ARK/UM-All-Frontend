@@ -679,10 +679,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         overviewHeight,
     ]);
 
-    useEffect(() => {
-        logToFirebase('openPage', { page: 'courseSim' });
-    }, []);
-
     // 頁面是否聚焦監聽
     useFocusEffect(
         useCallback(() => {

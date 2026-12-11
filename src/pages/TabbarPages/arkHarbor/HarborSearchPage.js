@@ -16,7 +16,6 @@ import {useHeaderHeight} from '@react-navigation/elements';
 import {useTranslation} from 'react-i18next';
 
 import {useTheme} from '../../../components/ThemeContext';
-import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {openHarborComposer} from '../../../utils/harbor/harborNavigation';
 import {trigger} from '../../../utils/trigger';
 import HarborSearchPanel from './search/HarborSearchPanel';
@@ -36,7 +35,6 @@ const HarborSearchPage = ({route, navigation}) => {
 
     useEffect(() => {
         navigation.setOptions({headerTitle: t('Harbor 搜尋')});
-        logToFirebase('openPage', {page: 'HarborNativeSearch'});
     }, [navigation, t]);
 
     const collapseSearchFocus = useCallback(() => {

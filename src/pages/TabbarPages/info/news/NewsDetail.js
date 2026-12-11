@@ -5,7 +5,6 @@ import Text from '../../../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
 import { ANDROID_UI_FONT_FAMILY } from '../../../../components/typography';
 import ARKImageView from '../../../../components/ARKImageView';
-import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
@@ -242,11 +241,6 @@ const NewsDetail = ({ route, navigation }) => {
         content_pt,
         imageUrls,
     });
-
-    // 登錄頁面打開事件
-    useEffect(() => {
-        logToFirebase('openPage', { page: 'UMNews' });
-    }, []);
 
     useLayoutEffect(() => {
         navigation.setOptions({ headerTitle: t('澳大新聞') });

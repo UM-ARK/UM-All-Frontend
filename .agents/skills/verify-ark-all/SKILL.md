@@ -1,6 +1,6 @@
 ---
 name: verify-ark-all
-description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、搵課與課表、課程分享連結、校巴及更新提醒。當使用者要求跑特定流程、檢查改動或取證時使用。
+description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、搵課與課表、課程分享連結、校巴、更新提醒及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
 ---
 
 # 驗收 ARK ALL 行動端

@@ -22,7 +22,6 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { openLink } from '../../../utils/browser';
-import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { ARK_WIKI_SEARCH } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import { fetchWikiFullSearch, fetchWikiPrefixSearch } from '../../../utils/wikiApi';
@@ -43,7 +42,6 @@ const WikiSearchPage = ({route, navigation}) => {
 
     useEffect(() => {
         navigation.setOptions({headerTitle: t('搜尋 ARK Wiki')});
-        logToFirebase('openPage', {page: 'WikiSearch'});
     }, [navigation, t]);
 
     const openArticle = useCallback(item => {

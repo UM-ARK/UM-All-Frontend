@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { getDefaultHeaderHeight, HeaderHeightContext } from '@react-navigation/elements';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -35,8 +35,9 @@ import searchFieldStyles, {
     SEARCH_FIELD_MIN_HEIGHT,
 } from '../../../components/searchFieldStyles';
 import { useTheme } from '../../../components/ThemeContext';
-import { logToFirebase } from '../../../utils/firebaseAnalytics';
+import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
+import { INFO_SUBTAB_SCREEN_NAMES } from '../../../utils/navigationAnalytics';
 import { trigger } from '../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../utils/windowSizeClass';
 
@@ -81,6 +82,7 @@ export default function NewsScreen() {
     const { bg_color, black, themeColor } = theme;
     const { t } = useTranslation(['common', 'club', 'features']);
     const navigation = useNavigation();
+    const isFocused = useIsFocused();
     const insets = useSafeAreaInsets();
     const frame = useSafeAreaFrame();
 
@@ -127,6 +129,16 @@ export default function NewsScreen() {
     const searchQueriesRef = useRef(searchQueries);
 
     const activeTabKey = TAB_KEYS[pageIndex] ?? 'home';
+
+    useEffect(() => {
+        if (!isFocused) {
+            return;
+        }
+        const screenName = INFO_SUBTAB_SCREEN_NAMES[activeTabKey];
+        if (screenName) {
+            logScreenViewToFirebase(screenName);
+        }
+    }, [activeTabKey, isFocused]);
     const showNativeHomeSearchButton = useNativeHeader && activeTabKey === 'home';
     const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home' || activeTabKey === 'news';
     const nativeToolbarEstimate = getDefaultHeaderHeight(frame, false, insets.top);

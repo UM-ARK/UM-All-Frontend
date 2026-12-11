@@ -21,7 +21,8 @@
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
         "LSApplicationCategoryType": "public.app-category.utilities",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "FirebaseAutomaticScreenReportingEnabled": false
       }
     },
     "android": {
@@ -80,6 +81,7 @@
       "./plugins/withQuickActionsKotlin",
       "./plugins/withRNMenuHeaders",
       "./plugins/withRNScreensGamma",
+      "./plugins/withFirebaseScreenReporting",
       [
         "expo-dev-client",
         {

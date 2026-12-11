@@ -5,7 +5,7 @@ jest.mock('@react-native-firebase/analytics', () => ({
 
 import {getAnalytics, logEvent} from '@react-native-firebase/analytics';
 
-import {logToFirebase} from '../firebaseAnalytics';
+import {logScreenViewToFirebase, logToFirebase} from '../firebaseAnalytics';
 
 describe('Firebase Analytics 封裝', () => {
     beforeEach(() => {
@@ -74,5 +74,90 @@ describe('Firebase Analytics 封裝', () => {
         await expect(
             logToFirebase('team_schedule_create', {}),
         ).resolves.toBeUndefined();
+    });
+
+    it('logScreenViewToFirebase 會傳送標準 screen_view 與預設 screen_class', async () => {
+        const analytics = {};
+        getAnalytics.mockReturnValue(analytics);
+
+        await logScreenViewToFirebase('HarborHome');
+
+        expect(logEvent).toHaveBeenCalledWith(analytics, 'screen_view', {
+            screen_name: 'HarborHome',
+            screen_class: 'HarborHome',
+        });
+    });
+
+    it('logScreenViewToFirebase 支援自訂 screen_class 與附加參數', async () => {
+        const analytics = {};
+        getAnalytics.mockReturnValue(analytics);
+
+        await logScreenViewToFirebase('InfoClub', {
+            screen_class: 'InfoTabContainer',
+            source: 'subtab',
+        });
+
+        expect(logEvent).toHaveBeenCalledWith(analytics, 'screen_view', {
+            screen_name: 'InfoClub',
+            screen_class: 'InfoTabContainer',
+            source: 'subtab',
+        });
+    });
+
+    it('logScreenViewToFirebase 會去除前後空白並截斷至 100 字元', async () => {
+        const analytics = {};
+        getAnalytics.mockReturnValue(analytics);
+        const longName = `  ${'A'.repeat(120)}  `;
+        const longClass = `  ${'B'.repeat(120)}  `;
+
+        await logScreenViewToFirebase(longName, {
+            screen_class: longClass,
+        });
+
+        expect(logEvent).toHaveBeenCalledWith(analytics, 'screen_view', {
+            screen_name: 'A'.repeat(100),
+            screen_class: 'B'.repeat(100),
+        });
+    });
+
+    it.each(['', '   ', null, undefined, 123])(
+        'logScreenViewToFirebase 遇到無效頁面名稱時不上報: %p',
+        async invalidName => {
+            await logScreenViewToFirebase(invalidName);
+
+            expect(logEvent).not.toHaveBeenCalled();
+        },
+    );
+
+    it('logScreenViewToFirebase 發生錯誤時不拋出例外', async () => {
+        logEvent.mockImplementation(() => {
+            throw new Error('analytics unavailable');
+        });
+
+        await expect(
+            logScreenViewToFirebase('HarborHome'),
+        ).resolves.toBeUndefined();
+    });
+
+    it('直接呼叫 logToFirebase("screen_view") 會自動補齊 screen_class 並標準化', async () => {
+        const analytics = {};
+        getAnalytics.mockReturnValue(analytics);
+
+        await logToFirebase('screen_view', {
+            screen_name: '  Foo  ',
+        });
+
+        expect(logEvent).toHaveBeenCalledWith(analytics, 'screen_view', {
+            screen_name: 'Foo',
+            screen_class: 'Foo',
+        });
+    });
+
+    it('直接呼叫 logToFirebase("screen_view") 且 screen_name 無效時不上報', async () => {
+        await logToFirebase('screen_view', {
+            screen_name: '   ',
+        });
+
+        expect(logEvent).not.toHaveBeenCalled();
     });
 });

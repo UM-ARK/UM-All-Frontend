@@ -304,8 +304,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             return;
         }
         detailViewLoggedRef.current = true;
-        logToFirebase('screen_view', {
-            screen_name: 'TeamScheduleDetail',
+        logToFirebase('team_schedule_detail_view', {
             role: membership?.role || 'unknown',
             event_status: event.status || 'unknown',
             entry_method: inviteBootRef.current ? 'invite' : 'direct',
