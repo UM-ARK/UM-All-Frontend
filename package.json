@@ -4,8 +4,12 @@
   "private": true,
   "scripts": {
     "android": "expo run:android",
+    "androidDebugView": "adb shell setprop debug.firebase.analytics.app one.umall",
+    "androidDebugViewOff": "adb shell setprop debug.firebase.analytics.app .none.",
     "androidRelease": "npx expo run:android --variant release --device",
     "ios": "npx expo run:ios --device",
+    "iosDebugView": "xcrun simctl launch --terminate-running-process booted one.umall -FIRAnalyticsDebugEnabled",
+    "iosDebugViewOff": "xcrun simctl launch --terminate-running-process booted one.umall -noFIRAnalyticsDebugEnabled",
     "iosNew": "npx expo run:ios --device \"iPhone 17 Pro\"",
     "iosTrue": "npx expo run:ios --device",
     "iosBig": "npx expo run:ios --device \"iPad Pro 13-inch (M5)\"",
