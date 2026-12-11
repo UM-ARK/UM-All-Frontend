@@ -87,7 +87,7 @@ for row in response.rows:
 
 ### 啟用前提與費用護欄
 
-1. 在 Firebase Console（整合 → BigQuery）或 GA4 Admin（BigQuery Links）將 `ark-all` 綁定至 BigQuery，勾選 **Daily export**（免費版每日上限 100 萬事件）。
+1. 在 Firebase Console（整合 → BigQuery）或 GA4 Admin（BigQuery Links）將 `<GCP_PROJECT_ID>` 綁定至 BigQuery，勾選 **Daily export**（免費版每日上限 100 萬事件）。
 2. **不會回溯舊資料**：匯出僅從綁定成功當天起產生 `analytics_<PROPERTY_ID>.events_YYYYMMDD`。
 3. **Sandbox 60 天自動過期提醒**：未綁定結算帳號的 BigQuery Sandbox 資料表會在 **60 天後自動刪除**；升級標準結算專案後，每月仍享有 **10 GB 儲存 + 1 TB 查詢**免費額度。
 4. **查詢安全上限**：程式化查詢務必指定日期分區範圍（`_TABLE_SUFFIX BETWEEN ...`）並設定 `maximum_bytes_billed`，避免全表掃描產生意外費用。
@@ -100,7 +100,7 @@ SELECT
   COUNT(*) AS event_count,
   COUNT(DISTINCT user_pseudo_id) AS unique_users
 FROM
-  `ark-all.analytics_<GA4_PROPERTY_ID>.events_*`
+  `<GCP_PROJECT_ID>.analytics_<GA4_PROPERTY_ID>.events_*`
 WHERE
   _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY))
                     AND FORMAT_DATE('%Y%m%d', DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY))
