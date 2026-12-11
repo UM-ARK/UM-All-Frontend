@@ -1,0 +1,286 @@
+const fs = require('fs');
+const path = require('path');
+
+const REPO_ROOT = path.resolve(__dirname, '../../..');
+const SRC_DIR = path.join(REPO_ROOT, 'src');
+
+// 歷史存量棘輪白名單：禁止新增違規；重構清理既有檔案後請同步移除對應項目
+const LEGACY_ASYNC_STORAGE_ALLOWLIST = new Set([
+    'App.js',
+    'src/components/Webviewer.js',
+    'src/pages/Features/SettingPage.js',
+    'src/pages/Features/SettingPage.web.js',
+    'src/pages/TabbarPages/info/AboutPage.js',
+    'src/pages/TabbarPages/info/club/ClubDetail.js',
+    'src/pages/TabbarPages/info/home/index.js',
+    'src/utils/storageKits.js',
+]);
+
+const LEGACY_KEYBOARD_AVOIDING_ALLOWLIST = new Set([
+    'src/pages/TabbarPages/arkHarbor/HarborChatChannelPage.js',
+    'src/pages/TabbarPages/my/components/HarborUsernameEditorModal.js',
+]);
+
+const LEGACY_TOUCHABLE_ALLOWLIST = new Set([
+    'src/Nav.web.js',
+    'src/components/ModalBottom.js',
+    'src/components/TouchableScale.js',
+    'src/pages/Features/UMOrg.js',
+    'src/pages/TabbarPages/arkwiki/index_bak.js',
+    'src/pages/TabbarPages/course/pages/courseSim/index.js',
+    'src/pages/TabbarPages/info/AboutPage.js',
+    'src/pages/TabbarPages/info/ClubPage.js',
+    'src/pages/TabbarPages/info/club/AllEvents.js',
+    'src/pages/TabbarPages/info/club/ClubDetail.js',
+    'src/pages/TabbarPages/info/club/EventDetail.js',
+    'src/pages/TabbarPages/info/components/FilterTag.js',
+    'src/pages/TabbarPages/info/home/components/HomeCard.js',
+    'src/pages/TabbarPages/info/home/index.js',
+]);
+
+const LEGACY_FLATLIST_ALLOWLIST = new Set([
+    'src/components/ScrollToTopButton.js',
+    'src/pages/TabbarPages/course/pages/courseSim/index.js',
+    'src/pages/TabbarPages/course/pages/what2Reg/components/FilterPanel.js',
+    'src/pages/TabbarPages/course/pages/what2Reg/index.js',
+    'src/pages/TabbarPages/course/pages/what2Reg/pages/LocalCourse.js',
+    'src/pages/TabbarPages/info/ClubPage.js',
+    'src/pages/TabbarPages/info/NewsPage.js',
+    'src/pages/TabbarPages/info/club/AllEvents.js',
+    'src/pages/TabbarPages/info/club/ClubDetail.js',
+    'src/pages/TabbarPages/info/home/EventPage.js',
+    'src/pages/TabbarPages/info/home/components/CalendarBar.js',
+    'src/pages/TabbarPages/info/home/index.js',
+]);
+
+// 來自盲測消融實驗高頻失敗模式轉化：禁止在頁面新增硬編碼色值或 Dimensions.get
+const LEGACY_PAGE_HARDCODED_COLOR_ALLOWLIST = new Set([
+    'src/pages/TabbarPages/arkHarbor/composer/HarborTagPickerSheet.js',
+    'src/pages/TabbarPages/arkHarbor/search/HarborSearchPanel.js',
+    'src/pages/TabbarPages/course/pages/courseSim/index.js',
+    'src/pages/TabbarPages/features/FeatureList.js',
+    'src/pages/TabbarPages/info/components/ClubSearchBar.js',
+    'src/pages/TabbarPages/info/components/FilterTag.js',
+]);
+
+const LEGACY_DIMENSIONS_GET_ALLOWLIST = new Set([
+    'src/components/IntegratedWebView.js',
+    'src/components/ModalBottom.js',
+    'src/pages/TabbarPages/arkHarbor/topicDetail/HarborPostMoreSheet.js',
+    'src/pages/TabbarPages/info/ClubPage.js',
+    'src/pages/TabbarPages/info/club/ClubDetail.js',
+    'src/pages/TabbarPages/info/club/EventDetail.js',
+    'src/pages/TabbarPages/info/news/NewsDetail.js',
+    'src/utils/scaling.js',
+    'src/utils/stylesKits.js',
+]);
+
+// zh-hk.js 既有 identity map（key === value）存量上限：禁止為新繁中 key 徒增冗餘條目
+const MAX_LEGACY_ZH_HK_IDENTITY_ENTRIES = 297;
+
+function stripComments(source) {
+    return source
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+}
+
+function collectSourceFiles(dir) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    const files = [];
+    for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            if (entry.name === '__tests__' || entry.name === 'static') {
+                continue;
+            }
+            files.push(...collectSourceFiles(fullPath));
+        } else if (entry.isFile() && /\.(js|jsx|ts|tsx)$/.test(entry.name)) {
+            files.push(fullPath);
+        }
+    }
+    return files;
+}
+
+function findOffenders(files, pattern, allowlist = new Set()) {
+    const offenders = [];
+    for (const filePath of files) {
+        const relPath = path.relative(REPO_ROOT, filePath).replace(/\\/g, '/');
+        if (allowlist.has(relPath)) {
+            continue;
+        }
+        const content = stripComments(fs.readFileSync(filePath, 'utf8'));
+        if (pattern.test(content)) {
+            offenders.push(relPath);
+        }
+    }
+    return offenders.sort();
+}
+
+describe('ARK ALL 程式碼規範靜態守門', () => {
+    const srcFiles = collectSourceFiles(SRC_DIR);
+    const pageFiles = srcFiles.filter(f =>
+        path.relative(REPO_ROOT, f).replace(/\\/g, '/').startsWith('src/pages/'),
+    );
+    const rootEntryFiles = ['App.js', 'App.web.js']
+        .map(name => path.join(REPO_ROOT, name))
+        .filter(p => fs.existsSync(p));
+    const allAppFiles = [...srcFiles, ...rootEntryFiles];
+
+    it('僅 AppText／AppTextInput 可從 react-native 匯入 Text 或 TextInput', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /import\s*\{[^}]*\b(Text|TextInput)\b[^}]*\}\s*from\s*['"]react-native['"]/,
+            new Set([
+                'src/components/AppText.js',
+                'src/components/AppTextInput.js',
+            ]),
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('僅 src/utils/trigger.js 可直接匯入 expo-haptics', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /from\s*['"]expo-haptics['"]|require\(\s*['"]expo-haptics['"]\s*\)/,
+            new Set(['src/utils/trigger.js']),
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('僅 src/utils/glassEffect.js 可匯入 expo-glass-effect，且禁止使用已移除的 @callstack/liquid-glass 或手寫 iOS 26 版本判斷', () => {
+        const glassOffenders = findOffenders(
+            allAppFiles,
+            /from\s*['"]expo-glass-effect['"]|require\(\s*['"]expo-glass-effect['"]\s*\)/,
+            new Set(['src/utils/glassEffect.js']),
+        );
+        const removedLibOffenders = findOffenders(
+            allAppFiles,
+            /@callstack\/liquid-glass/,
+        );
+        const versionSniffOffenders = findOffenders(
+            allAppFiles,
+            /Platform\.Version\s*>=?\s*26/,
+        );
+
+        expect(glassOffenders).toEqual([]);
+        expect(removedLibOffenders).toEqual([]);
+        expect(versionSniffOffenders).toEqual([]);
+    });
+
+    it('禁止直接匯入 src/utils/scaling.js（須透過 react-native-size-matters）', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /from\s*['"][^'"]*utils\/scaling(?:\.js)?['"]|require\(\s*['"][^'"]*utils\/scaling(?:\.js)?['"]\s*\)/,
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('僅 SettingPage.js 可使用 @expo/ui/community/menu（其餘列表與動態頁須用 @react-native-menu/menu）', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /@expo\/ui\/community\/menu/,
+            new Set(['src/pages/Features/SettingPage.js']),
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('僅根入口 App.js／App.web.js 可使用 KeyboardProvider', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /\bKeyboardProvider\b/,
+            new Set(['App.js', 'App.web.js']),
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('禁止新增直接使用 AsyncStorage 的檔案（請走 src/utils/storageKits.js）', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /@react-native-async-storage\/async-storage/,
+            LEGACY_ASYNC_STORAGE_ALLOWLIST,
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('禁止新增使用 KeyboardAvoidingView 的檔案（請用 KeyboardAwareScrollView）', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /\bKeyboardAvoidingView\b/,
+            LEGACY_KEYBOARD_AVOIDING_ALLOWLIST,
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('禁止新增使用 TouchableOpacity／Highlight／WithoutFeedback／NativeFeedback 的檔案（請用 ScalePressable）', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /\bTouchable(?:Opacity|Highlight|WithoutFeedback|NativeFeedback)\b/,
+            LEGACY_TOUCHABLE_ALLOWLIST,
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('禁止新增使用 FlatList／VirtualizedList 的檔案（請用 FlashList）', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /\b(?:FlatList|VirtualizedList)\b/,
+            LEGACY_FLATLIST_ALLOWLIST,
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('禁止在 src/pages/ 新增硬編碼 hex／rgb／rgba 色值（請一律透過 useTheme() 取得）', () => {
+        const offenders = findOffenders(
+            pageFiles,
+            /['"]#[0-9a-fA-F]{3,8}['"]|rgba?\s*\(\s*\d+/,
+            LEGACY_PAGE_HARDCODED_COLOR_ALLOWLIST,
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('禁止在 src/ 新增 Dimensions.get()（請用 useWindowSizeClass() 或 useWindowDimensions()）', () => {
+        const offenders = findOffenders(
+            srcFiles,
+            /Dimensions\.get\s*\(/,
+            LEGACY_DIMENSIONS_GET_ALLOWLIST,
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it('src/i18n/zh-hk.js 不得新增繁中 identity map（key === value）條目', () => {
+        const zhPath = path.join(SRC_DIR, 'i18n', 'zh-hk.js');
+        const lines = fs.readFileSync(zhPath, 'utf8').split('\n');
+        let identityCount = 0;
+        for (const line of lines) {
+            const match = line.match(/^\s*['"]?([^'":]+)['"]?\s*:\s*['"]([^'"]+)['"]/);
+            if (match && match[1] === match[2]) {
+                identityCount += 1;
+            }
+        }
+        expect(identityCount).toBeLessThanOrEqual(MAX_LEGACY_ZH_HK_IDENTITY_ENTRIES);
+    });
+
+    it('Web 子路徑配置在 app.json 與 src/Nav.web.js 須保持一致', () => {
+        const appJson = JSON.parse(
+            fs.readFileSync(path.join(REPO_ROOT, 'app.json'), 'utf8'),
+        );
+        const navWebSource = fs.readFileSync(path.join(SRC_DIR, 'Nav.web.js'), 'utf8');
+        const match = navWebSource.match(/const\s+WEB_BASE_PATH\s*=\s*['"]([^'"]+)['"]/);
+
+        expect(match).not.toBeNull();
+        expect(appJson.expo.experiments.baseUrl).toBe(`/${match[1]}`);
+    });
+
+    it('src/static/UMCourses/ 離線後備課程目錄檔案必須完整存在', () => {
+        const requiredFiles = [
+            'preenrollCatalog.json',
+            'adddropCatalog.json',
+            'adddropCatalogPG.json',
+            'courseCatalogs.js',
+        ];
+        for (const fileName of requiredFiles) {
+            const fullPath = path.join(SRC_DIR, 'static', 'UMCourses', fileName);
+            expect(fs.existsSync(fullPath)).toBe(true);
+        }
+    });
+});
