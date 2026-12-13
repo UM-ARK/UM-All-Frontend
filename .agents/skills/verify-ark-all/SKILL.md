@@ -15,8 +15,14 @@ description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與�
 
 ## 裝置與證據
 
-- 用 `agent-device open one.umall --platform ios --udid "$sim_udid" --foreground` 接上 iOS。Android 用 `--platform android`，同樣指定裝置。
-- 以 `agent-device snapshot -i` 讀可見標籤和當前 ref。操作用 `agent-device click '<ref>' --settle`。只有在要判斷裁切、間距、顏色或手勢時才截圖或錄影。
+- 若經 T3 Code Device 面板操作，先呼叫 `device_open` 取得綁定裝置的 `agent-device` 指令；手動指定時，iOS 用 `agent-device open one.umall --platform ios --udid "$sim_udid"`，Android 用 `--platform android` 指定裝置（目前版本不設 `--foreground` 旗標）。
+- **特定頁面直達優先**：若驗收目標是指定頁面內部互動（而非從首頁／搜尋點擊進入的導覽路徑本身），優先用 `agent-device open "one.umall://app/..."` 直達，不經 Tabbar 或搜尋逐層點擊：
+  - 課程詳情：`one.umall://app/course/<課號>`
+  - 社團詳情：`one.umall://app/club/<社團編號>`
+  - 活動詳情：`one.umall://app/event/<eventId>`
+  - Harbor／方舟百科帖子：`one.umall://app/harbor/topic/<topicId>`（可附 `/<postNumber>`）
+  - 組隊課表：`one.umall://app/team/<eventId>`（可附 `?invite=<token>`）
+- 必須走多步已知 UI 操作時（例如尚無 Deep Link 的校園巴士或更新測試工具），優先用 `agent-device batch --steps '...'` 合併步驟；互動後先看回傳 diff，僅在缺少下個目標時才補跑 `agent-device snapshot -i`。只有在要判斷裁切、間距、顏色或手勢時才截圖或錄影。
 - 每台模擬器同一時間只交給一個測試工具。Maestro 流程結束後才繼續用 agent-device 操作同一台。
 - 開始前用 `mktemp -d /tmp/ark-all-verification.XXXXXX` 建立證據目錄。將截圖、錄影或 Maestro 的 `--debug-output` 指向該目錄，保留出錯畫面與步驟輸出。
 - 結果交代實際入口、平台及可見結果。缺少原生程式、外部連線、已知資料或適合的裝置時，記下嘗試過的入口和影響。

@@ -12,8 +12,8 @@
 
 ## 用 agent-device 驗收
 
-- 使用目前目錄中找得到的課號。iOS 可用 `xcrun simctl terminate "$sim_udid" one.umall` 準備冷啟動，然後用 `xcrun simctl openurl "$sim_udid" 'one.umall://app/course/ACCT3006'` 測 App 的路由。
-- App 在背景時重開同一連結，再用 `agent-device snapshot -i` 確認課號和名稱。記錄冷、暖兩次的結果。
+- 使用目前目錄中找得到的課號。冷啟動可先 `agent-device close one.umall`（或先 `open one.umall --relaunch` 再回桌面），再用 `agent-device open "one.umall://app/course/ACCT3006"` 直達測 App 路由。
+- App 在背景時重開同一連結（暖啟動），再用 `agent-device snapshot -i` 確認課號和名稱。記錄冷、暖兩次的結果。
 - 改的是域名或原生關聯設定時，另外從系統備忘錄、訊息或合適的外部入口點實際 HTTPS 分享連結，確認作業系統把 App 喚起。
 
 ## 容易踩坑的地方

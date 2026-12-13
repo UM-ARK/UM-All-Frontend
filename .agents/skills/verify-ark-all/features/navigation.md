@@ -12,7 +12,7 @@
 
 ## 用 agent-device 驗收
 
-- 用 `agent-device open one.umall --platform ios --udid "$sim_udid" --relaunch --foreground` 冷啟動。Android 使用 `--platform android` 和該裝置 ID。
+- 用 `agent-device open one.umall --platform ios --udid "$sim_udid" --relaunch` 冷啟動（若已由 `device_open` 綁定裝置，直接沿用其回傳的 `agent-device` 指令）。Android 使用 `--platform android` 和該裝置 ID。
 - 以介面樹找到各分頁，用 `agent-device click '<ref>' --settle` 逐一點擊。每次確認新頁面內容出現，例如選課的「搵課／課表」、服務的「校園巴士」。
 - 在服務分頁點「校園巴士」，確認進入後用畫面上的返回鍵回到服務頁。記錄成功到達的頁面及任何卡住的步驟。
 
