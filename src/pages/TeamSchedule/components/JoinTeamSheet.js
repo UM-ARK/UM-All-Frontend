@@ -10,12 +10,12 @@ import {
 
 import * as Clipboard from 'expo-clipboard';
 import {useTranslation} from 'react-i18next';
-import ActionSheet from 'react-native-actions-sheet';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 
 import Text from '../../../components/AppText';
+import ActionSheet from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
@@ -37,24 +37,26 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
     const [linkText, setLinkText] = useState('');
 
     useEffect(() => {
-        if (visible) {
-            sheetRef.current?.show();
-            // 開啟時嘗試帶入剪貼板中的邀請連結
-            (async () => {
-                try {
-                    const clip = (await Clipboard.getStringAsync()) || '';
-                    const parsed = parseTeamInviteLink(clip);
-                    if (parsed) {
-                        setLinkText(clip.trim());
-                    }
-                } catch (_error) {
-                    // 忽略剪貼板讀取失敗
-                }
-            })();
-        } else {
-            sheetRef.current?.hide();
+        if (!visible) {
             setLinkText('');
+            return;
         }
+        let cancelled = false;
+        // 開啟時嘗試帶入剪貼板中的邀請連結
+        (async () => {
+            try {
+                const clip = (await Clipboard.getStringAsync()) || '';
+                const parsed = parseTeamInviteLink(clip);
+                if (parsed && !cancelled) {
+                    setLinkText(clip.trim());
+                }
+            } catch (_error) {
+                // 忽略剪貼板讀取失敗
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
     }, [visible]);
 
     const handlePaste = async () => {
@@ -94,6 +96,7 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             keyboardHandlerEnabled
             containerStyle={{
