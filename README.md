@@ -426,12 +426,9 @@ for u in /webAPP /webAPP/ /webAPP/course/CISC1001 /webAPP/favicon.ico; do curl -
 
 ## ⛵ 維護與貢獻指南
 
-- **開發與程式碼規範**：請先閱讀 [`AGENTS.md`](./AGENTS.md)，細節按領域分置於 [`.cursor/rules/`](./.cursor/rules/)：
-  - 設計系統、主題配色、按壓與**觸覺回饋 11 種語意標準**：[`.cursor/rules/design-system.mdc`](./.cursor/rules/design-system.mdc)
-  - 寬屏（iPad／Web）響應式佈局：[`.cursor/rules/responsive-layout.mdc`](./.cursor/rules/responsive-layout.mdc)
-  - 架構與導覽：[`.cursor/rules/architecture-navigation.mdc`](./.cursor/rules/architecture-navigation.mdc)
-  - 資料儲存與 API：[`.cursor/rules/data-storage-api.mdc`](./.cursor/rules/data-storage-api.mdc)
-  - 多語言翻譯策略：[`.cursor/rules/i18n-patterns.mdc`](./.cursor/rules/i18n-patterns.mdc)
+- **開發與程式碼規範**：請先閱讀 [`AGENTS.md`](./AGENTS.md)，再按需要查閱以下規範。
+  - [UI 設計、按壓與觸覺回饋、寬屏響應式佈局](./.agents/rules/ui-layout-design.md)
+  - [多語言翻譯、API、錯誤回饋、Firebase 埋點與課程目錄快取](./.agents/rules/domain-conventions.md)
 - **常規維護 SOP**（詳細步驟見 [`.agents/skills/`](./.agents/skills/)）：
   1. **澳大校曆更新**：從 `https://reg.um.edu.mo/university-almanac/?lang=zh-hant` 取得 `.ics` 並轉為 `src/static/UMCalendar/UMCalendar.js`（鍵名維持小寫駝峰並補齊 `summary_cn` 繁體翻譯），同時檢查 `CalendarConst.js`。
   2. **澳大課程目錄更新**：採用 v2 catalog 架構（`preenrollCatalog.json`、`adddropCatalog.json`、`adddropCatalogPG.json`），詳見 [`src/static/UMCourses/README.md`](./src/static/UMCourses/README.md)。

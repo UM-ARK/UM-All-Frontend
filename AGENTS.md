@@ -35,8 +35,8 @@
 
 | 任務情境 | 檔案 |
 | --- | --- |
-| UI 設計細節、Tonal 層級、液態玻璃、觸覺語意、寬屏殼子分流與 `.web.js` 邊界 | `.cursor/rules/ui-layout-design.mdc` |
-| i18n、API／v2 課程目錄快取、錯誤回饋與 Firebase 埋點細節 | `.cursor/rules/domain-conventions.mdc` |
+| UI 設計細節、Tonal 層級、液態玻璃、觸覺語意、寬屏殼子分流與 `.web.js` 邊界 | `.agents/rules/ui-layout-design.md` |
+| i18n、API／v2 課程目錄快取、錯誤回饋與 Firebase 埋點細節 | `.agents/rules/domain-conventions.md` |
 | Git commit（Gitmoji + 繁中）與合併 PR 保留原作者 | `.agents/skills/git-commit/SKILL.md` |
 | Web 版建置與部署至 `umall.one/webAPP/` | `.agents/skills/web-deploy/SKILL.md` |
 | 更新澳大校曆、v2 課程目錄、Harbor Emoji、App Icon | `.agents/skills/update-um-data/SKILL.md` |

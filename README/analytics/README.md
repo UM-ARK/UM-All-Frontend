@@ -6,7 +6,7 @@
 - **GA4 Property ID**：見根目錄 `.env` 的 `GA4_PROPERTY_ID`（時區：`Asia/Macau`）
 - **BigQuery Export Dataset**：見根目錄 `.env` 的 `BIGQUERY_DATASET`（格式：`<GCP_PROJECT_ID>.analytics_<GA4_PROPERTY_ID>`）
 - **前端埋點封裝**：`src/utils/firebaseAnalytics.js`、`src/utils/navigationAnalytics.js`
-- **埋點開發規範**：`.cursor/rules/data-storage-api.mdc`
+- **埋點開發規範**：[`.agents/rules/domain-conventions.md`](../../.agents/rules/domain-conventions.md)
 
 ## 目錄索引
 

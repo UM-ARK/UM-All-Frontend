@@ -1,8 +1,3 @@
----
-description: i18n 鍵名與維護策略、API／錯誤回饋 UX、Firebase 埋點語意與基數規範、課程目錄快取邊界
-alwaysApply: false
----
-
 # 領域規範（i18n、API／錯誤回饋、埋點與資料）
 
 ## 一、國際化（i18n）
