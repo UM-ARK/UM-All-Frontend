@@ -122,6 +122,18 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 4. **EAS 雲端建置**：雲端不會自動帶上本機 `.env`，請於 [Expo Environment variables](https://docs.expo.dev/eas/environment-variables/) 為對應 profile 設定同名變數 `EXPO_PUBLIC_UM_API_TOKEN`。
 5. **取得方式**：依澳門大學 Open Data 官方流程申請；開源貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
 
+#### Harbor 本機測試
+
+預設連接正式站 `https://harbor.umall.one`。使用本機 Harbor 時，在專案根目錄的 `.env.local` 加入以下設定，不用修改原始碼。
+
+```dotenv
+EXPO_PUBLIC_HARBOR_ENV=local
+```
+
+切回正式站時改成 `EXPO_PUBLIC_HARBOR_ENV=production` 或移除該行。切換後重啟 Metro 並重新載入 App。
+
+只有開發版且值為 `local` 時才連接 `http://localhost:4200`（本機 iOS 模擬器），Harbor 請求不帶正式站的用戶 API 金鑰。發行版固定連正式站。此設定不切換其他服務。
+
 #### 📋 Firebase 配置文件說明
 
 | 平台 | 文件路徑 | 用途 |

@@ -62,7 +62,13 @@ export const MARKDOWN_BASIC_SYNTAX_URL = 'https://markdown.com.cn/basic-syntax/h
 // 組織賬號登入
 export const ARK_WEB_CLUB_SIGNIN = BASE_HOST + '/clubsignin';
 
-export const ARK_HARBOR = 'https://harbor.umall.one';
+// 只讓開發版透過 .env.local 切換至本機沙盒，發行版固定使用正式站。
+export const ARK_HARBOR_LOCAL =
+    __DEV__ && process.env.EXPO_PUBLIC_HARBOR_ENV === 'local';
+const harborHost = ARK_HARBOR_LOCAL ? 'localhost' : 'harbor.umall.one';
+export const ARK_HARBOR = ARK_HARBOR_LOCAL
+    ? 'http://localhost:4200'
+    : 'https://harbor.umall.one';
 export const ARK_HARBOR_ASSET_HOST = 'https://assert.umall.one';
 export const ARK_HARBOR_LOGIN = ARK_HARBOR + '/login';
 export const ARK_HARBOR_TOP = ARK_HARBOR + '/top.json';
@@ -133,7 +139,7 @@ export function ARK_HARBOR_AVATAR(username, size = ARK_HARBOR_AVATAR_SIZE) {
     }
     return (
         ARK_HARBOR +
-        `/user_avatar/harbor.umall.one/${encodeURIComponent(safeUsername)}/${size}/1.png`
+        `/user_avatar/${harborHost}/${encodeURIComponent(safeUsername)}/${size}/1.png`
     );
 }
 
