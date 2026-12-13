@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
-import ActionSheet from 'react-native-actions-sheet';
+import ActionSheet from '../../../components/ControlledActionSheet';
 import {useTranslation} from 'react-i18next';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
@@ -173,14 +173,6 @@ const BusEtaStatsSheet = ({visible, onClose, selectedStop, selectedVehiclePlate,
         };
     }, []);
 
-    useEffect(() => {
-        if (visible) {
-            sheetRef.current?.show();
-        } else {
-            sheetRef.current?.hide();
-        }
-    }, [visible]);
-
     const fetchStats = useCallback(async ({force = false} = {}) => {
         if (!preferenceLoaded) {
             return;
@@ -295,6 +287,7 @@ const BusEtaStatsSheet = ({visible, onClose, selectedStop, selectedVehiclePlate,
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             containerStyle={{backgroundColor: bg_color}}
             onClose={onClose}>

@@ -16,7 +16,7 @@ import {
     useWindowDimensions,
 } from 'react-native';
 
-import ActionSheet, { ScrollView } from 'react-native-actions-sheet';
+import ActionSheet, { ScrollView } from '../../../../components/ControlledActionSheet';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import { Export } from 'phosphor-react-native/src/icons/Export';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';

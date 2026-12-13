@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useRef} from 'react';
 import {ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
 
-import ActionSheet, {ScrollView as SheetScrollView} from 'react-native-actions-sheet';
+import ActionSheet, {ScrollView as SheetScrollView} from '../../../../components/ControlledActionSheet';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
@@ -38,7 +38,6 @@ export default function HarborWikiDirectory({
     useEffect(() => {
         if (visible && !inline) {
             opened.current = false;
-            sheetRef.current?.show();
         }
     }, [inline, visible]);
 
@@ -57,10 +56,6 @@ export default function HarborWikiDirectory({
             positionActive();
         }
     }, [isOpen, positionActive]);
-
-    if (!isOpen) {
-        return null;
-    }
 
     const mainLevel = Math.min(...sections.map(section => section.level));
     const currentIndex = Math.max(0, sections.findIndex(section => section.id === activeId));
@@ -190,6 +185,7 @@ export default function HarborWikiDirectory({
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             animated={!reducedMotion}
             containerStyle={{backgroundColor: theme.bg_color}}

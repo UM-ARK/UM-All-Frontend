@@ -11,7 +11,7 @@ import * as Clipboard from 'expo-clipboard';
 import {FlashList} from '@shopify/flash-list';
 import {Image} from 'expo-image';
 import Ionicons from '@react-native-vector-icons/ionicons';
-import ActionSheet from 'react-native-actions-sheet';
+import ActionSheet from './ControlledActionSheet';
 import Toast from 'react-native-simple-toast';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
@@ -123,24 +123,25 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         () => recentChannels.find(channel => channel.id === selectedChannelId),
         [recentChannels, selectedChannelId],
     );
+    // 只用來判斷「開啟時是否已有最近聊天」，避免頻道列表更新時重跑整個開啟流程
+    const recentChannelsLengthRef = useRef(recentChannels.length);
+    recentChannelsLengthRef.current = recentChannels.length;
 
     useEffect(() => {
         if (!visible) {
-            sheetRef.current?.hide();
             return;
         }
         setSelectedChannelId(null);
         setChatLoadFailed(false);
         setIsSending(false);
-        sheetRef.current?.show();
         if (status !== 'signedIn') {
             return;
         }
-        setIsLoadingChats(recentChannels.length === 0);
+        setIsLoadingChats(recentChannelsLengthRef.current === 0);
         refreshChatChannels({force: false})
             .catch(() => setChatLoadFailed(true))
             .finally(() => setIsLoadingChats(false));
-    }, [recentChannels.length, refreshChatChannels, status, visible]);
+    }, [refreshChatChannels, status, visible]);
 
     const hideSheet = useCallback(afterClose => {
         pendingCloseActionRef.current =
@@ -224,6 +225,7 @@ const AppShareSheet = ({visible, payload, onClose}) => {
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             onClose={() => {
                 onClose?.();

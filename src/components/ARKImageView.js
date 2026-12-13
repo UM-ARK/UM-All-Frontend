@@ -3,7 +3,7 @@ import { View, StyleSheet, Pressable, Image as RNImage, ActivityIndicator, Alert
 import * as Clipboard from 'expo-clipboard';
 import { Camera } from 'expo-camera';
 import GalleryPreview from 'react-native-gallery-preview';
-import ActionSheet, { ScrollView } from 'react-native-actions-sheet';
+import ActionSheet, { ScrollView } from './ControlledActionSheet';
 import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-simple-toast';
 import { Image, useImage } from 'expo-image';
@@ -355,7 +355,7 @@ const ARKImageView = forwardRef((props, ref) => {
                 );
                 return;
             }
-            setTimeout(() => qrSheetRef.current?.show(), 50);
+            qrSheetRef.current?.show();
         } catch (error) {
             if (qrScanRequestRef.current !== requestId) { return; }
             console.log('Image QR Scan Error:', error);

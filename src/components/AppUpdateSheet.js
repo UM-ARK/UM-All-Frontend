@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Platform, StyleSheet, View, useWindowDimensions} from 'react-native';
 
 import Ionicons from '@react-native-vector-icons/ionicons';
-import ActionSheet, {ScrollView, SheetGestureBlocker} from 'react-native-actions-sheet';
+import ActionSheet, {ScrollView, SheetGestureBlocker} from './ControlledActionSheet';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -28,7 +28,6 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
     const {height} = useWindowDimensions();
     const reducedMotion = useAppReducedMotion();
     const sheetRef = useRef(null);
-    const sheetStatusRef = useRef('closed');
     const visibleRef = useRef(false);
     const closeActionRef = useRef(null);
 
@@ -65,42 +64,25 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
 
     useEffect(() => {
         visibleRef.current = visible;
-        if (visible && sheetStatusRef.current === 'closed') {
-            sheetStatusRef.current = 'open';
-            sheetRef.current?.show();
-        } else if (!visible && sheetStatusRef.current === 'open') {
-            sheetRef.current?.hide();
-        }
     }, [visible]);
 
     const hideSheet = afterClose => {
-        if (sheetStatusRef.current === 'open') {
-            trigger();
-            closeActionRef.current = afterClose;
-            sheetRef.current?.hide();
-        }
+        trigger();
+        closeActionRef.current = afterClose;
+        sheetRef.current?.hide();
     };
 
     const handleBeforeClose = () => {
-        sheetStatusRef.current = 'closing';
         if (!closeActionRef.current && visibleRef.current) {
             closeActionRef.current = onDismissLater;
         }
     };
 
     const handleClose = () => {
-        sheetStatusRef.current = 'closed';
         const closeAction = closeActionRef.current;
         closeActionRef.current = null;
         if (closeAction) {
             closeAction();
-        } else if (visibleRef.current) {
-            requestAnimationFrame(() => {
-                if (visibleRef.current && sheetStatusRef.current === 'closed' && sheetRef.current) {
-                    sheetStatusRef.current = 'open';
-                    sheetRef.current.show();
-                }
-            });
         }
     };
 
@@ -111,6 +93,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             animated={!reducedMotion}
             gestureEnabled={true}
             enableGesturesInScrollView={false}
