@@ -46,23 +46,25 @@ export function getHarborWikiSource(raw, cooked) {
         ? cooked.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
             .match(/最早公開編輯\s+(\d{4}-\d{2}-\d{2}).{0,40}本版\s+(\d{4}-\d{2}-\d{2})/)
         : null;
-    const firstEdit = date(source.first_edit_utc || data.first_edit_utc) || legacyDates?.[1];
-    const updated = date(source.updated_utc || data.updated_utc) || legacyDates?.[2];
+    const firstEdit = date(source.first_edit_utc || data.first_edit_utc) || legacyDates?.[1] || null;
+    const updated = date(source.updated_utc || data.updated_utc) || legacyDates?.[2] || null;
     const license = readText(source.license || data.license);
     const licenseUrl = readText(source.license_url || data.license_url);
     if (!original && !history && !firstEdit && !updated && !license) {
         return null;
     }
+    // 授權名稱先定案，網址預設值不應超出名稱所宣稱的授權。
+    const resolvedLicense = license || (original || history ? 'GFDL 1.3+' : null);
     return {
         revision,
         original,
         history,
         firstEdit,
         updated,
-        license: license || (original || history ? 'GFDL 1.3+' : null),
+        license: resolvedLicense,
         licenseUrl: /^https:\/\/www\.gnu\.org\/licenses\//i.test(licenseUrl)
             ? licenseUrl
-            : (!license || license === 'GFDL 1.3+')
+            : resolvedLicense === 'GFDL 1.3+'
                 ? 'https://www.gnu.org/licenses/fdl-1.3.html'
                 : null,
         hasLegacy: Array.isArray(data.legacy) && data.legacy.length > 0,
@@ -73,10 +75,13 @@ export function normalizeHarborWikiMeta(raw) {
     if (!isPlainObject(raw)) {
         return null;
     }
-    return {
-        updatedAt: readText(raw.updated_at),
-        lastEditorUsername: readText(raw.last_editor_username),
-    };
+    const updatedAt = readText(raw.updated_at);
+    const lastEditorUsername = readText(raw.last_editor_username);
+    // 兩個欄位皆空時視為沒有 meta，避免空物件遮蔽上層資料。
+    if (!updatedAt && !lastEditorUsername) {
+        return null;
+    }
+    return {updatedAt, lastEditorUsername};
 }
 
 function getTopicWikiMeta(topic) {
