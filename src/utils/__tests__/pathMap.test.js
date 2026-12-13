@@ -1,4 +1,7 @@
 import {
+    ARK_HARBOR,
+    ARK_HARBOR_LOCAL,
+    ARK_HARBOR_TOPIC_URL,
     ARK_HARBOR_UPLOAD_URL,
 } from '../pathMap';
 
@@ -19,5 +22,78 @@ describe('Harbor upload URL', () => {
         expect(
             ARK_HARBOR_UPLOAD_URL('/uploads/default/avatar.png'),
         ).toBe('https://harbor.umall.one/uploads/default/avatar.png');
+    });
+});
+
+describe('本機沙盒 Harbor 環境切換', () => {
+    const originalDev = global.__DEV__;
+
+    afterEach(() => {
+        jest.resetModules();
+        jest.dontMock('expo/virtual/env');
+        global.__DEV__ = originalDev;
+    });
+
+    // 重新載入 pathMap，讓模組初始化時讀到指定的 __DEV__ 與 EXPO_PUBLIC_HARBOR_ENV。
+    function loadPathMap({dev, harborEnv}) {
+        global.__DEV__ = dev;
+        jest.resetModules();
+        jest.doMock('expo/virtual/env', () => ({
+            env: {EXPO_PUBLIC_HARBOR_ENV: harborEnv},
+        }));
+        return require('../pathMap');
+    }
+
+    it('開發版且設定 local 時改用本機沙盒', () => {
+        const pathMap = loadPathMap({dev: true, harborEnv: 'local'});
+
+        expect(pathMap.ARK_HARBOR_LOCAL).toBe(true);
+        expect(pathMap.ARK_HARBOR).toBe('http://localhost:4200');
+        expect(pathMap.ARK_HARBOR_LOGIN).toBe(
+            'http://localhost:4200/login',
+        );
+        expect(pathMap.ARK_HARBOR_TOPIC_URL(42, 3)).toBe(
+            'http://localhost:4200/t/topic/42/3',
+        );
+        expect(pathMap.ARK_HARBOR_AVATAR('ark-user')).toBe(
+            'http://localhost:4200/user_avatar/localhost/ark-user/96/1.png',
+        );
+    });
+
+    it('開發版未設定 local 時維持正式站', () => {
+        const pathMap = loadPathMap({dev: true, harborEnv: undefined});
+
+        expect(pathMap.ARK_HARBOR_LOCAL).toBe(false);
+        expect(pathMap.ARK_HARBOR).toBe('https://harbor.umall.one');
+    });
+
+    it('開發版設定其他環境值時維持正式站', () => {
+        const pathMap = loadPathMap({dev: true, harborEnv: 'production'});
+
+        expect(pathMap.ARK_HARBOR_LOCAL).toBe(false);
+        expect(pathMap.ARK_HARBOR).toBe('https://harbor.umall.one');
+    });
+
+    it('發行版即使設定 local 仍固定使用正式站', () => {
+        const pathMap = loadPathMap({dev: false, harborEnv: 'local'});
+
+        expect(pathMap.ARK_HARBOR_LOCAL).toBe(false);
+        expect(pathMap.ARK_HARBOR).toBe('https://harbor.umall.one');
+        expect(pathMap.ARK_HARBOR_TOPIC_URL(42)).toBe(
+            'https://harbor.umall.one/t/topic/42',
+        );
+        expect(pathMap.ARK_HARBOR_AVATAR('ark-user')).toBe(
+            'https://harbor.umall.one/user_avatar/harbor.umall.one/ark-user/96/1.png',
+        );
+    });
+
+    it('載入本機模組不影響原本匯出的正式站常數', () => {
+        loadPathMap({dev: true, harborEnv: 'local'});
+
+        expect(ARK_HARBOR_LOCAL).toBe(false);
+        expect(ARK_HARBOR).toBe('https://harbor.umall.one');
+        expect(ARK_HARBOR_TOPIC_URL(42)).toBe(
+            'https://harbor.umall.one/t/topic/42',
+        );
     });
 });

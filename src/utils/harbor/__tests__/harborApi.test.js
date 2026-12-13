@@ -29,6 +29,7 @@ import {
     fetchHarborPendingPosts,
     fetchHarborUserActions,
     fetchHarborUserCreatedTopics,
+    fetchHarborWikiRevision,
     fetchCachedHarborFlagTypes,
     flagHarborPost,
     getHarborTopicViews,
@@ -1849,6 +1850,101 @@ describe('Harbor API 資料正規化', () => {
             }),
         );
         expect(response.children.map(post => post.id)).toEqual([3]);
+    });
+
+    it('預設載入 Wiki 最新修訂並傳遞取消訊號', async () => {
+        const signal = new AbortController().signal;
+        getSpy.mockResolvedValueOnce({
+            data: {
+                post_id: 42,
+                current_revision: 7,
+                previous_revision: 6,
+                next_revision: null,
+                cooked: '<p>修訂內容</p>',
+            },
+        });
+
+        await expect(
+            fetchHarborWikiRevision(42, 'latest', signal),
+        ).resolves.toEqual(
+            expect.objectContaining({
+                post_id: 42,
+                current_revision: 7,
+            }),
+        );
+        expect(getSpy).toHaveBeenCalledWith(
+            '/posts/42/revisions/latest.json',
+            {signal},
+        );
+    });
+
+    it('可載入指定編號的 Wiki 修訂', async () => {
+        getSpy.mockResolvedValueOnce({
+            data: {post_id: 42, current_revision: 3},
+        });
+
+        await expect(fetchHarborWikiRevision('42', 3)).resolves.toEqual({
+            post_id: 42,
+            current_revision: 3,
+        });
+        expect(getSpy).toHaveBeenCalledWith(
+            '/posts/42/revisions/3.json',
+            {signal: undefined},
+        );
+    });
+
+    it('請求路徑會編碼含空白的貼文 ID', async () => {
+        getSpy.mockResolvedValueOnce({
+            data: {post_id: 42, current_revision: 3},
+        });
+
+        await fetchHarborWikiRevision(' 42 ', 'latest');
+
+        expect(getSpy).toHaveBeenCalledWith(
+            '/posts/%2042%20/revisions/latest.json',
+            {signal: undefined},
+        );
+    });
+
+    it('貼文 ID 無法換算為相同數字時拒絕採用回應', async () => {
+        getSpy.mockResolvedValueOnce({
+            data: {post_id: 'a b', current_revision: 3},
+        });
+
+        await expect(
+            fetchHarborWikiRevision('a b', 'latest'),
+        ).rejects.toThrow('Invalid Harbor revision');
+    });
+
+    it('修訂回應的貼文 ID 不符時拒絕採用', async () => {
+        getSpy.mockResolvedValueOnce({
+            data: {post_id: 43, current_revision: 7},
+        });
+
+        await expect(
+            fetchHarborWikiRevision(42, 'latest'),
+        ).rejects.toThrow('Invalid Harbor revision');
+    });
+
+    it('修訂回應缺少 current_revision 時拒絕採用', async () => {
+        getSpy.mockResolvedValueOnce({
+            data: {post_id: 42},
+        });
+
+        await expect(
+            fetchHarborWikiRevision(42, 'latest'),
+        ).rejects.toThrow('Invalid Harbor revision');
+    });
+
+    it('Wiki 修訂請求失敗時原樣拋出錯誤', async () => {
+        const requestError = Object.assign(new Error('Request failed'), {
+            response: {status: 404},
+        });
+        getSpy.mockRejectedValueOnce(requestError);
+
+        await expect(
+            fetchHarborWikiRevision(42, 7),
+        ).rejects.toBe(requestError);
     });
 
     it('分批載入、去重並排序指定話題貼文', async () => {
