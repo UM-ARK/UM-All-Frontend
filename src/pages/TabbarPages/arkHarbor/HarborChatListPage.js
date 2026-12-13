@@ -461,7 +461,7 @@ const HarborChatListPage = ({navigation}) => {
                         }}
                         style={styles.headerButton}>
                         <PhosphorFeatureIcon
-                            color={theme.themeColor}
+                            color={theme.black.second}
                             name="gear"
                             size={scale(22)}
                             weight="regular"
@@ -477,7 +477,7 @@ const HarborChatListPage = ({navigation}) => {
                         }}
                         style={styles.headerButton}>
                         <PhosphorFeatureIcon
-                            color={theme.themeColor}
+                            color={theme.black.second}
                             name="plus-circle"
                             size={scale(23)}
                             weight="regular"
@@ -486,7 +486,7 @@ const HarborChatListPage = ({navigation}) => {
                 </View>
             ),
         });
-    }, [findSomeone, navigation, t, theme.themeColor, theme.tonal.primary15]);
+    }, [findSomeone, navigation, t, theme.black.second]);
 
     const loadChannels = useCallback(async ({force = false, refresh = false} = {}) => {
         if (refresh) {

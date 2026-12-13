@@ -123,10 +123,10 @@ const EventDetail = (props) => {
             getDeepLinkShareHeaderOptions({
                 accessibilityLabel: '分享',
                 onPress: shareEvent,
-                themeColor,
+                themeColor: black.main,
             }),
         );
-    }, [eventId, eventTitle, props.navigation, shareEvent, themeColor]);
+    }, [black.main, eventId, eventTitle, props.navigation, shareEvent]);
 
     // 按社團id獲取社團資訊，頭像
     const getClubData = useCallback(async (club_num) => {

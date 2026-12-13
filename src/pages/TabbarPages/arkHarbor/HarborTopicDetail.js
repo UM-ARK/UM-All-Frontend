@@ -897,7 +897,7 @@ const HarborTopicDetail = ({
                     ? createHarborTopicMoreButton({
                         accessibilityLabel: t('更多'),
                         onPress: () => openFirstPostMoreRef.current?.(),
-                        themeColor,
+                        themeColor: black.main,
                     })
                     : undefined,
             unstable_headerRightItems:
@@ -911,7 +911,7 @@ const HarborTopicDetail = ({
                                 type: 'sfSymbol',
                                 name: 'ellipsis',
                             },
-                            tintColor: themeColor,
+                            tintColor: black.main,
                             onPress: () => {
                                 openFirstPostMoreRef.current?.();
                             },
@@ -920,11 +920,11 @@ const HarborTopicDetail = ({
                     : undefined,
         });
     }, [
+        black.main,
         hasFirstPost,
         isSplitPane,
         navigation,
         t,
-        themeColor,
         wikiTitle,
         wiki.open,
     ]);

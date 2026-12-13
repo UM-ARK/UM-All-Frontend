@@ -154,10 +154,10 @@ const ClubDetail = (props) => {
             getDeepLinkShareHeaderOptions({
                 accessibilityLabel: '分享',
                 onPress: shareClub,
-                themeColor,
+                themeColor: black.main,
             }),
         );
-    }, [clubNum, props.navigation, shareClub, themeColor]);
+    }, [black.main, clubNum, props.navigation, shareClub]);
 
     // 獲取指定id的社團信息
     const getData = useCallback(async (club_num) => {

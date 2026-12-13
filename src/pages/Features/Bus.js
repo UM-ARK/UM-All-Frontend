@@ -139,7 +139,6 @@ const BusScreen = ({navigation}) => {
         black,
         featuresScreen,
         successForeground,
-        themeColor,
         warning,
     } = theme;
     const s = useMemo(() => StyleSheet.create({
@@ -234,7 +233,7 @@ const BusScreen = ({navigation}) => {
                                 <MaterialCommunityIcons
                                     name="earth"
                                     size={scale(20)}
-                                    color={themeColor}
+                                    color={black.main}
                                 />
                             </ScalePressable>
                             <ScalePressable
@@ -248,7 +247,7 @@ const BusScreen = ({navigation}) => {
                                 <MaterialCommunityIcons
                                     name="information-outline"
                                     size={scale(20)}
-                                    color={themeColor}
+                                    color={black.main}
                                 />
                             </ScalePressable>
                         </View>
@@ -264,7 +263,7 @@ const BusScreen = ({navigation}) => {
                                 type: 'sfSymbol',
                                 name: 'info.circle',
                             },
-                            tintColor: themeColor,
+                            tintColor: black.main,
                             onPress: () => {
                                 trigger();
                                 openBusServiceInfo();
@@ -278,7 +277,7 @@ const BusScreen = ({navigation}) => {
                                 type: 'sfSymbol',
                                 name: 'globe',
                             },
-                            tintColor: themeColor,
+                            tintColor: black.main,
                             onPress: () => {
                                 trigger();
                                 openBusOfficialPage();
@@ -287,7 +286,7 @@ const BusScreen = ({navigation}) => {
                     ]
                     : undefined,
         });
-    }, [navigation, openBusOfficialPage, openBusServiceInfo, t, themeColor]);
+    }, [navigation, openBusOfficialPage, openBusServiceInfo, t, black.main]);
 
     // 將 stopImgArr 轉換為 ARKImageView 可用的格式
     const processedStopImages = useMemo(() => {

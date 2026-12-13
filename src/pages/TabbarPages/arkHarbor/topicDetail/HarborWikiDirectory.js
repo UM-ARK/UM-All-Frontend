@@ -97,7 +97,7 @@ export default function HarborWikiDirectory({
                     onPress={handleClose}
                     style={styles.closeButton}>
                     <Text
-                        style={[styles.closeText, {color: theme.themeColor}]}>
+                        style={[styles.closeText, {color: theme.black.main}]}>
                         {t('關閉')}
                     </Text>
                 </ScalePressable>

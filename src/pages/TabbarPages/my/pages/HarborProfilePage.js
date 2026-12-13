@@ -786,7 +786,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                           ? canSave
                                               ? theme.themeColor
                                               : theme.disabled
-                                          : theme.tonal.primary15,
+                                          : theme.pressOverlay,
                                   },
                               ]}>
                               <Text
@@ -795,7 +795,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                       {
                                           color: isEditing
                                               ? theme.trueWhite
-                                              : theme.accentForeground,
+                                              : theme.black.main,
                                       },
                                   ]}>
                                   {isEditing
@@ -840,7 +840,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                             type: 'sfSymbol',
                                             name: 'pencil',
                                         },
-                                        tintColor: theme.themeColor,
+                                        tintColor: theme.black.main,
                                         onPress: () => {
                                             trigger();
                                             setMode('edit');
@@ -858,10 +858,10 @@ const HarborProfilePage = ({ navigation, route }) => {
         navigation,
         profileError,
         t,
-        theme.accentForeground,
+        theme.black.main,
         theme.disabled,
+        theme.pressOverlay,
         theme.themeColor,
-        theme.tonal.primary15,
         theme.trueWhite,
     ]);
 

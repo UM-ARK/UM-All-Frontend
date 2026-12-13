@@ -509,7 +509,7 @@ const HarborInboxPage = ({
                     : createHarborInboxMarkAllButton({
                         accessibilityLabel: t('全部已讀'),
                         onPress: handleMarkAllRead,
-                        themeColor: theme.themeColor,
+                        themeColor: theme.black.main,
                     })
                 : undefined,
             unstable_headerRightItems:
@@ -523,7 +523,7 @@ const HarborInboxPage = ({
                                 type: 'sfSymbol',
                                 name: 'checkmark.circle',
                             },
-                            tintColor: theme.themeColor,
+                            tintColor: theme.black.main,
                             onPress: () => {
                                 trigger();
                                 handleMarkAllRead();
@@ -538,7 +538,7 @@ const HarborInboxPage = ({
         handleMarkAllRead,
         navigation,
         t,
-        theme.themeColor,
+        theme.black.main,
     ]);
 
     const handlePress = async item => {

@@ -1138,7 +1138,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                   <Ionicons
                                       name="ellipsis-horizontal"
                                       size={scale(20)}
-                                      color={theme.themeColor}
+                                      color={theme.black.main}
                                   />
                               </Pressable>
                           </MenuView>
@@ -1155,7 +1155,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                   type: 'sfSymbol',
                                   name: 'ellipsis',
                               },
-                              tintColor: theme.themeColor,
+                              tintColor: theme.black.main,
                               menu: {
                                   items: menuActions.map(action => ({
                                       type: 'action',
@@ -1187,7 +1187,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         navigation,
         runMenuAction,
         t,
-        theme.themeColor,
+        theme.black.main,
     ]);
 
     // 液態玻璃透明導覽列需手動避開 header；底部加上 Home Indicator

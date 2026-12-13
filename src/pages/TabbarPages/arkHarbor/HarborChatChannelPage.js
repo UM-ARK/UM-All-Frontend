@@ -542,7 +542,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                     : createHarborChatProfileButton({
                           accessibilityLabel: t('查看個人檔案'),
                           onPress: openPeerProfile,
-                          themeColor: theme.themeColor,
+                          themeColor: theme.black.main,
                       })
                 : undefined,
             unstable_headerRightItems:
@@ -556,7 +556,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                                   type: 'sfSymbol',
                                   name: 'person.crop.circle',
                               },
-                              tintColor: theme.themeColor,
+                              tintColor: theme.black.main,
                               onPress: () => {
                                   trigger();
                                   openPeerProfile();
@@ -571,7 +571,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
         peerUsername,
         route.params?.channelTitle,
         t,
-        theme.themeColor,
+        theme.black.main,
     ]);
 
     useEffect(() => {

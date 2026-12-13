@@ -401,10 +401,10 @@ const LocalCourse = (props) => {
             ...getDeepLinkShareHeaderOptions({
                 accessibilityLabel: t('分享'),
                 onPress: shareCourse,
-                themeColor,
+                themeColor: black.main,
             }),
         });
-    }, [courseCode, navigation, shareCourse, themeColor]);
+    }, [black.main, courseCode, navigation, shareCourse]);
 
     useEffect(() => {
         const init = async () => {

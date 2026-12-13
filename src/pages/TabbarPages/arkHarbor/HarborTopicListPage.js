@@ -91,7 +91,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
                     : createHarborComposeButton({
                           accessibilityLabel: t('發佈話題'),
                           onPress: handleComposePress,
-                          themeColor: theme.themeColor,
+                          themeColor: theme.black.main,
                       })
                 : undefined,
             unstable_headerRightItems:
@@ -105,7 +105,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
                                   type: 'sfSymbol',
                                   name: 'plus',
                               },
-                              tintColor: theme.themeColor,
+                              tintColor: theme.black.main,
                               onPress: () => {
                                   trigger();
                                   handleComposePress();
@@ -123,7 +123,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
         navigation,
         t,
         tag,
-        theme.themeColor,
+        theme.black.main,
     ]);
 
     useEffect(() => {
