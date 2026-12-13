@@ -16,7 +16,10 @@ import {
     useWindowDimensions,
 } from 'react-native';
 
-import ActionSheet, { ScrollView } from '../../../../components/ControlledActionSheet';
+import ActionSheet, {
+    ScrollView,
+    SheetGestureBlocker,
+} from '../../../../components/ControlledActionSheet';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import { Export } from 'phosphor-react-native/src/icons/Export';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
@@ -728,6 +731,8 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
     const pendingActionRef = useRef(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [shareMode, setShareMode] = useState('overview');
+    const [topChromeHeight, setTopChromeHeight] = useState(0);
+    const [bottomChromeHeight, setBottomChromeHeight] = useState(0);
     const shareModeOptions = useMemo(
         () => [
             { key: 'detail', label: t('具體', { ns: 'timetable' }) },
@@ -742,6 +747,31 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
             tabBarHeight -
             OVERVIEW_RESERVED_HEIGHT,
     );
+    /**
+     * Sheet 內容可用高度 = 視窗高度扣去頂部安全區、底部安全區（函式庫的
+     * useBottomSafeAreaPadding）、容器上下 padding 與抓手高度；預覽區再扣去
+     * 上下固定內容的實測高度，避免底部按鈕被擠出畫面。
+     */
+    const previewMaxHeight = Math.max(
+        verticalScale(160),
+        Math.min(
+            windowHeight * 0.58,
+            windowHeight -
+                insets.top -
+                insets.bottom -
+                scale(12) * 2 -
+                // 抓手上邊距、高度與函式庫預設下邊距
+                (verticalScale(8) + verticalScale(3.5) + 6) -
+                topChromeHeight -
+                bottomChromeHeight,
+        ),
+    );
+    const handleTopChromeLayout = useCallback(event => {
+        setTopChromeHeight(event.nativeEvent.layout.height);
+    }, []);
+    const handleBottomChromeLayout = useCallback(event => {
+        setBottomChromeHeight(event.nativeEvent.layout.height);
+    }, []);
 
     const styles = useMemo(
         () =>
@@ -750,6 +780,13 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                     borderRadius: scale(12),
                     paddingVertical: scale(12),
                     backgroundColor: bg_color,
+                },
+                // 與其他 BottomSheet（CourseMoreMenu 等）一致的抓手樣式
+                sheetIndicator: {
+                    backgroundColor: black.third,
+                    width: scale(34),
+                    height: verticalScale(3.5),
+                    marginTop: verticalScale(8),
                 },
                 heading: {
                     ...uiStyle.defaultText,
@@ -765,7 +802,6 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                     marginBottom: verticalScale(10),
                 },
                 previewScroll: {
-                    maxHeight: windowHeight * 0.58,
                     borderRadius: scale(10),
                     backgroundColor: bg_color,
                 },
@@ -976,128 +1012,139 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
         <ActionSheet
             ref={actionSheetRef}
             containerStyle={styles.sheetContainer}
+            indicatorStyle={styles.sheetIndicator}
             onClose={handleSheetClose}
             enableGesturesInScrollView={false}
             gestureEnabled={!isGenerating}>
-            <Text style={styles.heading}>
-                {t('課表分享預覽', { ns: 'timetable' })}
-            </Text>
-            <View style={styles.modeSwitcher}>
-                <SegmentedTabControl
-                    options={shareModeOptions}
-                    selectedIndex={shareMode === 'overview' ? 1 : 0}
-                    onChange={index => {
-                        const nextMode =
-                            index === 0 ? 'detail' : 'overview';
-                        trigger(
-                            shareMode === nextMode
-                                ? 'tap'
-                                : 'selection',
-                        );
-                        setShareMode(nextMode);
-                    }}
-                    raisedTrack
-                />
-            </View>
-            <ScrollView
-                style={styles.previewScroll}
-                showsVerticalScrollIndicator={false}
-                nestedScrollEnabled
-                collapsable={false}>
-                <ScrollView
-                    key={shareMode}
-                    horizontal
-                    nestedScrollEnabled
-                    showsHorizontalScrollIndicator={false}>
-                    <TimetableSharePreview
-                        planSlots={planSlots}
-                        planCourseCodes={planCourseCodes}
-                        conflictSlotKeys={conflictSlotKeys}
-                        catalogMetadata={catalogMetadata}
-                        width={windowWidth}
-                        height={windowHeight}
-                        overviewMaxHeight={overviewMaxHeight}
-                        mode={shareMode}
-                        captureTargetRef={previewCaptureRef}
-                        isHistoricalPeriod={isHistoricalPeriod}
-                        activeCoursePeriod={activeCoursePeriod}
+            <View onLayout={handleTopChromeLayout}>
+                <Text style={styles.heading}>
+                    {t('課表分享預覽', { ns: 'timetable' })}
+                </Text>
+                <View style={styles.modeSwitcher}>
+                    <SegmentedTabControl
+                        options={shareModeOptions}
+                        selectedIndex={shareMode === 'overview' ? 1 : 0}
+                        onChange={index => {
+                            const nextMode =
+                                index === 0 ? 'detail' : 'overview';
+                            trigger(
+                                shareMode === nextMode
+                                    ? 'tap'
+                                    : 'selection',
+                            );
+                            setShareMode(nextMode);
+                        }}
+                        raisedTrack
                     />
+                </View>
+            </View>
+            {/* 預覽區的拖曳完全交給內層捲動，避免 Sheet 的 pan 手勢搶走捲動 */}
+            <SheetGestureBlocker>
+                <ScrollView
+                    style={[
+                        styles.previewScroll,
+                        { maxHeight: previewMaxHeight },
+                    ]}
+                    showsVerticalScrollIndicator={false}
+                    nestedScrollEnabled
+                    collapsable={false}>
+                    <ScrollView
+                        key={shareMode}
+                        horizontal
+                        nestedScrollEnabled
+                        showsHorizontalScrollIndicator={false}>
+                        <TimetableSharePreview
+                            planSlots={planSlots}
+                            planCourseCodes={planCourseCodes}
+                            conflictSlotKeys={conflictSlotKeys}
+                            catalogMetadata={catalogMetadata}
+                            width={windowWidth}
+                            height={windowHeight}
+                            overviewMaxHeight={overviewMaxHeight}
+                            mode={shareMode}
+                            captureTargetRef={previewCaptureRef}
+                            isHistoricalPeriod={isHistoricalPeriod}
+                            activeCoursePeriod={activeCoursePeriod}
+                        />
+                    </ScrollView>
                 </ScrollView>
-            </ScrollView>
-            <View style={styles.actions}>
+            </SheetGestureBlocker>
+            <View onLayout={handleBottomChromeLayout}>
+                <View style={styles.actions}>
+                    <ScalePressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('分享圖片', { ns: 'timetable' })}
+                        disabled={isGenerating}
+                        onPress={() => handleOutput('share')}
+                        style={[
+                            styles.actionButton,
+                            { backgroundColor: tonal.primary30 },
+                        ]}>
+                        {isGenerating ? (
+                            <ActivityIndicator color={themeColor} />
+                        ) : (
+                            <>
+                                <Export
+                                    weight="duotone"
+                                    size={scale(18)}
+                                    color={themeColor}
+                                />
+                                <Text
+                                    style={[
+                                        styles.actionText,
+                                        { color: themeColor },
+                                    ]}>
+                                    {t('分享', { ns: 'timetable' })}
+                                </Text>
+                            </>
+                        )}
+                    </ScalePressable>
+                    <ScalePressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('儲存圖片', { ns: 'timetable' })}
+                        disabled={isGenerating}
+                        onPress={() => handleOutput('save')}
+                        style={[
+                            styles.actionButton,
+                            { backgroundColor: tonal.success15 },
+                        ]}>
+                        <DownloadSimple
+                            weight="duotone"
+                            size={scale(18)}
+                            color={success}
+                        />
+                        <Text
+                            style={[styles.actionText, { color: success }]}>
+                            {t('儲存圖片', { ns: 'timetable' })}
+                        </Text>
+                    </ScalePressable>
+                </View>
                 <ScalePressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('分享圖片', { ns: 'timetable' })}
+                    accessibilityLabel={t('複製純文字課表', { ns: 'timetable' })}
                     disabled={isGenerating}
-                    onPress={() => handleOutput('share')}
-                    style={[
-                        styles.actionButton,
-                        { backgroundColor: tonal.primary30 },
-                    ]}>
-                    {isGenerating ? (
-                        <ActivityIndicator color={themeColor} />
-                    ) : (
-                        <>
-                            <Export
-                                weight="duotone"
-                                size={scale(18)}
-                                color={themeColor}
-                            />
-                            <Text
-                                style={[
-                                    styles.actionText,
-                                    { color: themeColor },
-                                ]}>
-                                {t('分享', { ns: 'timetable' })}
-                            </Text>
-                        </>
-                    )}
+                    onPress={handleCopyText}
+                    style={styles.textExportButton}>
+                    <PhosphorFeatureIcon
+                        name="file-text"
+                        size={scale(18)}
+                        color={themeColor}
+                    />
+                    <Text
+                        style={[styles.actionText, { color: themeColor }]}>
+                        {t('複製純文字課表', { ns: 'timetable' })}
+                    </Text>
                 </ScalePressable>
                 <ScalePressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('儲存圖片', { ns: 'timetable' })}
                     disabled={isGenerating}
-                    onPress={() => handleOutput('save')}
-                    style={[
-                        styles.actionButton,
-                        { backgroundColor: tonal.success15 },
-                    ]}>
-                    <DownloadSimple
-                        weight="duotone"
-                        size={scale(18)}
-                        color={success}
-                    />
-                    <Text
-                        style={[styles.actionText, { color: success }]}>
-                        {t('儲存圖片', { ns: 'timetable' })}
+                    onPress={handleCancel}
+                    style={styles.cancelButton}>
+                    <Text style={styles.cancelText}>
+                        {t('取消', { ns: 'timetable' })}
                     </Text>
                 </ScalePressable>
             </View>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={t('複製純文字課表', { ns: 'timetable' })}
-                disabled={isGenerating}
-                onPress={handleCopyText}
-                style={styles.textExportButton}>
-                <PhosphorFeatureIcon
-                    name="file-text"
-                    size={scale(18)}
-                    color={themeColor}
-                />
-                <Text
-                    style={[styles.actionText, { color: themeColor }]}>
-                    {t('複製純文字課表', { ns: 'timetable' })}
-                </Text>
-            </ScalePressable>
-            <ScalePressable
-                accessibilityRole="button"
-                disabled={isGenerating}
-                onPress={handleCancel}
-                style={styles.cancelButton}>
-                <Text style={styles.cancelText}>
-                    {t('取消', { ns: 'timetable' })}
-                </Text>
-            </ScalePressable>
         </ActionSheet>
     );
 });
