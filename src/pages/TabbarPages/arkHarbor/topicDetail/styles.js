@@ -281,6 +281,54 @@ const styles = StyleSheet.create({
         marginTop: 0,
         marginBottom: verticalScale(2),
     },
+    // 百科目錄返回列：細分隔線與下方條目標題保持輕量區隔
+    wikiIndexPanel: {
+        marginBottom: verticalScale(6),
+    },
+    wikiIndexRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingBottom: verticalScale(6),
+    },
+    wikiIndexLink: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 0,
+    },
+    wikiIndexLinkText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        fontWeight: '500',
+        marginLeft: scale(2),
+    },
+    wikiIndexSectionText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        marginLeft: scale(5),
+        flexShrink: 1,
+    },
+    wikiIndexTrail: {
+        flex: 1,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginLeft: scale(5),
+    },
+    wikiIndexSeparatorText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        flexShrink: 0,
+    },
+    wikiIndexCurrentText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        fontWeight: '600',
+        flex: 1,
+        minWidth: 0,
+    },
+    wikiIndexDivider: {
+        height: StyleSheet.hairlineWidth,
+    },
     wikiHeaderMeta: {
         ...uiStyle.defaultText,
         fontSize: scale(11),

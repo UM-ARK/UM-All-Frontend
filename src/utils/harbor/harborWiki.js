@@ -3,6 +3,9 @@ import moment from 'moment-timezone';
 export const HARBOR_ENCYCLOPEDIA_SLUG = 'ark-encyclopedia';
 
 const RECENT_HOURS = 24;
+// 方舟百科目錄話題的固定標題，用於舊版站點沒有目錄 topic ID 時反查。
+const WIKI_INDEX_TITLE = '百科目錄';
+const WIKI_INDEX_MAX_DEPTH = 12;
 
 function isPlainObject(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -113,6 +116,123 @@ export function isHarborEncyclopediaFirstPost(post, topic) {
         return true;
     }
     return Boolean(normalizeHarborWikiMeta(post.ark_wiki_meta));
+}
+
+function readPositiveId(value) {
+    if (typeof value !== 'number' && typeof value !== 'string') {
+        return null;
+    }
+    const id = Number(value);
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// 目錄條目優先讀 topic_id，舊資料只有 href 時才從 /t/(slug/)id 取。
+function readIndexEntryTopicId(entry) {
+    const direct = readPositiveId(entry?.topic_id ?? entry?.topicId);
+    if (direct) {
+        return direct;
+    }
+    if (typeof entry?.href !== 'string') {
+        return null;
+    }
+    return readPositiveId(entry.href.match(/\/t\/(?:[^/]+\/)?(\d+)/)?.[1]);
+}
+
+function findIndexSectionIn(entries, targetId, path, depth) {
+    if (!Array.isArray(entries) || depth > WIKI_INDEX_MAX_DEPTH) {
+        return null;
+    }
+    for (const entry of entries) {
+        if (!isPlainObject(entry)) {
+            continue;
+        }
+        // Doc Categories 的分區可能省略 type，但一定帶 items／links。
+        const children =
+            entry.type === 'section' ||
+            Array.isArray(entry.items) ||
+            Array.isArray(entry.links)
+                ? (entry.items ?? entry.links ?? [])
+                : null;
+        if (children) {
+            const name = readText(entry.text ?? entry.title);
+            const found = findIndexSectionIn(
+                children,
+                targetId,
+                name ? [...path, name] : path,
+                depth + 1,
+            );
+            if (found !== null) {
+                return found;
+            }
+            continue;
+        }
+        if (readIndexEntryTopicId(entry) === targetId) {
+            return path.length > 0 ? path.join(' / ') : null;
+        }
+    }
+    return null;
+}
+
+export function findHarborWikiIndexSection(docCategoryIndex, topicId) {
+    const targetId = readPositiveId(topicId);
+    if (!targetId) {
+        return null;
+    }
+    return findIndexSectionIn(docCategoryIndex, targetId, [], 0);
+}
+
+function findIndexTopicIdByTitle(entries, depth = 0) {
+    if (!Array.isArray(entries) || depth > WIKI_INDEX_MAX_DEPTH) {
+        return null;
+    }
+    for (const entry of entries) {
+        if (!isPlainObject(entry)) {
+            continue;
+        }
+        if (readText(entry.text ?? entry.title) === WIKI_INDEX_TITLE) {
+            const topicId = readIndexEntryTopicId(entry);
+            if (topicId) {
+                return topicId;
+            }
+        }
+        const children = entry.items ?? entry.links;
+        const nestedId = findIndexTopicIdByTitle(children, depth + 1);
+        if (nestedId) {
+            return nestedId;
+        }
+    }
+    return null;
+}
+
+export function getHarborWikiIndexTopicId(category) {
+    if (!isPlainObject(category)) {
+        return null;
+    }
+    const customFields = isPlainObject(category.customFields)
+        ? category.customFields
+        : isPlainObject(category.custom_fields)
+            ? category.custom_fields
+            : {};
+    const candidates = [
+        category.docCategoryIndexTopicId,
+        category.doc_category_index_topic_id,
+        category.docIndexTopicId,
+        category.doc_index_topic_id,
+        customFields.doc_category_index_topic_id,
+        customFields.doc_category_index_topic,
+        customFields.doc_index_topic_id,
+    ];
+    for (const candidate of candidates) {
+        const topicId = readPositiveId(candidate);
+        if (topicId) {
+            return topicId;
+        }
+    }
+    return findIndexTopicIdByTitle(
+        Array.isArray(category.docCategoryIndex)
+            ? category.docCategoryIndex
+            : category.doc_category_index,
+    );
 }
 
 // 只取正文修訂時間；列表缺欄時寧可留空，勿用最後回覆／bumped_at。

@@ -46,7 +46,11 @@ import {
 } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
-import { isHarborEncyclopediaFirstPost } from '../../../utils/harbor/harborWiki';
+import {
+    findHarborWikiIndexSection,
+    getHarborWikiIndexTopicId,
+    isHarborEncyclopediaFirstPost,
+} from '../../../utils/harbor/harborWiki';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import HarborWikiNavigation, { WikiTitle } from './topicDetail/HarborWikiNavigation';
 import { sectionPath } from './topicDetail/wikiSections';
@@ -503,6 +507,41 @@ const HarborTopicDetail = ({
         [navigation],
     );
 
+    // 百科目錄：有目錄話題就跳目錄帖，舊站缺欄位時退回百科分類頁。
+    const wikiIndexTopicId = useMemo(
+        () => getHarborWikiIndexTopicId(topic?.category),
+        [topic?.category],
+    );
+    const wikiIndexSection = useMemo(
+        () =>
+            findHarborWikiIndexSection(
+                topic?.category?.docCategoryIndex,
+                topic?.id,
+            ),
+        [topic?.category, topic?.id],
+    );
+    const openWikiIndex = useCallback(() => {
+        if (Number.isInteger(wikiIndexTopicId) && wikiIndexTopicId > 0) {
+            navigation.push('HarborTopicDetail', {
+                topicId: wikiIndexTopicId,
+            });
+            return;
+        }
+        const categoryId = Number(
+            topic?.category_id ?? topic?.category?.id,
+        );
+        if (!Number.isInteger(categoryId) || categoryId <= 0) {
+            return;
+        }
+        openCategory({
+            categoryId,
+            categorySlug:
+                topic?.category?.slug || topic?.category_slug || '',
+            categoryName:
+                topic?.category?.name || topic?.category_name || '',
+        });
+    }, [navigation, openCategory, topic, wikiIndexTopicId]);
+
     const openPostMoreMenu = useCallback(menu => {
         setPostMoreMenu(menu);
     }, []);
@@ -946,6 +985,8 @@ const HarborTopicDetail = ({
                     <HarborPostCard
                         post={item}
                         wikiRegistry={isFirstPost && target !== 'Measurement' ? wiki.registry : null}
+                        wikiIndexSection={isFirstPost ? wikiIndexSection : null}
+                        wikiIndexTopicId={isFirstPost ? wikiIndexTopicId : null}
                         topic={isFirstPost ? topic : null}
                         contentWidth={
                             contentWidth -
@@ -982,6 +1023,7 @@ const HarborTopicDetail = ({
                         onPressReply={scrollToPost}
                         onPressShare={sharePost}
                         onPressTag={openTag}
+                        onPressWikiIndex={openWikiIndex}
                         onToggleNestedReplies={toggleNestedReplies}
                         onPressDisabledReaction={
                             explainPostReactionDisabled
@@ -1078,6 +1120,7 @@ const HarborTopicDetail = ({
             openPostEditComposer,
             openPostReplyComposer,
             openTag,
+            openWikiIndex,
             pendingMutations,
             pendingNestedPostNumbers,
             postBodyHeights,
@@ -1098,6 +1141,8 @@ const HarborTopicDetail = ({
             unreadAfterPostNumber,
             validReactions,
             mentionedCourses,
+            wikiIndexSection,
+            wikiIndexTopicId,
         ],
     );
 

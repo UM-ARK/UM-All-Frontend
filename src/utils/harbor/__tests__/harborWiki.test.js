@@ -1,6 +1,8 @@
 import {
+    findHarborWikiIndexSection,
     formatHarborWikiTime,
     getHarborWikiContributors,
+    getHarborWikiIndexTopicId,
     getHarborWikiLastEditorUsername,
     getHarborWikiSource,
     getHarborWikiUpdatedAt,
@@ -385,6 +387,118 @@ describe('isHarborEncyclopediaFirstPost', () => {
                 {category_slug: 'general'},
             ),
         ).toBe(false);
+    });
+});
+
+describe('findHarborWikiIndexSection', () => {
+    const directory = [
+        {
+            type: 'section',
+            text: '學生組織',
+            items: [
+                {topic_id: 101, text: '學生會'},
+                {
+                    type: 'section',
+                    text: '屬會',
+                    items: [{href: '/t/club/202', text: '動漫社'}],
+                },
+            ],
+        },
+        {
+            type: 'section',
+            text: '校園生活',
+            links: [
+                {
+                    href: 'https://harbor.umall.one/t/campus/303',
+                    text: '校巴',
+                },
+            ],
+        },
+    ];
+
+    it('回傳條目所屬分區名稱', () => {
+        expect(findHarborWikiIndexSection(directory, 101)).toBe('學生組織');
+    });
+
+    it('巢狀分區以 / 串接完整路徑', () => {
+        expect(findHarborWikiIndexSection(directory, 202)).toBe(
+            '學生組織 / 屬會',
+        );
+    });
+
+    it('由 href 解析 topic id，並支援 links 分區', () => {
+        expect(findHarborWikiIndexSection(directory, '303')).toBe('校園生活');
+        // 目錄根層條目不屬於任何分區
+        expect(
+            findHarborWikiIndexSection([{href: '/t/404', text: '根層條目'}], 404),
+        ).toBeNull();
+    });
+
+    it('找不到條目或索引無效時回傳 null', () => {
+        expect(findHarborWikiIndexSection(directory, 999)).toBeNull();
+        expect(findHarborWikiIndexSection(directory, 'abc')).toBeNull();
+        expect(findHarborWikiIndexSection(directory, -1)).toBeNull();
+        expect(findHarborWikiIndexSection(null, 101)).toBeNull();
+        expect(findHarborWikiIndexSection([], 101)).toBeNull();
+    });
+});
+
+describe('getHarborWikiIndexTopicId', () => {
+    it('讀取目錄話題欄位並優先於條目標題反查', () => {
+        expect(
+            getHarborWikiIndexTopicId({docCategoryIndexTopicId: 11}),
+        ).toBe(11);
+        expect(
+            getHarborWikiIndexTopicId({
+                doc_index_topic_id: '12',
+                docCategoryIndex: [{topic_id: 99, text: '百科目錄'}],
+            }),
+        ).toBe(12);
+    });
+
+    it('支援 custom_fields 內的舊版欄位', () => {
+        expect(
+            getHarborWikiIndexTopicId({
+                customFields: {doc_category_index_topic: 13},
+            }),
+        ).toBe(13);
+        expect(
+            getHarborWikiIndexTopicId({
+                custom_fields: {doc_category_index_topic_id: '14'},
+            }),
+        ).toBe(14);
+    });
+
+    it('缺少目錄話題欄位時由「百科目錄」條目解析', () => {
+        expect(
+            getHarborWikiIndexTopicId({
+                docCategoryIndex: [
+                    {
+                        type: 'section',
+                        text: '總覽',
+                        items: [
+                            {href: '/t/index/21', text: '百科目錄'},
+                        ],
+                    },
+                ],
+            }),
+        ).toBe(21);
+    });
+
+    it('無效輸入回傳 null', () => {
+        expect(getHarborWikiIndexTopicId(null)).toBeNull();
+        expect(getHarborWikiIndexTopicId({})).toBeNull();
+        expect(
+            getHarborWikiIndexTopicId({docCategoryIndexTopicId: 0}),
+        ).toBeNull();
+        expect(
+            getHarborWikiIndexTopicId({docCategoryIndexTopicId: 'x'}),
+        ).toBeNull();
+        expect(
+            getHarborWikiIndexTopicId({
+                docCategoryIndex: [{text: '其他條目'}],
+            }),
+        ).toBeNull();
     });
 });
 

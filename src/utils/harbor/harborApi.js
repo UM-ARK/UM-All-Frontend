@@ -500,6 +500,17 @@ function normalizeCategory(category) {
             category.custom_fields && typeof category.custom_fields === 'object'
                 ? category.custom_fields
                 : {},
+        // Doc Categories 的目錄結構與目錄話題，保留給百科目錄導覽。
+        docCategoryIndex: Array.isArray(category.doc_category_index)
+            ? category.doc_category_index
+            : null,
+        docCategoryIndexTopicId: toNumberOrNull(
+            category.doc_category_index_topic_id ??
+            category.doc_index_topic_id ??
+            category.custom_fields?.doc_category_index_topic_id ??
+            category.custom_fields?.doc_category_index_topic ??
+            category.custom_fields?.doc_index_topic_id,
+        ),
     };
 }
 

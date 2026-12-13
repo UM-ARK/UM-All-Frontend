@@ -15,6 +15,7 @@ import { scale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
 import { parseHarborPostEvent } from '../../../../utils/harbor/harborPostEvent';
 import {
@@ -113,6 +114,8 @@ const HarborPostCard = memo(
     ({
         post,
         wikiRegistry,
+        wikiIndexSection,
+        wikiIndexTopicId,
         topic,
         contentWidth,
         imageUrls,
@@ -138,6 +141,7 @@ const HarborPostCard = memo(
         onPressReply,
         onPressShare,
         onPressTag,
+        onPressWikiIndex,
         onSelectReaction,
         onToggleNestedReplies,
         canReply,
@@ -234,6 +238,10 @@ const HarborPostCard = memo(
             [isFirstPost, topic],
         );
         const isWikiFirstPost = isHarborEncyclopediaFirstPost(post, topic);
+        // 目錄頁本身不顯示返回列，避免自己跳自己。
+        const isWikiIndexTopic =
+            wikiIndexTopicId != null &&
+            Number(topic?.id) === Number(wikiIndexTopicId);
         const wikiContributors = useMemo(
             () => getHarborWikiContributors(post?.ark_wiki_contributors),
             [post],
@@ -805,6 +813,70 @@ const HarborPostCard = memo(
                 ]}>
                 {isFirstPost ? (
                     <>
+                        {isWikiFirstPost && !isWikiIndexTopic ? (
+                            <View style={styles.wikiIndexPanel}>
+                                <View style={styles.wikiIndexRow}>
+                                    <ScalePressable
+                                        accessibilityRole="link"
+                                        accessibilityLabel={t('返回百科目錄')}
+                                        hitSlop={scale(8)}
+                                        onPress={() => {
+                                            trigger();
+                                            onPressWikiIndex?.();
+                                        }}
+                                        style={styles.wikiIndexLink}>
+                                        <PhosphorFeatureIcon
+                                            name="caret-left"
+                                            size={scale(13)}
+                                            color={black.second}
+                                            weight="bold"
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.wikiIndexLinkText,
+                                                { color: black.second },
+                                            ]}>
+                                            {t('百科目錄')}
+                                        </Text>
+                                    </ScalePressable>
+                                    {wikiIndexSection ? (
+                                        <Text
+                                            numberOfLines={1}
+                                            style={[
+                                                styles.wikiIndexSectionText,
+                                                { color: black.third },
+                                            ]}>
+                                            {`/ ${wikiIndexSection}`}
+                                        </Text>
+                                    ) : null}
+                                    {topic?.title ? (
+                                        <View style={styles.wikiIndexTrail}>
+                                            <Text
+                                                style={[
+                                                    styles.wikiIndexSeparatorText,
+                                                    { color: black.third },
+                                                ]}>
+                                                {'/ '}
+                                            </Text>
+                                            <Text
+                                                numberOfLines={1}
+                                                style={[
+                                                    styles.wikiIndexCurrentText,
+                                                    { color: themeColor },
+                                                ]}>
+                                                {topic.title}
+                                            </Text>
+                                        </View>
+                                    ) : null}
+                                </View>
+                                <View
+                                    style={[
+                                        styles.wikiIndexDivider,
+                                        { backgroundColor: dividerColor },
+                                    ]}
+                                />
+                            </View>
+                        ) : null}
                         <View style={styles.firstPostHeader}>
                             {isWikiFirstPost ? (
                                 hasTopicTags ? (
