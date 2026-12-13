@@ -11,6 +11,7 @@ import { useTheme } from '../../components/ThemeContext';
 import AppText from '../../components/AppText';
 import { useHarborSession } from '../../contexts/HarborSessionContext';
 import { useAppUpdate } from '../../contexts/AppUpdateContext';
+import { useSupportUs } from '../../contexts/SupportUsContext';
 import { openLink } from '../../utils/browser';
 import { trigger } from '../../utils/trigger';
 // @expo/ui MenuView 用 SwiftUI Host + matchContents 反向量測，無明確寬度會塌陷。
@@ -21,7 +22,6 @@ import {
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
-    GITHUB_DONATE,
     GITHUB_UPDATE_PLAN,
     ARK_WIKI_ABOUT_ARK,
     GITHUB_ACTIVITY,
@@ -51,6 +51,7 @@ const SettingPage = ({ navigation }) => {
     const { bg_color, black, themeColor, featureIconTones } = theme;
     const { t, i18n } = useTranslation(['setting', 'about', 'common', 'my']);
     const { status, user, login } = useHarborSession();
+    const { openSupportUs } = useSupportUs();
     const { programmeLevel, setProgrammeLevel } = useProgrammeLevel();
     const {
         hasUpdate, isPreviewMode, serverInfo, localVersion, checkForUpdate,
@@ -474,13 +475,10 @@ const SettingPage = ({ navigation }) => {
                     />
                     <SettingItem
                         grouped
-                        icon="heart"
+                        icon="hand-heart"
                         iconColor={featureIconTones.pink.foreground}
-                        title={t('setting:Donate')}
-                        onPress={() => {
-                            trigger();
-                            openLink(GITHUB_DONATE);
-                        }}
+                        title={t('支持我們', { ns: 'common' })}
+                        onPress={() => openSupportUs('setting')}
                     />
                     <SettingItem
                         grouped

@@ -9,7 +9,6 @@ import {
     Platform,
     AppState,
     Keyboard,
-    FlatList,
     StyleSheet,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -19,14 +18,11 @@ import Reanimated, { useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useS
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import {
-    GITHUB_DONATE,
     BASE_URI,
     GET,
     MAIL,
     ARK_WIKI,
     UM_Moodle,
-    ARK_WIKI_DONATE_RANK,
-    AFD_UMACARK,
     USUAL_Q,
 } from '../../../../utils/pathMap.js';
 import EventPage from './EventPage.js';
@@ -44,55 +40,22 @@ import { useProgrammeLevel } from '../../../../contexts/ProgrammeLevelContext';
 import { navigateToCourseTab } from '../../../../utils/courseNavigation.js';
 import { recordFeatureUsage } from '../../../../utils/featureRecentUsage';
 import { toastTextArr, toastKaomojiArr } from '../../../../static/UMARK_Assets/EasterEgg.js';
-import CustomBottomSheet from '../../../../utils/BottomSheet';
-import HyperlinkText from '../../../../components/HyperlinkText.js';
 import HomeCoast from './components/HomeCoast';
 import Toast from 'react-native-toast-message';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { scale, verticalScale } from 'react-native-size-matters';
-import { Image } from 'expo-image';
 import moment from 'moment';
 import lodash from 'lodash';
 import { useTranslation } from 'react-i18next';
-import { BottomSheetScrollView, BottomSheetFlatList } from '@gorhom/bottom-sheet';
+import { useSupportUs } from '../../../../contexts/SupportUsContext';
 import TopScrollEdgeBackdrop from '../../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../../components/ScalePressable';
 import FeatureIcon from './search/components/FeatureIcon';
 import Ionicons from '@react-native-vector-icons/ionicons';
 
 const MIN_REFRESH_DURATION = 800;
-const DONATE_PROBE_TIMEOUT_MS = 2500;
 const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
-
-const openDonateLink = async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), DONATE_PROBE_TIMEOUT_MS);
-    let url = AFD_UMACARK;
-
-    try {
-        const response = await fetch(AFD_UMACARK, {
-            method: 'HEAD',
-            signal: controller.signal,
-        });
-        if (!response.ok) {
-            url = GITHUB_DONATE;
-        }
-    } catch {
-        url = GITHUB_DONATE;
-    } finally {
-        clearTimeout(timer);
-    }
-
-    return openLink({ URL: url, mode: 'fullScreen' });
-};
-
-const paymentArr = [
-    require('../../../../static/img/donate/boc.jpg'),
-    require('../../../../static/img/donate/mpay.jpg'),
-    require('../../../../static/img/donate/wechat.jpg'),
-    require('../../../../static/img/donate/alipay.jpg'),
-];
 
 // FeatureIcon 支援的 icon_type（與服務頁一致）
 const iconTypes = {
@@ -110,6 +73,7 @@ const HomeScreen = forwardRef(function HomeScreen({
 }, ref) {
     const { theme } = useTheme();
     const { white, bg_color, black, themeColor, viewShadow, TIME_TABLE_COLOR, homeCoast } = theme;
+    const { openSupportUs } = useSupportUs();
     const { t, i18n } = useTranslation(['common', 'home']);
     const { hasUpdate, isPreviewMode, serverInfo, summaryLine, syncServerInfo, openUpdateSheet } = useAppUpdate();
     const { programmeLevel } = useProgrammeLevel();
@@ -181,18 +145,9 @@ const HomeScreen = forwardRef(function HomeScreen({
             icon_type: iconTypes.materialCommunityIcons,
             phosphorIcon: 'hand-heart',
             iconTone: 'campus',
-            function_name: t('支持我們', { ns: 'home' }),
+            function_name: t('支持我們', { ns: 'common' }),
             func: () => {
-                logToFirebase('funcUse', { funcName: 'donate' });
-                // 愛發電無法連線時改用 GitHub 捐贈頁
-                openDonateLink();
-                // 舊版打開BottomSheet展示收款碼
-                // if (sheetIndex != -1) {
-                //     logToFirebase('funcUse', { funcName: 'donate' });
-                //     bottomSheetRef.current?.close();
-                // } else {
-                //     bottomSheetRef.current?.expand();
-                // }
+                openSupportUs('home');
             },
         },
         {
@@ -206,7 +161,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                 openLink(USUAL_Q);
             },
         },
-    ], [navigation, t]);
+    ], [navigation, t, openSupportUs]);
     const [calRefreshKey, setCalRefreshKey] = useState(0);
     const [isCoastVisible, setIsCoastVisible] = useState(true);
     const [isForeground, setIsForeground] = useState(() => !['inactive', 'background'].includes(AppState.currentState));
@@ -217,7 +172,6 @@ const HomeScreen = forwardRef(function HomeScreen({
     const [isLoadMore, setIsLoadMore] = useState(false);
     const [inputText, setInputText] = useState('');
     const [upcomingCourse, setUpcomingCourse] = useState(null);
-    const [sheetIndex, setSheetIndex] = useState(-1);
 
     // ref
     const eventPage = useRef(null);
@@ -227,7 +181,6 @@ const HomeScreen = forwardRef(function HomeScreen({
     const textInputRef = useRef(null);
     const toastTimer = useRef(null);
     const appStateListener = useRef(null);
-    const bottomSheetRef = useRef(null);
     const refreshingRef = useRef(false);
     const upcomingCourseRequestRef = useRef(0);
 
@@ -468,79 +421,6 @@ const HomeScreen = forwardRef(function HomeScreen({
         }
     };
 
-    const paymentTextArr = useMemo(() => [
-        t('中國銀行澳門↓', { ns: 'home' }),
-        t('Mpay↓', { ns: 'home' }),
-        t('微信↓', { ns: 'home' }),
-        t('支付寶↓', { ns: 'home' }),
-    ], [t]);
-    const renderBottomSheet = () => {
-        return (
-            <BottomSheetScrollView>
-                <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: scale(10) }}>
-                    <HyperlinkText linkStyle={{ color: themeColor }} navigation={navigation}>
-                        <Text style={{
-                            ...uiStyle.defaultText, fontWeight: '500',
-                            color: black.main,
-                        }}>
-                            {t('捐贈UM ARK，Push開發者，讓ARK ALL更健康發展！', { ns: 'home' })}
-                            {'\n'}
-                            {t('原文Link：', { ns: 'home' })}
-                            {GITHUB_DONATE}
-                        </Text>
-                    </HyperlinkText>
-                    <HyperlinkText linkStyle={{ color: themeColor }} navigation={navigation}>
-                        <Text style={{
-                            ...uiStyle.defaultText, fontWeight: '500',
-                            color: black.main,
-                        }} numberOfLines={1}>
-                            {t('捐贈榜：', { ns: 'home' })}
-                            {ARK_WIKI_DONATE_RANK}
-                        </Text>
-                    </HyperlinkText>
-
-                    <Text style={{ ...uiStyle.defaultText, color: black.third }}>
-                        {t('您的寶貴贊助將用於ARK的各類應用、服務進行升級維護！', { ns: 'home' })}
-                        {'\n'}
-                        {t('目前每年需要的維護費用約為1.5k RMB(此數字可能更新不及時)，純為愛發電中QAQ', { ns: 'home' })}
-                    </Text>
-
-                    <HyperlinkText linkStyle={{ color: themeColor }} navigation={navigation}>
-                        <Text style={{ ...uiStyle.defaultText, color: black.third, marginTop: verticalScale(10) }}>
-                            {t('如您已完成捐贈，可發送成功截圖到 umacark@gmail.com 。我們將展示捐贈榜！', { ns: 'home' })}
-                        </Text>
-                    </HyperlinkText>
-
-                    <BottomSheetFlatList
-                        data={paymentArr}
-                        renderItem={({ item, index }) => {
-                            return <View style={{
-                                width: scale(300), height: verticalScale(200),
-                                marginTop: verticalScale(20),
-                                alignItems: 'center',
-                            }}>
-                                <Text style={{
-                                    ...uiStyle.defaultText,
-                                    color: themeColor,
-                                    fontWeight: '500',
-                                }}>
-                                    {paymentTextArr[index]}
-                                </Text>
-                                <Image
-                                    source={item}
-                                    style={{ width: '100%', height: '100%' }}
-                                    contentFit="contain"
-                                />
-                            </View>;
-                        }}
-                        ListFooterComponent={<View style={{ marginBottom: verticalScale(50) }} />}
-                        scrollEnabled={false}
-                    />
-                </View>
-            </BottomSheetScrollView>
-        );
-    };
-
     const updateTitle = hasUpdate && serverInfo
         ? t('ARK v{{version}} 現已推出', { ns: 'common', version: serverInfo.app_version })
         : '';
@@ -727,10 +607,6 @@ const HomeScreen = forwardRef(function HomeScreen({
                     </View>
                 </ModalBottom>
             )}
-
-            <CustomBottomSheet ref={bottomSheetRef} page={'home'} onSheetIndexChange={(idx) => setSheetIndex(idx)}>
-                {renderBottomSheet()}
-            </CustomBottomSheet>
         </View>
     );
 });

@@ -20,6 +20,7 @@ import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
 import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
+import { SupportUsProvider } from './src/contexts/SupportUsContext';
 import { ProgrammeLevelProvider } from './src/contexts/ProgrammeLevelContext';
 import { PushRegistrationProvider } from './src/contexts/PushRegistrationContext';
 import { ReducedMotionProvider } from './src/contexts/ReducedMotionContext';
@@ -187,7 +188,9 @@ const App = () => {
                                         <View style={styles.appContainer}>
                                             <ReducedMotionProvider>
                                                 <AppUpdateProvider>
-                                                    <Nav />
+                                                    <SupportUsProvider>
+                                                        <Nav />
+                                                    </SupportUsProvider>
                                                 </AppUpdateProvider>
                                                 <HarborAuthorizationLoadingOverlay />
                                             </ReducedMotionProvider>

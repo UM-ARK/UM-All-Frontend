@@ -77,7 +77,7 @@ export default {
         'Common Issues': '常見問題',
         'Privacy Policy': '隱私政策',
         'User Agreement': '用戶協議',
-        Donate: '捐贈支持',
+        Donate: '支持我們',
         Feedback: '問題反饋',
         'Forum Feedback': '論壇反饋',
         'GitHub Issues': 'GitHub Issues',
