@@ -9,6 +9,7 @@ import React, {
 import {
     ActivityIndicator,
     Alert,
+    Platform,
     Pressable,
     RefreshControl,
     View,
@@ -25,7 +26,6 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme } from '../../../components/ThemeContext';
-import { getDeepLinkShareHeaderOptions } from '../../../components/DeepLinkShareButton';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
@@ -58,8 +58,10 @@ import HarborTopicActionBar from './topicDetail/HarborTopicActionBar';
 import HarborTopicDetailOverlays from './topicDetail/HarborTopicDetailOverlays';
 import HarborTopicDetailSkeleton from './topicDetail/HarborTopicDetailSkeleton';
 import {
+    buildHarborPostMoreActions,
     canShowFlagMenu,
     canUpdatePostReaction,
+    dispatchHarborPostMoreAction,
     extractPostImages,
     getLikeAction,
     getReactionCount,
@@ -110,6 +112,26 @@ const TOPIC_NOTIFICATION_OPTIONS = [
     },
 ];
 
+const HarborTopicMoreButton = ({ accessibilityLabel, onPress, themeColor }) => (
+    <ScalePressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        hitSlop={scale(8)}
+        onPress={onPress}
+        style={styles.headerMoreButton}>
+        <PhosphorFeatureIcon
+            name="dots-three"
+            size={scale(22)}
+            color={themeColor}
+            weight="bold"
+        />
+    </ScalePressable>
+);
+
+const createHarborTopicMoreButton = props => () => (
+    <HarborTopicMoreButton {...props} />
+);
+
 const HarborTopicDetail = ({
     route,
     navigation,
@@ -146,6 +168,7 @@ const HarborTopicDetail = ({
     const readingBridgeRef = useRef({});
     const sessionStatusRef = useRef(sessionStatus);
     const lastSplitPaneTopicIdRef = useRef(null);
+    const openFirstPostMoreRef = useRef(null);
     const resetTopicReading = useCallback(() => {
         readingBridgeRef.current.resetTopicReading?.();
     }, []);
@@ -516,33 +539,6 @@ const HarborTopicDetail = ({
         [openShare, topic?.title, topicId],
     );
 
-    const shareCurrentPost = useCallback(() => {
-        const url = ARK_HARBOR_TOPIC_SHARE_URL(
-            topicId,
-            currentPostNumber > 0 ? currentPostNumber : undefined,
-        );
-        openShare({
-            title: topic?.title || 'Harbor',
-            url,
-        });
-    }, [currentPostNumber, openShare, topic?.title, topicId]);
-
-    useLayoutEffect(() => {
-        if (isSplitPane) {
-            return;
-        }
-        navigation.setOptions({
-            headerTitle: wikiTitle == null ? '' : () => (
-                <WikiTitle title={wikiTitle} open={wiki.open} />
-            ),
-            ...getDeepLinkShareHeaderOptions({
-                accessibilityLabel: t('分享'),
-                onPress: shareCurrentPost,
-                themeColor,
-            }),
-        });
-    }, [isSplitPane, navigation, shareCurrentPost, t, themeColor, wikiTitle, wiki.open]);
-
     const openTopicReplyComposer = useCallback(() => {
         openHarborComposer(navigation, {
             mode: 'reply',
@@ -789,6 +785,111 @@ const HarborTopicDetail = ({
         });
     }, [currentPostNumber, topicId]);
 
+    const hasFirstPost = Boolean(firstPost);
+    const openFirstPostMore = useCallback(() => {
+        if (!firstPost) {
+            return;
+        }
+        trigger();
+        const actions = buildHarborPostMoreActions({
+            post: firstPost,
+            topic,
+            isFirstPost: true,
+            canReply: canReplyToTopic,
+            canShowFlag: canShowFlagMenu(firstPost, harborUser?.username),
+            pendingNotification: Boolean(
+                pendingMutations[`notification:${topicId}`],
+            ),
+            pendingDelete: Boolean(pendingMutations[`delete:${firstPost.id}`]),
+            pendingFlag: Boolean(pendingMutations[`flag:${firstPost.id}`]),
+            t,
+        });
+        openPostMoreMenu({
+            actions,
+            onPressAction: actionId =>
+                dispatchHarborPostMoreAction({
+                    actionId,
+                    post: firstPost,
+                    onPressOpenOriginal: openOriginalTopic,
+                    onPressOpenNotifications: openNotificationLevels,
+                    onPressComposeReply: openPostReplyComposer,
+                    onPressEdit: openPostEditComposer,
+                    onPressDelete: confirmDeletePost,
+                    onPressBookmark: openBookmarkEditor,
+                    onPressCopyContent: copyPostContent,
+                    onPressCopy: copyPostPermalink,
+                    onPressShare: sharePost,
+                    onPressFlag: openFlagEditor,
+                }),
+        });
+    }, [
+        canReplyToTopic,
+        confirmDeletePost,
+        copyPostContent,
+        copyPostPermalink,
+        firstPost,
+        harborUser?.username,
+        openBookmarkEditor,
+        openFlagEditor,
+        openNotificationLevels,
+        openOriginalTopic,
+        openPostEditComposer,
+        openPostMoreMenu,
+        openPostReplyComposer,
+        pendingMutations,
+        sharePost,
+        t,
+        topic,
+        topicId,
+    ]);
+    openFirstPostMoreRef.current = openFirstPostMore;
+
+    useLayoutEffect(() => {
+        if (isSplitPane) {
+            return;
+        }
+        navigation.setOptions({
+            headerTitle: wikiTitle == null ? '' : () => (
+                <WikiTitle title={wikiTitle} open={wiki.open} />
+            ),
+            // iOS：原生 UIBarButtonItem，液態玻璃下才是標準圓形
+            headerRight:
+                hasFirstPost && Platform.OS !== 'ios'
+                    ? createHarborTopicMoreButton({
+                        accessibilityLabel: t('更多'),
+                        onPress: () => openFirstPostMoreRef.current?.(),
+                        themeColor,
+                    })
+                    : undefined,
+            unstable_headerRightItems:
+                hasFirstPost && Platform.OS === 'ios'
+                    ? () => [
+                        {
+                            type: 'button',
+                            label: t('更多'),
+                            accessibilityLabel: t('更多'),
+                            icon: {
+                                type: 'sfSymbol',
+                                name: 'ellipsis',
+                            },
+                            tintColor: themeColor,
+                            onPress: () => {
+                                openFirstPostMoreRef.current?.();
+                            },
+                        },
+                    ]
+                    : undefined,
+        });
+    }, [
+        hasFirstPost,
+        isSplitPane,
+        navigation,
+        t,
+        themeColor,
+        wikiTitle,
+        wiki.open,
+    ]);
+
     const renderPost = useCallback(
         ({ item, index, target }) => {
             const postIndex = index - LIST_POST_INDEX_OFFSET;
@@ -855,6 +956,7 @@ const HarborTopicDetail = ({
                         imageUrls={imageUrls}
                         onOpenImage={openImage}
                         onOpenMoreMenu={openPostMoreMenu}
+                        showFirstPostMore={isFirstPost && isSplitPane}
                         onPressAuthor={openAuthor}
                         onPressBookmark={openBookmarkEditor}
                         onPressCategory={openCategory}
@@ -972,6 +1074,7 @@ const HarborTopicDetail = ({
             openNotificationLevels,
             openOriginalTopic,
             openPostMoreMenu,
+            isSplitPane,
             openPostEditComposer,
             openPostReplyComposer,
             openTag,

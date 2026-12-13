@@ -6,10 +6,12 @@ jest.mock('../../../../../utils/pathMap', () => ({
 }));
 
 import {
+    buildHarborPostMoreActions,
     canDeleteHarborPost,
     canFlagPost,
     canShowFlagMenu,
     canUpdatePostReaction,
+    dispatchHarborPostMoreAction,
     extractPostImages,
     findNestedPostWithMissingChildren,
     findTopicPost,
@@ -629,5 +631,74 @@ describe('Nested Replies 資料模型', () => {
         expect(findTopicPost(topic, 6)?.post_number).toBe(6);
         expect(findTopicPost(topic, 2)?.post_number).toBe(2);
         expect(findTopicPost({ post_stream: { posts } }, 6)).toBeNull();
+    });
+});
+
+describe('buildHarborPostMoreActions 與 dispatchHarborPostMoreAction', () => {
+    const t = key => key;
+
+    it('1 樓顯示「複製帖子」並省略選單內重複的收藏項目', () => {
+        const actions = buildHarborPostMoreActions({
+            post: { id: 1, post_number: 1, can_edit: true, can_delete: true },
+            topic: { details: { can_delete: true } },
+            isFirstPost: true,
+            canReply: true,
+            canShowFlag: false,
+            pendingNotification: true,
+            t,
+        });
+
+        expect(actions.map(action => [action.id, action.title])).toEqual([
+            ['copyContent', '複製帖子'],
+            ['openOriginal', '查看 Web 原文'],
+            ['notifications', '通知設定'],
+            ['reply', '回覆'],
+            ['edit', '編輯'],
+            ['delete', '刪除'],
+            ['copy', '複製連結'],
+            ['share', '分享'],
+        ]);
+        expect(
+            actions.find(action => action.id === 'notifications')?.attributes
+                ?.disabled,
+        ).toBe(true);
+    });
+
+    it('回覆顯示「複製」與收藏項目並可派發對應操作', () => {
+        const post = { id: 2, post_number: 2, bookmarked: false };
+        const actions = buildHarborPostMoreActions({
+            post,
+            topic: {},
+            isFirstPost: false,
+            canReply: false,
+            canShowFlag: true,
+            t,
+        });
+
+        expect(actions.map(action => [action.id, action.title])).toEqual([
+            ['copyContent', '複製'],
+            ['bookmark', '收藏'],
+            ['copy', '複製連結'],
+            ['flag', '舉報'],
+            ['share', '分享'],
+        ]);
+
+        const onPressCopyContent = jest.fn();
+        const onPressOpenOriginal = jest.fn();
+        dispatchHarborPostMoreAction({
+            actionId: 'copyContent',
+            post,
+            onPressCopyContent,
+            onPressOpenOriginal,
+        });
+        dispatchHarborPostMoreAction({
+            actionId: 'openOriginal',
+            post,
+            onPressCopyContent,
+            onPressOpenOriginal,
+        });
+
+        expect(onPressCopyContent).toHaveBeenCalledWith(post);
+        expect(onPressOpenOriginal).toHaveBeenCalledTimes(1);
     });
 });

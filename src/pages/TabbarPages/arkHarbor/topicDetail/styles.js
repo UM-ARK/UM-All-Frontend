@@ -290,6 +290,20 @@ const styles = StyleSheet.create({
         marginTop: verticalScale(6),
         marginBottom: 0,
     },
+    firstPostMoreButton: {
+        width: scale(32),
+        height: scale(32),
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
+    headerMoreButton: {
+        width: scale(36),
+        height: scale(36),
+        borderRadius: scale(18),
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     plainTagRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',

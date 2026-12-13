@@ -44,7 +44,8 @@ import HarborReactionControl, {
     HarborReactionIcon,
 } from './HarborReactionControl';
 import {
-    canDeleteHarborPost,
+    buildHarborPostMoreActions,
+    dispatchHarborPostMoreAction,
     getHarborTopicStatuses,
     getLikeAction,
     getReactionCount,
@@ -160,6 +161,7 @@ const HarborPostCard = memo(
         isPostCollapsed,
         isPostLong,
         mentionedCourses,
+        showFirstPostMore = false,
     }) => {
         const { theme } = useTheme();
         const { t, i18n } = useTranslation('harbor');
@@ -208,7 +210,7 @@ const HarborPostCard = memo(
             Number.isFinite(reactionCount) && reactionCount > 0
                 ? String(reactionCount)
                 : '';
-        // 1 樓操作改由頁面底部欄承接，卡片僅保留「更多」；標題併入本卡
+        // 1 樓操作由底部欄與頂欄「更多」承接；標題併入本卡
         const isFirstPost = Number(post.post_number) === 1;
         const topicTags = useMemo(() => {
             if (!isFirstPost || !topic) {
@@ -316,100 +318,33 @@ const HarborPostCard = memo(
             post.small_action ||
             post.post_type === 3,
         );
-        const moreMenuActions = useMemo(() => {
-            const actions = [
-                {
-                    id: 'copyContent',
-                    title: t('複製'),
-                    icon: 'copy',
-                },
-            ];
-            if (isFirstPost) {
-                actions.push({
-                    id: 'openOriginal',
-                    title: t('查看 Web 原文'),
-                    icon: 'globe',
-                });
-                actions.push({
-                    id: 'notifications',
-                    title: t('通知設定'),
-                    icon: 'bell',
-                    attributes: {
-                        disabled: Boolean(pendingNotification),
-                    },
-                });
-            }
-            // 與圖示回覆並存，避免用戶找不到回覆入口
-            if (canReply) {
-                actions.push({
-                    id: 'reply',
-                    title: t('回覆'),
-                    icon: 'arrow-bend-up-left',
-                });
-            }
-            if (post.can_edit) {
-                actions.push({
-                    id: 'edit',
-                    title: t('編輯'),
-                    icon: 'pencil-simple',
-                });
-            }
-            if (canDeleteHarborPost(post, topic)) {
-                actions.push({
-                    id: 'delete',
-                    title: t('刪除'),
-                    icon: 'trash',
-                    attributes: {
-                        destructive: true,
-                        disabled: Boolean(pendingDelete),
-                    },
-                });
-            }
-            // 1 樓收藏改由底部欄操作，避免選單重複
-            if (!isFirstPost) {
-                actions.push({
-                    id: 'bookmark',
-                    title: post.bookmarked ? t('已收藏') : t('收藏'),
-                    icon: 'bookmark',
-                    attributes: {
-                        disabled: Boolean(pendingBookmark),
-                    },
-                });
-            }
-            actions.push({
-                id: 'copy',
-                title: t('複製連結'),
-                icon: 'link',
-            });
-            if (canShowFlag) {
-                actions.push({
-                    id: 'flag',
-                    title: t('舉報'),
-                    icon: 'flag',
-                    attributes: {
-                        destructive: true,
-                        disabled: Boolean(pendingFlag),
-                    },
-                });
-            }
-            actions.push({
-                id: 'share',
-                title: t('分享'),
-                icon: 'share-network',
-            });
-            return actions;
-        }, [
-            canReply,
-            canShowFlag,
-            isFirstPost,
-            pendingBookmark,
-            pendingDelete,
-            pendingFlag,
-            pendingNotification,
-            post,
-            t,
-            topic,
-        ]);
+        const moreMenuActions = useMemo(
+            () =>
+                buildHarborPostMoreActions({
+                    post,
+                    topic,
+                    isFirstPost,
+                    canReply,
+                    canShowFlag,
+                    pendingNotification,
+                    pendingDelete,
+                    pendingBookmark,
+                    pendingFlag,
+                    t,
+                }),
+            [
+                canReply,
+                canShowFlag,
+                isFirstPost,
+                pendingBookmark,
+                pendingDelete,
+                pendingFlag,
+                pendingNotification,
+                post,
+                t,
+                topic,
+            ],
+        );
         const nestedRepliesButton =
             nestedReplyCount > 0 &&
             (nestedReplyCount > nestedReplyPreviewCount ||
@@ -476,45 +411,20 @@ const HarborPostCard = memo(
             ) : null;
 
         const handleMoreMenuAction = actionId => {
-            if (actionId === 'openOriginal') {
-                onPressOpenOriginal?.();
-                return;
-            }
-            if (actionId === 'notifications') {
-                onPressOpenNotifications?.();
-                return;
-            }
-            if (actionId === 'reply') {
-                onPressComposeReply?.(post);
-                return;
-            }
-            if (actionId === 'edit') {
-                onPressEdit(post);
-                return;
-            }
-            if (actionId === 'delete') {
-                onPressDelete(post);
-                return;
-            }
-            if (actionId === 'bookmark') {
-                onPressBookmark(post);
-                return;
-            }
-            if (actionId === 'copyContent') {
-                onPressCopyContent(post);
-                return;
-            }
-            if (actionId === 'copy') {
-                onPressCopy(post);
-                return;
-            }
-            if (actionId === 'share') {
-                onPressShare(post);
-                return;
-            }
-            if (actionId === 'flag') {
-                onPressFlag?.(post);
-            }
+            dispatchHarborPostMoreAction({
+                actionId,
+                post,
+                onPressOpenOriginal,
+                onPressOpenNotifications,
+                onPressComposeReply,
+                onPressEdit,
+                onPressDelete,
+                onPressBookmark,
+                onPressCopyContent,
+                onPressCopy,
+                onPressShare,
+                onPressFlag,
+            });
         };
 
         const openMoreMenu = () => {
@@ -525,10 +435,12 @@ const HarborPostCard = memo(
             });
         };
 
-        const moreMenu = (
+        const moreMenu =
+            isFirstPost && showFirstPostMore ? (
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('更多')}
+                hitSlop={scale(8)}
                 onLongPress={event => {
                     event?.stopPropagation?.();
                 }}
@@ -539,49 +451,18 @@ const HarborPostCard = memo(
                 onPressIn={event => {
                     event?.stopPropagation?.();
                 }}
-                style={
-                    isFirstPost
-                        ? { flexShrink: 0 }
-                        : styles.postMetaIconMenu
-                }>
-                <View
-                    style={[
-                        styles.postMetaIconButton,
-                        isFirstPost
-                            ? {
-                                width: undefined,
-                                height: undefined,
-                                minHeight: scale(26),
-                                flexDirection: 'row',
-                                backgroundColor: tonal.primary15,
-                                borderRadius: scale(7),
-                                paddingHorizontal: scale(8),
-                            }
-                            : null,
-                    ]}>
-                    <PhosphorFeatureIcon
-                        name={
-                            isFirstPost
-                                ? 'dots-three'
-                                : 'dots-three-vertical'
-                        }
-                        size={scale(isFirstPost ? 14 : 16)}
-                        color={isFirstPost ? themeColor : black.third}
-                        weight="regular"
-                    />
-                    {isFirstPost ? (
-                        <Text
-                            numberOfLines={1}
-                            style={[
-                                styles.postActionText,
-                                { color: themeColor },
-                            ]}>
-                            {t('更多')}
-                        </Text>
-                    ) : null}
-                </View>
+                style={({ pressed }) => [
+                    styles.firstPostMoreButton,
+                    pressed ? styles.pressedLink : null,
+                ]}>
+                <PhosphorFeatureIcon
+                    name="dots-three"
+                    size={scale(20)}
+                    color={black.main}
+                    weight="bold"
+                />
             </Pressable>
-        );
+            ) : null;
 
         const reactionSummaryView =
             displayedReactions.length > 0 ? (
@@ -1211,6 +1092,7 @@ const HarborPostCard = memo(
                             </View>
                         ) : null}
 
+                        {!isWikiFirstPost || reactionSummaryView || moreMenu ? (
                         <View
                             style={[
                                 styles.postMetaRow,
@@ -1234,6 +1116,7 @@ const HarborPostCard = memo(
                                 {moreMenu}
                             </View>
                         </View>
+                        ) : null}
                         {nestedRepliesButton}
                         <View
                             style={[
