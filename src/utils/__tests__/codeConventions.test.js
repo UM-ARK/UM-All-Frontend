@@ -147,6 +147,15 @@ describe('ARK ALL 程式碼規範靜態守門', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('僅 src/components/ControlledActionSheet.js 可直接匯入 react-native-actions-sheet', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /from\s*['"]react-native-actions-sheet['"]|require\(\s*['"]react-native-actions-sheet['"]\s*\)/,
+            new Set(['src/components/ControlledActionSheet.js']),
+        );
+        expect(offenders).toEqual([]);
+    });
+
     it('僅 src/utils/glassEffect.js 可匯入 expo-glass-effect，且禁止使用已移除的 @callstack/liquid-glass 或手寫 iOS 26 版本判斷', () => {
         const glassOffenders = findOffenders(
             allAppFiles,

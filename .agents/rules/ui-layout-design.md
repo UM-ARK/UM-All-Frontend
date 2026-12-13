@@ -12,6 +12,7 @@
 
 - **按壓回饋**：一般按鈕、列表列、側欄用 `ScalePressable`（自訂縮放用 `TouchableScale`）；**禁止按下時鋪淺藍底或切換主題底色**（持續選取／展開／未讀態除外）。第三方元件需要中性按壓底色時用 `theme.pressOverlay`。
 - **減少動態效果**：自訂 Reanimated 動畫或過渡須讀取 `useAppReducedMotion()`（`src/contexts/ReducedMotionContext.js`）做簡化退化。
+- **底部 ActionSheet 生命週期與 Modal 切換**：一律透過 `ControlledActionSheet`（`src/components/ControlledActionSheet.js`）使用 `react-native-actions-sheet`（由狀態機防止在 `closed`/`closing` 時重複呼叫 `hide()` 觸發 ~700ms 動畫／`onDismiss` 鎖並吞掉下一次 `show()`）；從 Sheet 內跳轉頁面、開 `AppShareSheet`／`WebBrowser`／系統分享前，必須先 `hide()` 並於 `onClose` 後才執行後續切換，禁止在 `ActionSheet` 仍呈現在畫面上時直接 `navigate()` 或僅等一幀 `requestAnimationFrame` 搶開第二個原生 Modal。
 - **液態玻璃克制原則**：僅用於每頁 **2–4 個關鍵懸浮點**（導覽列、底部 Tabbar、懸浮 FAB、圖片檢視器疊加鈕），**不可用於列表卡片內、小 Badge、輸入框或整頁背景**。`isLiquidGlassSupported === false` 時必須手動提供實色／半透明背景（`theme.white`／`theme.glass`）與 `theme.viewShadow`。
 
 ## 三、觸覺回饋語意（`trigger()`）
