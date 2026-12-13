@@ -18,6 +18,14 @@ import Text from '../../../../components/AppText';
 import { useTheme } from '../../../../components/ThemeContext';
 import { parseHarborPostEvent } from '../../../../utils/harbor/harborPostEvent';
 import {
+    formatHarborWikiTime,
+    getHarborWikiContributors,
+    getHarborWikiLastEditorUsername,
+    getHarborWikiSource,
+    getHarborWikiUpdatedAt,
+    isHarborEncyclopediaFirstPost,
+} from '../../../../utils/harbor/harborWiki';
+import {
     ARK_HARBOR_AVATAR_TEMPLATE,
     ARK_HARBOR_TOPIC_URL,
 } from '../../../../utils/pathMap';
@@ -30,6 +38,7 @@ import HarborLikeFeedback, {
 import HarborPostContent from './HarborPostContent';
 import HarborPostCourseCards from './HarborPostCourseCards';
 import HarborPostEventCard from './HarborPostEventCard';
+import HarborWikiCredits from './HarborWikiCredits';
 import HarborReactionControl, {
     getHarborReactionLabel,
     HarborReactionIcon,
@@ -221,6 +230,42 @@ const HarborPostCard = memo(
             () => (isFirstPost ? getHarborTopicStatuses(topic) : []),
             [isFirstPost, topic],
         );
+        const isWikiFirstPost = isHarborEncyclopediaFirstPost(post, topic);
+        const wikiContributors = useMemo(
+            () => getHarborWikiContributors(post?.ark_wiki_contributors),
+            [post],
+        );
+        const wikiSource = useMemo(
+            () => isWikiFirstPost
+                ? getHarborWikiSource(post?.ark_wiki_contributors, post?.cooked)
+                : null,
+            [isWikiFirstPost, post?.ark_wiki_contributors, post?.cooked],
+        );
+        const wikiLastEditorUsername = isWikiFirstPost
+            ? getHarborWikiLastEditorUsername(topic, post)
+            : null;
+        const wikiUpdatedTime = isWikiFirstPost
+            ? formatHarborWikiTime(
+                getHarborWikiUpdatedAt(topic, post),
+                i18n.language,
+            )
+            : '';
+        // 舊站的匿名修改合併為一行，不能當作一位貢獻者。
+        const namedContributorCount = wikiContributors.filter(
+            person => !person.anonymous,
+        ).length;
+        const wikiHeaderMeta = [
+            wikiUpdatedTime
+                ? t('{{time}} 更新', { time: wikiUpdatedTime })
+                : '',
+            namedContributorCount > 0
+                ? t('{{count}} 位貢獻者', {
+                    count: namedContributorCount,
+                })
+                : '',
+        ]
+            .filter(Boolean)
+            .join(' · ');
         const postEvent = useMemo(() => parseHarborPostEvent(post), [post]);
         const postUrl = ARK_HARBOR_TOPIC_URL(
             post.topic_id,
@@ -879,6 +924,75 @@ const HarborPostCard = memo(
                 {isFirstPost ? (
                     <>
                         <View style={styles.firstPostHeader}>
+                            {isWikiFirstPost ? (
+                                hasTopicTags ? (
+                            <View
+                                style={[
+                                    styles.plainTagRow,
+                                    styles.wikiTagRow,
+                                ]}>
+                                {Number.isInteger(topicCategoryId) &&
+                                topicCategoryId > 0 ? (
+                                    <Pressable
+                                        accessibilityRole="link"
+                                        onPress={() => {
+                                            trigger();
+                                            onPressCategory?.({
+                                                categoryId: topicCategoryId,
+                                                categorySlug: topicCategorySlug,
+                                                categoryName: topicCategoryName,
+                                            });
+                                        }}
+                                        style={({ pressed }) => [
+                                            styles.plainTag,
+                                            pressed ? styles.pressedLink : null,
+                                        ]}>
+                                        <HarborCategoryIcon
+                                            category={
+                                                topic.category || {
+                                                    id: topicCategoryId,
+                                                    name: topicCategoryName,
+                                                    slug: topicCategorySlug,
+                                                }
+                                            }
+                                            color={themeColor}
+                                            fallbackIcon="book-open"
+                                            size={scale(12)}
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.plainTagText,
+                                                { color: themeColor },
+                                            ]}>
+                                            {topicCategoryName ||
+                                                `分類 #${topicCategoryId}`}
+                                        </Text>
+                                    </Pressable>
+                                ) : null}
+                                {topicTags.map(tag => (
+                                    <Pressable
+                                        key={tag}
+                                        accessibilityRole="link"
+                                        onPress={() => {
+                                            trigger();
+                                            onPressTag?.(tag);
+                                        }}
+                                        style={({ pressed }) => [
+                                            styles.plainTag,
+                                            pressed ? styles.pressedLink : null,
+                                        ]}>
+                                        <Text
+                                            style={[
+                                                styles.plainTagText,
+                                                { color: themeColor },
+                                            ]}>
+                                            #{tag}
+                                        </Text>
+                                    </Pressable>
+                                ))}
+                            </View>
+                                ) : null
+                            ) : (
                             <Pressable
                                 accessibilityRole="link"
                                 accessibilityLabel={authorAccessibilityLabel}
@@ -925,6 +1039,7 @@ const HarborPostCard = memo(
                                     </View>
                                 </View>
                             </Pressable>
+                            )}
                             <Text
                                 selectable
                                 style={[
@@ -963,6 +1078,15 @@ const HarborPostCard = memo(
                                         </View>
                                     ))}
                                 </View>
+                            ) : null}
+                            {isWikiFirstPost && wikiHeaderMeta ? (
+                                <Text
+                                    style={[
+                                        styles.wikiHeaderMeta,
+                                        { color: black.third },
+                                    ]}>
+                                    {wikiHeaderMeta}
+                                </Text>
                             ) : null}
                         </View>
 
@@ -1004,7 +1128,21 @@ const HarborPostCard = memo(
                             />
                         ) : null}
 
-                        {hasTopicTags ? (
+                        {isWikiFirstPost ? (
+                            <HarborWikiCredits
+                                people={wikiContributors}
+                                source={wikiSource}
+                                updatedTime={wikiUpdatedTime}
+                                lastEditorUsername={wikiLastEditorUsername}
+                                onPressAuthor={onPressAuthor}
+                                historyPostId={
+                                    post.can_view_edit_history && post.version > 1
+                                        ? post.id
+                                        : null
+                                }
+                                historyVersion={Number(post.version)}
+                            />
+                        ) : hasTopicTags ? (
                             <View
                                 style={[
                                     styles.plainTagRow,
@@ -1076,6 +1214,9 @@ const HarborPostCard = memo(
                                 styles.postMetaRow,
                                 styles.firstPostMetaRow,
                             ]}>
+                            {isWikiFirstPost ? (
+                                <View />
+                            ) : (
                             <Text
                                 style={[styles.postTime, { color: black.third }]}
                                 numberOfLines={1}>
@@ -1085,6 +1226,7 @@ const HarborPostCard = memo(
                                 )}
                                 {wasEdited ? ` · ${t('已編輯')}` : ''}
                             </Text>
+                            )}
                             <View style={styles.postMetaActions}>
                                 {reactionSummaryView}
                                 {moreMenu}

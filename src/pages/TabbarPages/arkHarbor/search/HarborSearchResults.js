@@ -237,6 +237,7 @@ const HarborSearchResults = ({
                     onPress={() => onResultPress(item)}
                     onAuthorPress={onProfilePress}
                     onCategoryPress={onCategoryPress}
+                    preserveAuthorIdentity={item.kind === 'post'}
                 />
             );
         },

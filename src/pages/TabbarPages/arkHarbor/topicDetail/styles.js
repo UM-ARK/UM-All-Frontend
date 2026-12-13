@@ -277,6 +277,15 @@ const styles = StyleSheet.create({
     firstPostPlainTagRow: {
         marginTop: verticalScale(4),
     },
+    wikiTagRow: {
+        marginTop: 0,
+        marginBottom: verticalScale(2),
+    },
+    wikiHeaderMeta: {
+        ...uiStyle.defaultText,
+        fontSize: scale(11),
+        marginTop: verticalScale(4),
+    },
     firstPostMetaRow: {
         marginTop: verticalScale(6),
         marginBottom: 0,

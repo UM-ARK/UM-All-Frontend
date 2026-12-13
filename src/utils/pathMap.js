@@ -62,7 +62,7 @@ export const MARKDOWN_BASIC_SYNTAX_URL = 'https://markdown.com.cn/basic-syntax/h
 // 組織賬號登入
 export const ARK_WEB_CLUB_SIGNIN = BASE_HOST + '/clubsignin';
 
-export const ARK_HARBOR = 'https://harbor.umall.one';
+export const ARK_HARBOR = 'http://localhost:4200';
 export const ARK_HARBOR_ASSET_HOST = 'https://assert.umall.one';
 export const ARK_HARBOR_LOGIN = ARK_HARBOR + '/login';
 export const ARK_HARBOR_TOP = ARK_HARBOR + '/top.json';

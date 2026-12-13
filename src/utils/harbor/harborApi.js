@@ -29,6 +29,7 @@ import {
     resetHarborQueryCache,
     setHarborQueryNamespaceLimit,
 } from './harborQueryCache';
+import { normalizeHarborWikiMeta } from './harborWiki';
 
 const REQUEST_TIMEOUT = 15000;
 const TOPIC_POST_BATCH_SIZE = 20;
@@ -144,7 +145,10 @@ harborApi.interceptors.request.use(config => {
     }
 
     const requestCredentials = config.harborCredentials || activeCredentials;
-    if (!requestCredentials?.userApiKey) {
+    if (
+        !requestCredentials?.userApiKey ||
+        ARK_HARBOR.includes('localhost')
+    ) {
         return config;
     }
 
@@ -728,6 +732,7 @@ function normalizeTopicSummary(topic, context) {
         liked: Boolean(topic?.liked),
         createdAt: topic?.created_at || '',
         lastPostedAt: topic?.last_posted_at || '',
+        arkWikiMeta: normalizeHarborWikiMeta(topic?.ark_wiki_meta),
         activityAt:
             topic?.bumped_at ||
             topic?.last_posted_at ||
@@ -2976,6 +2981,17 @@ export async function fetchHarborNestedPostChildren(
     return response.data;
 }
 
+export async function fetchHarborWikiRevision(postId, revision, signal) {
+    const {data} = await harborApi.get(
+        `/posts/${encodeURIComponent(postId)}/revisions/${encodeURIComponent(revision)}.json`,
+        {signal},
+    );
+    if (Number(data?.post_id) !== Number(postId) || !data?.current_revision) {
+        throw new Error('Invalid Harbor revision');
+    }
+    return data;
+}
+
 export async function fetchHarborTopicPosts(
     topicId,
     postIds,
@@ -3611,6 +3627,9 @@ export async function fetchCurrentHarborSession(credentials) {
 }
 
 export async function fetchCurrentHarborUser(credentials, previousUser = null) {
+    if (ARK_HARBOR.includes('localhost')) {
+        return previousUser?.username ? previousUser : {username: 'local'};
+    }
     const requestConfig = { harborCredentials: credentials };
     const currentUser = await fetchCurrentHarborSession(credentials);
     const username = encodeURIComponent(currentUser.username);
