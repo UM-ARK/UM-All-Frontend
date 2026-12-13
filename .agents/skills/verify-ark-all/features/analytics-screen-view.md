@@ -9,12 +9,12 @@ Jest 單元與靜態慣例測試、冷啟動 `InfoHome`、`PagerView` 四分頁�
 ## 使用入口
 
 - Jest 測試：執行 `pnpm exec jest src/utils/__tests__/firebaseAnalytics.test.js src/utils/__tests__/navigationAnalytics.test.js src/utils/__tests__/analyticsConventions.test.js plugins/__tests__/withFirebaseScreenReporting.test.js --watchman=false`。
-- Firebase DebugView：iOS 啟動時附加 `-FIRDebugEnabled` 參數；Android 執行 `adb shell setprop debug.firebase.analytics.app one.umall` 後於 Firebase Console 的 DebugView 觀察即時事件。
+- Firebase DebugView：iOS 可用 `agent-device open one.umall --relaunch --launch-args -FIRDebugEnabled` 啟動並帶入除錯參數；Android 執行 `adb shell setprop debug.firebase.analytics.app one.umall` 後於 Firebase Console 的 DebugView 觀察即時事件。
 
 ## 驗收方式
 
 - 先執行上述 4 組 Jest 測試，確認路由對映、參數長度上限、去重邏輯、靜態守門（無 `openPage`／棄用 `logScreenView`／越權手動 `screen_view`）與原生設定測試全數通過。
-- 打開 Firebase DebugView 依序操作冷啟動（`InfoHome`）、資訊頁 `PagerView` 四分頁、五個主分頁與返回、Stack 進出（含連續開啟不同 `HarborTopicDetail`）以及寬屏分欄（`CourseSplit`／右側 `HarborTopicDetail`），確認每筆 `screen_view` 均同時帶出 `screen_name` 與 `screen_class`，且沒有 `RNSScreen` 或 `MainActivity` 等未命名重複事件。
+- 打開 Firebase DebugView 依序操作冷啟動（`InfoHome`）、資訊頁 `PagerView` 四分頁、五個主分頁與返回、Stack 進出（連續開啟不同 `HarborTopicDetail` 可直接連續執行 `agent-device open "one.umall://app/harbor/topic/<id1>"` 與 `<id2>`）以及寬屏分欄（`CourseSplit`／右側 `HarborTopicDetail`），確認每筆 `screen_view` 均同時帶出 `screen_name` 與 `screen_class`，且沒有 `RNSScreen` 或 `MainActivity` 等未命名重複事件。
 - 點擊 Moodle、Harbor Web 等外鏈入口，確認上報 `funcUse`（如 `moodle`、`harbor_web`）而非 `screen_view`。
 - 在同一頁面觸發 `setParams` 更新參數時，確認不會重複上報 `screen_view`。
 

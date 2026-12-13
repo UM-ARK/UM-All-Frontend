@@ -1,6 +1,6 @@
 ---
 name: verify-ark-all
-description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、搵課與課表、課程分享連結、校巴、更新提醒及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
+description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
 ---
 
 # 驗收 ARK ALL 行動端
@@ -22,7 +22,12 @@ description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與�
   - 活動詳情：`one.umall://app/event/<eventId>`
   - Harbor／方舟百科帖子：`one.umall://app/harbor/topic/<topicId>`（可附 `/<postNumber>`）
   - 組隊課表：`one.umall://app/team/<eventId>`（可附 `?invite=<token>`）
-- 必須走多步已知 UI 操作時（例如尚無 Deep Link 的校園巴士或更新測試工具），優先用 `agent-device batch --steps '...'` 合併步驟；互動後先看回傳 diff，僅在缺少下個目標時才補跑 `agent-device snapshot -i`。只有在要判斷裁切、間距、顏色或手勢時才截圖或錄影。
+- 必須走多步已知 UI 操作時（例如尚無 Deep Link 的校園巴士或更新測試工具）：
+  - 單輪驗收優先用 `agent-device batch --steps '...'` 合併步驟；互動後先看回傳 diff，僅在缺少下個目標時才補跑 `agent-device snapshot -i`。
+  - 需反覆改碼重測同一前置路徑時，先用 `open ... --save-script <path>.ad`（或 `session save-script`）錄製，之後以 `agent-device replay <path>.ad --keep-session` 零 token 重跑到目標頁再接續驗收（daemon 端需先安裝 `@agent-device/replay`）。
+- 捲動找元素優先用 `agent-device scroll down --until <selector>`（不要多次 `scroll down` 配 `snapshot` 輪詢）；等網路／搜尋結果用 `wait text "..."`；`--settle` 只用於 `press|click|fill|longpress|hover|scroll|back`。在沙盒前綴授權環境下，每條 `agent-device` 指令獨立呼叫，勿用 `;`、`&&` 或 `|` 串接。
+- 只在要判斷裁切、間距、顏色或手勢時才截圖或錄影；排查 JS 狀態或卡頓優先搭配 `agent-device react-devtools`、`cdp` 與 `logs`。
+- 注意 `APP_LINKING` 只解析實際支援的 Deep Link（例如 `harbor/topic/<topicId>` 必須是正整數 ID，不支援標題字串）；目前 App 未接 `react-native-launch-arguments`，不要用 `--launch-args` 猜測自訂跳轉參數。
 - 每台模擬器同一時間只交給一個測試工具。Maestro 流程結束後才繼續用 agent-device 操作同一台。
 - 開始前用 `mktemp -d /tmp/ark-all-verification.XXXXXX` 建立證據目錄。將截圖、錄影或 Maestro 的 `--debug-output` 指向該目錄，保留出錯畫面與步驟輸出。
 - 結果交代實際入口、平台及可見結果。缺少原生程式、外部連線、已知資料或適合的裝置時，記下嘗試過的入口和影響。

@@ -18,13 +18,14 @@ pnpm exec jest <測試檔案路徑> --watchman=false
 pnpm exec jest <測試檔案路徑> --no-coverage --watchman=false
 ```
 
-## 二、讀取模擬器控制台日誌（`react-native-debugger-mcp`）
+## 二、讀取日誌、狀態與效能排查（`agent-device` / Metro）
 
-若工作區已啟用 `react-native-debugger-mcp` 且 Metro（預設 port `8081`）與 App 正在運行：
+優先使用 `agent-device` 內建除錯命令（詳見 `agent-device help react-native`、`help cdp`、`help debugging`）：
 
-1. 呼叫 `getConnectedApps({ metroServerPort: 8081 })` 取得連線中的 App（`id`、`description`、`webSocketDebuggerUrl`）。
-2. 呼叫 `readConsoleLogsFromApp({ app, maxLogs: 50 })` 讀取 `log`／`warn`／`error` 輸出。
-3. App 重啟後需重新執行步驟 1 取得新連線資訊。
+- **即時控制台／App 日誌**：`agent-device logs start` / `logs path` / `logs doctor`；網路請求記錄看 `agent-device network dump`。
+- **React 元件樹與重繪效能**：`agent-device react-devtools find <Component>`、`react-devtools inspect @cN`，或以 `react-devtools profile start` / `stop` 抓慢渲染。
+- **JS Heap 與全域狀態檢查（Metro CDP）**：先 `agent-device cdp target list --url http://127.0.0.1:8081` 再 `cdp target select <id>`，接著可用 `cdp runtime eval --expr '<全域運算式>' --await`（僅能讀掛載於全域的值，如手動暴露的開發引用），或用 `cdp memory usage` / `snapshot` 查記憶體洩漏。
+- **備援 MCP**：若工作區額外掛載了 `react-native-debugger-mcp`，也可透過 `getConnectedApps({ metroServerPort: 8081 })` 與 `readConsoleLogsFromApp` 讀取日誌（App 重啟後需重抓連線）。
 
 ## 三、iOS `prebuild` 預編譯依賴下載失敗（HTTP 403）
 

@@ -12,6 +12,7 @@
 
 ## 用 agent-device 驗收
 
+- 設定頁目前無 Deep Link，可用 `agent-device batch` 合併「切到我的分頁 → 點設置 → 捲到底部找『更新測試工具』」，或在進入「設置」後直接用 `agent-device scroll down --until 'label="更新測試工具"' --settle` 一次捲到底部，不要多輪 `scroll down` 輪詢。
 - 進入「更新測試工具」，記下「模擬有新版本」原本的開關狀態。開啟模擬後返回資訊首頁，確認首頁出現更新膠囊。
 - 從首頁點膠囊，確認彈窗顯示版本、更新重點和適用於該裝置的更新入口。用 `agent-device screenshot "$evidence_dir/update-sheet.png"` 保留畫面，再關閉彈窗。
 - 需要驗收自動彈出時，回設定點「3 秒後模擬自動彈出」，切回資訊首頁，確認不用再按膠囊也出現彈窗。

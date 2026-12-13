@@ -12,7 +12,8 @@
 
 ## 用 agent-device 驗收
 
-- 用 `agent-device snapshot -i` 找到「校園巴士」。進入後選一個實際可見的站點，確認站名或選取狀態與面板一致。
+- 校巴頁目前無 Deep Link，進頁可用單次 `batch` 合併步驟（資訊首頁有「校園巴士」快捷卡，或從底部「服務」分頁點入「校園巴士」），進入後以 `agent-device snapshot -i` 確認地圖與站點列表，再選一個實際可見的站點，確認站名或選取狀態與面板一致。
+- 若要測試深色模式與定位狀態，可用 `agent-device settings appearance dark` / `light` 切換外觀，並以 `agent-device settings location set <lat> <lon>` 模擬校園座標（測完恢復原外觀）。
 - 展開、收合各一次。視需要短錄影檢查拖動。用 `agent-device screenshot "$evidence_dir/bus.png"` 保留具代表性的畫面。
 - iPhone 留意地圖頂部和底部覆蓋。iPad 留意地圖與面板的並排佈局。深色模式檢查面板抓手是否可辨認。
 
