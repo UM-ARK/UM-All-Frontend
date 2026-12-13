@@ -111,6 +111,7 @@ const MetaItem = ({ icon, value, color, style }) => {
 const HarborPostCard = memo(
     ({
         post,
+        wikiRegistry,
         topic,
         contentWidth,
         imageUrls,
@@ -1100,6 +1101,7 @@ const HarborPostCard = memo(
                             ]}>
                             <View onLayout={onPostBodyLayout}>
                                 <HarborPostContent
+                                    wikiRegistry={wikiRegistry}
                                     cooked={post.cooked}
                                     contentWidth={contentWidth}
                                     imageUrls={imageUrls}

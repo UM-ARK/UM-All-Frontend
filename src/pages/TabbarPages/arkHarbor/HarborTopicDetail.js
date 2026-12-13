@@ -12,7 +12,6 @@ import {
     Pressable,
     RefreshControl,
     View,
-    useWindowDimensions,
 } from 'react-native';
 
 import * as Clipboard from 'expo-clipboard';
@@ -47,6 +46,11 @@ import {
 } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import { isHarborEncyclopediaFirstPost } from '../../../utils/harbor/harborWiki';
+import { useWindowSizeClass } from '../../../utils/windowSizeClass';
+import HarborWikiNavigation, { WikiTitle } from './topicDetail/HarborWikiNavigation';
+import { sectionPath } from './topicDetail/wikiSections';
+import useWikiSections from './topicDetail/useWikiSections';
 import HarborPostCard from './topicDetail/HarborPostCard';
 import HarborPostMoreSheet from './topicDetail/HarborPostMoreSheet';
 import HarborRelatedTopics from './topicDetail/HarborRelatedTopics';
@@ -121,7 +125,7 @@ const HarborTopicDetail = ({
         sessionGeneration,
         user: harborUser,
     } = useHarborSession();
-    const { height, width } = useWindowDimensions();
+    const { height, width, isExpanded } = useWindowSizeClass();
     const headerHeight = useHeaderHeight();
     const {
         black,
@@ -245,10 +249,6 @@ const HarborTopicDetail = ({
         updateTopicPost,
     });
 
-    const contentWidth = Math.max(
-        (availableWidth || width) - scale(32),
-        scale(220),
-    );
     const [topicActionBarHeight, setTopicActionBarHeight] = useState(
         verticalScale(48),
     );
@@ -285,13 +285,32 @@ const HarborTopicDetail = ({
         height - headerHeight - topicActionBarHeight - verticalScale(24),
         verticalScale(320),
     );
+    const wiki = useWikiSections(
+        listRef,
+        isHarborEncyclopediaFirstPost(firstPost, topic) ? firstPost.id : null,
+        isLiquidGlassSupported ? headerHeight : 0,
+        postBodyHeights[1],
+    );
+    const wikiHeight = postBodyHeights[1] ?? (
+        wiki.sections.length ? wiki.sections[wiki.sections.length - 1].y - wiki.sections[0].y : 0
+    );
+    const hasDirectory = wiki.sections.length >= 3 && wikiHeight > postLongThreshold;
+    const showDirectory = hasDirectory && currentPostNumber === 1 && !collapsedPostNumbers[1];
+    const paneWidth = isExpanded && hasDirectory ? Math.min(220, (availableWidth || width) * 0.3) : 0;
+    const contentWidth = Math.max(
+        (availableWidth || width) - paneWidth - scale(32),
+        scale(220),
+    );
+    const wikiTitle = showDirectory && !paneWidth
+        ? sectionPath(wiki.sections, wiki.active)
+        : null;
     const isCurrentPostLong =
         Number(postBodyHeights[currentPostNumber] || 0) > postLongThreshold;
     const isCurrentPostCollapsed = Boolean(
         collapsedPostNumbers[currentPostNumber],
     );
     const showPostNavigation =
-        isCurrentPostLong && !isCurrentPostCollapsed;
+        isCurrentPostLong && !isCurrentPostCollapsed && !showDirectory;
 
     useEffect(() => {
         if (!isSplitPane || !topicId) {
@@ -513,14 +532,16 @@ const HarborTopicDetail = ({
             return;
         }
         navigation.setOptions({
-            headerTitle: '',
+            headerTitle: wikiTitle == null ? '' : () => (
+                <WikiTitle title={wikiTitle} open={wiki.open} />
+            ),
             ...getDeepLinkShareHeaderOptions({
                 accessibilityLabel: t('分享'),
                 onPress: shareCurrentPost,
                 themeColor,
             }),
         });
-    }, [isSplitPane, navigation, shareCurrentPost, t, themeColor]);
+    }, [isSplitPane, navigation, shareCurrentPost, t, themeColor, wikiTitle, wiki.open]);
 
     const openTopicReplyComposer = useCallback(() => {
         openHarborComposer(navigation, {
@@ -769,7 +790,7 @@ const HarborTopicDetail = ({
     }, [currentPostNumber, topicId]);
 
     const renderPost = useCallback(
-        ({ item, index }) => {
+        ({ item, index, target }) => {
             const postIndex = index - LIST_POST_INDEX_OFFSET;
             const previousPostNumber =
                 postIndex > 0
@@ -823,6 +844,7 @@ const HarborTopicDetail = ({
                     ) : null}
                     <HarborPostCard
                         post={item}
+                        wikiRegistry={isFirstPost && target !== 'Measurement' ? wiki.registry : null}
                         topic={isFirstPost ? topic : null}
                         contentWidth={
                             contentWidth -
@@ -930,6 +952,7 @@ const HarborTopicDetail = ({
             canReplyToTopic,
             black.third,
             collapsedPostNumbers,
+            wiki.registry,
             contentWidth,
             imageUrls,
             isLoadingPrevious,
@@ -1046,6 +1069,7 @@ const HarborTopicDetail = ({
         <View style={[styles.page, { backgroundColor: white }]}>
             <FlashList
                 ref={listRef}
+                style={{ marginRight: paneWidth }}
                 data={listData}
                 renderItem={renderPost}
                 keyExtractor={item => {
@@ -1069,7 +1093,7 @@ const HarborTopicDetail = ({
                             bottom: listBottomInset,
                         }
                 }
-                showsVerticalScrollIndicator={true}
+                showsVerticalScrollIndicator={!showDirectory || Boolean(paneWidth)}
                 drawDistance={700}
                 ListFooterComponent={
                     <View>
@@ -1092,7 +1116,12 @@ const HarborTopicDetail = ({
                 onEndReachedThreshold={0.4}
                 onViewableItemsChanged={handleViewableItemsChanged}
                 viewabilityConfig={TOPIC_VIEWABILITY_CONFIG}
-                onScroll={handleScroll}
+                onScroll={event => {
+                    handleScroll(event);
+                    if (wiki.registry) {
+                        wiki.update(event.nativeEvent.contentOffset.y);
+                    }
+                }}
                 scrollEventThrottle={80}
                 onScrollBeginDrag={handleScrollBeginDrag}
                 refreshControl={
@@ -1110,6 +1139,16 @@ const HarborTopicDetail = ({
                     />
                 }
             />
+
+            {showDirectory ? (
+                <HarborWikiNavigation
+                    wiki={wiki}
+                    top={headerHeight}
+                    bottom={listBottomInset}
+                    paneWidth={paneWidth}
+                    height={height}
+                />
+            ) : null}
 
             <HarborTopicActionBar
                 archived={Boolean(topic?.archived)}

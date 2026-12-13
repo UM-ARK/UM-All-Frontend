@@ -52,6 +52,7 @@ import {
     normalizeHtmlUrl,
 } from './harborTopicModels';
 import styles from './styles';
+import { headingText } from './wikiSections';
 
 const iframeModel = HTMLElementModel.fromCustomModel({
     tagName: 'iframe',
@@ -496,9 +497,42 @@ const htmlRenderers = {
     img: HarborImageRenderer,
 };
 
+const WikiRegistry = React.createContext(null);
+
+const WikiHeading = ({ TDefaultRenderer, ...props }) => {
+    const registry = React.useContext(WikiRegistry);
+    const ref = useRef(null);
+    const { tnode } = props;
+    useEffect(() => {
+        const title = headingText(tnode).replace(/\s+/g, ' ').trim();
+        if (title && ref.current) {
+            return registry.add(ref.current, {
+                title,
+                level: Number(tnode.tagName.slice(1)),
+            });
+        }
+    }, [registry, tnode]);
+    return (
+        <View ref={ref} collapsable={false} onLayout={registry.measure}>
+            <TDefaultRenderer {...props} />
+        </View>
+    );
+};
+
+const wikiRenderers = {
+    ...htmlRenderers,
+    h1: WikiHeading,
+    h2: WikiHeading,
+    h3: WikiHeading,
+    h4: WikiHeading,
+    h5: WikiHeading,
+    h6: WikiHeading,
+};
+
 const HarborPostContent = memo(
     ({
         cooked,
+        wikiRegistry,
         contentWidth,
         imageUrls,
         onOpenImage,
@@ -745,25 +779,27 @@ const HarborPostContent = memo(
 
         return (
             <View>
-                <RenderHTML
-                    source={{ html: normalizedCooked, baseUrl: ARK_HARBOR }}
-                    contentWidth={contentWidth}
-                    pressableHightlightColor={theme.pressOverlay}
-                    baseStyle={baseStyle}
-                    tagsStyles={tagsStyles}
-                    classesStyles={classesStyles}
-                    renderers={htmlRenderers}
-                    renderersProps={renderersProps}
-                    customHTMLElementModels={customHTMLElementModels}
-                    ignoredDomTags={['svg']}
-                    defaultTextProps={{
-                        selectable: !compact,
-                        style: styles.renderedText,
-                    }}
-                    enableExperimentalBRCollapsing
-                    enableExperimentalGhostLinesPrevention
-                    enableExperimentalMarginCollapsing
-                />
+                <WikiRegistry.Provider value={wikiRegistry}>
+                    <RenderHTML
+                        source={{ html: normalizedCooked, baseUrl: ARK_HARBOR }}
+                        contentWidth={contentWidth}
+                        pressableHightlightColor={theme.pressOverlay}
+                        baseStyle={baseStyle}
+                        tagsStyles={tagsStyles}
+                        classesStyles={classesStyles}
+                        renderers={wikiRegistry ? wikiRenderers : htmlRenderers}
+                        renderersProps={renderersProps}
+                        customHTMLElementModels={customHTMLElementModels}
+                        ignoredDomTags={['svg']}
+                        defaultTextProps={{
+                            selectable: !compact,
+                            style: styles.renderedText,
+                        }}
+                        enableExperimentalBRCollapsing
+                        enableExperimentalGhostLinesPrevention
+                        enableExperimentalMarginCollapsing
+                    />
+                </WikiRegistry.Provider>
                 {children}
                 {requiresInteractiveFallback ? (
                     <ScalePressable
