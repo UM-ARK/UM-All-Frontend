@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    AppState,
     RefreshControl,
     StyleSheet,
     View,
@@ -492,7 +493,7 @@ const HarborTopicList = ({
     ]);
 
     useEffect(() => {
-        if (!rateLimit?.until) {
+        if (!rateLimit?.until || !isVisible) {
             return undefined;
         }
 
@@ -504,10 +505,35 @@ const HarborTopicList = ({
                 setRateLimit(null);
             }
         };
-        updateClock();
-        const timer = setInterval(updateClock, 1000);
-        return () => clearInterval(timer);
-    }, [rateLimit?.until]);
+        let timer = null;
+        const startClock = () => {
+            if (timer) {
+                return;
+            }
+            updateClock();
+            timer = setInterval(updateClock, 1000);
+        };
+        const stopClock = () => {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        };
+        if (AppState.currentState === 'active') {
+            startClock();
+        }
+        const subscription = AppState.addEventListener('change', nextState => {
+            if (nextState === 'active') {
+                startClock();
+            } else {
+                stopClock();
+            }
+        });
+        return () => {
+            stopClock();
+            subscription.remove();
+        };
+    }, [isVisible, rateLimit?.until]);
 
     const loadMore = useCallback(
         async ({ manual = false } = {}) => {

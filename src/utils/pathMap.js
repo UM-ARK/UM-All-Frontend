@@ -15,6 +15,11 @@ const localEventsBase = __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUB
     ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8018/api/v2`
     : null;
 export const LOCAL_FEED_URL = localEventsBase && localEventsBase + '/feed/recommended/';
+// 正式校園推薦頁：手機端以 EXPO_PUBLIC_CAMPUS_FEED_ENABLED=1 開啟，Web 保持舊版。
+export const CAMPUS_FEED_URL =
+    Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1'
+        ? API_HOST + '/api/v2/um-events/feed/recommended/'
+        : null;
 export const LOCAL_CLUB_ARCHIVE_URL = localEventsBase && localEventsBase + '/feed/club-archive/';
 export const LOCAL_AGENDA_URL = localEventsBase && localEventsBase + '/um-events/agenda/';
 // Scheduling API 專用 base（不可拼接以 /api/ 結尾的 BASE_URI）

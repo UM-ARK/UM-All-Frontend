@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 're
 import { View, Dimensions, ScrollView, StyleSheet, Linking, Platform } from 'react-native';
 
 import Text from '../../../../components/AppText';
+import { recordCampusRead } from '../../../../utils/campusSubscription';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
 import { ANDROID_UI_FONT_FAMILY } from '../../../../components/typography';
 import ARKImageView from '../../../../components/ARKImageView';
@@ -171,6 +172,9 @@ const NewsDetail = ({ route, navigation }) => {
 
     // 獲取上級路由傳遞的參數
     const newsData = route.params.data;
+    useEffect(() => {
+        recordCampusRead('news', newsData._id);
+    }, [newsData._id]);
 
     // 匹配對應語言的標題，經測試：有時只有1 or 2 or 3種文字的標題、內容
     // 中文

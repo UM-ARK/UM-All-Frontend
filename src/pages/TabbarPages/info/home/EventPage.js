@@ -24,9 +24,11 @@ import {
     BASE_URI,
     BASE_HOST,
     LOCAL_FEED_URL,
+    CAMPUS_FEED_URL,
     GET,
     ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
+import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
 import HarborFeedCard from '../components/HarborFeedCard';
@@ -36,6 +38,7 @@ import axios from 'axios';
 import Toast from 'react-native-simple-toast';
 import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { scale, verticalScale } from 'react-native-size-matters';
 // import TouchableScale from '../../../../components/TouchableScale';
 // import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -44,6 +47,11 @@ const PAGE_SIZE = 10;
 // 本地推薦頁固定批次（後端固定批次，前端只傳 limit=8 取首頁）
 const FEED_LIMIT = 8;
 const FEED_GAP = scale(5);
+// 推薦更新輪詢：前景聚焦每 120 秒檢查一次，保留位置、不重排直至點擊。
+const FEED_POLL_INTERVAL = 120000;
+// 正式推薦優先，本地相容；Web 兩者皆為空，走舊版。
+const getFeedBase = () => CAMPUS_FEED_URL || LOCAL_FEED_URL;
+const getFeedUpdatesUrl = base => base.replace(/recommended\/$/, 'updates/');
 const getItemType = item => {
     if (item.type === 'HARBOR_TOPIC') {return item.image_url ? 'photo' : 'text';}
     return item.um_event ? 'campus' : 'club';
@@ -269,7 +277,7 @@ const orderEventList = (eventList, seen, previous = []) => {
         added.push(normalizeEvent(item));
     }
     const uniqueEvents = previous.concat(added);
-    if (LOCAL_FEED_URL) {
+    if (getFeedBase()) {
         return uniqueEvents;
     }
     const now = moment();
@@ -293,11 +301,14 @@ const keyExtractor = item => String(getEventKey(item));
 // 首頁傳 seed=Date.now()、limit=8、harbor=local（沙盒）或 1（公開站）；下一頁只傳 cursor=上次 json.next_cursor；
 // 刷新可帶 previous=上批 json.session_id，讓服務端優先未見內容。
 // 回包：json.message=success，content 陣列，has_more 布林，另帶 next_cursor / session_id。
+// 正式推薦（CAMPUS_FEED_URL）首批回包另帶整數 revision；同級 updates/?since=數字 回 {total, revision}；
+// 點擊浮動刷新帶 since=原 revision、可選 focus=keys；Web 保持舊版，走 else 分支。
 // 原線上 API（num_of_item + page）維持兼容，走 else 分支。
-const fetchEventPage = async ({ page, cursor, seed, previous, signal }) => {
-    const useFeed = Boolean(LOCAL_FEED_URL);
+const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, focus }) => {
+    const feedBase = getFeedBase();
+    const useFeed = Boolean(feedBase);
     const response = await requestWithRetry(
-        () => axios.get(LOCAL_FEED_URL || BASE_URI + GET.EVENT_INFO_ALL, {
+        () => axios.get(feedBase || BASE_URI + GET.EVENT_INFO_ALL, {
             params: useFeed
                 ? (cursor != null
                     // 下一頁只傳 cursor，後端固定批次
@@ -307,6 +318,8 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal }) => {
                         harbor: ARK_HARBOR_LOCAL ? 'local' : 1,
                         limit: FEED_LIMIT,
                         ...(previous ? { previous } : {}),
+                        ...(since != null ? { since } : {}),
+                        ...(focus ? { focus } : {}),
                     })
                 : {
                     num_of_item: PAGE_SIZE,
@@ -325,18 +338,33 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal }) => {
     }
     if (json?.message === 'success') {
         const items = Array.isArray(json.content) ? json.content : [];
+        const revision = Number.isInteger(json?.revision) ? json.revision : null;
         return {
             items,
             hasMore: useFeed ? json.has_more === true : items.length >= PAGE_SIZE,
             nextCursor: useFeed ? (json.next_cursor ?? null) : null,
             sessionId: useFeed ? (json.session_id ?? null) : null,
+            revision,
         };
     }
     if (String(json?.code) === '2') {
-        return { items: [], hasMore: false, nextCursor: null, sessionId: null };
+        return { items: [], hasMore: false, nextCursor: null, sessionId: null, revision: null };
     }
 
     throw new Error('Invalid event response');
+};
+
+// 同級 updates 檢查：GET <feedBase>updates/?since=數字，回 {total, revision}；只記數，不重排。
+const fetchFeedUpdates = async ({ base, since, signal }) => {
+    const response = await axios.get(getFeedUpdatesUrl(base), {
+        params: { since },
+        signal,
+        timeout: REQUEST_TIMEOUT,
+    });
+    const json = response.data;
+    const total = typeof json?.total === 'number' ? json.total : 0;
+    const revision = Number.isInteger(json?.revision) ? json.revision : null;
+    return { total, revision };
 };
 
 // TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
@@ -362,10 +390,11 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal }) => {
 //     );
 // };
 
-const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ...listProps }, ref) => {
+const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPadding, bottomPadding, ...listProps }, ref) => {
     const navigation = useNavigation();
     const { theme } = useTheme();
     const { t, i18n } = useTranslation('common');
+    const reducedMotion = useAppReducedMotion();
     const { black, white, themeColor, viewShadow, bg_color } = theme;
     const s = useMemo(() => StyleSheet.create({
         container: {
@@ -417,6 +446,11 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
     // 下一頁沿用游標，刷新時傳回上一批的識別碼。
     const cursorRef = useRef(null);
     const sessionIdRef = useRef(null);
+    // 正式／本地推薦共用 revision：首批整數；updates/?since 輪詢只記數，不重排直至點擊。
+    const revisionRef = useRef(null);
+    const updatesControllerRef = useRef(null);
+    const focusKeysRef = useRef(null);
+    const [pendingTotal, setPendingTotal] = useState(0);
     // 舊卡快照：刷新成功前不替換，成功後按 ID 比較新增幾項（不誤稱為新發佈）
     const eventListRef = useRef([]);
     const seenRef = useRef(new Set());
@@ -432,7 +466,8 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
     const listData = useMemo(() => eventRawList, [eventRawList]);
     const header = useMemo(() => <View>{children}</View>, [children]);
 
-    const loadFirstPage = useCallback(async () => {
+    const loadFirstPage = useCallback(async (options) => {
+        updatesControllerRef.current?.abort();
         const requestGeneration = ++requestGenerationRef.current;
         firstPageControllerRef.current?.abort();
         loadMoreControllerRef.current?.abort();
@@ -445,10 +480,13 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         // 首頁 seed 每次刷新重取；previous 帶上批 session_id 令服務端優先未見內容
         const seed = Date.now();
         const previous = sessionIdRef.current;
+        // 點擊浮動刷新帶 since=原 revision、可選 focus=keys；冷啟動 focus 來自 takePendingDigest。
+        const since = options?.since ?? undefined;
+        const focus = options?.focus ?? focusKeysRef.current ?? undefined;
 
         try {
             const [eventResult] = await Promise.allSettled([
-                fetchEventPage({ page: 1, seed, previous, signal: controller.signal }),
+                fetchEventPage({ page: 1, seed, previous, signal: controller.signal, since, focus }),
                 wait(MIN_LOADING_DURATION),
             ]);
 
@@ -468,6 +506,12 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                 if (eventResult.value.sessionId) {
                     sessionIdRef.current = eventResult.value.sessionId;
                 }
+                if (Number.isInteger(eventResult.value.revision)) {
+                    revisionRef.current = eventResult.value.revision;
+                }
+                // 刷新成功才清掉浮動提示；成功前保留舊卡與位置。
+                focusKeysRef.current = null;
+                setPendingTotal(0);
                 eventListRef.current = ordered;
                 setEventRawList(ordered);
                 setNoMoreData(!eventResult.value.hasMore);
@@ -495,8 +539,9 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         const requestGeneration = requestGenerationRef.current;
         const nextPage = pageRef.current + 1;
         // 下一頁只傳 cursor（後端固定批次）；線上舊 API 才用 page
-        const cursor = LOCAL_FEED_URL ? cursorRef.current : null;
-        if (LOCAL_FEED_URL && cursor == null) {
+        const feedBase = getFeedBase();
+        const cursor = feedBase ? cursorRef.current : null;
+        if (feedBase && cursor == null) {
             loadingMoreRef.current = false;
             setIsLoadingMore(false);
             setNoMoreData(true);
@@ -514,10 +559,13 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                 return;
             }
 
-            if (LOCAL_FEED_URL) {
+            if (feedBase) {
                 cursorRef.current = result.nextCursor;
                 if (result.sessionId) {
                     sessionIdRef.current = result.sessionId;
+                }
+                if (Number.isInteger(result.revision)) {
+                    revisionRef.current = result.revision;
                 }
             } else {
                 pageRef.current = nextPage;
@@ -525,11 +573,11 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
             const merged = orderEventList(result.items, seenRef.current, eventListRef.current);
             eventListRef.current = merged;
             setEventRawList(merged);
-            const reachedEnd = !result.hasMore || (LOCAL_FEED_URL && result.nextCursor == null);
+            const reachedEnd = !result.hasMore || (feedBase && result.nextCursor == null);
             setNoMoreData(reachedEnd);
         } catch (error) {
             if (!isCanceledRequest(error, controller.signal) && requestGeneration === requestGenerationRef.current) {
-                if (LOCAL_FEED_URL && error.response?.status === 410) {
+                if (feedBase && error.response?.status === 410) {
                     setLoadMoreError('expired');
                     Toast.show(t('推薦已過期，輕觸重新整理'));
                     return;
@@ -549,8 +597,22 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
 
     const onRefresh = useCallback(async () => {
         trigger();
+        focusKeysRef.current = null;
         await loadFirstPage();
     }, [loadFirstPage]);
+
+    const scrollToTop = useCallback(() => {
+        listRef?.current?.scrollToOffset?.({ offset: 0, animated: !reducedMotion });
+    }, [listRef, reducedMotion]);
+
+    // 點擊浮動 ↑ 刷新：帶 since=原 revision、可選 focus=keys，刷新回頂。
+    const handlePendingPress = useCallback(async () => {
+        const since = Number.isInteger(revisionRef.current) ? revisionRef.current : undefined;
+        const focus = focusKeysRef.current || undefined;
+        trigger();
+        await loadFirstPage(since != null || focus ? { since, focus } : undefined);
+        scrollToTop();
+    }, [loadFirstPage, scrollToTop]);
 
     const handleHarborTopicPress = useCallback(item => {
         if (!item?.topic_id) {return;}
@@ -572,24 +634,83 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         }
     }, [listData.length, loadMoreData, loadMoreError]);
 
-    // 首次載入推薦
-    useEffect(() => {
-        loadFirstPage();
+    const startedRef = useRef(false);
+    useEffect(() => () => {
+        startedRef.current = false;
+        requestGenerationRef.current += 1;
+        firstPageControllerRef.current?.abort();
+        loadMoreControllerRef.current?.abort();
+    }, []);
 
-        return () => {
-            requestGenerationRef.current += 1;
-            firstPageControllerRef.current?.abort();
-            loadMoreControllerRef.current?.abort();
+    // 只在推薦頁可見時取走摘要。失焦時保留列表與捲動位置。
+    useEffect(() => {
+        if (!active) {return undefined;}
+        const base = getFeedBase();
+        const focus = takePendingDigest();
+        const initial = !startedRef.current;
+        startedRef.current = true;
+        let disposed = false;
+        if (initial || focus) {
+            focusKeysRef.current = focus;
+            loadFirstPage({ focus }).then(() => {
+                if (focus && !disposed) {scrollToTop();}
+            });
+        }
+        if (!base) {return undefined;}
+
+        const checkForUpdates = async () => {
+            const since = revisionRef.current;
+            if (disposed || !Number.isInteger(since) || firstPageControllerRef.current ||
+                updatesControllerRef.current) {
+                return;
+            }
+            const controller = new AbortController();
+            updatesControllerRef.current = controller;
+            try {
+                const { total } = await fetchFeedUpdates({ base, since, signal: controller.signal });
+                if (!disposed && !controller.signal.aborted && revisionRef.current === since) {
+                    setPendingTotal(total);
+                }
+            } catch {
+                // 背景更新失敗時保留原有提示，下次輪詢再試。
+            } finally {
+                if (updatesControllerRef.current === controller) {
+                    updatesControllerRef.current = null;
+                }
+            }
         };
-    }, [loadFirstPage]);
+        if (!initial && !focus) {checkForUpdates();}
+        const timer = setInterval(checkForUpdates, FEED_POLL_INTERVAL);
+        return () => {
+            disposed = true;
+            clearInterval(timer);
+            updatesControllerRef.current?.abort();
+            updatesControllerRef.current = null;
+        };
+    }, [active, digestVersion, loadFirstPage, scrollToTop]);
 
     const renderLoadMoreView = () => {
         if (eventRawList.length === 0 && !sessionIdRef.current) {
             return null;
         }
-        // 本地推薦頁已看完本輪推薦時不顯示 footer；線上舊 API 維持原有結尾提示
-        if (noMoreData && LOCAL_FEED_URL && !isLoadingMore && !loadMoreError) {
-            return null;
+        const feedBase = getFeedBase();
+        // 看完本輪仍可手動刷新，沒有新內容時不顯示更新數字。
+        if (noMoreData && feedBase && !isLoadingMore && !loadMoreError) {
+            return (
+                <View
+                    style={{
+                        justifyContent: 'center', alignItems: 'center',
+                        marginTop: scale(10), marginBottom: scale(20),
+                    }}>
+                    <ScalePressable
+                        style={s.loadMore}
+                        onPress={handlePendingPress}>
+                        <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
+                            {t('回到頂部並刷新')}
+                        </Text>
+                    </ScalePressable>
+                </View>
+            );
         }
 
         return (
@@ -844,6 +965,34 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                     ) : null}
                     ListFooterComponent={renderLoadMoreView()}
                 />
+                {pendingTotal > 0 ? (
+                    <View
+                        pointerEvents="box-none"
+                        style={{
+                            position: 'absolute',
+                            top: topPadding + scale(8),
+                            left: 0,
+                            right: 0,
+                            alignItems: 'center',
+                            zIndex: 10,
+                        }}>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('↑ 有 {{count}} 則更新', { count: pendingTotal })}
+                            onPress={handlePendingPress}
+                            style={{
+                                backgroundColor: themeColor,
+                                paddingHorizontal: scale(12),
+                                paddingVertical: scale(8),
+                                borderRadius: scale(18),
+                                ...viewShadow,
+                            }}>
+                            <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(13) }}>
+                                {t('↑ 有 {{count}} 則更新', { count: pendingTotal })}
+                            </Text>
+                        </ScalePressable>
+                    </View>
+                ) : null}
             </View>
         </View>
     );

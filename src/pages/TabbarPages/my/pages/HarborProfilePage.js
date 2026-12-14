@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
+import { useIsFocused } from '@react-navigation/native';
+import { useForeground } from '../../../../utils/useForeground';
 import { HeaderBackButton, useHeaderHeight } from '@react-navigation/elements';
 import { MenuView } from '@react-native-menu/menu';
 import { Image } from 'expo-image';
@@ -19,6 +21,7 @@ import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-
 import PagerView from 'react-native-pager-view';
 import Animated, {
     Easing,
+    cancelAnimation,
     interpolate,
     useAnimatedStyle,
     useSharedValue,
@@ -99,9 +102,15 @@ const HARBOR_CHAT_START_ERROR_COPY = {
 // 頭像右上角 UMer 角標：45° 傾斜並輕微浮動
 const UmerAvatarBadge = ({ label }) => {
     const { theme } = useTheme();
+    const reducedMotion = useAppReducedMotion();
     const pulse = useSharedValue(0);
+    const active = useForeground(useIsFocused() && !reducedMotion);
 
     React.useEffect(() => {
+        if (!active) {
+            pulse.value = 0;
+            return undefined;
+        }
         pulse.value = withRepeat(
             withSequence(
                 withTiming(1, {
@@ -116,7 +125,10 @@ const UmerAvatarBadge = ({ label }) => {
             -1,
             false,
         );
-    }, [pulse]);
+        return () => {
+            cancelAnimation(pulse);
+        };
+    }, [active, pulse]);
 
     const animatedStyle = useAnimatedStyle(() => {
         const wobble = interpolate(pulse.value, [0, 1], [-3, 3]);
@@ -226,6 +238,7 @@ const ProfileTabPager = ({ pagerRef, activePage, onPageSelected, children }) => 
 };
 
 const HarborProfilePage = ({ navigation, route }) => {
+    const isFocused = useIsFocused();
     const { theme } = useTheme();
     const reducedMotion = useAppReducedMotion();
     const {syncIdentity} = useSchedulingSession();
@@ -508,7 +521,7 @@ const HarborProfilePage = ({ navigation, route }) => {
     };
 
     React.useEffect(() => {
-        if (Platform.OS !== 'android' || !isEditing) {
+        if (!isFocused || Platform.OS !== 'android' || !isEditing) {
             return undefined;
         }
         const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -516,7 +529,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             return true;
         });
         return () => sub.remove();
-    }, [isEditing]);
+    }, [isEditing, isFocused]);
     const canEditWorkStatus = Boolean(
         profile.canEdit &&
         workStatusField?.editable &&

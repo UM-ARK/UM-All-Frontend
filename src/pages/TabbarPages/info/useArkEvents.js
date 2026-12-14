@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Alert, AppState } from 'react-native';
+import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { BASE_URI, GET } from '../../../utils/pathMap';
@@ -55,21 +55,20 @@ export const groupArkEvents = (items, now) => {
     return groups;
 };
 
-export const useArkEvents = preview => {
+export const useArkEvents = (preview, active) => {
     const { t } = useTranslation();
     const { items, loading, error } = useSyncExternalStore(subscribe, getSnapshot);
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
         if (preview || !snapshot.items || snapshot.error) {loadEvents();}
-        const update = () => setNow(Date.now());
-        const subscription = AppState.addEventListener('change', state => {
-            if (state === 'active') {update();}
-        });
-        return () => subscription.remove();
     }, [preview]);
+    useEffect(() => {
+        if (active) {setNow(Date.now());}
+    }, [active]);
 
     // 只在下一項活動開始或結束時重新分組。
     useEffect(() => {
+        if (!active) {return;}
         let next = Infinity;
         for (const item of items || []) {
             if (item.start > now) {next = Math.min(next, item.start);}
@@ -78,7 +77,7 @@ export const useArkEvents = preview => {
         if (!Number.isFinite(next)) {return;}
         const timer = setTimeout(() => setNow(Date.now()), Math.min(next - Date.now(), 2147483647));
         return () => clearTimeout(timer);
-    }, [items, now]);
+    }, [active, items, now]);
 
     const refresh = useCallback(async () => {
         setNow(Date.now());

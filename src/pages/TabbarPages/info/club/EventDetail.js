@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import Text from '../../../../components/AppText';
+import { recordCampusRead } from '../../../../utils/campusSubscription';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
@@ -108,6 +109,12 @@ const EventDetail = (props) => {
     const eventId = props.route.params?.eventId ??
         props.route.params?.data?._id;
     const eventTitle = state.title || props.route.params?.data?.title || '';
+    const loadedEventId = state.eventData?._id;
+    useEffect(() => {
+        if (loadedEventId === eventId) {
+            recordCampusRead('ark', loadedEventId);
+        }
+    }, [eventId, loadedEventId]);
 
     const shareEvent = useCallback(() => {
         const url = ARK_EVENT_SHARE_URL(eventId);

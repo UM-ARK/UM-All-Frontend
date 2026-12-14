@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
     ActivityIndicator,
     Alert,
+    AppState,
     Platform,
     StyleSheet,
     View,
@@ -681,12 +682,38 @@ const HarborChatChannelPage = ({navigation, route}) => {
 
     useFocusEffect(
         useCallback(() => {
+            let poller = null;
+            const startPoller = () => {
+                if (poller) {
+                    return;
+                }
+                poller = setInterval(
+                    () => loadLatest({poll: true}),
+                    CHAT_POLL_INTERVAL_MS,
+                );
+            };
+            const stopPoller = () => {
+                if (poller) {
+                    clearInterval(poller);
+                    poller = null;
+                }
+            };
             loadLatest();
-            const poller = setInterval(
-                () => loadLatest({poll: true}),
-                CHAT_POLL_INTERVAL_MS,
-            );
-            return () => clearInterval(poller);
+            if (AppState.currentState === 'active') {
+                startPoller();
+            }
+            const subscription = AppState.addEventListener('change', nextState => {
+                if (nextState === 'active') {
+                    loadLatest({poll: true});
+                    startPoller();
+                } else {
+                    stopPoller();
+                }
+            });
+            return () => {
+                stopPoller();
+                subscription.remove();
+            };
         }, [loadLatest]),
     );
 
@@ -809,26 +836,28 @@ const HarborChatChannelPage = ({navigation, route}) => {
         KeyboardController.dismiss();
     }, []);
 
-    useEffect(() => {
-        const willShow = KeyboardEvents.addListener('keyboardWillShow', () => {
-            followKeyboardRef.current = isNearEndRef.current;
-            isKeyboardAnimatingRef.current = true;
-        });
-        const didShow = KeyboardEvents.addListener('keyboardDidShow', () => {
-            if (followKeyboardRef.current) {
-                scrollToLatest(true);
-            }
-            isKeyboardAnimatingRef.current = false;
-        });
-        const didHide = KeyboardEvents.addListener('keyboardDidHide', () => {
-            isKeyboardAnimatingRef.current = false;
-        });
-        return () => {
-            willShow.remove();
-            didShow.remove();
-            didHide.remove();
-        };
-    }, [scrollToLatest]);
+    useFocusEffect(
+        useCallback(() => {
+            const willShow = KeyboardEvents.addListener('keyboardWillShow', () => {
+                followKeyboardRef.current = isNearEndRef.current;
+                isKeyboardAnimatingRef.current = true;
+            });
+            const didShow = KeyboardEvents.addListener('keyboardDidShow', () => {
+                if (followKeyboardRef.current) {
+                    scrollToLatest(true);
+                }
+                isKeyboardAnimatingRef.current = false;
+            });
+            const didHide = KeyboardEvents.addListener('keyboardDidHide', () => {
+                isKeyboardAnimatingRef.current = false;
+            });
+            return () => {
+                willShow.remove();
+                didShow.remove();
+                didHide.remove();
+            };
+        }, [scrollToLatest]),
+    );
 
     const contentContainerStyle = useMemo(
         () => ({

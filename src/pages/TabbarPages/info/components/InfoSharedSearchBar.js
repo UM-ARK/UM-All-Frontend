@@ -53,6 +53,7 @@ const PLACEHOLDER_TEXTS = [
  * - 組織／活動／新聞分頁（mode="input"）：同外殼原地篩選，附清除與滑入式取消鍵。
  */
 const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
+    active = true,
     mode = 'input',
     value = '',
     onChangeText,
@@ -99,7 +100,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     }, [mode]);
 
     useEffect(() => {
-        if (mode !== 'navigate' || reducedMotion) {
+        if (!active || mode !== 'navigate' || reducedMotion) {
             fadeAnim.setValue(1);
             return undefined;
         }
@@ -108,7 +109,8 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                 toValue: 0,
                 duration: 300,
                 useNativeDriver: true,
-            }).start(() => {
+            }).start(({ finished }) => {
+                if (!finished) {return;}
                 setPlaceholderIndex(
                     previous => (previous + 1) % PLACEHOLDER_TEXTS.length,
                 );
@@ -120,8 +122,11 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
             });
         }, PLACEHOLDER_ROTATE_MS);
 
-        return () => clearInterval(interval);
-    }, [fadeAnim, mode, reducedMotion]);
+        return () => {
+            clearInterval(interval);
+            fadeAnim.stopAnimation();
+        };
+    }, [active, fadeAnim, mode, reducedMotion]);
 
     const inputOuterAnimated = useAnimatedStyle(() => ({
         marginRight: cancelProgress.value * cancelW.value,

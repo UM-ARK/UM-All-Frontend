@@ -18,12 +18,14 @@ import { getNativeStackScreenOptions } from './navigation/nativeStackOptions';
 import { renderSharedStackScreens } from './navigation/sharedScreens';
 import { useTheme } from './components/ThemeContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
+import { useCampusPresence } from './utils/campusSubscription';
 import { usePushRegistration } from './contexts/PushRegistrationContext';
 import { useAppReducedMotion } from './contexts/ReducedMotionContext';
 import { APP_LINKING } from './utils/appLinks';
 import { createNavigationScreenTracker } from './utils/navigationAnalytics';
 import { logPushEvent } from './utils/pushLogger';
 import { getHarborPushNavigationTarget } from './utils/pushNavigation';
+import { isCampusDigestEnabled, setPendingCampusDigest } from './utils/campusDigest';
 import { useWindowSizeClass } from './utils/windowSizeClass';
 
 const Stack = createNativeStackNavigator();
@@ -41,6 +43,7 @@ const Nav = () => {
         status: harborStatus,
         user: harborUser,
     } = useHarborSession();
+    useCampusPresence(harborStatus, harborUser?.id);
     const {
         consumePendingNotificationResponse,
         pendingNotificationResponse,
@@ -128,17 +131,42 @@ const Nav = () => {
     }, [consumeLoginIntent, navigationRef, pendingLoginIntent]);
 
     const flushPendingNotificationResponse = useCallback(() => {
+        if (!pendingNotificationResponse || !navigationRef.isReady()) {
+            return;
+        }
+
+        const data = pendingNotificationResponse.notification?.request?.content
+            ?.data;
+        // 校園推薦：冷熱啟動皆進資訊頁推薦分頁，不依賴 Harbor 登入狀態
         if (
-            !pendingNotificationResponse ||
-            !navigationRef.isReady() ||
+            isCampusDigestEnabled() &&
+            data?.source === 'activity' &&
+            data?.type === 'campus_digest' &&
+            typeof data?.keys === 'string' &&
+            data.keys.trim()
+        ) {
+            const keys = setPendingCampusDigest(data.keys);
+            if (!keys) {
+                consumePendingNotificationResponse();
+                return;
+            }
+            logPushEvent('notification.response.handled', {
+                result: 'campus_digest',
+            });
+            requestAnimationFrame(() => {
+                navigationRef.navigate('Tabbar', {screen: 'NewsTabbar'});
+                consumePendingNotificationResponse();
+            });
+            return;
+        }
+
+        if (
             harborStatus === 'restoring' ||
             harborStatus === 'authorizing'
         ) {
             return;
         }
 
-        const data = pendingNotificationResponse.notification?.request?.content
-            ?.data;
         const notificationHarborUserId = Number(data?.harborUserId);
         const currentHarborUserId = Number(harborUser?.id);
         const hasNotificationHarborUserId =

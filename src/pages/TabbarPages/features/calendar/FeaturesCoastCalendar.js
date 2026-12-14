@@ -1,6 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { useForeground } from '../../../../utils/useForeground';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import PagerView from 'react-native-pager-view';
 import Animated, {
@@ -196,7 +197,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
     const { theme } = useTheme();
     const { homeCoast, coastCalendar, black, accentForeground, themeColor, themeColorLight, trueWhite, sand, disabled } = theme;
     const { t, i18n } = useTranslation('features');
-    const isFocused = useIsFocused();
+    const active = useForeground(useIsFocused());
     const reducedMotion = useAppReducedMotion();
     const isTc = i18n.language === 'tc';
 
@@ -233,11 +234,11 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
 
     useEffect(() => {
         phase.set(0);
-        if (isFocused && !reducedMotion) {
+        if (active && !reducedMotion) {
             phase.set(withRepeat(withTiming(1, { duration: 8000, easing: Easing.linear }), -1));
         }
         return () => cancelAnimation(phase);
-    }, [isFocused, phase, reducedMotion]);
+    }, [active, phase, reducedMotion]);
 
     const pageMonths = useMemo(() => listYearMonths(minYM, maxYM), [minYM, maxYM]);
     const pageIndex = Math.max(0, pageMonths.indexOf(viewYM));

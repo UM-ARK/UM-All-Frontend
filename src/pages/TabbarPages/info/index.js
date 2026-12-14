@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
     Animated,
+    DeviceEventEmitter,
     Platform,
     StyleSheet,
     View,
@@ -34,6 +35,8 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import { useTheme } from '../../../components/ThemeContext';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
+import { CAMPUS_DIGEST_EVENT_NAME, hasPendingDigest, isCampusDigestEnabled } from '../../../utils/campusDigest';
+import { useForeground } from '../../../utils/useForeground';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { INFO_SUBTAB_SCREEN_NAMES } from '../../../utils/navigationAnalytics';
 import { trigger } from '../../../utils/trigger';
@@ -80,6 +83,8 @@ export default function NewsScreen() {
     const { t } = useTranslation(['common', 'club', 'features']);
     const navigation = useNavigation();
     const isFocused = useIsFocused();
+    const foreground = useForeground(isFocused);
+    const [digestVersion, setDigestVersion] = useState(0);
     const insets = useSafeAreaInsets();
     const frame = useSafeAreaFrame();
 
@@ -355,6 +360,26 @@ export default function NewsScreen() {
         pagerRef.current?.setPage(index);
     }, [ensureMounted, syncSearchBarForTab]);
 
+    // 推送點擊進資訊頁時選中推薦分頁，待 EventPage 取走暫存 keys
+    useEffect(() => {
+        if (!foreground || !isCampusDigestEnabled()) {
+            return undefined;
+        }
+        if (hasPendingDigest()) {
+            onSegmentPress(1);
+        }
+        const subscription = DeviceEventEmitter.addListener(
+            CAMPUS_DIGEST_EVENT_NAME,
+            () => {
+                onSegmentPress(1);
+                setDigestVersion(version => version + 1);
+            },
+        );
+        return () => {
+            subscription.remove();
+        };
+    }, [foreground, onSegmentPress]);
+
     useLayoutEffect(() => {
         if (!useNativeHeader) {
             return;
@@ -474,6 +499,7 @@ export default function NewsScreen() {
                             />
                         </View>
                         <InfoSharedSearchBar
+                            active={foreground}
                             ref={androidSearchBarRef}
                             mode={activeTabKey === 'home' ? 'navigate' : 'input'}
                             value={activeTabKey === 'home' ? '' : (searchQueries[activeTabKey] ?? '')}
@@ -524,6 +550,7 @@ export default function NewsScreen() {
                 <View key="club" style={styles.page} collapsable={false}>
                     {mountedPages[0] ? (
                         <ClubPage
+                            active={foreground && activeTabKey === 'club'}
                             topChromeHeight={listTopChromeHeight}
                             useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             searchQuery={searchQueries.club}
@@ -533,6 +560,9 @@ export default function NewsScreen() {
                 <View key="home" style={styles.page} collapsable={false}>
                     {mountedPages[1] ? (
                         <HomePage
+                            active={foreground && activeTabKey === 'home'}
+                            focused={isFocused && activeTabKey === 'home'}
+                            digestVersion={digestVersion}
                             ref={homePageRef}
                             navigation={navigation}
                             topChromeHeight={homeTopChromeHeight}

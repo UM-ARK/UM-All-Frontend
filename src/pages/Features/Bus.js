@@ -1,8 +1,9 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect} from 'react';
-import {AppState, Image, Platform, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
+import {Image, Platform, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
 import {isLiquidGlassSupported} from '../../utils/glassEffect';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {useIsFocused} from '@react-navigation/native';
+import {useForeground} from '../../utils/useForeground';
 import {useTranslation} from 'react-i18next';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -184,7 +185,7 @@ const BusScreen = ({navigation}) => {
     const [collapsedPanelHeight, setCollapsedPanelHeight] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
+    const isAppActive = useForeground(isFocused);
     const [now, setNow] = useState(Date.now());
     const imageViewerRef = useRef(null);
     const controllerRef = useRef(null);
@@ -440,13 +441,6 @@ const BusScreen = ({navigation}) => {
             }
         }
     }, [busUrl, t]);
-
-    useEffect(() => {
-        const subscription = AppState.addEventListener('change', nextState => {
-            setIsAppActive(nextState === 'active');
-        });
-        return () => subscription.remove();
-    }, []);
 
     useEffect(() => {
         if (!isFocused || !isAppActive) {

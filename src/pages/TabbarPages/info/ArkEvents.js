@@ -9,11 +9,14 @@ import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import ArkEventRow from './components/ArkEventRow';
 import { useArkEvents } from './useArkEvents';
+import { useIsFocused } from '@react-navigation/native';
+import { useForeground } from '../../../utils/useForeground';
 
 const ArkEvents = () => {
     const { t } = useTranslation();
     const { theme } = useTheme();
-    const { groups, loading, error, refresh } = useArkEvents(false);
+    const active = useForeground(useIsFocused());
+    const { groups, loading, error, refresh } = useArkEvents(false, active);
     const sections = [
         { key: 'ongoing', title: t('進行中'), data: groups.ongoing },
         { key: 'upcoming', title: t('即將開始'), data: groups.upcoming },

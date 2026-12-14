@@ -13,6 +13,9 @@ import searchFieldStyles, {
 import { useTheme } from '../../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
+import { useIsFocused } from '@react-navigation/native';
+import { useForeground } from '../../../../../utils/useForeground';
+import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 
 const PLACEHOLDER_TEXTS = [
     '關於澳大的一切...',
@@ -34,14 +37,21 @@ const SearchBar = ({
     const { t } = useTranslation(['common', 'features']);
     const [placeholderIndex, setPlaceholderIndex] = useState(0);
     const fadeAnim = useRef(new Animated.Value(1)).current;
+    const reducedMotion = useAppReducedMotion();
+    const active = useForeground(useIsFocused() && !reducedMotion);
 
     useEffect(() => {
+        if (!active) {
+            fadeAnim.setValue(1);
+            return undefined;
+        }
         const interval = setInterval(() => {
             Animated.timing(fadeAnim, {
                 toValue: 0,
                 duration: 300,
                 useNativeDriver: true,
-            }).start(() => {
+            }).start(({ finished }) => {
+                if (!finished) {return;}
                 setPlaceholderIndex(
                     previous => (previous + 1) % PLACEHOLDER_TEXTS.length,
                 );
@@ -53,8 +63,11 @@ const SearchBar = ({
             });
         }, 4000);
 
-        return () => clearInterval(interval);
-    }, [fadeAnim]);
+        return () => {
+            clearInterval(interval);
+            fadeAnim.stopAnimation();
+        };
+    }, [active, fadeAnim]);
 
     const handlePress = () => {
         trigger();

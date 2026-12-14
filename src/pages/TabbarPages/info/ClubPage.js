@@ -100,7 +100,7 @@ const buildSections = (clubDataList) => {
     return sections;
 };
 
-function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQuery = '' }) {
+function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false, searchQuery = '' }) {
     const { theme } = useContext(ThemeContext);
     const { themeColor, black, white } = theme;
     const insets = useSafeAreaInsets();
@@ -126,9 +126,9 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
 
     const { t } = useTranslation('common');
     const reducedMotion = useAppReducedMotion();
-    const { groups, events, loading, error, refresh } = useArkEvents(true);
     const isSearching = (searchQuery || '').trim().length > 0;
     const showEventsPreview = !isSearching;
+    const { groups, events, loading, error, refresh } = useArkEvents(true, active && showEventsPreview);
 
     const filteredClubs = useMemo(
         () => filterClubsBySearchQuery(allClubs, searchQuery),

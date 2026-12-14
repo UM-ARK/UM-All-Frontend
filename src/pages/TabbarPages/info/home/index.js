@@ -6,7 +6,6 @@ import {
     TouchableOpacity,
     RefreshControl,
     Platform,
-    AppState,
 } from 'react-native';
 
 // 本地工具
@@ -36,6 +35,9 @@ const MIN_REFRESH_DURATION = 800;
 const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
 
 const HomeScreen = forwardRef(function HomeScreen({
+    active,
+    focused,
+    digestVersion,
     navigation,
     topChromeHeight,
     useNativeLiquidGlassHeader = false,
@@ -71,21 +73,17 @@ const HomeScreen = forwardRef(function HomeScreen({
 
     // App 從背景回到前景時：更新 App 資訊，但不自動重打活動 API，
     // 否則每次從多工或鎖定回來都會讓活動列表閃爍/重載，體感不佳。活動列表請用下拉重新整理。
-    const refreshAppInfo = useEffectEvent((initial) => {
-        if (initial || navigation?.isFocused()) {
-            getAppData(false);
-        }
-    });
-
+    const refreshAppInfo = useEffectEvent(() => getAppData(false));
+    const needsAppInfo = useRef(true);
     useEffect(() => {
-        refreshAppInfo(true);
-        const subscription = AppState.addEventListener('change', nextAppState => {
-            if (nextAppState === 'active') {
-                refreshAppInfo(false);
-            }
-        });
-        return () => subscription?.remove();
-    }, []);
+        if (!focused) {return;}
+        if (!active) {
+            needsAppInfo.current = true;
+        } else if (needsAppInfo.current) {
+            needsAppInfo.current = false;
+            refreshAppInfo();
+        }
+    }, [active, focused]);
 
     const getAppData = async (isLogin) => {
         let URL = BASE_URI + GET.APP_INFO;
@@ -179,6 +177,8 @@ const HomeScreen = forwardRef(function HomeScreen({
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
             <EventPage
+                active={active}
+                digestVersion={digestVersion}
                 ref={eventPage}
                 listRef={listRef}
                 contentInsetAdjustmentBehavior="never"

@@ -22,6 +22,7 @@ import {openLink} from '../../../../utils/browser';
 import {ARK_HARBOR} from '../../../../utils/pathMap';
 import {PUSH_SERVICE_UNAVAILABLE_ERROR_CODE} from '../../../../utils/pushRegistration';
 import {trigger} from '../../../../utils/trigger';
+import {campusAvailable, campusRequest} from '../../../../utils/campusSubscription';
 import {
     SettingItem,
     SettingSection,
@@ -49,6 +50,21 @@ const HarborAccountSettingsPage = ({navigation}) => {
     const [isPushActionLoading, setIsPushActionLoading] =
         React.useState(false);
     const pushActionInFlightRef = React.useRef(false);
+    const [campus, setCampus] = React.useState(null);
+    const [savingCampus, setSavingCampus] = React.useState(false);
+    React.useEffect(() => {
+        if (!campusAvailable || !username) {
+            return undefined;
+        }
+        let live = true;
+        setCampus(null);
+        campusRequest('status').then(result => {
+            if (live) {setCampus(result);}
+        }).catch(() => {
+            if (live) {setCampus({failed: true});}
+        });
+        return () => {live = false;};
+    }, [username]);
 
     React.useEffect(() => {
         navigation.setOptions({headerTitle: t('Harbor 帳號')});
@@ -201,6 +217,40 @@ const HarborAccountSettingsPage = ({navigation}) => {
         );
     };
 
+    const saveCampus = async sources => {
+        setSavingCampus(true);
+        try {
+            const result = await campusRequest(sources ? 'subscribe' : 'status', {sources});
+            setCampus(result);
+            trigger('success');
+        } catch (error) {
+            showOperationError(error);
+        } finally {
+            setSavingCampus(false);
+        }
+    };
+    const editCampus = () => {
+        if (!campus || savingCampus) {return;}
+        trigger('tap');
+        if (campus.failed) {
+            saveCampus(null);
+            return;
+        }
+        const enabled = campus.sources.length > 0;
+        if (!enabled && !isPushEnabled) {
+            Alert.alert(t('請先開啟推送通知'));
+            return;
+        }
+        Alert.alert(t('校園動態摘要'), t('每日最多接收兩次澳大活動、ARK 活動及 Harbor 新話題摘要。開啟後會保存澳大新聞、ARK 活動及 Harbor 話題的閱讀時間和內容編號 30 日，並向 Harbor 查詢已讀狀態。關閉後會清除摘要的閱讀紀錄。'), [
+            {text: t('暫不更改'), style: 'cancel'},
+            ...(enabled ? [{text: t('關閉摘要'), onPress: () => saveCampus([])}] : []),
+            ...(!enabled || (!campus.current && isPushEnabled) ? [{
+                text: t('在此裝置接收'),
+                onPress: () => saveCampus(['um', 'ark', 'harbor']),
+            }] : []),
+        ]);
+    };
+
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
             <ScrollView
@@ -303,6 +353,20 @@ const HarborAccountSettingsPage = ({navigation}) => {
                             </Pressable>
                         }
                     />
+                    {campusAvailable ? (
+                        <SettingItem
+                            grouped
+                            icon="bell"
+                            iconColor={theme.themeColor}
+                            title={t('校園動態摘要')}
+                            subtitle={!campus || savingCampus ? '…' : campus.failed
+                                ? t('點按重試')
+                                : campus.sources.length
+                                    ? t(campus.current ? '此裝置接收' : '其他裝置接收')
+                                    : t('未開啟摘要')}
+                            onPress={editCampus}
+                        />
+                    ) : null}
                     {harborDisplayStatus === 'silent' ? (
                         <SettingItem
                             grouped

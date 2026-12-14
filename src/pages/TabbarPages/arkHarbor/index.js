@@ -464,8 +464,11 @@ const ForumPage = ({ navigation }) => {
     }, [isFocused, loadCapabilities, refreshChatUnreadCount, status]);
 
     useEffect(() => {
+        if (!isFocused) {
+            return undefined;
+        }
         const subscription = AppState.addEventListener('change', nextState => {
-            if (nextState === 'active' && isFocused) {
+            if (nextState === 'active') {
                 loadCapabilities();
                 refreshChatUnreadCount().catch(() => {});
             }

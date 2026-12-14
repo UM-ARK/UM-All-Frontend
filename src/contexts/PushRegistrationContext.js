@@ -26,6 +26,7 @@ import {
     logPushEvent,
 } from '../utils/pushLogger';
 import {getNotificationResponseId} from '../utils/pushNavigation';
+import {isCampusDigestEnabled} from '../utils/campusDigest';
 import {
     canAutomaticallyRetryHarborDisable,
     canAutomaticallyRetryPushRegistration,
@@ -81,16 +82,21 @@ function arePermissionStatesEqual(current, next) {
 
 Notifications.setNotificationHandler({
     handleNotification: async notification => {
-        const isHarbor =
-            notification?.request?.content?.data?.source === 'harbor';
+        const data = notification?.request?.content?.data;
+        const isHarbor = data?.source === 'harbor';
+        const isCampusDigest =
+            isCampusDigestEnabled() &&
+            data?.source === 'activity' &&
+            data?.type === 'campus_digest';
+        const isVisible = isHarbor || isCampusDigest;
         return {
             shouldPlaySound:
-                isHarbor && foregroundPermission?.allowsSound === true,
+                isVisible && foregroundPermission?.allowsSound === true,
             shouldSetBadge: false,
             shouldShowBanner:
-                isHarbor && foregroundPermission?.usable === true,
+                isVisible && foregroundPermission?.usable === true,
             shouldShowList:
-                isHarbor && foregroundPermission?.usable === true,
+                isVisible && foregroundPermission?.usable === true,
         };
     },
 });
@@ -989,9 +995,19 @@ export const PushRegistrationProvider = ({children}) => {
     useEffect(() => {
         const receivedSubscription =
             Notifications.addNotificationReceivedListener(notification => {
+                const data = notification?.request?.content?.data;
                 if (
-                    notification?.request?.content?.data?.source !== 'harbor'
+                    isCampusDigestEnabled() &&
+                    data?.source === 'activity' &&
+                    data?.type === 'campus_digest'
                 ) {
+                    logPushEvent(
+                        'notification.received',
+                        getSafeNotificationLogDetails(notification),
+                    );
+                    return;
+                }
+                if (data?.source !== 'harbor') {
                     return;
                 }
                 logPushEvent(
