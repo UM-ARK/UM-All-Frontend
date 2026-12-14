@@ -49,7 +49,6 @@ const LEGACY_FLATLIST_ALLOWLIST = new Set([
     'src/pages/TabbarPages/info/club/AllEvents.js',
     'src/pages/TabbarPages/info/club/ClubDetail.js',
     'src/pages/TabbarPages/info/home/EventPage.js',
-    'src/pages/TabbarPages/info/home/components/CalendarBar.js',
     'src/pages/TabbarPages/info/home/index.js',
 ]);
 

@@ -1,18 +1,14 @@
-import React, { forwardRef, memo, useState, useRef, useEffect, useCallback, useImperativeHandle, useMemo } from 'react';
+import React, { forwardRef, memo, useState, useRef, useEffect, useCallback, useImperativeHandle } from 'react';
 import {
     Animated,
     ScrollView,
     View,
     TouchableOpacity,
     RefreshControl,
-    TouchableWithoutFeedback,
     Platform,
     AppState,
-    Keyboard,
-    StyleSheet,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import Reanimated, { useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Reanimated, { useAnimatedRef } from 'react-native-reanimated';
 
 // 本地工具
 import Text from '../../../../components/AppText';
@@ -20,169 +16,45 @@ import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import {
     BASE_URI,
     GET,
-    MAIL,
-    ARK_WIKI,
-    UM_Moodle,
-    USUAL_Q,
 } from '../../../../utils/pathMap.js';
 import EventPage from './EventPage.js';
 import ModalBottom from '../../../../components/ModalBottom.js';
 import { setAPPInfo, handleLogout } from '../../../../utils/storageKits.js';
 import { useAppUpdate } from '../../../../contexts/AppUpdateContext';
 import { trigger } from '../../../../utils/trigger.js';
-import { logToFirebase } from '../../../../utils/firebaseAnalytics.js';
-import { openLink } from '../../../../utils/browser.js';
-import { getLocalStorage } from '../../../../utils/storageKits.js';
-import {
-    getCourseWeekPlanStorageKey,
-} from '../../../../utils/courseProgramme';
-import { useProgrammeLevel } from '../../../../contexts/ProgrammeLevelContext';
-import { navigateToCourseTab } from '../../../../utils/courseNavigation.js';
-import { recordFeatureUsage } from '../../../../utils/featureRecentUsage';
-import { toastTextArr, toastKaomojiArr } from '../../../../static/UMARK_Assets/EasterEgg.js';
-import HomeCoast from './components/HomeCoast';
-import Toast from 'react-native-toast-message';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { scale, verticalScale } from 'react-native-size-matters';
-import moment from 'moment';
-import lodash from 'lodash';
 import { useTranslation } from 'react-i18next';
-import { useSupportUs } from '../../../../contexts/SupportUsContext';
 import TopScrollEdgeBackdrop from '../../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../../components/ScalePressable';
-import FeatureIcon from './search/components/FeatureIcon';
 import Ionicons from '@react-native-vector-icons/ionicons';
 
 const MIN_REFRESH_DURATION = 800;
 const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
 
-// FeatureIcon 支援的 icon_type（與服務頁一致）
-const iconTypes = {
-    ionicons: 'ionicons',
-    materialCommunityIcons: 'MaterialCommunityIcons',
-};
-
 const HomeScreen = forwardRef(function HomeScreen({
     navigation,
     topChromeHeight,
     useNativeLiquidGlassHeader = false,
-    isActive = true,
-    onCalendarTouchChange,
-    headerTint,
 }, ref) {
     const { theme } = useTheme();
-    const { white, bg_color, black, themeColor, viewShadow, TIME_TABLE_COLOR, homeCoast } = theme;
-    const { openSupportUs } = useSupportUs();
-    const { t, i18n } = useTranslation(['common', 'home']);
+    const { white, bg_color, black, themeColor, viewShadow } = theme;
+    const { t } = useTranslation(['common', 'home']);
     const { hasUpdate, isPreviewMode, serverInfo, summaryLine, syncServerInfo, openUpdateSheet } = useAppUpdate();
-    const { programmeLevel } = useProgrammeLevel();
-    const isTc = i18n.language === 'tc';
-    const featureFontSize = isTc ? verticalScale(8) : verticalScale(7);
     const [scrollY] = useState(() => new Animated.Value(0));
-    const coastScrollY = useSharedValue(0);
-    const deepSeaHeight = useSharedValue(0);
-    const estimatedDeepSeaHeight = topChromeHeight + verticalScale(85);
-    const seaBackdropStyle = useAnimatedStyle(() => {
-        const height = deepSeaHeight.get() || estimatedDeepSeaHeight;
-        const offset = coastScrollY.get();
-        return {
-            height,
-            transform: [
-                { translateY: -Math.max(0, offset) },
-                { scaleY: 1 + Math.max(0, -offset) / height },
-            ],
-        };
-    });
-    useAnimatedReaction(
-        () => {
-            const height = deepSeaHeight.get() || estimatedDeepSeaHeight;
-            return topChromeHeight > 0 ? Math.max(0, Math.min(1, (height - coastScrollY.get()) / topChromeHeight)) : 1;
-        },
-        coverage => { headerTint?.set(coverage); },
-    );
 
     // 狀態
-    const functionArray = useMemo(() => [
-        {
-            icon_name: 'bus-stop',
-            icon_type: iconTypes.materialCommunityIcons,
-            phosphorIcon: 'bus',
-            iconTone: 'transport',
-            function_name: t('校園巴士', { ns: 'home' }),
-            func: () => {
-                // 與服務頁共用常用紀錄（key_name 對齊 FeatureList）
-                recordFeatureUsage('校園巴士');
-                // 延後導航，避免 Bus 重頁初始化堵住 onPressIn 已送出的觸覺
-                setTimeout(() => {
-                    navigation.navigate('Bus');
-                }, 50);
-            },
-        },
-        {
-            icon_name: 'alpha-m-circle-outline',
-            icon_type: iconTypes.materialCommunityIcons,
-            phosphorIcon: 'graduation-cap',
-            iconTone: 'academic',
-            function_name: t('Moodle', { ns: 'home' }),
-            func: () => {
-                logToFirebase('funcUse', { funcName: 'moodle' });
-                recordFeatureUsage('Moodle');
-                openLink(UM_Moodle);
-            },
-        },
-        // {
-        //     icon_name: 'plus',
-        //     icon_type: iconTypes.materialCommunityIcons,
-        //     function_name: t('新想法', { ns: 'home' }),
-        //     func: () => {
-        //         logToFirebase('funcUse', { funcName: 'harbor_new' });
-        //         navigation.navigate('HarborComposer', { mode: 'newTopic' });
-        //     },
-        // },
-        {
-            icon_name: 'hand-heart',
-            icon_type: iconTypes.materialCommunityIcons,
-            phosphorIcon: 'hand-heart',
-            iconTone: 'campus',
-            function_name: t('支持我們', { ns: 'common' }),
-            func: () => {
-                openSupportUs('home');
-            },
-        },
-        {
-            icon_name: 'help-circle-outline',
-            icon_type: iconTypes.ionicons,
-            phosphorIcon: 'help-circle',
-            iconTone: 'academic',
-            function_name: t('常見問題', { ns: 'home' }),
-            func: () => {
-                logToFirebase('funcUse', { funcName: 'usual_q' });
-                openLink(USUAL_Q);
-            },
-        },
-    ], [navigation, t, openSupportUs]);
-    const [calRefreshKey, setCalRefreshKey] = useState(0);
-    const [isCoastVisible, setIsCoastVisible] = useState(true);
-    const [isForeground, setIsForeground] = useState(() => !['inactive', 'background'].includes(AppState.currentState));
     const [isShowModal, setIsShowModal] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [networkError, setNetworkError] = useState(false);
     const [isLoadMore, setIsLoadMore] = useState(false);
-    const [inputText, setInputText] = useState('');
-    const [upcomingCourse, setUpcomingCourse] = useState(null);
 
     // ref
     const eventPage = useRef(null);
     const scrollView = useAnimatedRef();
-    const coastLayoutRef = useRef(null);
-    const coastVisibleRef = useRef(true);
-    const textInputRef = useRef(null);
-    const toastTimer = useRef(null);
-    const appStateListener = useRef(null);
     const refreshingRef = useRef(false);
-    const upcomingCourseRequestRef = useRef(0);
 
     useImperativeHandle(
         ref,
@@ -197,29 +69,23 @@ const HomeScreen = forwardRef(function HomeScreen({
     // 生命週期
     useEffect(() => {
         getAppData(false);
-        toastTimer.current = setTimeout(() => {
-            onRefresh();
-        }, 1000);
 
-        appStateListener.current = AppState.addEventListener('change', handleAppStateChange);
+        const subscription = AppState.addEventListener('change', handleAppStateChange);
 
         return () => {
             // componentWillUnmount
-            if (toastTimer.current) {clearTimeout(toastTimer.current);}
-            if (appStateListener.current) {appStateListener.current.remove();}
+            subscription?.remove();
         };
-    }, [programmeLevel]);
+    }, []);
 
     // 其餘方法轉為函式
-    // App 從背景回到前景時：更新 App 資訊、曆與下節課，但不自動重打活動 API，
+    // App 從背景回到前景時：更新 App 資訊，但不自動重打活動 API，
     // 否則每次從多工或鎖定回來都會讓活動列表閃爍/重載，體感不佳。活動列表請用下拉重新整理。
     const handleAppStateChange = (nextAppState) => {
-        setIsForeground(nextAppState === 'active');
         if (nextAppState === 'active') {
             if (navigation?.isFocused()) {
                 setIsLoading(true);
                 getAppData(false);
-                onRefresh();
             }
         }
     };
@@ -277,55 +143,10 @@ const HomeScreen = forwardRef(function HomeScreen({
         }
     };
 
-    /**
-     * 從緩存讀取一個星期的列表，跟現在的時間作比較，找到即將到來的課程。
-     */
-    const getUpcomingCourse = useCallback(async () => {
-        const requestId = ++upcomingCourseRequestRef.current;
-
-        try {
-            const now = moment(new Date());
-            const s_allCourseAllTime = await getLocalStorage(
-                getCourseWeekPlanStorageKey(programmeLevel),
-            );
-            const curTime = moment().format('HH:mm');
-            const curDay = now.format('ddd').toUpperCase();
-
-            const todayCourses = lodash.get(s_allCourseAllTime, curDay, []);
-            const upComing = todayCourses.filter(course => moment(course['Time From'], 'HH:mm').isAfter(moment(curTime, 'HH:mm')));
-            if (requestId === upcomingCourseRequestRef.current) {
-                setUpcomingCourse(upComing[0]);
-            }
-        } catch (error) {
-            console.log('error', error);
-        }
-    }, [programmeLevel]);
-
-    useFocusEffect(
-        useCallback(() => {
-            getUpcomingCourse();
-
-            return () => {
-                upcomingCourseRequestRef.current += 1;
-            };
-        }, [getUpcomingCourse]),
-    );
-
-    // 刷新主頁時展示隨機Toast
+    // 下拉刷新：重打活動 API
     const onRefresh = useCallback(() => {
-        setCalRefreshKey((prev) => prev + 1);
-        // const toastTextIdx = Math.round(Math.random() * (toastTextArr.length - 1));
-        // const toastKaoIdx = Math.round(Math.random() * (toastKaomojiArr.length - 1));
-        // Toast.show({
-        //     type: 'arkToast',
-        //     text1: toastKaomojiArr[toastKaoIdx],
-        //     text2: toastTextArr[toastTextIdx],
-        //     topOffset: verticalScale(120),
-        //     onPress: () => Toast.hide(),
-        // });
-
-        return getUpcomingCourse();
-    }, [getUpcomingCourse]);
+        return eventPage.current?.onRefresh?.();
+    }, []);
 
     const handleRefresh = async () => {
         if (refreshingRef.current) {
@@ -339,7 +160,6 @@ const HomeScreen = forwardRef(function HomeScreen({
             await Promise.allSettled([
                 onRefresh(),
                 getAppData(),
-                eventPage.current?.onRefresh(),
                 wait(MIN_REFRESH_DURATION),
             ]);
         } finally {
@@ -348,58 +168,13 @@ const HomeScreen = forwardRef(function HomeScreen({
         }
     };
 
-    // 快捷功能：與服務頁相同的 FeatureIcon + 文字樣式
-    const renderQuickFeature = useCallback(
-        item => (
-            <ScalePressable
-                accessibilityRole="button"
-                style={{
-                    flex: 1,
-                    minHeight: 48,
-                    maxWidth: scale(92),
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                }}
-                onPressIn={() => {
-                    trigger();
-                }}
-                onPress={item.func}
-                key={item.function_name}>
-                <FeatureIcon item={item} size={scale(22)} showBackground={false} />
-                <Text
-                    style={{
-                        ...uiStyle.defaultText,
-                        fontSize: Math.max(featureFontSize, scale(10)),
-                        color: black.second,
-                        textAlign: 'center',
-                        marginTop: -verticalScale(2),
-                    }}>
-                    {item.function_name}
-                </Text>
-            </ScalePressable>
-        ),
-        [black.second, featureFontSize],
-    );
-
     // 打開/關閉底部Modal
     const tiggerModalBottom = () => setIsShowModal(!isShowModal);
-
-    const handleDeepSeaLayout = useCallback(event => {
-        deepSeaHeight.set(event.nativeEvent.layout.height);
-    }, [deepSeaHeight]);
 
     // 處理 Scroll：觸底加載更多數據
     const handleScroll = (event) => {
         const {layoutMeasurement, contentOffset, contentSize} = event.nativeEvent;
         scrollY.setValue(contentOffset.y);
-        const coastLayout = coastLayoutRef.current;
-        if (coastLayout) {
-            const visible = coastLayout.y + coastLayout.height > contentOffset.y + topChromeHeight;
-            if (visible !== coastVisibleRef.current) {
-                coastVisibleRef.current = visible;
-                setIsCoastVisible(visible);
-            }
-        }
 
         if (isLoading || isLoadMore || refreshingRef.current) {return;}
         // 僅 ARK 活動時瀑布流較短，提前約一屏觸發預載，避免滑到底才開始請求
@@ -429,12 +204,6 @@ const HomeScreen = forwardRef(function HomeScreen({
     return (
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-                <Reanimated.View style={[
-                    { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: homeCoast.deep, transformOrigin: 'center top' },
-                    seaBackdropStyle,
-                ]} />
-            </View>
             <Reanimated.ScrollView
                 style={{ width: '100%' }}
                 contentInsetAdjustmentBehavior="never"
@@ -450,32 +219,19 @@ const HomeScreen = forwardRef(function HomeScreen({
                 }
                 alwaysBounceHorizontal={false}
                 ref={scrollView}
-                scrollViewOffset={coastScrollY}
                 showsVerticalScrollIndicator={true}
                 onScroll={handleScroll}
                 scrollEventThrottle={16}
                 keyboardDismissMode={Platform.OS === 'android' ? 'none' : 'on-drag'}
                 keyboardShouldPersistTaps={Platform.OS === 'android' ? 'always' : 'handled'}
-                contentContainerStyle={{ width: '100%', alignItems: 'center' }}
+                contentContainerStyle={{ width: '100%', alignItems: 'center', paddingTop: topChromeHeight + verticalScale(6) }}
             >
-
-                <HomeCoast
-                    topInset={topChromeHeight}
-                    refreshTrigger={calRefreshKey}
-                    upcomingCourse={upcomingCourse}
-                    motionEnabled={isActive && isCoastVisible && isForeground}
-                    onLayout={event => { coastLayoutRef.current = event.nativeEvent.layout; }}
-                    onDeepSeaLayout={handleDeepSeaLayout}
-                    onDateTouchChange={onCalendarTouchChange}
-                    onOpenTimetable={() => navigateToCourseTab(navigation, { segment: 'timetable' })}>
-                    {functionArray.map(item => renderQuickFeature(item))}
-                </HomeCoast>
 
                 {/* 更新提示 */}
                 {hasUpdate && serverInfo ? (
                     <View style={{
                         width: '100%',
-                        backgroundColor: theme.homeCoast.beach,
+                        backgroundColor: bg_color,
                         paddingTop: verticalScale(8),
                         paddingBottom: verticalScale(10),
                         alignItems: 'center',

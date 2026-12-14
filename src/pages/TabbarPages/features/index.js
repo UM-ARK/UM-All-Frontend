@@ -2,7 +2,6 @@ import React, { useState, useRef, useCallback, useContext, useMemo, useEffect, u
 import {
     Animated as RNAnimated,
     Platform,
-    ScrollView,
     StyleSheet,
     View,
 } from 'react-native';
@@ -59,15 +58,29 @@ import CustomBottomSheet from '../../../utils/BottomSheet';
 import { getFunctionArr } from './FeatureList';
 import FeatureSearchBar from './FeatureSearchBar';
 import { FeaturesChromeProvider, useFeaturesChrome } from './FeaturesChromeContext';
+import FeaturesCoastCalendar from './calendar/FeaturesCoastCalendar';
+import { HolidayBuoyIcon, LighthouseBeaconIcon } from './calendar/NauticalSymbols';
+import {
+    classifyCalendarEvent,
+    dedupeUMCalendarEvents,
+    formatEventDateRange,
+    getJumpDateForEvent,
+    searchCalendarEvents,
+} from './calendar/nauticalCalendar';
+import { UMCalendar } from '../../../static/UMCalendar/UMCalendar';
 import FeatureIcon from '../info/home/search/components/FeatureIcon';
 import WikiHome from '../arkwiki';
 
+import moment from 'moment';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { FlatGrid } from 'react-native-super-grid';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { scale, verticalScale } from 'react-native-size-matters';
+import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 import { Check } from 'phosphor-react-native/src/icons/Check';
 import { SlidersHorizontal } from 'phosphor-react-native/src/icons/SlidersHorizontal';
 import Toast from 'react-native-simple-toast';
@@ -76,7 +89,14 @@ import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { cubicBezier } from 'react-native-reanimated';
+import Animated, {
+    cubicBezier,
+    useAnimatedReaction,
+    useAnimatedScrollHandler,
+    useAnimatedStyle,
+    useSharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 
 const Tab = createMaterialTopTabNavigator();
@@ -149,7 +169,19 @@ function FeatureSectionGrid({ data, matchedFeatures, ...gridProps }) {
 
 function FeatureListPage({ navigation }) {
     const { theme } = useTheme();
-    const { isLight, white, trueWhite, black, trueBlack, featuresScreen, viewShadow, pressOverlay } = theme;
+    const {
+        isLight,
+        white,
+        trueWhite,
+        black,
+        trueBlack,
+        accentForeground,
+        featuresScreen,
+        homeCoast,
+        coastCalendar,
+        viewShadow,
+        pressOverlay,
+    } = theme;
     const { status: harborStatus, user: harborUser, login } = useHarborSession();
     const { t, i18n } = useTranslation(['common', 'home', 'features']);
     const functionArr = useMemo(() => getFunctionArr(t), [t]);
@@ -160,9 +192,15 @@ function FeatureListPage({ navigation }) {
     const [frequentKeys, setFrequentKeys] = useState([]);
     const [isDraggingFrequent, setIsDraggingFrequent] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const normalizedQuery = normalizeSearchText(searchQuery);
+    const isSearching = !!normalizedQuery;
     const bottomSheetRef = useRef(null);
     const searchInputRef = useRef(null);
     const listRef = useRef(null);
+    const coastCalendarRef = useRef(null);
+    const coastExpandedRef = useRef(false);
+    const isUserDraggingScrollRef = useRef(false);
+    const pendingCalendarJumpRef = useRef(null);
     const reducedMotion = useAppReducedMotion();
     const insets = useSafeAreaInsets();
     const {
@@ -170,15 +208,57 @@ function FeatureListPage({ navigation }) {
         useNativeLiquidGlassHeader,
         isEditingFrequent,
         setIsEditingFrequent,
+        coastHeaderTint,
     } = useFeaturesChrome();
     const scrollY = useRef(new RNAnimated.Value(0)).current;
+    const coastScrollY = useSharedValue(0);
+    const deepExtraHeightSV = useSharedValue(0);
     const [searchHeaderHeight, setSearchHeaderHeight] = useState(
         SEARCH_FIELD_MIN_HEIGHT + 2 + TOP_SEGMENT_SEARCH_GAP,
     );
     const totalSearchHeaderHeight = topChromeHeight + searchHeaderHeight;
-    const handleSearchChromeScroll = useCallback(event => {
-        scrollY.setValue(event.nativeEvent.contentOffset.y);
-    }, [scrollY]);
+    const baseDeepSeaHeight = totalSearchHeaderHeight + SEARCH_HEADER_FADE_HEIGHT + verticalScale(12);
+    const baseDeepSeaHeightSV = useSharedValue(baseDeepSeaHeight);
+    const topChromeHeightSV = useSharedValue(topChromeHeight);
+    const isSearchingSV = useSharedValue(false);
+
+    useEffect(() => {
+        baseDeepSeaHeightSV.set(baseDeepSeaHeight);
+    }, [baseDeepSeaHeight, baseDeepSeaHeightSV]);
+
+    useEffect(() => {
+        topChromeHeightSV.set(topChromeHeight);
+    }, [topChromeHeight, topChromeHeightSV]);
+
+    const nativeScrollGesture = useMemo(() => Gesture.Native(), []);
+    const handleSearchChromeScrollBeginDrag = useCallback(() => {
+        isUserDraggingScrollRef.current = true;
+    }, []);
+
+    const handleSearchChromeScrollJS = useCallback(offsetY => {
+        scrollY.setValue(offsetY);
+        if (isUserDraggingScrollRef.current && !isSearching && offsetY < -verticalScale(38) && !coastExpandedRef.current) {
+            isUserDraggingScrollRef.current = false;
+            coastCalendarRef.current?.expand();
+        }
+    }, [isSearching, scrollY]);
+
+    const handleSearchChromeScroll = useAnimatedScrollHandler({
+        onScroll: event => {
+            const offsetY = event.contentOffset.y;
+            coastScrollY.set(offsetY);
+            scheduleOnRN(handleSearchChromeScrollJS, offsetY);
+        },
+    });
+
+    const handleSearchChromeScrollEndDrag = useCallback(event => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        const wasDragging = isUserDraggingScrollRef.current;
+        isUserDraggingScrollRef.current = false;
+        if (wasDragging && !isSearching && offsetY < -verticalScale(22) && !coastExpandedRef.current) {
+            coastCalendarRef.current?.expand();
+        }
+    }, [isSearching]);
     const handleSearchHeaderLayout = useCallback(event => {
         const nextHeight = event.nativeEvent.layout.height;
         setSearchHeaderHeight(current => (
@@ -225,8 +305,41 @@ function FeatureListPage({ navigation }) {
             fn.map(item => [item, getFeatureSearchText(item, title)]),
         ),
     ), [functionArr]);
-    const normalizedQuery = normalizeSearchText(searchQuery);
-    const isSearching = !!normalizedQuery;
+
+    useEffect(() => {
+        isSearchingSV.set(isSearching);
+    }, [isSearching, isSearchingSV]);
+
+    const seaBackdropStyle = useAnimatedStyle(() => {
+        if (isSearchingSV.get()) {
+            return { height: 0, opacity: 0 };
+        }
+        const height = baseDeepSeaHeightSV.get() + deepExtraHeightSV.get();
+        const offset = coastScrollY.get();
+        return {
+            height,
+            opacity: 1,
+            transform: [
+                { translateY: -Math.max(0, offset) },
+                { scaleY: 1 + Math.max(0, -offset) / Math.max(1, height) },
+            ],
+        };
+    });
+
+    useAnimatedReaction(
+        () => {
+            if (isSearchingSV.get()) {
+                return 0;
+            }
+            const height = baseDeepSeaHeightSV.get() + deepExtraHeightSV.get();
+            const topH = topChromeHeightSV.get();
+            return topH > 0 ? Math.max(0, Math.min(1, (height - coastScrollY.get()) / topH)) : 1;
+        },
+        coverage => {
+            coastHeaderTint?.set(coverage);
+        },
+        [coastHeaderTint],
+    );
     const matchedFeatures = useMemo(() => {
         if (!normalizedQuery) {
             return null;
@@ -246,14 +359,47 @@ function FeatureListPage({ navigation }) {
             : functionArr,
         [functionArr, matchedFeatures],
     );
+    const calendarEvents = useMemo(() => dedupeUMCalendarEvents(UMCalendar), []);
+    const matchedCalendarEvents = useMemo(
+        () => (normalizedQuery ? searchCalendarEvents(searchQuery, calendarEvents) : []),
+        [calendarEvents, normalizedQuery, searchQuery],
+    );
+    const totalMatchCount = (matchedFeatures?.size ?? 0) + matchedCalendarEvents.length;
 
     const handleChangeSearchQuery = value => {
         if (isEditingFrequent) {
             setIsEditingFrequent(false);
         }
+        if (value && coastExpandedRef.current) {
+            coastCalendarRef.current?.collapse();
+        }
         setSearchQuery(value);
         listRef.current?.scrollTo({ y: 0, animated: false });
     };
+
+    const handleJumpToCalendarEvent = useCallback(event => {
+        trigger('tap');
+        searchInputRef.current?.blur();
+        const targetDate = getJumpDateForEvent(event, moment().format('YYYY-MM-DD'));
+        pendingCalendarJumpRef.current = targetDate;
+        setSearchQuery('');
+        listRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
+        logToFirebase('funcUse', { funcName: 'features_calendar_search_jump' });
+        if (!isSearching) {
+            pendingCalendarJumpRef.current = null;
+            coastCalendarRef.current?.jumpToDate(targetDate);
+        }
+    }, [isSearching, reducedMotion]);
+
+    useEffect(() => {
+        if (!isSearching && pendingCalendarJumpRef.current) {
+            const targetDate = pendingCalendarJumpRef.current;
+            pendingCalendarJumpRef.current = null;
+            requestAnimationFrame(() => {
+                coastCalendarRef.current?.jumpToDate(targetDate);
+            });
+        }
+    }, [isSearching]);
 
     const handleWebSearch = () => {
         const query = searchQuery.trim();
@@ -284,6 +430,7 @@ function FeatureListPage({ navigation }) {
         if (isEditingFrequent) {
             searchInputRef.current?.blur();
             setSearchQuery('');
+            coastCalendarRef.current?.collapse();
         } else {
             setIsDraggingFrequent(false);
         }
@@ -835,13 +982,40 @@ function FeatureListPage({ navigation }) {
         );
     };
 
+    const getEventAccentColor = useCallback(event => {
+        const { kind } = classifyCalendarEvent(event);
+        if (kind === 'exam' || kind === 'beacon') {
+            return coastCalendar.examBorder;
+        }
+        if (kind === 'study') {
+            return coastCalendar.studyBorder;
+        }
+        return coastCalendar.recessBorder;
+    }, [coastCalendar.examBorder, coastCalendar.recessBorder, coastCalendar.studyBorder]);
+
     return (
         <View
             style={{
                 flex: 1,
                 backgroundColor: featuresScreen.bg_color,
             }}>
-            <ScrollView
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+                <Animated.View
+                    style={[
+                        {
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            backgroundColor: homeCoast.deep,
+                            transformOrigin: 'center top',
+                        },
+                        seaBackdropStyle,
+                    ]}
+                />
+            </View>
+            <GestureDetector gesture={nativeScrollGesture}>
+            <Animated.ScrollView
                 ref={listRef}
                 scrollEnabled={!isDraggingFrequent}
                 showsVerticalScrollIndicator={true}
@@ -853,11 +1027,100 @@ function FeatureListPage({ navigation }) {
                     bottom: listBottomPad,
                 }}
                 scrollEventThrottle={16}
+                onScrollBeginDrag={handleSearchChromeScrollBeginDrag}
                 onScroll={handleSearchChromeScroll}
+                onScrollEndDrag={handleSearchChromeScrollEndDrag}
                 contentContainerStyle={{
                     paddingTop: totalSearchHeaderHeight + SEARCH_HEADER_FADE_HEIGHT,
                     paddingBottom: listBottomPad,
                 }}>
+                <View style={isSearching ? featuresPageStyles.hiddenCoast : undefined}>
+                    <FeaturesCoastCalendar
+                        ref={coastCalendarRef}
+                        scrollGesture={nativeScrollGesture}
+                        deepExtraHeightSV={deepExtraHeightSV}
+                        onExpandedChange={open => {
+                            coastExpandedRef.current = open;
+                        }}
+                    />
+                </View>
+                {!isSearching && (frequentFeatures.length > 0 || isEditingFrequent) ? (
+                    <LinearGradient
+                        colors={[homeCoast.beach, homeCoast.beach, featuresScreen.bg_color]}
+                        locations={[0, 0.72, 1]}
+                        style={{ width: '100%' }}>
+                        <View
+                            style={{
+                                width: '100%',
+                                maxWidth: WIDE_CONTENT_MAX_WIDTH,
+                                alignSelf: 'center',
+                                paddingHorizontal: cardHorizontalMargin,
+                            }}>
+                            <View
+                                style={{
+                                    width: '100%',
+                                    backgroundColor: featuresScreen.cardBg,
+                                    borderRadius: scale(14),
+                                    marginTop: verticalScale(2),
+                                    marginBottom: verticalScale(8),
+                                    paddingTop: verticalScale(12),
+                                    paddingBottom: verticalScale(12),
+                                    paddingHorizontal: cardHorizontalPadding,
+                                }}>
+                                <View
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        paddingHorizontal: scale(10),
+                                        paddingBottom: verticalScale(4),
+                                    }}>
+                                    <Text
+                                        style={{
+                                            ...uiStyle.defaultText,
+                                            fontSize: verticalScale(11.5),
+                                            color: black.third,
+                                            fontWeight: '500',
+                                        }}>
+                                        {t('常用服務', { ns: 'features' })}
+                                    </Text>
+                                    {isEditingFrequent && frequentFeatures.length > 1 ? (
+                                        <Text
+                                            style={{
+                                                ...uiStyle.defaultText,
+                                                fontSize: verticalScale(10.5),
+                                                color: black.third,
+                                            }}>
+                                            {t('長按並拖拽調整順序', { ns: 'features' })}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                                <FrequentFeaturesGrid
+                                    items={frequentFeatures}
+                                    isEditing={isEditingFrequent}
+                                    itemDimension={gridItemDimension}
+                                    spacing={gridSpacing}
+                                    maxItemsPerRow={gridMaxItemsPerRow}
+                                    fontSize={fontSize}
+                                    featureLabelLineHeight={featureLabelLineHeight}
+                                    featureLabelHeight={featureLabelHeight}
+                                    isTc={isTc}
+                                    onPressItem={handleFeaturePress}
+                                    onLongPressItem={handleFeatureLongPress}
+                                    onRemoveItem={handleRemoveFrequent}
+                                    onReorder={handleReorderFrequent}
+                                    onDragActiveChange={setIsDraggingFrequent}
+                                />
+                            </View>
+                        </View>
+                    </LinearGradient>
+                ) : !isSearching ? (
+                    <LinearGradient
+                        colors={[homeCoast.beach, featuresScreen.bg_color]}
+                        style={{ width: '100%', height: verticalScale(14) }}
+                    />
+                ) : null}
+
                 {/* 超寬屏內容居中封頂，分類區塊再按尺寸等級分成 1／2／3 欄 */}
                 <View
                     style={{
@@ -866,25 +1129,17 @@ function FeatureListPage({ navigation }) {
                         alignSelf: 'center',
                         paddingHorizontal: cardHorizontalMargin,
                     }}>
-                {!isSearching && (frequentFeatures.length > 0 || isEditingFrequent) ? (
-                    <View
-                        style={{
-                            width: '100%',
-                            backgroundColor: featuresScreen.cardBg,
-                            borderRadius: scale(14),
-                            marginTop: verticalScale(2),
-                            marginBottom: verticalScale(8),
-                            paddingTop: verticalScale(12),
-                            paddingBottom: verticalScale(12),
-                            paddingHorizontal: cardHorizontalPadding,
-                        }}>
+                    {isSearching && matchedCalendarEvents.length > 0 ? (
                         <View
                             style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                paddingHorizontal: scale(10),
-                                paddingBottom: verticalScale(4),
+                                width: '100%',
+                                backgroundColor: featuresScreen.cardBg,
+                                borderRadius: scale(14),
+                                marginTop: verticalScale(2),
+                                marginBottom: verticalScale(10),
+                                paddingTop: verticalScale(12),
+                                paddingBottom: verticalScale(6),
+                                paddingHorizontal: cardHorizontalPadding,
                             }}>
                             <Text
                                 style={{
@@ -892,38 +1147,128 @@ function FeatureListPage({ navigation }) {
                                     fontSize: verticalScale(11.5),
                                     color: black.third,
                                     fontWeight: '500',
+                                    paddingHorizontal: scale(10),
+                                    paddingBottom: verticalScale(4),
                                 }}>
-                                {t('常用服務', { ns: 'features' })}
+                                {t('校曆直達')}
                             </Text>
-                            {isEditingFrequent && frequentFeatures.length > 1 ? (
-                                <Text
-                                    style={{
-                                        ...uiStyle.defaultText,
-                                        fontSize: verticalScale(10.5),
-                                        color: black.third,
-                                    }}>
-                                    {t('長按並拖拽調整順序', { ns: 'features' })}
-                                </Text>
-                            ) : null}
+                            {matchedCalendarEvents.map((event, index) => {
+                                const primaryTitle = isTc
+                                    ? (event.summary_cn || event.summary)
+                                    : event.summary;
+                                const secondaryTitle = isTc
+                                    ? event.summary
+                                    : event.summary_cn;
+                                const dateRangeText = formatEventDateRange(event.startKey, event.endKey, isTc);
+                                const subtitleText = secondaryTitle && secondaryTitle !== primaryTitle
+                                    ? `${dateRangeText} · ${secondaryTitle}`
+                                    : dateRangeText;
+                                return (
+                                    <View key={event.id}>
+                                        {index > 0 ? (
+                                            <View
+                                                style={{
+                                                    height: StyleSheet.hairlineWidth,
+                                                    backgroundColor: featuresScreen.divider,
+                                                    marginHorizontal: scale(10),
+                                                }}
+                                            />
+                                        ) : null}
+                                        <ScalePressable
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${primaryTitle} ${subtitleText}`}
+                                            onPress={() => handleJumpToCalendarEvent(event)}
+                                            style={{
+                                                flexDirection: 'row',
+                                                alignItems: 'center',
+                                                gap: scale(10),
+                                                paddingHorizontal: scale(10),
+                                                paddingVertical: verticalScale(10),
+                                            }}>
+                                            <View style={{ width: scale(14), alignItems: 'center', justifyContent: 'center' }}>
+                                                {event.mark === 'beacon' ? (
+                                                    <LighthouseBeaconIcon
+                                                        size={scale(12)}
+                                                        color={coastCalendar.beacon}
+                                                        coreColor={trueWhite}
+                                                    />
+                                                ) : event.mark === 'buoy' ? (
+                                                    <HolidayBuoyIcon
+                                                        size={scale(12)}
+                                                        color={coastCalendar.buoy}
+                                                    />
+                                                ) : (
+                                                    <View
+                                                        style={{
+                                                            width: scale(3.5),
+                                                            height: verticalScale(20),
+                                                            borderRadius: scale(2),
+                                                            backgroundColor: getEventAccentColor(event),
+                                                        }}
+                                                    />
+                                                )}
+                                            </View>
+                                            <View style={{ flex: 1 }}>
+                                                <Text
+                                                    numberOfLines={1}
+                                                    style={{
+                                                        ...uiStyle.defaultText,
+                                                        fontSize: verticalScale(13),
+                                                        fontWeight: '600',
+                                                        color: black.main,
+                                                    }}>
+                                                    {primaryTitle}
+                                                </Text>
+                                                <Text
+                                                    numberOfLines={1}
+                                                    style={{
+                                                        ...uiStyle.defaultText,
+                                                        fontSize: verticalScale(11),
+                                                        color: black.third,
+                                                        marginTop: verticalScale(2),
+                                                    }}>
+                                                    {subtitleText}
+                                                </Text>
+                                            </View>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(4) }}>
+                                                <View
+                                                    style={{
+                                                        backgroundColor: theme.tonal.primary15,
+                                                        borderRadius: scale(8),
+                                                        paddingHorizontal: scale(7),
+                                                        paddingVertical: verticalScale(2),
+                                                    }}>
+                                                    <Text
+                                                        style={{
+                                                            ...uiStyle.defaultText,
+                                                            fontSize: verticalScale(10.5),
+                                                            fontWeight: '600',
+                                                            color: accentForeground,
+                                                        }}>
+                                                        {t('直達')}
+                                                    </Text>
+                                                </View>
+                                                <CaretRight size={scale(13)} color={black.third} weight="bold" />
+                                            </View>
+                                        </ScalePressable>
+                                    </View>
+                                );
+                            })}
                         </View>
-                        <FrequentFeaturesGrid
-                            items={frequentFeatures}
-                            isEditing={isEditingFrequent}
-                            itemDimension={gridItemDimension}
-                            spacing={gridSpacing}
-                            maxItemsPerRow={gridMaxItemsPerRow}
-                            fontSize={fontSize}
-                            featureLabelLineHeight={featureLabelLineHeight}
-                            featureLabelHeight={featureLabelHeight}
-                            isTc={isTc}
-                            onPressItem={handleFeaturePress}
-                            onLongPressItem={handleFeatureLongPress}
-                            onRemoveItem={handleRemoveFrequent}
-                            onReorder={handleReorderFrequent}
-                            onDragActiveChange={setIsDraggingFrequent}
-                        />
-                    </View>
-                ) : null}
+                    ) : null}
+
+                    {isSearching && matchedCalendarEvents.length === 0 && visibleSections.length === 0 ? (
+                        <Text
+                            style={{
+                                ...uiStyle.defaultText,
+                                textAlign: 'center',
+                                color: black.third,
+                                fontSize: verticalScale(13),
+                                paddingVertical: verticalScale(36),
+                            }}>
+                            {t('沒有找到相關服務或校曆')}
+                        </Text>
+                    ) : null}
 
                 <View
                     style={{
@@ -946,7 +1291,8 @@ function FeatureListPage({ navigation }) {
                     }}
                 />
                 </View>
-            </ScrollView>
+            </Animated.ScrollView>
+            </GestureDetector>
 
             <View
                 pointerEvents="box-none"
@@ -975,8 +1321,10 @@ function FeatureListPage({ navigation }) {
                             onChangeQuery={handleChangeSearchQuery}
                             onWebSearch={handleWebSearch}
                             hasQuery={isSearching}
-                            matchCount={matchedFeatures?.size ?? 0}
+                            matchCount={totalMatchCount}
                             liquidGlass={useNativeLiquidGlassHeader}
+                            fieldSurfaceBg={!isSearching ? coastCalendar.searchBg : undefined}
+                            fieldBorderColor={!isSearching ? coastCalendar.searchBorder : undefined}
                         />
                     </View>
                 </View>
@@ -1055,6 +1403,7 @@ export default function Index() {
         black,
         themeColor,
         featuresScreen,
+        homeCoast,
     } = theme;
     const { t } = useTranslation(['common', 'features']);
     const navigation = useNavigation();
@@ -1066,6 +1415,7 @@ export default function Index() {
     const topTabNavigationRef = useRef(null);
     const [activeTabName, setActiveTabName] = useState('FeatureList');
     const [isEditingFrequent, setIsEditingFrequent] = useState(false);
+    const coastHeaderTint = useSharedValue(1);
     const [topBarRowHeight, setTopBarRowHeight] = useState(
         SEGMENTED_TOP_TAB_BAR_HEIGHT,
     );
@@ -1111,6 +1461,23 @@ export default function Index() {
         [activeTabIndex],
     );
 
+    const topChromeHeight = useNativeHeader
+        ? nativeHeaderHeight || insets.top + SEGMENTED_TOP_TAB_BAR_HEIGHT
+        : insets.top + topBarRowHeight;
+
+    const coastTopBg = homeCoast.deep;
+    const coastHeaderStyle = useAnimatedStyle(() => ({ opacity: coastHeaderTint.get() }));
+    const renderCoastHeaderBackground = useCallback(() => (
+        <Animated.View
+            pointerEvents="none"
+            style={[
+                StyleSheet.absoluteFill,
+                { height: topChromeHeight, backgroundColor: coastTopBg },
+                coastHeaderStyle,
+            ]}
+        />
+    ), [coastHeaderStyle, coastTopBg, topChromeHeight]);
+
     useLayoutEffect(() => {
         if (!useNativeHeader) {
             return;
@@ -1120,6 +1487,18 @@ export default function Index() {
             : t('調整', { ns: 'features' });
         navigation.setOptions({
             headerShown: true,
+            headerTransparent: useNativeLiquidGlassHeader || activeTabName === 'FeatureList',
+            headerBackground:
+                activeTabName === 'FeatureList'
+                    ? renderCoastHeaderBackground
+                    : undefined,
+            headerStyle: {
+                backgroundColor:
+                    useNativeLiquidGlassHeader || activeTabName === 'FeatureList'
+                        ? 'transparent'
+                        : featuresScreen.bg_color,
+                elevation: 0,
+            },
             contentStyle: { backgroundColor: featuresScreen.bg_color },
             headerTitle: () => (
                 <FeaturesNativeSegmentTitle
@@ -1154,6 +1533,7 @@ export default function Index() {
         handleToggleEditFrequentPressIn,
         isEditingFrequent,
         navigation,
+        renderCoastHeaderBackground,
         segmentOptions,
         segmentValues,
         t,
@@ -1161,11 +1541,8 @@ export default function Index() {
         themeColor,
         trueWhite,
         useNativeHeader,
+        useNativeLiquidGlassHeader,
     ]);
-
-    const topChromeHeight = useNativeHeader
-        ? nativeHeaderHeight || insets.top + SEGMENTED_TOP_TAB_BAR_HEIGHT
-        : insets.top + topBarRowHeight;
     const renderTopTabBar = useCallback(
         props => {
             topTabNavigationRef.current = props.navigation;
@@ -1269,7 +1646,8 @@ export default function Index() {
                 topChromeHeight={topChromeHeight}
                 useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                 isEditingFrequent={isEditingFrequent}
-                setIsEditingFrequent={setIsEditingFrequent}>
+                setIsEditingFrequent={setIsEditingFrequent}
+                coastHeaderTint={coastHeaderTint}>
                 <Tab.Navigator
                     tabBar={renderTopTabBar}
                     screenListeners={{
@@ -1303,5 +1681,11 @@ const featuresNativeHeaderStyles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
+    },
+});
+
+const featuresPageStyles = StyleSheet.create({
+    hiddenCoast: {
+        display: 'none',
     },
 });

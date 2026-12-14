@@ -27,12 +27,16 @@ export default function FeatureSearchBar({
     hasQuery,
     matchCount,
     liquidGlass = false,
+    fieldSurfaceBg,
+    fieldBorderColor,
 }) {
     const { theme } = useTheme();
     const { black, featuresScreen, themeColor } = theme;
     const { t } = useTranslation(['features', 'common', 'home']);
     const [isFocused, setIsFocused] = useState(false);
-    const searchLabel = t('搜尋服務');
+    const searchLabel = t('搜尋服務或校曆');
+    const surfaceBg = fieldSurfaceBg || featuresScreen.searchBg;
+    const inactiveBorder = fieldBorderColor || surfaceBg;
 
     return (
         <View style={styles.root}>
@@ -41,10 +45,10 @@ export default function FeatureSearchBar({
                 fieldStyle={[
                     searchFieldStyles.borderedField,
                     {
-                        backgroundColor: featuresScreen.searchBg,
+                        backgroundColor: surfaceBg,
                         borderColor: isFocused
                             ? themeColor
-                            : featuresScreen.searchBg,
+                            : inactiveBorder,
                     },
                 ]}>
                 <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={isFocused ? themeColor : black.third} />
@@ -92,8 +96,8 @@ export default function FeatureSearchBar({
                         accessibilityLiveRegion="polite"
                         style={[uiStyle.defaultText, styles.status, { color: black.second }]}>
                         {matchCount > 0
-                            ? t('找到 {{total}} 項服務', { total: matchCount })
-                            : t('沒有找到相關服務', { ns: 'home' })}
+                            ? t('找到 {{total}} 項結果', { total: matchCount })
+                            : t('沒有找到相關服務或校曆')}
                     </Text>
                     <ScalePressable
                         accessibilityRole="button"
