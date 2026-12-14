@@ -3390,6 +3390,25 @@ export async function fetchHarborPostForEdit(postId, { signal } = {}) {
             : null,
         canDelete: Boolean(post.can_delete),
         canEdit: Boolean(post.can_edit),
+        wiki: Boolean(post.wiki),
+        canWiki: Boolean(post.can_wiki),
+        version: Number.isInteger(Number(post.version))
+            ? Number(post.version)
+            : null,
+        updatedAt: post.updated_at || null,
+        canEditAnonymously: Boolean(
+            post.ark_wiki_can_edit_anonymously,
+        ),
+        yours: Boolean(post.yours),
+        canEditTopic: Boolean(
+            post.can_edit_topic ??
+            post.topic?.details?.can_edit ??
+            post.details?.can_edit ??
+            (post.wiki && !post.yours ? false : post.can_edit),
+        ),
+        isEncyclopedia: Boolean(
+            post.ark_wiki_meta || post.ark_wiki_contributors,
+        ),
         ...(typeof post.cooked === 'string'
             ? {cooked: post.cooked, imageUrls}
             : {}),
@@ -3405,8 +3424,12 @@ export async function updateHarborPost(
         title,
         originalTitle,
         categoryId,
+        originalCategoryId,
         tags,
         originalTags,
+        editReason,
+        version,
+        rawOnly,
         signal,
     } = {},
 ) {
@@ -3418,13 +3441,20 @@ export async function updateHarborPost(
             'original post raw',
         ),
     };
+    if (typeof editReason === 'string' && editReason.trim()) {
+        post.edit_reason = editReason.trim();
+    }
+    const normalizedVersion = Number(version);
+    if (Number.isInteger(normalizedVersion) && normalizedVersion > 0) {
+        post.version = normalizedVersion;
+    }
     const hasTopicMetadata =
         title != null || categoryId != null || tags != null;
 
     let normalizedTopicId = null;
     let topic = null;
 
-    if (hasTopicMetadata) {
+    if (hasTopicMetadata && rawOnly !== true) {
         normalizedTopicId = normalizeHarborMutationId(
             topicId,
             'topic id',
@@ -3454,6 +3484,38 @@ export async function updateHarborPost(
                 originalTags,
                 'original topic tags',
             );
+        }
+
+        // Encyclopedic wiki 修訂或正文-only 編輯：metadata 未變動時跳過第二個 PUT。
+        const titleChanged =
+            title != null &&
+            originalTitle != null &&
+            String(title) !== String(originalTitle);
+        const categoryChanged =
+            categoryId != null &&
+            originalCategoryId != null &&
+            Number(categoryId) !== Number(originalCategoryId);
+        const normalizeTagNames = value =>
+            (Array.isArray(value) ? value : [])
+                .map(tag => String(tag?.name || tag || '').trim())
+                .filter(Boolean)
+                .sort()
+                .join('\n');
+        const tagsChanged =
+            tags != null &&
+            originalTags != null &&
+            normalizeTagNames(tags) !== normalizeTagNames(originalTags);
+        const metadataProvidedWithoutBaseline =
+            (title != null && originalTitle == null) ||
+            (categoryId != null && originalCategoryId == null) ||
+            (tags != null && originalTags == null);
+        if (
+            !titleChanged &&
+            !categoryChanged &&
+            !tagsChanged &&
+            !metadataProvidedWithoutBaseline
+        ) {
+            topic = null;
         }
     } else {
         if (topicId != null) {
@@ -3493,6 +3555,29 @@ export async function updateHarborPost(
         }
     }
 
+    return response.data;
+}
+
+export async function submitHarborAnonymousWikiRevision(
+    postId,
+    { raw, version, baseUpdatedAt, signal } = {},
+) {
+    const id = normalizeHarborMutationId(postId, 'post id');
+    const payload = {
+        raw: normalizeHarborComposerText(raw, 'post raw'),
+    };
+    const normalizedVersion = Number(version);
+    if (Number.isInteger(normalizedVersion) && normalizedVersion > 0) {
+        payload.version = normalizedVersion;
+    }
+    if (baseUpdatedAt != null) {
+        payload.base_updated_at = baseUpdatedAt;
+    }
+    const response = await harborApi.post(
+        `/ark-wiki/posts/${id}/anonymous-revisions.json`,
+        payload,
+        { signal },
+    );
     return response.data;
 }
 

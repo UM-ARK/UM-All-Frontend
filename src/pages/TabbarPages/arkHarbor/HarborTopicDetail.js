@@ -756,14 +756,18 @@ const HarborTopicDetail = ({
                 categoryId: topic?.category_id,
                 tags: topic?.tags,
                 editImageUrls: extractPostImages(post?.cooked),
+                isEncyclopediaFirstPost: isHarborEncyclopediaFirstPost(
+                    post,
+                    topic,
+                ),
+                canEditTopic: Boolean(topic?.details?.can_edit),
+                isWikiPost: Boolean(post?.wiki),
             });
         },
         [
             initialTopicTitle,
             navigation,
-            topic?.category_id,
-            topic?.tags,
-            topic?.title,
+            topic,
             topicId,
         ],
     );

@@ -3,12 +3,14 @@ import {
     useRef,
     useState,
 } from 'react';
+import {Alert} from 'react-native';
 
 import Toast from 'react-native-simple-toast';
 
 import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     createHarborPost,
+    submitHarborAnonymousWikiRevision,
     updateHarborPost,
 } from '../../../../utils/harbor/harborApi';
 import {publishHarborTopicUpdate} from '../../../../utils/harbor/harborTopicUpdates';
@@ -21,10 +23,13 @@ import {getComposerErrorMessage} from './harborComposerErrors';
 
 export function useHarborComposerSubmit({
     areSelectedTagsAllowed,
+    baseUpdatedAt,
     categoryId,
     editMetadata,
+    editReason,
     hasUnreadyImages,
     images,
+    isAnonymousEdit,
     isEdit,
     isEditingFirstPost,
     isNewTopic,
@@ -41,10 +46,13 @@ export function useHarborComposerSubmit({
     onLogin,
     onPending,
     onPublished,
+    onReloadLatest,
     onSuccess,
     originalText,
+    postVersion,
     publishRestriction,
     raw,
+    rawOnly,
     requiresCategory,
     route,
     selectedTags,
@@ -205,7 +213,9 @@ export function useHarborComposerSubmit({
         try {
             const submissionImages =
                 supportsImages && hasUnreadyImages
-                    ? await uploadImages()
+                    ? (await uploadImages(images)).filter(item =>
+                        images.some(image => image.id === item.id),
+                    )
                     : images;
             const stillUnready =
                 supportsImages &&
@@ -224,6 +234,12 @@ export function useHarborComposerSubmit({
             const submissionRaw = supportsImages
                 ? buildHarborComposerRaw(raw, submissionImages)
                 : raw;
+            if (submissionRaw.includes('ark-local://')) {
+                const message = t('圖片檔案已遺失，請重新選擇。');
+                setSubmitError(message);
+                Toast.show(message);
+                return;
+            }
             const finalValidationError = validateForm({
                 contentRaw: submissionRaw,
                 unreadyImages: false,
@@ -236,31 +252,47 @@ export function useHarborComposerSubmit({
             }
             stage = 'submit';
             const result = isEdit
-                ? await updateHarborPost(route.params?.postId, {
-                    raw: submissionRaw,
-                    originalText,
-                    topicId: Number(
-                        editMetadata.topicId ??
-                        editMetadata.topic_id ??
-                        route.params?.topicId,
-                    ),
-                    originalTitle:
-                        editMetadata.originalTitle ||
-                        editMetadata.original_title ||
-                        editMetadata.title ||
-                        route.params?.topicTitle,
-                    ...(isEditingFirstPost
-                        ? {
-                            title: title.trim(),
-                            categoryId,
-                            tags: selectedTags,
-                            originalTags:
-                                editMetadata.tags ||
-                                route.params?.tags ||
-                                [],
-                        }
-                        : {}),
-                })
+                ? isAnonymousEdit
+                    ? await submitHarborAnonymousWikiRevision(
+                        route.params?.postId,
+                        {
+                            raw: submissionRaw,
+                            version: postVersion,
+                            baseUpdatedAt,
+                        },
+                    )
+                    : await updateHarborPost(route.params?.postId, {
+                        raw: submissionRaw,
+                        originalText,
+                        topicId: Number(
+                            editMetadata.topicId ??
+                            editMetadata.topic_id ??
+                            route.params?.topicId,
+                        ),
+                        originalTitle:
+                            editMetadata.originalTitle ||
+                            editMetadata.original_title ||
+                            editMetadata.title ||
+                            route.params?.topicTitle,
+                        ...(isEditingFirstPost
+                            ? {
+                                title: title.trim(),
+                                categoryId,
+                                originalCategoryId:
+                                    editMetadata.categoryId ??
+                                    editMetadata.category_id ??
+                                    route.params?.categoryId,
+                                tags: selectedTags,
+                                originalTags:
+                                    editMetadata.tags ||
+                                    route.params?.tags ||
+                                    [],
+                            }
+                            : {}),
+                        editReason,
+                        version: postVersion,
+                        rawOnly,
+                    })
                 : await createHarborPost({
                     raw: submissionRaw,
                     ...(isNewTopic
@@ -281,7 +313,12 @@ export function useHarborComposerSubmit({
                         }),
                 });
             const composerResult = getHarborComposerResult(result);
-            if (composerResult.pending) {
+            const anonymousPending =
+                isAnonymousEdit &&
+                (result?.pending_review === true ||
+                    result?.pending === true ||
+                    result?.data?.pending_review === true);
+            if (composerResult.pending || anonymousPending) {
                 submitted = true;
                 logHarborOperation('composer_submit', 'pending_review', {mode, stage});
                 await onPublished();
@@ -338,6 +375,29 @@ export function useHarborComposerSubmit({
             );
             onSuccess(resultTopicId, resultPostNumber);
         } catch (error) {
+            if (error?.response?.status === 409) {
+                logHarborOperation('composer_submit', 'conflict', {mode, stage, error});
+                trigger('error');
+                Alert.alert(
+                    t('貼文已在其他地方更新'),
+                    t('重新載入最新版本後再修改，可避免覆蓋他人內容。'),
+                    [
+                        {
+                            text: t('留在此頁'),
+                            style: 'cancel',
+                            onPress: trigger,
+                        },
+                        {
+                            text: t('重新載入最新版'),
+                            onPress: () => {
+                                trigger();
+                                onReloadLatest?.();
+                            },
+                        },
+                    ],
+                );
+                return;
+            }
             if (error?.harborPostUpdated) {
                 logHarborOperation('composer_submit', 'partial_success', {mode, stage, error});
                 const partialResult = getHarborComposerResult(
@@ -385,10 +445,13 @@ export function useHarborComposerSubmit({
             setIsSubmitting(false);
         }
     }, [
+        baseUpdatedAt,
         categoryId,
         editMetadata,
+        editReason,
         hasUnreadyImages,
         images,
+        isAnonymousEdit,
         isEdit,
         isEditingFirstPost,
         isNewTopic,
@@ -397,9 +460,12 @@ export function useHarborComposerSubmit({
         onLogin,
         onPending,
         onPublished,
+        onReloadLatest,
         onSuccess,
         originalText,
+        postVersion,
         raw,
+        rawOnly,
         route.params,
         selectedTags,
         sessionStatus,

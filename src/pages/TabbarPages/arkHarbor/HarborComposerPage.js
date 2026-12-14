@@ -36,9 +36,11 @@ import {
 import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborComposerForm from './composer/HarborComposerForm';
+import HarborProEditorForm from './composer/HarborProEditorForm';
 import HarborReplyComposerForm, {
     HarborReplyComposerState,
 } from './composer/HarborReplyComposerForm';
+import {shouldUseHarborProEditor} from './composer/harborProEditorUtils';
 import {useHarborComposer} from './composer/useHarborComposer';
 import {useHarborDraft} from './composer/useHarborDraft';
 import {useHarborComposerImages} from './composer/useHarborComposerImages';
@@ -51,9 +53,11 @@ const HarborComposerPage = ({route, navigation}) => {
     const tagSheetRef = useRef(null);
     const deletingRef = useRef(false);
     const composerOpenLoggedRef = useRef(false);
-    const webImageAlertShownRef = useRef(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [pendingPostCount, setPendingPostCount] = useState(0);
+    const [forceProEditor, setForceProEditor] = useState(false);
+    const [editReason, setEditReason] = useState('');
+    const [isAnonymousEdit, setIsAnonymousEdit] = useState(false);
     const {
         allTags,
         areSelectedTagsAllowed,
@@ -129,7 +133,7 @@ const HarborComposerPage = ({route, navigation}) => {
         isUploadingImages,
         restoreDraftImages,
         uploadImages,
-    } = useHarborComposerImages({composerSettings, isEdit, t});
+    } = useHarborComposerImages({composerSettings, isEdit, raw, t});
 
     useFocusEffect(
         useCallback(() => {
@@ -175,7 +179,7 @@ const HarborComposerPage = ({route, navigation}) => {
         editMetadata,
         images,
         isComposerLoading: isLoading,
-        isEditingBlocked: requiresWebImageEditing,
+        isEditingBlocked: false,
         isEditingFirstPost,
         mode,
         navigation,
@@ -257,48 +261,6 @@ const HarborComposerPage = ({route, navigation}) => {
         isEdit,
         route.params?.postNumber,
         route.params?.topicId,
-    ]);
-
-    const showWebImageEditingAlert = useCallback(() => {
-        Alert.alert(
-            t('此帖子需在網頁版編輯'),
-            t('這篇帖子有圖片不在正文末尾的連續圖片區塊中，App 無法安全編輯。請前往 Harbor 網頁版操作。'),
-            [
-                {
-                    text: t('返回'),
-                    style: 'cancel',
-                    onPress: () => {
-                        trigger();
-                        navigation.goBack();
-                    },
-                },
-                {
-                    text: t('前往網頁版'),
-                    onPress: handleOpenWebComposer,
-                },
-            ],
-            {cancelable: false},
-        );
-    }, [handleOpenWebComposer, navigation, t]);
-
-    useEffect(() => {
-        if (
-            !isEdit ||
-            isLoading ||
-            isDraftLoading ||
-            !requiresWebImageEditing ||
-            webImageAlertShownRef.current
-        ) {
-            return;
-        }
-        webImageAlertShownRef.current = true;
-        showWebImageEditingAlert();
-    }, [
-        isDraftLoading,
-        isEdit,
-        isLoading,
-        requiresWebImageEditing,
-        showWebImageEditingAlert,
     ]);
 
     const handleOpenMarkdownGuide = useCallback(() => {
@@ -529,6 +491,70 @@ const HarborComposerPage = ({route, navigation}) => {
         title,
     ]);
 
+    const handleReloadLatest = useCallback(() => {
+        trigger();
+        loadComposerData({forceRefresh: true});
+    }, [loadComposerData]);
+
+    const handleSwitchToProEditor = useCallback(() => {
+        trigger();
+        // 輕量編輯器的附件原本排在文末，切換後也要看得到。
+        const attachments = images.filter(image => !image.inlineUrl);
+        if (attachments.length) {
+            const next = images.map(image => image.inlineUrl ? image : {
+                ...image,
+                inlineUrl: image.shortUrl || `ark-local://${image.id}`,
+            });
+            const lines = next.filter(image => attachments.some(item => item.id === image.id))
+                .map(image => image.markdown || `![圖片](${image.inlineUrl})`);
+            setRaw([raw, ...lines].filter(Boolean).join('\n\n'));
+            restoreDraftImages(next);
+        }
+        setForceProEditor(true);
+    }, [images, raw, restoreDraftImages, setRaw]);
+
+    const proEditorCanEditTopic = Boolean(
+        route.params?.canEditTopic ??
+        editMetadata.canEditTopic ??
+        editMetadata.can_edit_topic ??
+        editMetadata.canEdit,
+    );
+    const proEditorIsEncyclopedia = Boolean(
+        route.params?.isEncyclopediaFirstPost ||
+        route.params?.isWikiPost ||
+        editMetadata.isEncyclopedia ||
+        editMetadata.wiki,
+    );
+    const proEditorRawOnly = Boolean(
+        isEdit &&
+        (isAnonymousEdit ||
+            (!proEditorCanEditTopic && proEditorIsEncyclopedia)),
+    );
+    const autoProEditor =
+        isEdit &&
+        !isLoading &&
+        (requiresWebImageEditing ||
+            shouldUseHarborProEditor({
+                mode,
+                isEdit,
+                isEncyclopediaFirstPost:
+                    route.params?.isEncyclopediaFirstPost ??
+                    editMetadata.isEncyclopedia,
+                isWikiPost: route.params?.isWikiPost ?? editMetadata.wiki,
+                raw,
+            }));
+    const useProEditor = !isReply && (
+        forceProEditor || autoProEditor || images.some(image => image.inlineUrl)
+    );
+    // 已內嵌於正文的圖片不再於送出時重複附加到末尾，保持行內位置。
+    const submitImages = useProEditor
+        ? images.filter(
+            image => image.inlineUrl
+                ? raw.includes(image.inlineUrl + ')')
+                : !(image?.shortUrl && raw.includes(image.shortUrl)),
+        )
+        : images;
+
     const {
         handleSubmit,
         isPostLengthValid,
@@ -538,10 +564,13 @@ const HarborComposerPage = ({route, navigation}) => {
         submitError,
     } = useHarborComposerSubmit({
         areSelectedTagsAllowed,
+        baseUpdatedAt: editMetadata.updatedAt ?? editMetadata.updated_at ?? null,
         categoryId,
         editMetadata,
+        editReason,
         hasUnreadyImages,
-        images,
+        images: submitImages,
+        isAnonymousEdit,
         isEdit,
         isEditingFirstPost,
         isNewTopic,
@@ -558,10 +587,13 @@ const HarborComposerPage = ({route, navigation}) => {
         onLogin: handleLogin,
         onPending: handlePending,
         onPublished: clearDraftAfterPublish,
+        onReloadLatest: handleReloadLatest,
         onSuccess: showTopicResult,
         originalText,
+        postVersion: editMetadata.version ?? editMetadata.post_version ?? null,
         publishRestriction,
         raw,
+        rawOnly: proEditorRawOnly,
         requiresCategory,
         route,
         selectedTags,
@@ -579,7 +611,6 @@ const HarborComposerPage = ({route, navigation}) => {
             !isLoading &&
             !isDraftLoading &&
             !loadError &&
-            !requiresWebImageEditing &&
             !isReply;
         const shouldShowDiscard =
             canShowHeaderActions && hasDraftContent;
@@ -657,7 +688,6 @@ const HarborComposerPage = ({route, navigation}) => {
         isSubmitting,
         loadError,
         navigation,
-        requiresWebImageEditing,
         sessionStatus,
         t,
         theme.black.third,
@@ -887,53 +917,6 @@ const HarborComposerPage = ({route, navigation}) => {
         );
     }
 
-    if (isEdit && requiresWebImageEditing) {
-        return (
-            <View
-                style={[
-                    styles.centeredState,
-                    {backgroundColor: theme.bg_color},
-                ]}>
-                <PhosphorFeatureIcon
-                    name="arrow-square-out"
-                    size={scale(42)}
-                    color={theme.themeColor}
-                />
-                <Text
-                    style={[
-                        styles.stateTitle,
-                        {color: theme.black.main},
-                    ]}>
-                    {t('請前往網頁版編輯')}
-                </Text>
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {t('此帖子的圖片並非全部連續放在正文末尾，為避免改變圖片位置，App 不允許編輯。')}
-                </Text>
-                <ScalePressable
-                    accessibilityRole="link"
-                    onPress={handleOpenWebComposer}
-                    style={[
-                        styles.secondaryButton,
-                        {
-                            backgroundColor: theme.tonal.primary15,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.secondaryButtonText,
-                            {color: theme.themeColor},
-                        ]}>
-                        {t('前往網頁版')}
-                    </Text>
-                </ScalePressable>
-            </View>
-        );
-    }
-
     if (isReply) {
         return (
             <HarborReplyComposerForm
@@ -965,6 +948,69 @@ const HarborComposerPage = ({route, navigation}) => {
                     isSubmitting,
                     submitError,
                 }}
+            />
+        );
+    }
+
+    if (useProEditor) {
+        return (
+            <HarborProEditorForm
+                categorySheetRef={categorySheetRef}
+                composer={{
+                    categories,
+                    categoryId,
+                    composerSettings,
+                    editMetadata,
+                    isEdit,
+                    isEditingFirstPost,
+                    isNewTopic,
+                    isReply,
+                    isTagCountValid,
+                    maximumPostLength,
+                    maximumTagCount,
+                    maximumTitleLength,
+                    raw,
+                    routePostNumber,
+                    selectedCategory,
+                    selectedTagNames,
+                    selectedTags,
+                    setRaw,
+                    setSelectedTags,
+                    setTitle,
+                    supportsImages,
+                    tags,
+                    title,
+                    titleLength,
+                    visibleTextLength,
+                }}
+                imagesState={{
+                    handleAddImages,
+                    handleMoveImage,
+                    handleRemoveImage,
+                    handleRetryImage,
+                    hasReachedImageLimit,
+                    images,
+                    isPreparingImages,
+                    isUploadingImages,
+                }}
+                onOpenCategorySheet={openCategorySheet}
+                onOpenMarkdownGuide={handleOpenMarkdownGuide}
+                onOpenTagSheet={openTagSheet}
+                onPressContext={handlePressContext}
+                onSelectCategory={handleSelectCategory}
+                proEditor={{
+                    editReason,
+                    isAnonymousEdit,
+                    setEditReason,
+                    setIsAnonymousEdit,
+                }}
+                route={route}
+                submit={{
+                    isSubmitDisabled,
+                    isSubmitting,
+                    submitError,
+                }}
+                tagSheetRef={tagSheetRef}
             />
         );
     }
@@ -1021,6 +1067,7 @@ const HarborComposerPage = ({route, navigation}) => {
             onPressContext={handlePressContext}
             onPressDelete={handleDeletePost}
             onSelectCategory={handleSelectCategory}
+            onSwitchToProEditor={handleSwitchToProEditor}
             route={route}
             pendingPostCount={pendingPostCount}
             submit={{

@@ -10,6 +10,7 @@ import {
     fetchHarborPostForEdit,
     harborApi,
     saveHarborDraft,
+    submitHarborAnonymousWikiRevision,
     uploadHarborComposerImage,
     updateHarborPost,
 } from '../harborApi';
@@ -427,6 +428,14 @@ describe('Harbor Composer API', () => {
             ],
             canDelete: true,
             canEdit: true,
+            wiki: false,
+            canWiki: false,
+            version: null,
+            updatedAt: null,
+            canEditAnonymously: false,
+            yours: false,
+            canEditTopic: true,
+            isEncyclopedia: false,
         });
         expect(getSpy).toHaveBeenCalledWith('/posts/81.json', {signal});
     });
@@ -549,6 +558,98 @@ describe('Harbor Composer API', () => {
         });
     });
 
+    it('編輯時可附帶 edit_reason 與 version', async () => {
+        putSpy.mockResolvedValue({data: {post: {id: 82}}});
+
+        await updateHarborPost(82, {
+            raw: '更新後回覆',
+            originalText: '更新前回覆',
+            editReason: '修正錯字',
+            version: 3,
+        });
+
+        expect(putSpy).toHaveBeenCalledTimes(1);
+        expect(putSpy).toHaveBeenCalledWith(
+            '/posts/82.json',
+            {
+                post: {
+                    raw: '更新後回覆',
+                    original_text: '更新前回覆',
+                    edit_reason: '修正錯字',
+                    version: 3,
+                },
+            },
+            {signal: undefined},
+        );
+    });
+
+    it('rawOnly 編輯百科時跳過話題 metadata 請求', async () => {
+        putSpy.mockResolvedValue({data: {post: {id: 81}}});
+
+        await updateHarborPost(81, {
+            raw: '百科修訂',
+            originalText: '百科原文',
+            topicId: 31,
+            title: '百科標題',
+            originalTitle: '百科標題',
+            categoryId: 4,
+            originalCategoryId: 4,
+            tags: [{name: '校園'}],
+            originalTags: [{name: '校園'}],
+            rawOnly: true,
+        });
+
+        expect(putSpy).toHaveBeenCalledTimes(1);
+        expect(putSpy).toHaveBeenCalledWith(
+            '/posts/81.json',
+            {
+                post: {
+                    raw: '百科修訂',
+                    original_text: '百科原文',
+                },
+            },
+            {signal: undefined},
+        );
+    });
+
+    it('話題 metadata 未變動時跳過第二個 PUT 請求', async () => {
+        putSpy.mockResolvedValue({data: {post: {id: 81}}});
+
+        await updateHarborPost(81, {
+            raw: '更新後內文',
+            originalText: '更新前內文',
+            topicId: 31,
+            title: '相同標題',
+            originalTitle: '相同標題',
+            categoryId: 4,
+            originalCategoryId: 4,
+            tags: [{name: '校園'}],
+            originalTags: [{name: '校園'}],
+        });
+
+        expect(putSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('匿名提交百科修訂到官方端點', async () => {
+        postSpy.mockResolvedValue({data: {pending_review: true}});
+
+        await expect(
+            submitHarborAnonymousWikiRevision(81, {
+                raw: '匿名修訂',
+                version: 3,
+                baseUpdatedAt: '2026-01-01T00:00:00Z',
+            }),
+        ).resolves.toEqual({pending_review: true});
+        expect(postSpy).toHaveBeenCalledWith(
+            '/ark-wiki/posts/81/anonymous-revisions.json',
+            {
+                raw: '匿名修訂',
+                version: 3,
+                base_updated_at: '2026-01-01T00:00:00Z',
+            },
+            {signal: undefined},
+        );
+    });
     it('只編輯回覆內容時不發送 Topic metadata 請求', async () => {
         putSpy.mockResolvedValue({data: {post: {id: 82}}});
 

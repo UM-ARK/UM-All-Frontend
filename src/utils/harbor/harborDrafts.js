@@ -198,7 +198,7 @@ export const getHarborDraftAccountId = user => {
     return username ? `username:${username}` : null;
 };
 
-export const getHarborComposerDraftKey = ({mode, topicId} = {}) => {
+export const getHarborComposerDraftKey = ({mode, topicId, postId} = {}) => {
     if (mode === 'newTopic') {
         return 'new_topic';
     }
@@ -208,6 +208,17 @@ export const getHarborComposerDraftKey = ({mode, topicId} = {}) => {
         Number.isInteger(normalizedTopicId) &&
         normalizedTopicId > 0
     ) {
+        // 同一話題的回覆草稿與編輯草稿必須分 key，避免互相覆蓋。
+        if (mode === 'edit') {
+            const normalizedPostId = Number(postId);
+            if (
+                Number.isInteger(normalizedPostId) &&
+                normalizedPostId > 0
+            ) {
+                const editKey = `edit_${normalizedTopicId}_${normalizedPostId}`;
+                return editKey.length <= 40 ? editKey : '';
+            }
+        }
         return `topic_${normalizedTopicId}`;
     }
     return '';

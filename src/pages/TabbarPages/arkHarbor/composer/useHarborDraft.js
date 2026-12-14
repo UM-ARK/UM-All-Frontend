@@ -64,6 +64,7 @@ const getRestoredTags = (draftTags, availableTags) => {
 const getDraftImages = images =>
     images.map(image => ({
         id: image.id,
+        inlineUrl: image.inlineUrl,
         localUri: image.localUri,
         remoteUrl: image.remoteUrl,
         fileName: image.fileName,
@@ -110,6 +111,7 @@ export function useHarborDraft({
         getHarborComposerDraftKey({
             mode,
             topicId: route.params?.topicId,
+            postId: route.params?.postId,
         });
     const loadControllerRef = useRef(null);
     const draftRef = useRef(null);
@@ -185,7 +187,7 @@ export function useHarborDraft({
             appText: raw,
             appImages:
                 supportsImages || mode === 'edit'
-                    ? getDraftImages(images)
+                    ? getDraftImages(images.filter(image => !image.inlineUrl || raw.includes(image.inlineUrl)))
                     : [],
             appImageEditMode: mode === 'edit' ? 'grid' : undefined,
             appContext: {
@@ -359,7 +361,8 @@ export function useHarborDraft({
                             : String(data.reply || '');
                     const fullDraftText =
                         mode === 'edit' &&
-                        data.appImageEditMode === 'grid'
+                        data.appImageEditMode === 'grid' &&
+                        !data.appImages?.some(image => image.inlineUrl)
                             ? buildHarborComposerRaw(
                                 draftText,
                                 data.appImages,
@@ -367,6 +370,7 @@ export function useHarborDraft({
                             : draftText;
                     if (mode === 'edit') {
                         const canUseImageGrid =
+                            !data.appImages?.some(image => image.inlineUrl) &&
                             canUseHarborComposerImageGrid(fullDraftText);
                         setRequiresWebImageEditing(!canUseImageGrid);
                         if (canUseImageGrid) {

@@ -41,6 +41,7 @@ const HarborComposerForm = ({
     onPressContext,
     onPressDelete,
     onSelectCategory,
+    onSwitchToProEditor,
     pendingPostCount,
     route,
     submit,
@@ -327,29 +328,56 @@ const HarborComposerForm = ({
                         />
                     ) : null}
 
-                    <Pressable
-                        accessibilityLabel={t('查看 Markdown 基本語法')}
-                        accessibilityRole="link"
-                        hitSlop={scale(6)}
-                        onPress={onOpenMarkdownGuide}
-                        style={({ pressed }) => [
-                            styles.markdownHelpButton,
-                            pressed && { opacity: 0.7 },
-                        ]}>
-                        <Text
-                            style={[
-                                styles.markdownHelpText,
-                                { color: theme.black.third },
+                    <View style={styles.markdownHelpRow}>
+                        <Pressable
+                            accessibilityLabel={t('查看 Markdown 基本語法')}
+                            accessibilityRole="link"
+                            hitSlop={scale(6)}
+                            onPress={onOpenMarkdownGuide}
+                            style={({ pressed }) => [
+                                styles.markdownHelpButton,
+                                pressed && { opacity: 0.7 },
                             ]}>
-                            {t('支援 Markdown')}
-                        </Text>
-                        <PhosphorFeatureIcon
-                            name="info"
-                            size={scale(15)}
-                            color={theme.black.third}
-                            weight="regular"
-                        />
-                    </Pressable>
+                            <Text
+                                style={[
+                                    styles.markdownHelpText,
+                                    { color: theme.black.third },
+                                ]}>
+                                {t('支援 Markdown')}
+                            </Text>
+                            <PhosphorFeatureIcon
+                                name="info"
+                                size={scale(15)}
+                                color={theme.black.third}
+                                weight="regular"
+                            />
+                        </Pressable>
+                        {onSwitchToProEditor ? (
+                            <Pressable
+                                accessibilityLabel={t('切換專業編輯')}
+                                accessibilityRole="button"
+                                hitSlop={scale(6)}
+                                onPress={onSwitchToProEditor}
+                                style={({ pressed }) => [
+                                    styles.markdownHelpButton,
+                                    pressed && { opacity: 0.7 },
+                                ]}>
+                                <Text
+                                    style={[
+                                        styles.markdownHelpText,
+                                        { color: theme.themeColor },
+                                    ]}>
+                                    {t('切換專業編輯')}
+                                </Text>
+                                <PhosphorFeatureIcon
+                                    name="pen-nib"
+                                    size={scale(15)}
+                                    color={theme.themeColor}
+                                    weight="regular"
+                                />
+                            </Pressable>
+                        ) : null}
+                    </View>
                 </View>
 
                 {isNewTopic || isEditingFirstPost ? (
@@ -763,6 +791,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: scale(3),
         marginTop: verticalScale(4),
+    },
+    markdownHelpRow: {
+        alignItems: 'center',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
     },
     markdownHelpText: {
         fontSize: scale(11),
