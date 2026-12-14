@@ -7,12 +7,9 @@ import {
 } from 'react-native';
 
 import Text from '../../../components/AppText';
-import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../components/ScalePressable';
 import { SEGMENTED_TAB_CONTROL_HEIGHT } from '../../../components/SegmentedTabControl';
-import SegmentedTopTabBar, {
-    SEGMENTED_TOP_TAB_BAR_HEIGHT,
-} from '../../../components/SegmentedTopTabBar';
+import { SEGMENTED_TOP_TAB_BAR_HEIGHT } from '../../../components/SegmentedTopTabBar';
 import TopScrollEdgeBackdrop, {
     SCROLL_EDGE_FADE_HEIGHT,
 } from '../../../components/TopScrollEdgeBackdrop';
@@ -69,13 +66,11 @@ import {
 } from './calendar/nauticalCalendar';
 import { UMCalendar } from '../../../static/UMCalendar/UMCalendar';
 import FeatureIcon from '../info/home/search/components/FeatureIcon';
-import WikiHome from '../arkwiki';
 
 import moment from 'moment';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { FlatGrid } from 'react-native-super-grid';
-import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@react-native-vector-icons/ionicons';
@@ -98,8 +93,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
-
-const Tab = createMaterialTopTabNavigator();
 
 // 功能詳情內容精簡；預設檔需高於底部懸浮 Tab Bar 避免遮擋按鈕，長說明可再上拉
 const FEATURE_SHEET_SNAP_POINTS = ['44%', '56%'];
@@ -1345,18 +1338,17 @@ function FeatureListPage({ navigation }) {
     );
 }
 
-const FeaturesNativeSegmentTitle = ({
-    values,
-    options,
-    selectedIndex,
-    onSelect,
-}) => (
-    <NativeHeaderSegmentControl
-        values={values}
-        options={options}
-        selectedIndex={selectedIndex}
-        onChange={onSelect}
-    />
+const FeaturesNativeTitle = ({ title, color }) => (
+    <Text
+        numberOfLines={1}
+        style={{
+            ...uiStyle.defaultText,
+            fontSize: verticalScale(17),
+            fontWeight: '600',
+            color,
+        }}>
+        {title}
+    </Text>
 );
 
 const FeaturesNativeEditButton = ({
@@ -1410,8 +1402,6 @@ export default function Index() {
     const useNativeLiquidGlassHeader =
         useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
-    const topTabNavigationRef = useRef(null);
-    const [activeTabName, setActiveTabName] = useState('FeatureList');
     const [isEditingFrequent, setIsEditingFrequent] = useState(false);
     const coastHeaderTint = useSharedValue(1);
     const [topBarRowHeight, setTopBarRowHeight] = useState(
@@ -1429,36 +1419,6 @@ export default function Index() {
     const handleToggleEditFrequent = useCallback(() => {
         setIsEditingFrequent(current => !current);
     }, []);
-    const handleTopTabStateChange = useCallback(e => {
-        const state = e.data.state;
-        const routeName = state?.routes?.[state.index]?.name;
-        if (routeName === 'FeatureList' || routeName === 'WikiHome') {
-            setActiveTabName(routeName);
-        }
-    }, []);
-    const activeTabIndex = activeTabName === 'WikiHome' ? 1 : 0;
-    const segmentValues = useMemo(() => [t('服務'), t('百科')], [t]);
-    const segmentOptions = useMemo(
-        () => [
-            { key: 'FeatureList', label: t('服務') },
-            { key: 'WikiHome', label: t('百科') },
-        ],
-        [t],
-    );
-    const handleSelectNativeSegment = useCallback(
-        index => {
-            const targetRoute = index === 1 ? 'WikiHome' : 'FeatureList';
-            if (activeTabIndex === index) {
-                trigger();
-                return;
-            }
-            trigger('selection');
-            setActiveTabName(targetRoute);
-            topTabNavigationRef.current?.navigate(targetRoute);
-        },
-        [activeTabIndex],
-    );
-
     const topChromeHeight = useNativeHeader
         ? nativeHeaderHeight || insets.top + SEGMENTED_TOP_TAB_BAR_HEIGHT
         : insets.top + topBarRowHeight;
@@ -1485,70 +1445,48 @@ export default function Index() {
             : t('調整', { ns: 'features' });
         navigation.setOptions({
             headerShown: true,
-            headerTransparent: useNativeLiquidGlassHeader || activeTabName === 'FeatureList',
-            headerBackground:
-                activeTabName === 'FeatureList'
-                    ? renderCoastHeaderBackground
-                    : undefined,
+            headerTransparent: true,
+            headerBackground: renderCoastHeaderBackground,
             headerStyle: {
-                backgroundColor:
-                    useNativeLiquidGlassHeader || activeTabName === 'FeatureList'
-                        ? 'transparent'
-                        : featuresScreen.bg_color,
+                backgroundColor: 'transparent',
                 elevation: 0,
             },
             contentStyle: { backgroundColor: featuresScreen.bg_color },
             headerTitle: () => (
-                <FeaturesNativeSegmentTitle
-                    values={segmentValues}
-                    options={segmentOptions}
-                    selectedIndex={activeTabIndex}
-                    onSelect={handleSelectNativeSegment}
+                <FeaturesNativeTitle title={t('服務')} color={black.main} />
+            ),
+            headerRight: () => (
+                <FeaturesNativeEditButton
+                    isEditingFrequent={isEditingFrequent}
+                    label={editLabel}
+                    themeColor={themeColor}
+                    trueWhite={trueWhite}
+                    iconColor={black.second}
+                    onPressIn={handleToggleEditFrequentPressIn}
+                    onPress={handleToggleEditFrequent}
                 />
             ),
-            headerRight:
-                activeTabName === 'FeatureList'
-                    ? () => (
-                        <FeaturesNativeEditButton
-                            isEditingFrequent={isEditingFrequent}
-                            label={editLabel}
-                            themeColor={themeColor}
-                            trueWhite={trueWhite}
-                            iconColor={black.second}
-                            onPressIn={handleToggleEditFrequentPressIn}
-                            onPress={handleToggleEditFrequent}
-                        />
-                    )
-                    : undefined,
         });
     }, [
-        activeTabIndex,
-        activeTabName,
+        black.main,
         black.second,
         featuresScreen.bg_color,
-        handleSelectNativeSegment,
         handleToggleEditFrequent,
         handleToggleEditFrequentPressIn,
         isEditingFrequent,
         navigation,
         renderCoastHeaderBackground,
-        segmentOptions,
-        segmentValues,
         t,
-        theme.isLight,
         themeColor,
         trueWhite,
         useNativeHeader,
-        useNativeLiquidGlassHeader,
     ]);
-    const renderTopTabBar = useCallback(
-        props => {
-            topTabNavigationRef.current = props.navigation;
+    // 非原生頂欄（Android／舊版 iOS）：單一「服務」標題＋右側調整／完成按鈕
+    const renderTopBar = useCallback(
+        () => {
             if (useNativeHeader) {
                 return null;
             }
-            const activeRouteName = props.state.routes[props.state.index]?.name;
-            const showEditButton = activeRouteName === 'FeatureList';
 
             return (
                 <View
@@ -1566,19 +1504,28 @@ export default function Index() {
                         onLayout={handleTopBarLayout}
                         style={{
                             width: '100%',
+                            minHeight: SEGMENTED_TOP_TAB_BAR_HEIGHT,
+                            alignItems: 'center',
                             justifyContent: 'center',
                         }}>
-                        <SegmentedTopTabBar {...props} backgroundColor="transparent" />
-                        {showEditButton ? (
-                            <View
-                                pointerEvents="box-none"
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    right: scale(12),
-                                    bottom: 0,
-                                    justifyContent: 'center',
-                                }}>
+                        <Text
+                            style={{
+                                ...uiStyle.defaultText,
+                                fontSize: verticalScale(17),
+                                fontWeight: '600',
+                                color: black.main,
+                            }}>
+                            {t('服務')}
+                        </Text>
+                        <View
+                            pointerEvents="box-none"
+                            style={{
+                                position: 'absolute',
+                                top: 0,
+                                right: scale(12),
+                                bottom: 0,
+                                justifyContent: 'center',
+                            }}>
                                 <ScalePressable
                                     accessibilityRole="button"
                                     accessibilityLabel={
@@ -1619,12 +1566,12 @@ export default function Index() {
                                     </View>
                                 </ScalePressable>
                             </View>
-                        ) : null}
                     </View>
                 </View>
             );
         },
         [
+            black.main,
             black.second,
             handleToggleEditFrequent,
             handleToggleEditFrequentPressIn,
@@ -1646,26 +1593,8 @@ export default function Index() {
                 isEditingFrequent={isEditingFrequent}
                 setIsEditingFrequent={setIsEditingFrequent}
                 coastHeaderTint={coastHeaderTint}>
-                <Tab.Navigator
-                    tabBar={renderTopTabBar}
-                    screenListeners={{
-                        state: handleTopTabStateChange,
-                    }}
-                    screenOptions={{
-                        lazy: true,
-                    }}
-                    initialRouteName="FeatureList">
-                    <Tab.Screen
-                        name="FeatureList"
-                        component={FeatureListPage}
-                        options={{ title: t('服務') }}
-                    />
-                    <Tab.Screen
-                        name="WikiHome"
-                        component={WikiHome}
-                        options={{ title: t('百科') }}
-                    />
-                </Tab.Navigator>
+                <FeatureListPage navigation={navigation} />
+                {renderTopBar()}
             </FeaturesChromeProvider>
         </View>
     );

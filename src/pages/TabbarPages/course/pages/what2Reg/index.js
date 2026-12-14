@@ -23,7 +23,6 @@ import { openLink } from '../../../../../utils/browser';
 import { getLocalStorage, setLocalStorage } from '../../../../../utils/storageKits';
 import { USER_AGREE, getOfficialCourseSearchUrl, WHAT_2_REG } from '../../../../../utils/pathMap';
 import { COURSE_TIMETABLE_SEGMENT } from '../../../../../utils/courseNavigation';
-import { navigateToWikiSearch } from '../../../../../utils/wikiNavigation';
 import {
     WINDOW_BREAKPOINTS,
     useWindowSizeClass,
@@ -503,14 +502,6 @@ const What2Reg = ({ isSplitPane = false }) => {
                     action: 'harbor-discuss',
                 });
                 navigation.navigate('HarborSearch', { query: inputText });
-                break;
-            }
-            case 'wiki': {
-                logToFirebase('checkCourse', {
-                    ...courseParams,
-                    action: 'ark-wiki',
-                });
-                navigateToWikiSearch(navigation, inputText, { autoOpenUnique: true });
                 break;
             }
             case 'what2reg': {

@@ -913,18 +913,6 @@ export const getFunctionArr = (t) => [
             },
             {
                 icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'file-document-edit-outline',
-                phosphorIcon: 'notebook',
-                searchCategoryAlias: t('課業發展', { ns: 'features' }),
-                fn_name: 'Wiki',
-                needLogin: false,
-                go_where: 'WikiHome',
-                describe: t('ARK Wiki，希望集成澳大的所有資訊、攻略、學習方法等', { ns: 'features' }),
-                key_name: 'Wiki',
-                keywords: 'Wiki, Guide, Information, Knowledge Base, 百科, 攻略, 資訊, 知識庫',
-            },
-            {
-                icon_type: iconTypes.materialCommunityIcons,
                 icon_name: 'account-multiple',
                 phosphorIcon: 'contact-book',
                 iconTone: 'life',

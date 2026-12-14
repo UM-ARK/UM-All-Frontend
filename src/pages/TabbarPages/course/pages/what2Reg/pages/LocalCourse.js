@@ -19,7 +19,6 @@ import {
     WHAT_2_REG,
 } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
-import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { trigger } from '../../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
@@ -771,38 +770,6 @@ const LocalCourse = (props) => {
                             gap: scale(8),
                             marginTop: scale(14),
                         }}>
-                        <ScalePressable
-                            onPress={() => {
-                                trigger();
-                                if (Platform.OS === 'web') {
-                                    openLink(ARK_WIKI_SEARCH + encodeURIComponent(courseCode));
-                                } else {
-                                    navigateToWikiSearch(navigation, courseCode, { autoOpenUnique: true });
-                                }
-                            }}
-                            style={{
-                                flexGrow: 1,
-                                minWidth: '45%',
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: scale(6),
-                                backgroundColor: tonal.primary15,
-                                borderRadius: scale(12),
-                                paddingVertical: scale(10),
-                                paddingHorizontal: scale(12),
-                            }}>
-                            <PhosphorFeatureIcon
-                                name="book-open"
-                                size={scale(16)}
-                                color={themeColor}
-                                weight="duotone"
-                            />
-                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600', color: themeColor }}>
-                                ARK Wiki
-                            </Text>
-                        </ScalePressable>
-
                         <ScalePressable
                             onPress={() => {
                                 trigger();

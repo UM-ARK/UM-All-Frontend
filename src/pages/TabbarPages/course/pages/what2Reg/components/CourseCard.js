@@ -9,7 +9,6 @@ import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../../utils/browser';
 import { trigger } from '../../../../../../utils/trigger';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
-import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { getCourseDisplayTitle } from '../utils/courseTitle';
 import { splitCourseCode } from '../utils/courseCode';
 import { getSearchMatchRanges } from '../utils/search';
@@ -159,16 +158,6 @@ const CourseCard = memo(
         // @react-native-menu/menu：iOS 用 SF Symbol；Android 用系統 drawable 名稱
         const courseActions = [
             {
-                id: 'ark-wiki',
-                title: 'Wiki',
-                image: Platform.select({
-                    ios: 'book',
-                    android: 'ic_menu_agenda',
-                }),
-                imageColor: themeColor,
-                titleColor: themeColor,
-            },
-            {
                 id: 'harbor-discuss',
                 title: t('討論', { ns: 'catalog' }),
                 image: Platform.select({
@@ -231,24 +220,6 @@ const CourseCard = memo(
         const handleMenuAction = event => {
             trigger();
             switch (event.nativeEvent.event) {
-                case 'ark-wiki': {
-                    let wikiQuery = courseCode;
-                    if (prof_info) {
-                        wikiQuery = prof_info.name;
-                        logToFirebase('checkCourse', {
-                            courseCode: courseCode,
-                            teacher_lookup: 1,
-                            action: 'ark-wiki',
-                        });
-                    } else {
-                        logToFirebase('checkCourse', {
-                            courseCode: courseCode,
-                            action: 'ark-wiki',
-                        });
-                    }
-                    navigateToWikiSearch(navigation, wikiQuery, {autoOpenUnique: true});
-                    break;
-                }
                 case 'harbor-discuss': {
                     logToFirebase('checkCourse', {
                         courseCode: courseCode,

@@ -5,7 +5,6 @@ import lodash from 'lodash';
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {OFFICIAL_COURSE_SEARCH, WHAT_2_REG} from '../../../../utils/pathMap';
-import {navigateToWikiSearch} from '../../../../utils/wikiNavigation';
 
 /** 建立課程卡片共用的查詢選項。 */
 export function getCourseInfoMenuActions({
@@ -15,16 +14,6 @@ export function getCourseInfoMenuActions({
     includeSection = true,
 }) {
     return [
-        {
-            id: 'wiki',
-            title: 'Wiki',
-            image: Platform.select({
-                ios: 'book',
-                android: 'ic_menu_agenda',
-            }),
-            imageColor: themeColor,
-            titleColor: themeColor,
-        },
         {
             id: 'harbor-discuss',
             title: t('討論', {ns: 'catalog'}),
@@ -78,24 +67,6 @@ export function handleCourseInfoMenuAction({actionId, course, navigation}) {
     const profName = course['Teacher Information'];
 
     switch (actionId) {
-        case 'wiki': {
-            let wikiQuery = courseCode;
-            if (profName) {
-                wikiQuery = profName;
-                logToFirebase('checkCourse', {
-                    courseCode,
-                    teacher_lookup: 1,
-                    action: 'ark-wiki',
-                });
-            } else {
-                logToFirebase('checkCourse', {
-                    courseCode,
-                    action: 'ark-wiki',
-                });
-            }
-            navigateToWikiSearch(navigation, wikiQuery, {autoOpenUnique: true});
-            return true;
-        }
         case 'harbor-discuss':
             logToFirebase('checkCourse', {
                 courseCode,

@@ -39,11 +39,6 @@ const SearchBarSection = ({
             icon: 'messages-square',
         },
         {
-            id: 'wiki',
-            title: 'Wiki',
-            icon: 'book-open',
-        },
-        {
             id: 'what2reg',
             title: t('選咩課', { ns: 'catalog' }),
             icon: 'star',

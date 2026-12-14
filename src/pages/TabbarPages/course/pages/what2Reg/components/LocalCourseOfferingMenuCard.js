@@ -21,7 +21,6 @@ import { WHAT_2_REG } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
-import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { getCourseSectionDisplayTitle } from '../utils/courseTitle';
 
 /** 與 LocalCourse 列表左右內距一致 */
@@ -96,16 +95,6 @@ const LocalCourseOfferingMenuCard = ({
     // @react-native-menu/menu：iOS 用 SF Symbol；Android 用系統 drawable 名稱
     const offeringActions = [
         {
-            id: `${keyPrefix}-wiki`,
-            title: 'Wiki',
-            image: Platform.select({
-                ios: 'book',
-                android: 'ic_menu_agenda',
-            }),
-            imageColor: themeColor,
-            titleColor: themeColor,
-        },
-        {
             id: `${keyPrefix}-harbor-discuss`,
             title: t('討論', { ns: 'catalog' }),
             image: Platform.select({
@@ -150,26 +139,6 @@ const LocalCourseOfferingMenuCard = ({
     const handleMenuAction = event => {
         trigger();
         switch (event.nativeEvent.event) {
-            case `${keyPrefix}-wiki`: {
-                const cc = courseRow['Course Code'];
-                const prof = courseRow['Teacher Information'];
-                let wikiQuery = cc;
-                if (prof) {
-                    wikiQuery = prof;
-                    logToFirebase('checkCourse', {
-                        courseCode: cc,
-                        teacher_lookup: 1,
-                        action: 'ark-wiki',
-                    });
-                } else {
-                    logToFirebase('checkCourse', {
-                        courseCode: cc,
-                        action: 'ark-wiki',
-                    });
-                }
-                navigateToWikiSearch(navigation, wikiQuery, {autoOpenUnique: true});
-                break;
-            }
             case `${keyPrefix}-harbor-discuss`: {
                 const cc = courseRow['Course Code'];
                 logToFirebase('checkCourse', {
