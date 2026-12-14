@@ -17,6 +17,7 @@ import Tabbar from './Tabbar';
 import ClubDetail from './pages/TabbarPages/info/club/ClubDetail';
 import EventDetail from './pages/TabbarPages/info/club/EventDetail';
 import AllEvents from './pages/TabbarPages/info/club/AllEvents';
+import ArkEvents from './pages/TabbarPages/info/ArkEvents';
 import LocalCourse from './pages/TabbarPages/course/pages/what2Reg/pages/LocalCourse';
 import UMOrg from './pages/Features/UMOrg';
 import { useTheme } from './components/ThemeContext';
@@ -50,6 +51,7 @@ const WEB_LINKING = {
             ClubDetail: withBasePath(APP_LINKING.config.screens.ClubDetail),
             EventDetail: withBasePath(APP_LINKING.config.screens.EventDetail),
             AllEvents: withBasePath('events'),
+            ArkEvents: withBasePath('ark-events'),
             UMOrg: withBasePath('org'),
         },
     },
@@ -152,6 +154,7 @@ const Nav = () => {
                 <Stack.Screen name="ClubDetail" component={ClubDetail} />
                 <Stack.Screen name="EventDetail" component={EventDetail} />
                 <Stack.Screen name="AllEvents" component={AllEvents} />
+                <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
 
                 {/* 課程詳情 */}
                 <Stack.Screen name="LocalCourse" component={LocalCourse} />

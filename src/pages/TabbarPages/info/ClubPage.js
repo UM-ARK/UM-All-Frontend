@@ -10,6 +10,10 @@ import { clubTagList, clubTagMap } from '../../../utils/clubMap';
 import { openLink } from '../../../utils/browser';
 import { trigger } from '../../../utils/trigger';
 import ClubCard from './components/ClubCard';
+import ArkEventsPreview from './components/ArkEventsPreview';
+import { useArkEvents } from './useArkEvents';
+import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
+import { useTranslation } from 'react-i18next';
 import { filterClubsBySearchQuery } from './utils/clubSearchFilter';
 import axios from 'axios';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -114,10 +118,17 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
     const sectionListRef = useRef(null);
     const firstSectionHeaderHeightRef = useRef(0);
     const clubRowHeightRef = useRef(0);
+    const eventsPreviewHeightRef = useRef(0);
     const activeSectionIndexRef = useRef(0);
     // 側欄點選觸發的程式捲動期間鎖定 scroll-spy，避免高亮被中間區段來回覆寫
     const isProgrammaticScrollRef = useRef(false);
     const programmaticScrollTimerRef = useRef(null);
+
+    const { t } = useTranslation('common');
+    const reducedMotion = useAppReducedMotion();
+    const { groups, events, loading, error, refresh } = useArkEvents(true);
+    const isSearching = (searchQuery || '').trim().length > 0;
+    const showEventsPreview = !isSearching;
 
     const filteredClubs = useMemo(
         () => filterClubsBySearchQuery(allClubs, searchQuery),
@@ -127,9 +138,10 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
     const sections = useMemo(() => buildSections(filteredClubs), [filteredClubs]);
 
     useEffect(() => {
-        activeSectionIndexRef.current = 0;
-        setActiveSectionIndex(0);
-    }, [sections]);
+        const initialIndex = showEventsPreview ? -1 : 0;
+        activeSectionIndexRef.current = initialIndex;
+        setActiveSectionIndex(initialIndex);
+    }, [sections, showEventsPreview]);
 
     const finishProgrammaticScroll = useCallback(() => {
         if (programmaticScrollTimerRef.current) {
@@ -185,13 +197,24 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
 
         const firstHeaderHeight = firstSectionHeaderHeightRef.current;
         const rowHeight = clubRowHeightRef.current;
-        if (!firstHeaderHeight || !rowHeight || sections.length <= 1) {
+        const eventsHeight = showEventsPreview ? eventsPreviewHeightRef.current : 0;
+        if (!firstHeaderHeight || !rowHeight || sections.length === 0) {
+            return;
+        }
+        if (sections.length <= 1 && !showEventsPreview) {
             return;
         }
 
         const sectionHeaderHeight = firstHeaderHeight + SECTION_HEADER_EXTRA_TOP_PADDING;
         const probeOffset = scrollOffset + scale(24);
-        let accumulated = 0;
+        if (showEventsPreview && probeOffset < eventsHeight) {
+            if (activeSectionIndexRef.current !== -1) {
+                activeSectionIndexRef.current = -1;
+                setActiveSectionIndex(-1);
+            }
+            return;
+        }
+        let accumulated = eventsHeight;
         let nextIndex = 0;
         for (let i = 0; i < sections.length; i += 1) {
             if (probeOffset >= accumulated) {
@@ -208,14 +231,19 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
             activeSectionIndexRef.current = nextIndex;
             setActiveSectionIndex(nextIndex);
         }
-    }, [nativeTopInset, scrollY, sections]);
+    }, [nativeTopInset, scrollY, sections, showEventsPreview]);
 
     const scrollToSection = useCallback((sectionIndex) => {
         activeSectionIndexRef.current = sectionIndex;
         setActiveSectionIndex(sectionIndex);
         armProgrammaticScroll();
+        const eventsHeight = showEventsPreview ? eventsPreviewHeightRef.current : 0;
+        if (sectionIndex < 0) {
+            sectionListRef.current?.getScrollResponder()?.scrollTo({ y: -nativeTopInset, animated: !reducedMotion });
+            return;
+        }
         if (sectionIndex === 0) {
-            sectionListRef.current?.getScrollResponder()?.scrollTo({ y: -nativeTopInset, animated: true });
+            sectionListRef.current?.getScrollResponder()?.scrollTo({ y: eventsHeight - nativeTopInset, animated: !reducedMotion });
             return;
         }
 
@@ -227,7 +255,7 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
         }
 
         const sectionHeaderHeight = firstHeaderHeight + SECTION_HEADER_EXTRA_TOP_PADDING;
-        const offset = sections
+        const offset = eventsHeight + sections
             .slice(0, sectionIndex)
             .reduce((total, section, index) => (
                 total +
@@ -237,9 +265,9 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
 
         sectionListRef.current?.getScrollResponder()?.scrollTo({
             y: offset - nativeTopInset,
-            animated: true,
+            animated: !reducedMotion,
         });
-    }, [armProgrammaticScroll, finishProgrammaticScroll, nativeTopInset, sections]);
+    }, [armProgrammaticScroll, finishProgrammaticScroll, nativeTopInset, reducedMotion, sections, showEventsPreview]);
 
     const getData = useCallback(async ({ refreshing = false } = {}) => {
         handleScrollStart();
@@ -386,18 +414,20 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
                     ...theme.viewShadow,
                 }}>
                     <FlatList
-                        data={sections.map(sec => sec.title)}
+                        data={showEventsPreview ? ['__events__', ...sections.map(sec => sec.title)] : sections.map(sec => sec.title)}
                         extraData={activeSectionIndex}
                         contentContainerStyle={{
                             padding: scale(3),
                         }}
                         renderItem={(itm) => {
-                            const isActive = itm.index === activeSectionIndex;
+                            const isEventsItem = itm.item === '__events__';
+                            const sectionIndex = showEventsPreview ? itm.index - 1 : itm.index;
+                            const isActive = isEventsItem ? activeSectionIndex === -1 : sectionIndex === activeSectionIndex;
                             return (
                                 <ScalePressable
                                     onPress={() => {
                                         trigger('selection');
-                                        scrollToSection(itm.index);
+                                        scrollToSection(isEventsItem ? -1 : sectionIndex);
                                     }}
                                     style={{
                                         paddingVertical: scale(4),
@@ -413,7 +443,7 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
                                         fontSize: verticalScale(11),
                                         fontWeight: isActive ? '700' : '600',
                                     }}>
-                                        {clubTagMap(itm.item)}
+                                        {isEventsItem ? t('活動') : clubTagMap(itm.item)}
                                     </Text>
                                 </ScalePressable>
                             );
@@ -435,6 +465,15 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
                 contentOffset={{ x: 0, y: -nativeTopInset }}
                 contentContainerStyle={{ paddingTop: headerHeight - nativeTopInset }}
                 sections={sections}
+                ListHeaderComponent={showEventsPreview ? (
+                    <View
+                        onLayout={({ nativeEvent }) => {
+                            eventsPreviewHeightRef.current = nativeEvent.layout.height;
+                        }}
+                        style={{ paddingHorizontal: CLUB_GRID_HORIZONTAL_PADDING, paddingVertical: scale(8) }}>
+                        <ArkEventsPreview events={events} ongoingCount={groups.ongoing.length} loading={loading} error={error} />
+                    </View>
+                ) : null}
                 keyExtractor={(item, index) => {
                     const firstId = item[0]?._id;
                     return firstId ? `${firstId}-row-${index}` : `row-${index}`;
@@ -496,6 +535,7 @@ function ClubPage({ topChromeHeight, useNativeLiquidGlassHeader = false, searchQ
                         onRefresh={() => {
                             if (!isLoading) {
                                 getData({ refreshing: true });
+                                refresh();
                             }
                         }}
                     />

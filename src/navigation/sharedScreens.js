@@ -11,6 +11,7 @@ import EventDetail from '../pages/TabbarPages/info/club/EventDetail';
 import NewsDetail from '../pages/TabbarPages/info/news/NewsDetail';
 import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
 import AllEvents from '../pages/TabbarPages/info/club/AllEvents';
+import ArkEvents from '../pages/TabbarPages/info/ArkEvents';
 import SearchScreen from '../pages/TabbarPages/info/home/search/SearchScreen';
 import HarborTopicDetail from '../pages/TabbarPages/arkHarbor/HarborTopicDetail';
 import {
@@ -121,6 +122,7 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen name="NewsDetail" component={NewsDetail} />
             <Stack.Screen name="UMEventDetail" component={UMEventDetail} />
             <Stack.Screen name="AllEvents" component={AllEvents} />
+            <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
         </Stack.Group>
 
         {/* 標準左右推入堆疊頁：iOS 一律沿用原生返回鈕（含 Liquid Glass 膠囊） */}
