@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, memo } from 'react';
+import React, { useContext, useCallback, useMemo, memo } from 'react';
 import { View, StyleSheet } from 'react-native';
 
 import Text from '../../../../components/AppText';
@@ -6,6 +6,8 @@ import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
+import { readEventDetailText } from '../utils/umEventAgenda';
+import { useTranslation } from 'react-i18next';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -13,93 +15,142 @@ import moment from 'moment-timezone';
 import { scale, verticalScale } from 'react-native-size-matters';
 import Ionicons from "@react-native-vector-icons/ionicons";
 import TouchableScale from '../../../../components/TouchableScale';
+import ScalePressable from '../../../../components/ScalePressable';
 
 const DEFAULT_IMAGE_SIZE = scale(160);
 const BORDER_RADIUS = scale(8);
 
-const EventCard = ({ data, cardWidth }) => {
+const staticStyles = StyleSheet.create({
+    coverWrap: {
+        borderRadius: BORDER_RADIUS,
+        overflow: 'hidden',
+    },
+    websiteBadge: {
+        position: 'absolute',
+        zIndex: 2,
+        top: scale(8),
+        right: scale(8),
+        width: scale(28),
+        height: scale(28),
+        borderRadius: scale(14),
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    linkIcon: {
+        transform: [{ rotate: '-45deg' }],
+    },
+    fullWidth: {
+        width: '100%',
+    },
+    metaRow: {
+        marginTop: scale(5),
+        flexDirection: 'row',
+        alignItems: 'center',
+        width: '100%',
+    },
+    unFinishBase: {
+        paddingHorizontal: scale(2),
+        paddingVertical: scale(1),
+        borderRadius: scale(20),
+        borderWidth: scale(1),
+        zIndex: 9,
+    },
+    finishedBadge: {
+        paddingHorizontal: scale(1),
+        borderWidth: scale(1),
+        borderRadius: scale(4),
+    },
+    clubNameFeed: {
+        marginLeft: scale(3),
+        flex: 1,
+    },
+    arkOutline: {
+        ...StyleSheet.absoluteFillObject,
+        borderWidth: scale(1),
+        borderRadius: BORDER_RADIUS,
+    },
+});
+
+const EventCard = ({ data, cardWidth, inFeed = false }) => {
     // NavigationContext組件可以在非基頁面拿到路由信息
     // this.context === this.props.navigation 等同效果
     const navigation = useContext(NavigationContext);
+    const { i18n } = useTranslation('common');
+    const language = i18n.resolvedLanguage || i18n.language;
 
     const { theme } = useTheme();
     const { white, black, imagePlaceholder } = theme;
 
     const imageSize = cardWidth || DEFAULT_IMAGE_SIZE;
+    const umEvent = data?.um_event;
+    const isArk = inFeed && !umEvent;
+    const isAnnouncement = isArk && (data?.feed_category === 'announcement' || String(data?.created_by) === '0');
 
-    const styles = StyleSheet.create({
-        // 右上角紅點提示位置
-        rightTopIconPosition: {
-            position: 'absolute',
-            right: 0,
-            top: 0,
+    // 直接依 data 和 language 計算，不經 useState 暫存，避免 FlashList recycling 用到舊資料
+    const coverImgUrl = useMemo(() => {
+        const url = data?.cover_image_url;
+        return typeof url === 'string' && url.length > 0 ? url.replace('http:', 'https:') : '';
+    }, [data]);
+    const title = useMemo(
+        () => (umEvent ? readEventDetailText(umEvent.details, language, 'title') : data?.title),
+        [umEvent, data, language],
+    );
+    const clubName = useMemo(
+        () => (umEvent ? readEventDetailText(umEvent.details, language, 'organizedBys') : data?.club_name),
+        [umEvent, data, language],
+    );
+    const finishTimeStamp = data?.enddatetime;
+    const type = data?.type;
+    const link = data?.link;
+
+    // 主題相關 style 只依賴有限 key，避免每次 render 重建
+    const dynamic = useMemo(() => ({
+        card: {
+            backgroundColor: white,
+            borderRadius: BORDER_RADIUS,
+            margin: inFeed ? 0 : scale(5),
         },
-        // 紅點標籤樣式
+        arkOutline: {
+            borderColor: theme.tonal.primary50,
+        },
         unFinish: {
-            paddingHorizontal: scale(2),
-            paddingVertical: scale(1),
             borderColor: theme.secondThemeColor,
-            borderRadius: scale(20),
-            borderWidth: scale(1),
-            zIndex: 9,
         },
         stateNoticeText: {
             ...uiStyle.defaultText,
             fontSize: verticalScale(7),
         },
-        title: {
-            container: {
-                backgroundColor: white,
-                width: imageSize,
-                padding: scale(8),
-            },
-            text: {
-                ...uiStyle.defaultText,
-                color: black.main,
-                fontWeight: '500',
-                fontSize: verticalScale(11),
-            },
-            disabledText: {
-                ...uiStyle.defaultText,
-                color: black.third,
-                fontWeight: '500',
-                fontSize: verticalScale(11),
-            },
+        titleContainer: {
+            backgroundColor: white,
+            width: imageSize,
+            padding: scale(8),
         },
-    });
+        titleText: {
+            ...uiStyle.defaultText,
+            color: black.main,
+            fontWeight: '500',
+            fontSize: verticalScale(inFeed ? 10 : 11),
+        },
+        disabledText: {
+            ...uiStyle.defaultText,
+            color: black.third,
+            fontWeight: '500',
+            fontSize: verticalScale(inFeed ? 10 : 11),
+        },
+        coverImage: {
+            width: imageSize,
+            height: imageSize,
+            backgroundColor: white,
+        },
+    }), [white, black, theme, imageSize, inFeed]);
 
-    const [state, setState] = useState({
-        coverImgUrl: undefined,
-        title: undefined,
-        clubName: undefined,
-        startTimeStamp: undefined,
-        finishTimeStamp: undefined,
-        link: undefined,
-        relateImgUrl: undefined,
-        type: undefined,
-        eventData: undefined,
-    });
-
-    useEffect(() => {
-        const eventData = data;
-        setState(prevState => ({
-            ...prevState,
-            coverImgUrl: eventData.cover_image_url.replace('http:', 'https:'),
-            title: eventData.title,
-            clubName: eventData.club_name,
-            startTimeStamp: eventData.startdatetime,
-            finishTimeStamp: eventData.enddatetime,
-            type: eventData.type,
-            link: eventData.link,
-            eventData,
-        }));
-    }, [data]);
-
-    const handleJumpToDetail = () => {
-        const { type, link, title, eventData } = state;
+    const handleJumpToDetail = useCallback(() => {
         trigger();
+        const eventData = data;
         setTimeout(() => {
-            if (type === 'WEBSITE') {
+            if (eventData?.um_event) {
+                navigation.navigate('UMEventDetail', { data: eventData.um_event });
+            } else if (type === 'WEBSITE') {
                 openLink(link);
             } else {
                 navigation.navigate('EventDetail', {
@@ -107,19 +158,14 @@ const EventCard = ({ data, cardWidth }) => {
                 });
             }
         }, 50);
+        if (eventData?.um_event) {
+            return;
+        }
         logToFirebase('clickEvent', {
             title: title,
-            clubName: state.clubName,
+            clubName: clubName,
         });
-    };
-
-    const {
-        coverImgUrl,
-        title,
-        clubName,
-        finishTimeStamp,
-        type,
-    } = state;
+    }, [data, navigation, type, link, title, clubName]);
 
     // 當前時刻時間戳
     const nowTimeStamp = moment(new Date()).valueOf();
@@ -130,83 +176,75 @@ const EventCard = ({ data, cardWidth }) => {
         moment(finishTimeStamp).diff(moment(nowTimeStamp), 'days') <= 3 &&
         moment(finishTimeStamp).isSameOrAfter(nowTimeStamp);
 
+    if (!coverImgUrl) {
+        return null;
+    }
+
+    const CardPressable = inFeed ? ScalePressable : TouchableScale;
+
     return (
-        <TouchableScale
-            style={{
-                backgroundColor: white,
-                borderRadius: BORDER_RADIUS,
-                margin: scale(5),
-            }}
-            activeOpacity={0.9}
+        <CardPressable
+            style={dynamic.card}
+            {...(!inFeed && { activeOpacity: 0.9 })}
             onPress={handleJumpToDetail}>
             {coverImgUrl ? (
                 <View
-                    style={{
-                        borderRadius: BORDER_RADIUS,
-                        overflow: 'hidden',
-                    }}>
+                    style={staticStyles.coverWrap}>
                     <Image
-                        source={coverImgUrl}
-                        style={{
-                            width: imageSize,
-                            height: imageSize,
-                            backgroundColor: white,
-                            opacity: isFinish ? 0.5 : 1,
-                        }}
+                        source={{ uri: coverImgUrl }}
+                        style={[dynamic.coverImage, { opacity: isFinish ? 0.5 : 1 }]}
                         contentFit="cover"
+                        recyclingKey={coverImgUrl}
+                        enforceEarlyResizing
                         placeholder={imagePlaceholder}
                         placeholderContentFit="cover"
-                        transition={200}
+                        transition={inFeed ? 0 : 200}
                     />
 
                     {/* website類型活動展示link圖標 */}
-                    {type === 'WEBSITE' && (
-                        <View style={{
-                            position: 'absolute',
-                            zIndex: 2,
-                            top: scale(8),
-                            right: scale(8),
-                            width: scale(28),
-                            height: scale(28),
-                            borderRadius: scale(14),
-                            backgroundColor: `${black.main}8C`,
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                        }}>
+                    {!inFeed && type === 'WEBSITE' && (
+                        <View style={[
+                            staticStyles.websiteBadge,
+                            { backgroundColor: `${black.main}8C` },
+                        ]}>
                             <Ionicons
                                 name={'link'}
                                 size={verticalScale(16)}
                                 color={white}
-                                style={{ transform: [{ rotate: '-45deg' }] }}
+                                style={staticStyles.linkIcon}
                             />
                         </View>
                     )}
 
                     {/* 活動簡單描述 */}
-                    <View style={styles.title.container}>
-                        <View style={{ width: '100%' }}>
+                    <View style={dynamic.titleContainer}>
+                        <View style={staticStyles.fullWidth}>
                             {/* 活動標題 */}
                             <Text
-                                style={isFinish ? styles.title.disabledText : styles.title.text}
-                                numberOfLines={3}>
+                                style={isFinish ? dynamic.disabledText : dynamic.titleText}
+                                numberOfLines={inFeed ? 2 : 3}>
                                 {title}
                             </Text>
                             {/* 標識 & 組織名 */}
-                            <View style={{
-                                marginTop: scale(5),
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                width: '100%',
-                            }}>
+                            <View style={staticStyles.metaRow}>
                                 {/* 即將結束標識 */}
-                                {isAlmost ? (
+                                {umEvent ? (
+                                    <View style={[staticStyles.unFinishBase, dynamic.unFinish]}>
+                                        <Text style={{ ...dynamic.stateNoticeText, color: theme.secondThemeColor }}>
+                                            {moment(data?.startdatetime).utcOffset(8).format('M/D')}
+                                            {moment(data?.startdatetime).utcOffset(8).isSame(moment(data?.enddatetime).utcOffset(8), 'day')
+                                                ? '' : `–${moment(data?.enddatetime).utcOffset(8).format('M/D')}`}
+                                        </Text>
+                                    </View>
+                                ) : isAlmost ? (
                                     <View
-                                        style={{
-                                            ...styles.unFinish,
-                                            borderColor: theme.unread,
-                                        }}>
+                                        style={[
+                                            staticStyles.unFinishBase,
+                                            dynamic.unFinish,
+                                            { borderColor: theme.unread },
+                                        ]}>
                                         <Text style={{
-                                            ...styles.stateNoticeText,
+                                            ...dynamic.stateNoticeText,
                                             color: theme.unread,
                                         }}>
                                             將結束
@@ -214,21 +252,18 @@ const EventCard = ({ data, cardWidth }) => {
                                     </View>
                                 ) : (
                                     isFinish ? (
-                                        <View style={{
-                                            paddingHorizontal: scale(1),
-                                            borderColor: black.third, borderWidth: scale(1), borderRadius: scale(4),
-                                        }}>
+                                        <View style={[staticStyles.finishedBadge, { borderColor: black.third }]}>
                                             <Text style={{
-                                                ...styles.stateNoticeText,
+                                                ...dynamic.stateNoticeText,
                                                 color: black.third,
                                             }}>
                                                 UP
                                             </Text>
                                         </View>
                                     ) : (
-                                        <View style={{ ...styles.unFinish }}>
+                                        <View style={[staticStyles.unFinishBase, dynamic.unFinish]}>
                                             <Text style={{
-                                                ...styles.stateNoticeText,
+                                                ...dynamic.stateNoticeText,
                                                 color: theme.secondThemeColor,
                                             }}>
                                                 進行中
@@ -237,10 +272,11 @@ const EventCard = ({ data, cardWidth }) => {
                                     )
                                 )}
                                 {/* 組織名 */}
-                                <View style={{
-                                    marginLeft: scale(3),
-                                    width: isFinish ? '100%' : '80%',
-                                }}>
+                                <View style={
+                                    inFeed || umEvent
+                                        ? staticStyles.clubNameFeed
+                                        : [staticStyles.clubNameFeed, { flex: undefined, width: isFinish ? '100%' : '80%' }]
+                                }>
                                     <Text
                                         numberOfLines={1}
                                         style={{
@@ -248,16 +284,21 @@ const EventCard = ({ data, cardWidth }) => {
                                             color: black.third,
                                             fontSize: verticalScale(9),
                                         }}>
-                                        {clubName}
+                                        {isArk ? <Text style={{ color: theme.accentForeground, fontWeight: '600' }}>{isAnnouncement ? 'ARK ALL' : 'ARK'}</Text> : null}
+                                        {!isAnnouncement && clubName ? (isArk ? ` · ${clubName}` : clubName) : null}
                                     </Text>
                                 </View>
+                                {inFeed && type === 'WEBSITE' ? (
+                                    <Ionicons name="link" size={scale(12)} color={black.third} />
+                                ) : null}
                             </View>
                         </View>
                     </View>
+                    {isArk ? <View pointerEvents="none" style={[staticStyles.arkOutline, dynamic.arkOutline]} /> : null}
                 </View>
             ) : null
             }
-        </TouchableScale >
+        </CardPressable>
     );
 };
 
