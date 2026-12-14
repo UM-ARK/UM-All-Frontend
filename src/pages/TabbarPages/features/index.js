@@ -59,7 +59,7 @@ import { getFunctionArr } from './FeatureList';
 import FeatureSearchBar from './FeatureSearchBar';
 import { FeaturesChromeProvider, useFeaturesChrome } from './FeaturesChromeContext';
 import FeaturesCoastCalendar from './calendar/FeaturesCoastCalendar';
-import { HolidayBuoyIcon, LighthouseBeaconIcon } from './calendar/NauticalSymbols';
+import { LighthouseBeaconIcon } from './calendar/NauticalSymbols';
 import {
     classifyCalendarEvent,
     dedupeUMCalendarEvents,
@@ -990,8 +990,11 @@ function FeatureListPage({ navigation }) {
         if (kind === 'study') {
             return coastCalendar.studyBorder;
         }
-        return coastCalendar.recessBorder;
-    }, [coastCalendar.examBorder, coastCalendar.recessBorder, coastCalendar.studyBorder]);
+        if (kind === 'rec') {
+            return coastCalendar.recessBorder;
+        }
+        return coastCalendar.dayBorder;
+    }, [coastCalendar.dayBorder, coastCalendar.examBorder, coastCalendar.recessBorder, coastCalendar.studyBorder]);
 
     return (
         <View
@@ -1191,11 +1194,6 @@ function FeatureListPage({ navigation }) {
                                                         size={scale(12)}
                                                         color={coastCalendar.beacon}
                                                         coreColor={trueWhite}
-                                                    />
-                                                ) : event.mark === 'buoy' ? (
-                                                    <HolidayBuoyIcon
-                                                        size={scale(12)}
-                                                        color={coastCalendar.buoy}
                                                     />
                                                 ) : (
                                                     <View

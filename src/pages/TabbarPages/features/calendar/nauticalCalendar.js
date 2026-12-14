@@ -30,7 +30,7 @@ export const classifyCalendarEvent = event => {
         if (u.includes('STUDY PERIOD')) {
             return { role: 'span', kind: 'study' };
         }
-        return { role: 'marker', mark: 'buoy', kind: 'buoy' };
+        return { role: 'event' };
     }
     if (
         u.includes('CONTINGENCY')
@@ -40,7 +40,7 @@ export const classifyCalendarEvent = event => {
     ) {
         return { role: 'marker', mark: 'beacon', kind: 'beacon' };
     }
-    return { role: 'marker', mark: 'buoy', kind: 'buoy' };
+    return { role: 'event' };
 };
 
 const cleanEnglishLabel = summary => {
@@ -260,6 +260,21 @@ export const shiftYearMonth = (ym, delta) => {
     return moment.parseZone(`${ym}-01`).add(delta, 'months').format('YYYY-MM');
 };
 
+/** 校曆範圍內的全部年月，供 PagerView 一次掛齊、原生橫滑切月。 */
+export const listYearMonths = (minYM, maxYM) => {
+    if (!minYM) {
+        return [];
+    }
+    if (!maxYM || maxYM < minYM) {
+        return [minYM];
+    }
+    const months = [];
+    for (let ym = minYM; ym <= maxYM; ym = shiftYearMonth(ym, 1)) {
+        months.push(ym);
+    }
+    return months;
+};
+
 export const getInitialCalendarDate = (events, todayKey) => {
     if (!events || events.length === 0) {
         return todayKey;
@@ -303,7 +318,6 @@ export const buildMonthGrid = ({ yearMonth, events = [], selectedDate, todayKey,
             const dateKey = addDaysKey(gridStartKey, weekIndex * 7 + col);
             const dayEvents = getEventsForDate(dateKey, events);
             const hasBeacon = dayEvents.some(ev => ev.mark === 'beacon');
-            const hasBuoy = dayEvents.some(ev => ev.mark === 'buoy');
             days.push({
                 dateKey,
                 dayNumber: parseInt(dateKey.slice(8, 10), 10),
@@ -311,7 +325,7 @@ export const buildMonthGrid = ({ yearMonth, events = [], selectedDate, todayKey,
                 isCurrentMonth: dateKey.slice(0, 7) === yearMonth,
                 isToday: dateKey === todayKey,
                 isSelected: dateKey === selectedDate,
-                topMark: hasBeacon ? 'beacon' : hasBuoy ? 'buoy' : null,
+                topMark: hasBeacon ? 'beacon' : null,
                 events: dayEvents,
             });
         }
@@ -353,14 +367,7 @@ export const buildMonthGrid = ({ yearMonth, events = [], selectedDate, todayKey,
                 if (day.isCurrentMonth) {
                     const markers = day.events.filter(ev => ev.role === 'marker');
                     if (markers.length > 0) {
-                        const sorted = [...markers].sort((a, b) => {
-                            const aBeacon = a.mark === 'beacon' ? 0 : 1;
-                            const bBeacon = b.mark === 'beacon' ? 0 : 1;
-                            if (aBeacon !== bBeacon) {
-                                return aBeacon - bBeacon;
-                            }
-                            return (a.durationDays || 1) - (b.durationDays || 1);
-                        });
+                        const sorted = [...markers].sort((a, b) => (a.durationDays || 1) - (b.durationDays || 1));
                         const picked = sorted[0];
                         const isActive = selectedDate
                             ? selectedDate >= picked.startKey && selectedDate < picked.endKey
@@ -369,7 +376,7 @@ export const buildMonthGrid = ({ yearMonth, events = [], selectedDate, todayKey,
                             id: picked.id,
                             startCol: col,
                             spanLen: 1,
-                            kind: picked.mark === 'beacon' ? 'exam' : 'day',
+                            kind: 'exam',
                             label: getShortEventLabel(picked, isTc),
                             contLeft: false,
                             contRight: false,

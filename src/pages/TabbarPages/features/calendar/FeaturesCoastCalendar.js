@@ -1,7 +1,8 @@
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import PagerView from 'react-native-pager-view';
 import Animated, {
     Easing,
     cancelAnimation,
@@ -40,9 +41,10 @@ import {
     getEventsForDate,
     getInitialCalendarDate,
     getWeekDayColumn,
+    listYearMonths,
     shiftYearMonth,
 } from './nauticalCalendar';
-import { HolidayBuoyIcon, LighthouseBeaconIcon } from './NauticalSymbols';
+import { LighthouseBeaconIcon } from './NauticalSymbols';
 
 const WATER_DRIFT = scale(21);
 const BOAT_SIZE = scale(19);
@@ -55,6 +57,7 @@ const TIDE_REACH = verticalScale(7);
 const WATER_FILL = `${COAST_WAVE_EDGE} V0 H0 Z`;
 const SPAN_PILL_HEIGHT = verticalScale(13.5);
 const LANE_HEIGHT = verticalScale(16.5);
+const WEEK_ROW_HEIGHT = verticalScale(5) * 2 + scale(26) + LANE_HEIGHT;
 
 const TidalShoreline = ({ phase, shallow, beach, wetSand, foam }) => {
     const water = useAnimatedStyle(() => {
@@ -85,6 +88,109 @@ const TidalShoreline = ({ phase, shallow, beach, wetSand, foam }) => {
         </View>
     );
 };
+
+const MonthWeeks = React.memo(function MonthWeeks({
+    rows,
+    isTc,
+    containerWidth,
+    spanTokens,
+    themeColor,
+    trueWhite,
+    black,
+    coastCalendar,
+    onSelectDate,
+    onHeight,
+}) {
+    return (
+        <View
+            onLayout={event => {
+                const height = event.nativeEvent.layout.height;
+                if (height > 0) {
+                    onHeight(height);
+                }
+            }}>
+            {rows.map(row => (
+                <View key={row.weekIndex} style={styles.weekRow}>
+                    <View style={styles.dayColumns}>
+                        {row.days.map(day => {
+                            const names = day.events.map(ev => (isTc ? ev.shortCn : ev.shortEn)).filter(Boolean).join(isTc ? '、' : ', ');
+                            return (
+                                <ScalePressable
+                                    key={day.dateKey}
+                                    style={styles.dayColumn}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: day.isSelected }}
+                                    accessibilityLabel={names ? `${day.dateKey} ${names}` : day.dateKey}
+                                    onPress={() => onSelectDate(day.dateKey)}>
+                                    <View style={styles.dayTop}>
+                                        <View
+                                            style={[
+                                                styles.dayBadge,
+                                                day.isSelected ? { backgroundColor: themeColor } : null,
+                                                day.isToday && !day.isSelected ? { borderColor: themeColor } : null,
+                                            ]}>
+                                            <Text
+                                                style={[
+                                                    styles.dayNumber,
+                                                    { color: day.isSelected ? trueWhite : black.main },
+                                                    !day.isCurrentMonth ? { opacity: 0.35 } : null,
+                                                ]}>
+                                                {day.dayNumber}
+                                            </Text>
+                                        </View>
+                                        {day.topMark === 'beacon' ? (
+                                            <View style={styles.markIcon}>
+                                                <LighthouseBeaconIcon size={scale(9)} color={coastCalendar.beacon} coreColor={trueWhite} />
+                                            </View>
+                                        ) : null}
+                                    </View>
+                                    <View style={{ height: LANE_HEIGHT }} />
+                                </ScalePressable>
+                            );
+                        })}
+                    </View>
+                    <View pointerEvents="none" style={styles.spanOverlay}>
+                        {containerWidth > 0 ? row.spans.map(span => {
+                            const tokens = spanTokens[span.kind] || spanTokens.day;
+                            const continued = span.contLeft || span.contRight;
+                            const colWidth = containerWidth / 7;
+                            return (
+                                <View
+                                    key={`${row.weekIndex}-${span.id}-${span.startCol}`}
+                                    style={[
+                                        styles.spanSlot,
+                                        {
+                                            left: span.startCol * colWidth,
+                                            width: span.spanLen * colWidth,
+                                        },
+                                    ]}>
+                                    <View
+                                        style={[
+                                            styles.spanPill,
+                                            {
+                                                backgroundColor: tokens.bg,
+                                                borderColor: tokens.border,
+                                                borderWidth: span.isActive ? 1.5 : 1,
+                                                borderStyle: continued ? 'dashed' : 'solid',
+                                                borderTopLeftRadius: span.contLeft ? 0 : scale(6),
+                                                borderBottomLeftRadius: span.contLeft ? 0 : scale(6),
+                                                borderTopRightRadius: span.contRight ? 0 : scale(6),
+                                                borderBottomRightRadius: span.contRight ? 0 : scale(6),
+                                            },
+                                        ]}>
+                                        <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.spanLabel, { color: tokens.text }]}>
+                                            {`${span.contLeft ? '◀ ' : ''}${span.label}${span.contRight ? ' ▶' : ''}`}
+                                        </Text>
+                                    </View>
+                                </View>
+                            );
+                        }) : null}
+                    </View>
+                </View>
+            ))}
+        </View>
+    );
+});
 
 const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpandedChange, scrollGesture, deepExtraHeightSV }, ref) {
     const { theme } = useTheme();
@@ -133,7 +239,25 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         return () => cancelAnimation(phase);
     }, [isFocused, phase, reducedMotion]);
 
-    const rows = useMemo(() => buildMonthGrid({ yearMonth: viewYM, events, selectedDate, todayKey, isTc }), [viewYM, events, selectedDate, todayKey, isTc]);
+    const pageMonths = useMemo(() => listYearMonths(minYM, maxYM), [minYM, maxYM]);
+    const pageIndex = Math.max(0, pageMonths.indexOf(viewYM));
+    const nearbyMonths = useMemo(() => {
+        const months = [];
+        [pageIndex - 1, pageIndex, pageIndex + 1].forEach(index => {
+            const ym = pageMonths[index];
+            if (ym) {
+                months.push(ym);
+            }
+        });
+        return months;
+    }, [pageIndex, pageMonths]);
+    const gridsByMonth = useMemo(() => {
+        const map = {};
+        nearbyMonths.forEach(ym => {
+            map[ym] = buildMonthGrid({ yearMonth: ym, events, selectedDate, todayKey, isTc });
+        });
+        return map;
+    }, [nearbyMonths, events, selectedDate, todayKey, isTc]);
     const dayEvents = useMemo(() => getEventsForDate(selectedDate, events), [selectedDate, events]);
     const primaryEvent = dayEvents[0] || null;
 
@@ -165,13 +289,86 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         day: { bg: coastCalendar.dayBg, border: coastCalendar.dayBorder, text: coastCalendar.dayText },
     };
 
+    const pagerRef = useRef(null);
+    const panRef = useRef(null);
+    const viewYMRef = useRef(viewYM);
+    viewYMRef.current = viewYM;
+    const pageMonthsRef = useRef(pageMonths);
+    pageMonthsRef.current = pageMonths;
+    const fromPagerControlRef = useRef(false);
+    const suppressPageSelectedRef = useRef(false);
+    const pagerPageRef = useRef(pageIndex);
+
+    const [monthHeights, setMonthHeights] = useState({});
+    const recordMonthHeight = useCallback((ym, height) => {
+        setMonthHeights(prev => (
+            Math.abs((prev[ym] || 0) - height) < 0.5 ? prev : { ...prev, [ym]: height }
+        ));
+    }, []);
+    const [paging, setPaging] = useState(false);
+    const pagerHeight = useMemo(() => {
+        if (paging) {
+            const measured = nearbyMonths.map(ym => monthHeights[ym]).filter(height => height > 0);
+            if (measured.length > 0) {
+                return Math.max(...measured);
+            }
+        }
+        const current = monthHeights[viewYM];
+        if (current > 0) {
+            return current;
+        }
+        const weekCount = (gridsByMonth[viewYM] || []).length || 5;
+        return weekCount * WEEK_ROW_HEIGHT;
+    }, [gridsByMonth, monthHeights, nearbyMonths, paging, viewYM]);
+
+    useLayoutEffect(() => {
+        if (pagerPageRef.current === pageIndex) {
+            return;
+        }
+        suppressPageSelectedRef.current = true;
+        pagerPageRef.current = pageIndex;
+        pagerRef.current?.setPageWithoutAnimation(pageIndex);
+    }, [pageIndex]);
+
+    const animateToMonth = useCallback(targetYM => {
+        if (!targetYM || targetYM === viewYMRef.current) {
+            return;
+        }
+        const page = pageMonthsRef.current.indexOf(targetYM);
+        if (page >= 0 && !reducedMotionRef.current) {
+            fromPagerControlRef.current = true;
+            pagerRef.current?.setPage(page);
+            return;
+        }
+        setViewYM(targetYM);
+    }, []);
+
+    const handlePageSelected = useCallback(event => {
+        const position = event.nativeEvent.position;
+        pagerPageRef.current = position;
+        if (suppressPageSelectedRef.current) {
+            suppressPageSelectedRef.current = false;
+            return;
+        }
+        const ym = pageMonthsRef.current[position];
+        if (!ym || ym === viewYMRef.current) {
+            fromPagerControlRef.current = false;
+            return;
+        }
+        if (!fromPagerControlRef.current) {
+            trigger('selection');
+        }
+        fromPagerControlRef.current = false;
+        setViewYM(ym);
+    }, []);
+
     const selectDate = useCallback(dateKey => {
         if (!dateKey) {
             return;
         }
         const dateYM = dateKey.slice(0, 7);
-        if (dateYM !== viewYM && dateYM >= minYM && dateYM <= maxYM) {
-            setViewYM(dateYM);
+        if (dateYM !== viewYMRef.current && dateYM >= minYM && dateYM <= maxYM) {
+            animateToMonth(dateYM);
         }
         if (selectedDateRef.current === dateKey) {
             return;
@@ -179,23 +376,19 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         selectedDateRef.current = dateKey;
         trigger('selection');
         setSelectedDate(dateKey);
-    }, [maxYM, minYM, viewYM]);
+    }, [animateToMonth, maxYM, minYM]);
 
     const canPrev = viewYM > minYM;
     const canNext = viewYM < maxYM;
     const goMonth = useCallback(delta => {
-        setViewYM(prev => {
-            const next = shiftYearMonth(prev, delta);
-            if (next < minYM) {
-                return minYM;
-            }
-            if (next > maxYM) {
-                return maxYM;
-            }
-            return next;
-        });
+        const next = shiftYearMonth(viewYMRef.current, delta);
+        const clamped = next < minYM ? minYM : next > maxYM ? maxYM : next;
+        if (clamped === viewYMRef.current) {
+            return;
+        }
         trigger('tap');
-    }, [minYM, maxYM]);
+        animateToMonth(clamped);
+    }, [animateToMonth, maxYM, minYM]);
     const goToday = useCallback(() => {
         const target = getInitialCalendarDate(events, todayKey);
         setViewYM(target.slice(0, 7));
@@ -204,8 +397,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         trigger('tap');
     }, [events, todayKey]);
     const showTodayPill = viewYM !== todayKey.slice(0, 7) || selectedDate !== todayKey;
-
-    const panRef = useRef(null);
     const springConfig = useCallback(velocity => ({
         damping: 26,
         stiffness: 280,
@@ -348,6 +539,11 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         return pan;
     }, [dragStartProgress, expandProgress, expanded, handleSnapJS, measuredCalendarHeight, reducedMotionSV, scrollGesture]);
 
+    const pagerNativeGesture = useMemo(
+        () => Gesture.Native().requireExternalGestureToFail(panRef),
+        [],
+    );
+
     const handleTapGesture = useMemo(() => (
         Gesture.Tap()
             .maxDistance(8)
@@ -469,89 +665,42 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                                 </Text>
                             ))}
                         </View>
-                        {rows.map(row => (
-                            <View key={row.weekIndex} style={styles.weekRow}>
-                                <View style={styles.dayColumns}>
-                                    {row.days.map(day => {
-                                        const names = day.events.map(ev => (isTc ? ev.shortCn : ev.shortEn)).filter(Boolean).join(isTc ? '、' : ', ');
-                                        return (
-                                            <ScalePressable
-                                                key={day.dateKey}
-                                                style={styles.dayColumn}
-                                                accessibilityRole="button"
-                                                accessibilityState={{ selected: day.isSelected }}
-                                                accessibilityLabel={names ? `${day.dateKey} ${names}` : day.dateKey}
-                                                onPress={() => selectDate(day.dateKey)}>
-                                                <View style={styles.dayTop}>
-                                                    <View
-                                                        style={[
-                                                            styles.dayBadge,
-                                                            day.isSelected ? { backgroundColor: themeColor } : null,
-                                                            day.isToday && !day.isSelected ? { borderColor: themeColor } : null,
-                                                        ]}>
-                                                        <Text
-                                                            style={[
-                                                                styles.dayNumber,
-                                                                { color: day.isSelected ? trueWhite : black.main },
-                                                                !day.isCurrentMonth ? { opacity: 0.35 } : null,
-                                                            ]}>
-                                                            {day.dayNumber}
-                                                        </Text>
-                                                    </View>
-                                                    {day.topMark === 'beacon' ? (
-                                                        <View style={styles.markIcon}>
-                                                            <LighthouseBeaconIcon size={scale(9)} color={coastCalendar.beacon} coreColor={trueWhite} />
-                                                        </View>
-                                                    ) : day.topMark === 'buoy' ? (
-                                                        <View style={styles.markIcon}>
-                                                            <HolidayBuoyIcon size={scale(9)} color={coastCalendar.buoy} />
-                                                        </View>
-                                                    ) : null}
-                                                </View>
-                                                <View style={{ height: LANE_HEIGHT }} />
-                                            </ScalePressable>
-                                        );
-                                    })}
-                                </View>
-                                <View pointerEvents="none" style={styles.spanOverlay}>
-                                    {containerWidth > 0 ? row.spans.map(span => {
-                                        const tokens = spanTokens[span.kind] || spanTokens.day;
-                                        const continued = span.contLeft || span.contRight;
-                                        const colWidth = containerWidth / 7;
-                                        return (
-                                            <View
-                                                key={`${row.weekIndex}-${span.id}-${span.startCol}`}
-                                                style={[
-                                                    styles.spanSlot,
-                                                    {
-                                                        left: span.startCol * colWidth,
-                                                        width: span.spanLen * colWidth,
-                                                    },
-                                                ]}>
-                                                <View
-                                                    style={[
-                                                        styles.spanPill,
-                                                        {
-                                                            backgroundColor: tokens.bg,
-                                                            borderColor: tokens.border,
-                                                            borderWidth: span.isActive ? 1.5 : 1,
-                                                            borderStyle: continued ? 'dashed' : 'solid',
-                                                            borderTopLeftRadius: span.contLeft ? 0 : scale(6),
-                                                            borderBottomLeftRadius: span.contLeft ? 0 : scale(6),
-                                                            borderTopRightRadius: span.contRight ? 0 : scale(6),
-                                                            borderBottomRightRadius: span.contRight ? 0 : scale(6),
-                                                        },
-                                                    ]}>
-                                                    <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.spanLabel, { color: tokens.text }]}>
-                                                        {`${span.contLeft ? '◀ ' : ''}${span.label}${span.contRight ? ' ▶' : ''}`}
-                                                    </Text>
-                                                </View>
-                                            </View>
-                                        );
-                                    }) : null}
-                                </View>
-                            </View>
-                        ))}
+                        <GestureDetector gesture={pagerNativeGesture}>
+                            <PagerView
+                                ref={pagerRef}
+                                style={[styles.monthPager, { height: pagerHeight }]}
+                                    initialPage={pageIndex}
+                                scrollEnabled={expanded && pageMonths.length > 1}
+                                overdrag
+                                offscreenPageLimit={1}
+                                onPageScrollStateChanged={event => {
+                                    setPaging(event.nativeEvent.pageScrollState !== 'idle');
+                                }}
+                                onPageSelected={handlePageSelected}>
+                                {pageMonths.map(ym => (
+                                    <View
+                                        key={ym}
+                                        collapsable={false}
+                                        accessibilityElementsHidden={ym !== viewYM}
+                                        importantForAccessibility={ym === viewYM ? 'yes' : 'no-hide-descendants'}>
+                                        {gridsByMonth[ym] ? (
+                                            <MonthWeeks
+                                                rows={gridsByMonth[ym]}
+                                                isTc={isTc}
+                                                containerWidth={containerWidth}
+                                                spanTokens={spanTokens}
+                                                themeColor={themeColor}
+                                                trueWhite={trueWhite}
+                                                black={black}
+                                                coastCalendar={coastCalendar}
+                                                onSelectDate={selectDate}
+                                                onHeight={height => recordMonthHeight(ym, height)}
+                                            />
+                                        ) : null}
+                                    </View>
+                                ))}
+                            </PagerView>
+                        </GestureDetector>
                         <View style={styles.legend}>
                             <View style={styles.legendItem}>
                                 <View style={[styles.legendSwatch, { backgroundColor: coastCalendar.examBg, borderColor: coastCalendar.examBorder }]} />
@@ -568,10 +717,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                             <View style={styles.legendItem}>
                                 <LighthouseBeaconIcon size={scale(9)} color={coastCalendar.beacon} coreColor={trueWhite} />
                                 <Text style={[styles.legendLabel, { color: black.second }]}>{t('重要日期')}</Text>
-                            </View>
-                            <View style={styles.legendItem}>
-                                <HolidayBuoyIcon size={scale(9)} color={coastCalendar.buoy} />
-                                <Text style={[styles.legendLabel, { color: black.second }]}>{t('節慶假期')}</Text>
                             </View>
                         </View>
                     </View>
@@ -615,8 +760,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                         <View style={styles.summaryRow}>
                             {primaryEvent && primaryEvent.mark === 'beacon' ? (
                                 <LighthouseBeaconIcon size={scale(16)} color={coastCalendar.beacon} coreColor={trueWhite} />
-                            ) : primaryEvent && primaryEvent.mark === 'buoy' ? (
-                                <HolidayBuoyIcon size={scale(16)} color={coastCalendar.buoy} />
                             ) : null}
                             <Text style={[styles.summaryTitle, { color: black.main }]}>{title}</Text>
                             <View style={[styles.dateBadge, { backgroundColor: coastCalendar.dateBadgeBg }]}>
@@ -677,6 +820,7 @@ const styles = StyleSheet.create({
     navDisabled: { opacity: 0.35 },
     weekHead: { flexDirection: 'row', paddingBottom: verticalScale(2) },
     weekHeadLabel: { ...uiStyle.defaultText, flex: 1, textAlign: 'center', fontSize: moderateScale(10) },
+    monthPager: { width: '100%' },
     weekRow: { position: 'relative' },
     dayColumns: { flexDirection: 'row' },
     dayColumn: { flex: 1, alignItems: 'stretch' },

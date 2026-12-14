@@ -10,6 +10,7 @@ import {
     getInitialCalendarDate,
     getJumpDateForEvent,
     getShortEventLabel,
+    listYearMonths,
     getWeekDayColumn,
     searchCalendarEvents,
     shiftYearMonth,
@@ -59,7 +60,7 @@ describe('dedupeUMCalendarEvents', () => {
 });
 
 describe('classifyCalendarEvent', () => {
-    test('多日事件依關鍵字分為 rec / exam / study，否則為 buoy', () => {
+    test('多日事件依關鍵字分為 rec / exam / study，其餘不標在月曆上', () => {
         expect(classifyCalendarEvent({ summary: 'Christmas/New Year Recess for students', durationDays: 15 }))
             .toEqual({ role: 'span', kind: 'rec' });
         expect(classifyCalendarEvent({ summary: "1st semester's final examinations", durationDays: 14 }))
@@ -67,10 +68,10 @@ describe('classifyCalendarEvent', () => {
         expect(classifyCalendarEvent({ summary: 'Examination Study Period', durationDays: 3 }))
             .toEqual({ role: 'span', kind: 'study' });
         expect(classifyCalendarEvent({ summary: 'Chinese New Year', durationDays: 3 }))
-            .toEqual({ role: 'marker', mark: 'buoy', kind: 'buoy' });
+            .toEqual({ role: 'event' });
     });
 
-    test('單日事件依關鍵字分為 beacon，否則為 buoy', () => {
+    test('單日學術節點為 beacon，節慶與補休不標點', () => {
         expect(classifyCalendarEvent({ summary: 'Contingency plan for final examinations', durationDays: 1 }))
             .toEqual({ role: 'marker', mark: 'beacon', kind: 'beacon' });
         expect(classifyCalendarEvent({ summary: "First day of 1st semester's classes", durationDays: 1 }))
@@ -80,7 +81,7 @@ describe('classifyCalendarEvent', () => {
         expect(classifyCalendarEvent({ summary: 'Release of Academic Reports of Undergraduate Programmes', durationDays: 1 }))
             .toEqual({ role: 'marker', mark: 'beacon', kind: 'beacon' });
         expect(classifyCalendarEvent({ summary: 'Christmas Day', durationDays: 1 }))
-            .toEqual({ role: 'marker', mark: 'buoy', kind: 'buoy' });
+            .toEqual({ role: 'event' });
     });
 });
 
@@ -155,6 +156,11 @@ describe('month bounds helpers', () => {
         expect(maxYM).toBe('2027-07');
         expect(shiftYearMonth('2026-12', 1)).toBe('2027-01');
         expect(shiftYearMonth('2027-01', -1)).toBe('2026-12');
+        expect(listYearMonths('2026-12', '2027-01')).toEqual(['2026-12', '2027-01']);
+        expect(listYearMonths('2026-01', '2026-01')).toEqual(['2026-01']);
+        expect(listYearMonths('2026-01', '2027-07')).toHaveLength(19);
+        expect(listYearMonths('2026-01', '2027-07')[0]).toBe('2026-01');
+        expect(listYearMonths('2026-01', '2027-07').at(-1)).toBe('2027-07');
     });
 
     test('getInitialCalendarDate 把今天夾在校曆範圍內', () => {
@@ -226,9 +232,9 @@ describe('buildMonthGrid Dec 2026', () => {
         expect(midSeg.contRight).toBe(true);
     });
 
-    test('12/25 為 buoy 且被聖誕假期覆蓋', () => {
+    test('12/25 不標節慶點且被聖誕假期覆蓋', () => {
         const dec25 = findDay(rows, '2026-12-25');
-        expect(dec25.topMark).toBe('buoy');
+        expect(dec25.topMark).toBeNull();
         expect(dec25.isCurrentMonth).toBe(true);
         const week = rows.find(row => row.days.some(day => day.dateKey === '2026-12-25'));
         const recessSeg = week.spans.find(span => span.kind === 'rec');
