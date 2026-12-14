@@ -441,15 +441,7 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         : eventRawList, [archive, eventRawList]);
     const header = useMemo(() => <View>{children}</View>, [children]);
 
-    // 成功前不替換舊卡；成功後按已載入 ID 比較新增幾項（只代表本批多見幾項，不等於新發佈）
-    const countNewItems = (incomingItems, existingItems) => {
-        const prevKeys = new Set((existingItems || []).map(getEventKey));
-        return (incomingItems || []).filter(
-            item => !prevKeys.has(getEventKey(item)),
-        ).length;
-    };
-
-    const loadFirstPage = useCallback(async (isManualRefresh = false) => {
+    const loadFirstPage = useCallback(async () => {
         const requestGeneration = ++requestGenerationRef.current;
         firstPageControllerRef.current?.abort();
         loadMoreControllerRef.current?.abort();
@@ -480,7 +472,6 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                 const seen = new Set();
                 const ordered = orderEventList(eventResult.value.items, seen);
                 seenRef.current = seen;
-                const addedCount = countNewItems(ordered, eventListRef.current);
                 pageRef.current = 1;
                 setArchive({ items: [], page: 0, hasMore: true });
                 cursorRef.current = eventResult.value.nextCursor;
@@ -491,14 +482,6 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                 setEventRawList(ordered);
                 setNoMoreData(!eventResult.value.hasMore);
                 setLoadMoreError(false);
-                // 下拉刷新才簡短提示；首屏靜默，避免打擾
-                if (isManualRefresh && LOCAL_FEED_URL) {
-                    if (addedCount > 0) {
-                        Toast.show(t('今次有 {{count}} 項不同的推薦', { count: addedCount }));
-                    } else {
-                        Toast.show(t('暫時沒有新推薦'));
-                    }
-                }
             }
             if (eventResult.status === 'rejected') {
                 Toast.show(t('活動資料載入失敗，請檢查網絡後再試', { ns: 'common' }));
@@ -591,7 +574,7 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
 
     const onRefresh = useCallback(async () => {
         trigger();
-        await loadFirstPage(true);
+        await loadFirstPage();
     }, [loadFirstPage]);
 
     const handleHarborTopicPress = useCallback(item => {
