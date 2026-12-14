@@ -1,6 +1,10 @@
 import * as OpenCC from 'opencc-js';
 
 import {getLocalStorage, setLocalStorage} from '../storageKits';
+import {
+    HARBOR_ENCYCLOPEDIA_SLUG,
+    isHarborEncyclopediaTopic,
+} from './harborWiki';
 
 export const HARBOR_SEARCH_HISTORY_STORAGE_KEY =
     'ARK_Harbor_Search_History';
@@ -209,6 +213,8 @@ export const buildHarborSearchQuery = ({
     author,
     after,
     order,
+    resultTab,
+    encyclopediaCategory,
 }) => {
     const terms = [typeof query === 'string' ? query.trim() : ''];
     const categoryValue =
@@ -216,8 +222,14 @@ export const buildHarborSearchQuery = ({
     const tagValue = tag?.name || tag?.slug || tag || '';
     const authorValue =
         typeof author === 'string' ? author.trim().replace(/^@+/, '') : '';
+    const encyclopediaSlug = String(
+        encyclopediaCategory?.slug || HARBOR_ENCYCLOPEDIA_SLUG || '',
+    ).trim();
 
-    if (categoryValue) {
+    if (resultTab === 'wiki' && encyclopediaSlug) {
+        // 百科分頁固定鎖定百科分類，不覆寫話題分頁的手動分類選擇
+        terms.push(`#${encyclopediaSlug}`);
+    } else if (categoryValue) {
         terms.push(`category:${quoteSearchValue(categoryValue)}`);
     }
     if (tagValue) {
@@ -274,4 +286,124 @@ export const filterHarborSearchItems = (items, query) => {
             .join(' ');
         return haystack.includes(normalizedQuery);
     });
+};
+
+/** 從分類列表找出方舟百科分類 ID（供搜尋結果分組比對） */
+export const getHarborEncyclopediaCategoryId = categories => {
+    if (!Array.isArray(categories)) {
+        return null;
+    }
+    const match = categories.find(
+        category => category?.slug === HARBOR_ENCYCLOPEDIA_SLUG,
+    );
+    const id = Number(match?.id);
+    return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+const readSearchItemCategoryIds = item => {
+    const topic = item?.topic || {};
+    const candidates = [
+        topic.categoryId,
+        topic.category_id,
+        topic.category?.id,
+        topic.category?.category_id,
+        item?.categoryId,
+        item?.category_id,
+        item?.category?.id,
+    ];
+    return candidates
+        .map(candidate => Number(candidate))
+        .filter(id => Number.isInteger(id) && id > 0);
+};
+
+/** 判斷搜尋結果是否屬於方舟百科（slug／meta 缺失時退回以分類 ID 比對） */
+export const isHarborEncyclopediaSearchItem = (
+    item,
+    encyclopediaCategoryId = null,
+) => {
+    if (!item || typeof item !== 'object' || item.kind === 'user') {
+        return false;
+    }
+    if (isHarborEncyclopediaTopic(item.topic)) {
+        return true;
+    }
+    // 話題內嵌分類只有 ID 時，item 層仍可能帶有完整 slug
+    if (
+        item.category?.slug === HARBOR_ENCYCLOPEDIA_SLUG ||
+        item.category_slug === HARBOR_ENCYCLOPEDIA_SLUG
+    ) {
+        return true;
+    }
+    const wantedId = Number(encyclopediaCategoryId);
+    if (!Number.isInteger(wantedId) || wantedId <= 0) {
+        return false;
+    }
+    return readSearchItemCategoryIds(item).includes(wantedId);
+};
+
+/** 將話題／貼文搜尋結果分成百科與討論兩組（用戶結果會被略過） */
+export const partitionHarborSearchTopicItems = (
+    items,
+    {encyclopediaCategoryId = null, categories = null} = {},
+) => {
+    const resolvedId =
+        encyclopediaCategoryId ?? getHarborEncyclopediaCategoryId(categories);
+    const wikiItems = [];
+    const discussionItems = [];
+    (Array.isArray(items) ? items : []).forEach(item => {
+        if (!item || typeof item !== 'object' || item.kind === 'user') {
+            return;
+        }
+        if (isHarborEncyclopediaSearchItem(item, resolvedId)) {
+            wikiItems.push(item);
+        } else {
+            discussionItems.push(item);
+        }
+    });
+    return {wikiItems, discussionItems};
+};
+
+/**
+ * 話題分頁：百科置頂並以 groupHeader 分段；百科分頁：只保留百科結果。
+ * 只有一組有結果時不加分段標題，保持單一清單。
+ */
+export const buildGroupedHarborSearchItems = (
+    items,
+    {encyclopediaCategoryId = null, categories = null, resultTab = 'topics'} = {},
+) => {
+    const contentItems = (Array.isArray(items) ? items : []).filter(
+        item => item && typeof item === 'object' && item.kind !== 'user',
+    );
+    const resolvedId =
+        encyclopediaCategoryId ?? getHarborEncyclopediaCategoryId(categories);
+    const wikiItems = contentItems.filter(item =>
+        isHarborEncyclopediaSearchItem(item, resolvedId),
+    );
+    if (resultTab === 'wiki') {
+        return wikiItems;
+    }
+    if (wikiItems.length === 0 || wikiItems.length === contentItems.length) {
+        return contentItems;
+    }
+    const discussionItems = contentItems.filter(
+        item => !isHarborEncyclopediaSearchItem(item, resolvedId),
+    );
+    return [
+        {
+            id: 'search-group-wiki',
+            kind: 'groupHeader',
+            group: 'wiki',
+            label: '方舟百科',
+            count: wikiItems.length,
+        },
+        ...wikiItems,
+        {
+            id: 'search-group-discussion',
+            kind: 'groupHeader',
+            group: 'discussion',
+            label: '討論',
+            count: discussionItems.length,
+        },
+        ...discussionItems,
+    ];
 };

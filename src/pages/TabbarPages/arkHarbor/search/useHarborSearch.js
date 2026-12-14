@@ -31,12 +31,15 @@ import {
     clearHarborSearchHistory,
     countHarborSearchContentItems,
     getAlternateHarborSearchQueries,
+    getHarborEncyclopediaCategoryId,
     getHarborSearchAfterDate,
     getHarborSearchHistory,
     HARBOR_SEARCH_FALLBACK_THRESHOLD,
+    isHarborEncyclopediaSearchItem,
     mergeHarborSearchItems,
     removeHarborSearchHistory,
 } from '../../../../utils/harbor/harborSearch';
+import {HARBOR_ENCYCLOPEDIA_SLUG} from '../../../../utils/harbor/harborWiki';
 
 /** 輸入停下後才打 API；期間先用本地結果即時篩選 */
 const LIVE_SEARCH_DEBOUNCE_MS = 700;
@@ -171,6 +174,14 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         () => cachedCategories?.items || [],
     );
     const [tags, setTags] = useState(() => cachedTags?.items || []);
+    // 百科分頁鎖定此分類作 Discourse 查詢，不覆寫話題分頁的手動分類
+    const encyclopediaCategory = useMemo(
+        () =>
+            categories.find(
+                category => category?.slug === HARBOR_ENCYCLOPEDIA_SLUG,
+            ) || null,
+        [categories],
+    );
     const [category, setCategory] = useState(null);
     const [tag, setTag] = useState(null);
     const [author, setAuthor] = useState('');
@@ -249,6 +260,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             queryOverride,
             authorOverride,
             orderOverride,
+            resultTabOverride,
             page = 0,
             append = false,
             // 防抖即時搜尋：不收鍵盤、不清空現有結果、不寫入歷史
@@ -263,6 +275,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                 authorOverride === undefined ? author : authorOverride;
             const normalizedOrder =
                 orderOverride === undefined ? order : orderOverride;
+            const normalizedResultTab =
+                resultTabOverride === undefined
+                    ? resultTab
+                    : resultTabOverride;
             if (
                 normalizedQuery &&
                 !canRunHarborKeywordSearch(normalizedQuery)
@@ -279,6 +295,8 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     author: normalizedAuthor,
                     after: getHarborSearchAfterDate(timeRange),
                     order: normalizedOrder,
+                    resultTab: normalizedResultTab,
+                    encyclopediaCategory,
                 });
             const alternateUserQueries = append
                 ? activeSearchRef.current?.alternateUserQueries
@@ -293,6 +311,8 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                         author: normalizedAuthor,
                         after: getHarborSearchAfterDate(timeRange),
                         order: normalizedOrder,
+                        resultTab: normalizedResultTab,
+                        encyclopediaCategory,
                       }),
                   );
             const userQuery = append
@@ -396,9 +416,14 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     if (!append) {
                         setCommittedQuery(userQuery);
                         const userCount = result.items.filter(item => item.kind === 'user').length;
+                        const encyclopediaCategoryId = getHarborEncyclopediaCategoryId(categories);
                         searchAnalytics.counts = {
                             topics: result.items.length - userCount,
                             users: userCount,
+                            wiki: result.items.filter(
+                                item => item.kind !== 'user' &&
+                                    isHarborEncyclopediaSearchItem(item, encyclopediaCategoryId),
+                            ).length,
                         };
                         displayedSearchRef.current = searchAnalytics;
                         if (!silent) {
@@ -445,7 +470,9 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         },
         [
             author,
+            categories,
             category,
+            encyclopediaCategory,
             onSearchStart,
             order,
             query,
@@ -520,9 +547,26 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         [debouncedLiveSearch, hasSearched, order, runSearch],
     );
 
-    const selectResultTab = useCallback(nextTab => {
-        setResultTab(nextTab);
-    }, []);
+    const selectResultTab = useCallback(
+        nextTab => {
+            if (nextTab === resultTab) {
+                return;
+            }
+            setResultTab(nextTab);
+            // 話題／百科分頁查詢範圍不同：已有搜尋結果時切換即重查
+            if (
+                hasSearched &&
+                activeSearchRef.current &&
+                (nextTab === 'wiki' || resultTab === 'wiki')
+            ) {
+                runSearchRef.current?.({
+                    resultTabOverride: nextTab,
+                    source: 'tab',
+                });
+            }
+        },
+        [hasSearched, resultTab],
+    );
 
     const handleLoadMore = useCallback(() => {
         if (

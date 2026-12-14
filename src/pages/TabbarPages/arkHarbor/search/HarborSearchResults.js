@@ -17,7 +17,11 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import TouchableScale from '../../../../components/TouchableScale';
-import {filterHarborSearchItems} from '../../../../utils/harbor/harborSearch';
+import {
+    buildGroupedHarborSearchItems,
+    filterHarborSearchItems,
+    getHarborEncyclopediaCategoryId,
+} from '../../../../utils/harbor/harborSearch';
 import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {
@@ -52,6 +56,7 @@ const HarborSearchResults = ({
     results,
     history,
     actions,
+    options = {},
     resultTab,
     query = '',
     isSearchFocused = false,
@@ -84,6 +89,10 @@ const HarborSearchResults = ({
         removeHistory,
     } = actions;
     const isUsersTab = resultTab === 'users';
+    const isWikiTab = resultTab === 'wiki';
+    const encyclopediaCategoryId = getHarborEncyclopediaCategoryId(
+        options.categories,
+    );
     // 僅在無輸入、未展開篩選時顯示最近搜尋（聚焦或尚未搜尋）
     const showHistoryPreview =
         historyRecords.length > 0 &&
@@ -100,17 +109,39 @@ const HarborSearchResults = ({
         [historyRecords],
     );
     const filteredItems = useMemo(() => {
-        const tabItems = isUsersTab
-            ? items.filter(item => item.kind === 'user')
-            : items.filter(item => item.kind !== 'user');
-        // 輸入中：先對既有結果做本地篩選；防抖 API 回來後 isQueryDirty=false
-        if (isQueryDirty) {
-            return filterHarborSearchItems(tabItems, query);
+        if (isUsersTab) {
+            const userItems = items.filter(item => item.kind === 'user');
+            // 輸入中：先對既有結果做本地篩選；防抖 API 回來後 isQueryDirty=false
+            if (isQueryDirty) {
+                return filterHarborSearchItems(userItems, query);
+            }
+            return userItems;
         }
-        return tabItems;
-    }, [isQueryDirty, isUsersTab, items, query]);
+        const contentItems = items.filter(item => item.kind !== 'user');
+        const visibleItems = isQueryDirty
+            ? filterHarborSearchItems(contentItems, query)
+            : contentItems;
+        // 話題分頁百科置頂分段；百科分頁只保留百科結果
+        return buildGroupedHarborSearchItems(visibleItems, {
+            encyclopediaCategoryId,
+            resultTab: isWikiTab ? 'wiki' : 'topics',
+        });
+    }, [
+        encyclopediaCategoryId,
+        isQueryDirty,
+        isUsersTab,
+        isWikiTab,
+        items,
+        query,
+    ]);
+    // 分段標題不計入搜尋結果筆數
+    const resultCount = useMemo(
+        () =>
+            filteredItems.filter(item => item?.kind !== 'groupHeader').length,
+        [filteredItems],
+    );
     const showResultsCount =
-        hasSearched && !error && filteredItems.length > 0;
+        hasSearched && !error && resultCount > 0;
     // 話題分頁搜尋完成後顯示發佈入口（有結果在底部、無結果在空狀態）
     const showComposePrompt =
         typeof onComposePress === 'function' &&
@@ -132,7 +163,7 @@ const HarborSearchResults = ({
             nextItems.push({
                 id: 'results-header',
                 kind: 'resultsHeader',
-                count: filteredItems.length,
+                count: resultCount,
             });
         }
         return nextItems.concat(filteredItems);
@@ -140,6 +171,7 @@ const HarborSearchResults = ({
         filteredItems,
         hasSearched,
         historyItems,
+        resultCount,
         showHistoryPreview,
         showResultsCount,
     ]);
@@ -213,6 +245,40 @@ const HarborSearchResults = ({
                         ]}>
                         {t('{{count}} 個搜尋結果', {count: item.count})}
                     </Text>
+                );
+            }
+
+            if (item.kind === 'groupHeader') {
+                const isWikiGroup = item.group === 'wiki';
+                return (
+                    <View style={styles.groupHeader}>
+                        <View
+                            style={[
+                                styles.groupHeaderBadge,
+                                {backgroundColor: theme.tonal.primary15},
+                            ]}>
+                            <PhosphorFeatureIcon
+                                name={isWikiGroup ? 'book-open' : 'messages-square'}
+                                size={scale(14)}
+                                color={theme.themeColor}
+                                weight="duotone"
+                            />
+                            <Text
+                                style={[
+                                    styles.groupHeaderLabel,
+                                    {color: theme.themeColor},
+                                ]}>
+                                {t(item.label)}
+                            </Text>
+                            <Text
+                                style={[
+                                    styles.groupHeaderCount,
+                                    {color: theme.themeColor},
+                                ]}>
+                                {item.count}
+                            </Text>
+                        </View>
+                    </View>
                 );
             }
 
@@ -335,13 +401,13 @@ const HarborSearchResults = ({
                     styles.sectionTitle,
                     {color: theme.black.second},
                 ]}>
-                {t('{{count}} 個搜尋結果', {count: filteredItems.length})}
+                {t('{{count}} 個搜尋結果', {count: resultCount})}
             </Text>
         );
     }, [
-        filteredItems.length,
         onClearHistory,
         onCollapseSearch,
+        resultCount,
         showHistoryPreview,
         showResultsCount,
         t,
@@ -349,7 +415,7 @@ const HarborSearchResults = ({
     ]);
 
     const renderEmptyState = useCallback(() => {
-        if (filteredItems.length > 0) {
+        if (resultCount > 0) {
             return null;
         }
         if (isLoading) {
@@ -424,12 +490,12 @@ const HarborSearchResults = ({
         );
     }, [
         error,
-        filteredItems.length,
         hasSearched,
         isLoading,
         isQueryDirty,
         isUsersTab,
         renderComposePrompt,
+        resultCount,
         runSearch,
         showComposePrompt,
         t,
@@ -461,24 +527,24 @@ const HarborSearchResults = ({
                             onRetry={handleLoadMore}
                         />
                     </View>
-                    {showComposePrompt && filteredItems.length > 0
+                    {showComposePrompt && resultCount > 0
                         ? renderComposePrompt()
                         : null}
                 </View>
             );
         }
         // 有結果時在列表底部顯示發佈入口；無結果已在空狀態顯示，避免重複
-        if (showComposePrompt && filteredItems.length > 0) {
+        if (showComposePrompt && resultCount > 0) {
             return renderComposePrompt();
         }
         return <View style={styles.footerSpacing} />;
     }, [
-        filteredItems.length,
         handleLoadMore,
         isLoadingMore,
         isUsersTab,
         loadMoreError,
         renderComposePrompt,
+        resultCount,
         showComposePrompt,
         t,
         theme.themeColor,
@@ -520,6 +586,32 @@ const styles = StyleSheet.create({
     },
     resultsTitleAfterHistory: {
         marginTop: verticalScale(12),
+    },
+    groupHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginHorizontal: scale(14),
+        marginTop: verticalScale(10),
+        marginBottom: verticalScale(8),
+    },
+    groupHeaderBadge: {
+        borderRadius: scale(8),
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: scale(8),
+        paddingVertical: verticalScale(4),
+    },
+    groupHeaderLabel: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        fontWeight: '700',
+        marginLeft: scale(4),
+    },
+    groupHeaderCount: {
+        ...uiStyle.defaultText,
+        fontSize: scale(11),
+        fontWeight: '700',
+        marginLeft: scale(4),
     },
     historyHeader: {
         flexDirection: 'row',

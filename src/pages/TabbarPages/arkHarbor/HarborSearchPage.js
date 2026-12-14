@@ -60,8 +60,11 @@ const HarborSearchPage = ({route, navigation}) => {
     } = actions;
 
     useEffect(() => {
-        if (route.params?.resultTab === 'users') {
-            selectResultTab('users');
+        if (
+            route.params?.resultTab === 'users' ||
+            route.params?.resultTab === 'wiki'
+        ) {
+            selectResultTab(route.params.resultTab);
         }
     }, [route.params?.resultTab, selectResultTab]);
 
@@ -88,9 +91,16 @@ const HarborSearchPage = ({route, navigation}) => {
                 : '';
         if (initialQuery && !initialSearchStartedRef.current) {
             initialSearchStartedRef.current = true;
-            runSearch({queryOverride: initialQuery, source: 'entry'});
+            runSearch({
+                queryOverride: initialQuery,
+                source: 'entry',
+                ...(route.params?.resultTab === 'wiki' ||
+                route.params?.resultTab === 'users'
+                    ? {resultTabOverride: route.params.resultTab}
+                    : {}),
+            });
         }
-    }, [route.params?.query, runSearch]);
+    }, [route.params?.query, route.params?.resultTab, runSearch]);
 
     const handleResultPress = useCallback(
         item => {
@@ -118,6 +128,7 @@ const HarborSearchPage = ({route, navigation}) => {
             runSearch({
                 queryOverride: '',
                 authorOverride: username,
+                resultTabOverride: 'topics',
                 source: 'author',
             });
         },
@@ -227,6 +238,7 @@ const HarborSearchPage = ({route, navigation}) => {
                 results={results}
                 history={history}
                 actions={actions}
+                options={options}
                 resultTab={resultTab}
                 query={criteria.query}
                 isSearchFocused={isSearchFocused}
