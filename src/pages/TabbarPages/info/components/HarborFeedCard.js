@@ -87,7 +87,6 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                             styles.fallbackCover,
                             {
                                 width,
-                                height: coverHeight,
                                 backgroundColor: fallbackBg,
                             },
                         ]}>
@@ -191,24 +190,22 @@ const styles = StyleSheet.create({
     },
     fallbackCover: {
         paddingHorizontal: scale(14),
-        justifyContent: 'center',
+        paddingTop: verticalScale(12),
+        paddingBottom: verticalScale(18),
     },
     quote: {
         ...uiStyle.defaultText,
-        position: 'absolute',
-        top: scale(12),
-        left: scale(14),
         opacity: 0.22,
         fontSize: scale(36),
         fontWeight: '700',
-        lineHeight: scale(42),
+        lineHeight: scale(36),
     },
     fallbackTitle: {
         ...uiStyle.defaultText,
         fontSize: scale(16),
         lineHeight: scale(22),
         fontWeight: '600',
-        marginTop: verticalScale(2),
+        marginTop: -verticalScale(6),
     },
     body: {
         paddingHorizontal: scale(8),
