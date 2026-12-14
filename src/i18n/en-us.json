@@ -9,6 +9,7 @@
         "{{count}} 項進行中": "{{count}} ongoing",
         "活動": "Events",
         "進行中": "Ongoing",
+        "進行中 · 至 {{date}}": "Until {{date}}",
         "即將開始": "Upcoming",
         "暫無活動": "No events yet",
         "重試": "Retry",

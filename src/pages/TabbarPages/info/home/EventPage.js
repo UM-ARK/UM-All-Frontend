@@ -24,7 +24,6 @@ import {
     BASE_URI,
     BASE_HOST,
     LOCAL_FEED_URL,
-    LOCAL_CLUB_ARCHIVE_URL,
     GET,
     ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
@@ -45,14 +44,9 @@ const PAGE_SIZE = 10;
 // 本地推薦頁固定批次（後端固定批次，前端只傳 limit=8 取首頁）
 const FEED_LIMIT = 8;
 const FEED_GAP = scale(5);
-const ARCHIVE_HEADER = { _id: 'feed:archive', type: 'ARCHIVE_HEADER' };
 const getItemType = item => {
-    if (item === ARCHIVE_HEADER) {return 'archiveHeader';}
     if (item.type === 'HARBOR_TOPIC') {return item.image_url ? 'photo' : 'text';}
     return item.um_event ? 'campus' : 'club';
-};
-const setItemSpan = (layout, item, index, columns) => {
-    layout.span = item === ARCHIVE_HEADER ? columns : 1;
 };
 const REQUEST_TIMEOUT = 8000;
 const RETRY_DELAY = 600;
@@ -413,7 +407,6 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
     }), [bg_color, black.third, themeColor, viewShadow]);
 
     const [eventRawList, setEventRawList] = useState([]);
-    const [archive, setArchive] = useState({ items: [], page: 0, hasMore: true });
     const [isLoading, setIsLoading] = useState(true);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [loadMoreError, setLoadMoreError] = useState(false);
@@ -436,9 +429,7 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
     // 每個欄位左右各留半個間距，列表外側再補半個間距。
     const listWidth = Math.min((containerWidth || windowLayout.width) - FEED_GAP, (scale(220) + FEED_GAP) * numColumns);
     const cardWidth = listWidth / numColumns - FEED_GAP;
-    const listData = useMemo(() => archive.page
-        ? eventRawList.concat(ARCHIVE_HEADER, archive.items)
-        : eventRawList, [archive, eventRawList]);
+    const listData = useMemo(() => eventRawList, [eventRawList]);
     const header = useMemo(() => <View>{children}</View>, [children]);
 
     const loadFirstPage = useCallback(async () => {
@@ -473,7 +464,6 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                 const ordered = orderEventList(eventResult.value.items, seen);
                 seenRef.current = seen;
                 pageRef.current = 1;
-                setArchive({ items: [], page: 0, hasMore: true });
                 cursorRef.current = eventResult.value.nextCursor;
                 if (eventResult.value.sessionId) {
                     sessionIdRef.current = eventResult.value.sessionId;
@@ -494,9 +484,8 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         }
     }, [t]);
 
-    const loadMoreData = useCallback(async (openArchive = false) => {
-        const inArchive = Boolean(LOCAL_CLUB_ARCHIVE_URL && noMoreData && archive.hasMore && (archive.page || openArchive));
-        if (isLoading || firstPageControllerRef.current || (noMoreData && !inArchive) || loadingMoreRef.current) {
+    const loadMoreData = useCallback(async () => {
+        if (isLoading || firstPageControllerRef.current || noMoreData || loadingMoreRef.current) {
             return;
         }
 
@@ -507,7 +496,7 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         const nextPage = pageRef.current + 1;
         // 下一頁只傳 cursor（後端固定批次）；線上舊 API 才用 page
         const cursor = LOCAL_FEED_URL ? cursorRef.current : null;
-        if (!inArchive && LOCAL_FEED_URL && cursor == null) {
+        if (LOCAL_FEED_URL && cursor == null) {
             loadingMoreRef.current = false;
             setIsLoadingMore(false);
             setNoMoreData(true);
@@ -517,20 +506,6 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         loadMoreControllerRef.current = controller;
 
         try {
-            if (inArchive) {
-                const page = archive.page + 1;
-                const { data } = await axios.get(LOCAL_CLUB_ARCHIVE_URL, {
-                    params: { page }, signal: controller.signal, timeout: REQUEST_TIMEOUT,
-                });
-                if (controller.signal.aborted || requestGeneration !== requestGenerationRef.current) {
-                    return;
-                }
-                if (data?.message !== 'success' || !Array.isArray(data.content) || typeof data.has_more !== 'boolean') {
-                    throw new Error('Invalid archive response');
-                }
-                setArchive({ items: orderEventList(data.content, seenRef.current, archive.items), page, hasMore: data.has_more === true });
-                return;
-            }
             const result = await fetchEventPage({ page: nextPage, cursor, signal: controller.signal });
             if (
                 controller.signal.aborted ||
@@ -554,14 +529,14 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
             setNoMoreData(reachedEnd);
         } catch (error) {
             if (!isCanceledRequest(error, controller.signal) && requestGeneration === requestGenerationRef.current) {
-                if (LOCAL_FEED_URL && !inArchive && error.response?.status === 410) {
+                if (LOCAL_FEED_URL && error.response?.status === 410) {
                     setLoadMoreError('expired');
                     Toast.show(t('推薦已過期，輕觸重新整理'));
                     return;
                 }
                 // 保留舊卡，底部轉為重試入口，輕觸即可重試
                 setLoadMoreError(true);
-                Toast.show(inArchive ? t('社團活動回顧載入失敗，請再試一次') : t('更多活動載入失敗，輕觸重試'));
+                Toast.show(t('更多活動載入失敗，輕觸重試'));
             }
         } finally {
             if (requestGeneration === requestGenerationRef.current) {
@@ -570,7 +545,7 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                 loadMoreControllerRef.current = null;
             }
         }
-    }, [archive, isLoading, noMoreData, t]);
+    }, [isLoading, noMoreData, t]);
 
     const onRefresh = useCallback(async () => {
         trigger();
@@ -591,7 +566,7 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
     useImperativeHandle(ref, () => ({ onRefresh }), [onRefresh]);
 
     const handleEndReached = useCallback(() => {
-        // 回顧須先由用戶開啟；失敗後只接受手動重試。
+        // 失敗後只接受手動重試。
         if (!loadMoreError && listData.length > 0) {
             loadMoreData();
         }
@@ -612,6 +587,10 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
         if (eventRawList.length === 0 && !sessionIdRef.current) {
             return null;
         }
+        // 本地推薦頁已看完本輪推薦時不顯示 footer；線上舊 API 維持原有結尾提示
+        if (noMoreData && LOCAL_FEED_URL && !isLoadingMore && !loadMoreError) {
+            return null;
+        }
 
         return (
             <View
@@ -630,19 +609,10 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                                 return;
                             }
                             trigger();
-                            loadMoreData(noMoreData);
+                            loadMoreData();
                         }}>
                         <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
                             {loadMoreError === 'expired' ? t('推薦已過期，輕觸重新整理') : t('更多活動載入失敗，輕觸重試')}
-                        </Text>
-                    </ScalePressable>
-                ) : noMoreData && LOCAL_CLUB_ARCHIVE_URL && archive.hasMore ? (
-                    <ScalePressable style={s.loadMore} onPress={() => {
-                        trigger();
-                        loadMoreData(true);
-                    }}>
-                        <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
-                            {archive.page ? t('查看更多社團活動') : t('社團活動回顧')}
                         </Text>
                     </ScalePressable>
                 ) : noMoreData ? (
@@ -669,9 +639,6 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
     };
 
     const renderItem = useCallback(({ item }) => {
-        if (item === ARCHIVE_HEADER) {
-            return <Text style={s.archiveTitle}>{t('社團活動回顧')}</Text>;
-        }
         return (
             <View style={s.cell}>
                 {item.type === 'HARBOR_TOPIC' ? (
@@ -681,7 +648,7 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                 )}
             </View>
         );
-    }, [cardWidth, handleHarborTopicPress, s, t]);
+    }, [cardWidth, handleHarborTopicPress, s]);
 
     // 首頁載入骨架：僅 ARK 活動卡（Harbor 骨架已暫時關閉）
     const renderSkeletonPage = () => (
@@ -865,7 +832,6 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                     extraData={`${cardWidth}:${bg_color}:${i18n.resolvedLanguage || i18n.language}`}
                     keyExtractor={keyExtractor}
                     getItemType={getItemType}
-                    overrideItemLayout={setItemSpan}
                     renderItem={renderItem}
                     maintainVisibleContentPosition={{ disabled: true }}
                     contentContainerStyle={{ paddingTop: topPadding + FEED_GAP, paddingBottom: bottomPadding }}
@@ -873,19 +839,10 @@ const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ..
                     onEndReached={handleEndReached}
                     onEndReachedThreshold={0.6}
                     ListHeaderComponent={header}
-                    ListEmptyComponent={isLoading ? renderSkeletonPage() : sessionIdRef.current ? null : (
-                        <Text style={s.archiveTitle}>活動資料暫時無法載入，請下拉刷新</Text>
-                    )}
-                    ListFooterComponent={
-                        <View>
-                            {noMoreData && LOCAL_CLUB_ARCHIVE_URL && !archive.page && sessionIdRef.current ? (
-                                <Text style={s.archiveTitle}>
-                                    {eventRawList.length ? t('已看完本輪推薦') : t('暫時沒有新推薦')}
-                                </Text>
-                            ) : null}
-                            {renderLoadMoreView()}
-                        </View>
-                    }
+                    ListEmptyComponent={isLoading ? renderSkeletonPage() : eventRawList.length === 0 ? (
+                        <Text style={s.archiveTitle}>{sessionIdRef.current ? t('暫時沒有新推薦') : '活動資料暫時無法載入，請下拉刷新'}</Text>
+                    ) : null}
+                    ListFooterComponent={renderLoadMoreView()}
                 />
             </View>
         </View>

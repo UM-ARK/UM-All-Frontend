@@ -7,6 +7,7 @@ import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
 import { readEventDetailText } from '../utils/umEventAgenda';
+import { getUMEventCardBadge } from '../utils/umEventCardBadge';
 import { useTranslation } from 'react-i18next';
 
 import { NavigationContext } from '@react-navigation/native';
@@ -75,7 +76,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
     // NavigationContext組件可以在非基頁面拿到路由信息
     // this.context === this.props.navigation 等同效果
     const navigation = useContext(NavigationContext);
-    const { i18n } = useTranslation('common');
+    const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
 
     const { theme } = useTheme();
@@ -102,6 +103,14 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
     const finishTimeStamp = data?.enddatetime;
     const type = data?.type;
     const link = data?.link;
+    const umEventBadge = umEvent
+        ? getUMEventCardBadge({
+            startdatetime: data?.startdatetime,
+            enddatetime: data?.enddatetime,
+            umEvent,
+            t,
+        })
+        : null;
 
     // 主題相關 style 只依賴有限 key，避免每次 render 重建
     const dynamic = useMemo(() => ({
@@ -229,13 +238,25 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                             <View style={staticStyles.metaRow}>
                                 {/* 即將結束標識 */}
                                 {umEvent ? (
-                                    <View style={[staticStyles.unFinishBase, dynamic.unFinish]}>
-                                        <Text style={{ ...dynamic.stateNoticeText, color: theme.secondThemeColor }}>
-                                            {moment(data?.startdatetime).utcOffset(8).format('M/D')}
-                                            {moment(data?.startdatetime).utcOffset(8).isSame(moment(data?.enddatetime).utcOffset(8), 'day')
-                                                ? '' : `–${moment(data?.enddatetime).utcOffset(8).format('M/D')}`}
-                                        </Text>
-                                    </View>
+                                    umEventBadge?.state === 'ended' ? (
+                                        <View style={[staticStyles.finishedBadge, { borderColor: black.third, flexShrink: 0 }]}>
+                                            <Text style={{ ...dynamic.stateNoticeText, color: black.third }} numberOfLines={1}>
+                                                {umEventBadge.label}
+                                            </Text>
+                                        </View>
+                                    ) : umEventBadge?.state === 'upcoming' ? (
+                                        <View style={[staticStyles.unFinishBase, { borderColor: theme.themeColor, flexShrink: 0 }]}>
+                                            <Text style={{ ...dynamic.stateNoticeText, color: theme.accentForeground }} numberOfLines={1}>
+                                                {umEventBadge.label}
+                                            </Text>
+                                        </View>
+                                    ) : (
+                                        <View style={[staticStyles.unFinishBase, dynamic.unFinish, { flexShrink: 0 }]}>
+                                            <Text style={{ ...dynamic.stateNoticeText, color: theme.secondThemeColor }} numberOfLines={1}>
+                                                {umEventBadge?.label}
+                                            </Text>
+                                        </View>
+                                    )
                                 ) : isAlmost ? (
                                     <View
                                         style={[
