@@ -10,6 +10,13 @@ const API_HOST = Platform.OS === 'web' ? '' : BASE_HOST;
 
 // 服務器基地址，其他分地址可以直接寫'/bus'、'/login'
 export const BASE_URI = API_HOST + '/api/';
+// 原生開發版的推薦及活動日程共用本機服務，發行版沿用原本主機。
+const localEventsBase = __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_FEED_ENV === 'local'
+    ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8018/api/v2`
+    : null;
+export const LOCAL_FEED_URL = localEventsBase && localEventsBase + '/feed/recommended/';
+export const LOCAL_CLUB_ARCHIVE_URL = localEventsBase && localEventsBase + '/feed/club-archive/';
+export const LOCAL_AGENDA_URL = localEventsBase && localEventsBase + '/um-events/agenda/';
 // Scheduling API 專用 base（不可拼接以 /api/ 結尾的 BASE_URI）
 // TODO: 上線前修改 umall.one
 // export const SCHEDULING_BASE_URI = 'http://192.168.1.230:8000/api/v2';

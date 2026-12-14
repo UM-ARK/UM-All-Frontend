@@ -15,7 +15,7 @@ import { AnimatedFlashList } from '@shopify/flash-list';
 import Text from '../../../components/AppText';
 import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
 import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
-import { UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
+import { LOCAL_AGENDA_URL, UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
 import {
     readUMOpenDataCache,
     UM_EVENT_CACHE_KEY,
@@ -34,6 +34,13 @@ import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
+
+// 本機日程快取與線上隔離；正式未切換前沿用線上 key
+const LOCAL_UM_EVENT_CACHE_KEY = 'ARK_UM_OPEN_DATA_EVENT_CACHE_LOCAL_V1';
+// LOCAL_AGENDA_URL 開啟時為完整 URL 否則 null；本機不帶校方 token
+const USE_LOCAL_AGENDA = Boolean(LOCAL_AGENDA_URL);
+const EVENT_URL = USE_LOCAL_AGENDA ? LOCAL_AGENDA_URL : UM_API_EVENT;
+const EVENT_CACHE_KEY = USE_LOCAL_AGENDA ? LOCAL_UM_EVENT_CACHE_KEY : UM_EVENT_CACHE_KEY;
 
 const EventRowSeparator = ({ leadingItem, trailingItem }) => (
     leadingItem?.type === 'event' && trailingItem?.type === 'event'
@@ -161,11 +168,15 @@ const UMEventPage = forwardRef(function UMEventPage({
             setIsRefreshing(true);
         }
         try {
-            const res = await axios.get(UM_API_EVENT, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
+            const res = await axios.get(EVENT_URL, {
+                headers: USE_LOCAL_AGENDA
+                    ? {
+                        Accept: 'application/json',
+                    }
+                    : {
+                        Accept: 'application/json',
+                        Authorization: UM_API_TOKEN,
+                    },
             });
             const result = res.data._embedded;
             if (!Array.isArray(result)) {
@@ -176,7 +187,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             }
             hasVisibleDataRef.current = true;
             setData(result);
-            writeUMOpenDataCache(UM_EVENT_CACHE_KEY, result);
+            writeUMOpenDataCache(EVENT_CACHE_KEY, result);
         } catch (error) {
             if (!canApply()) {
                 return;
@@ -201,7 +212,7 @@ const UMEventPage = forwardRef(function UMEventPage({
         mountedRef.current = true;
 
         const initializeData = async () => {
-            const cached = await readUMOpenDataCache(UM_EVENT_CACHE_KEY);
+            const cached = await readUMOpenDataCache(EVENT_CACHE_KEY);
             if (cancelled) {
                 return;
             }

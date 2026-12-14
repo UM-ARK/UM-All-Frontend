@@ -1,4 +1,4 @@
-import React, { forwardRef, memo, useState, useRef, useEffect, useCallback, useImperativeHandle } from 'react';
+import React, { forwardRef, memo, useState, useRef, useEffect, useEffectEvent, useCallback, useImperativeHandle } from 'react';
 import {
     Animated,
     ScrollView,
@@ -8,7 +8,6 @@ import {
     Platform,
     AppState,
 } from 'react-native';
-import Reanimated, { useAnimatedRef } from 'react-native-reanimated';
 
 // 本地工具
 import Text from '../../../../components/AppText';
@@ -28,7 +27,10 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 import TopScrollEdgeBackdrop from '../../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../../components/ScalePressable';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import Ionicons from '@react-native-vector-icons/ionicons';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const MIN_REFRESH_DURATION = 800;
 const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
@@ -46,53 +48,47 @@ const HomeScreen = forwardRef(function HomeScreen({
 
     // 狀態
     const [isShowModal, setIsShowModal] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [networkError, setNetworkError] = useState(false);
-    const [isLoadMore, setIsLoadMore] = useState(false);
 
     // ref
     const eventPage = useRef(null);
-    const scrollView = useAnimatedRef();
+    const listRef = useRef(null);
     const refreshingRef = useRef(false);
+    const reducedMotion = useAppReducedMotion();
+    const insets = useSafeAreaInsets();
+    const tabBarHeight = React.useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
 
     useImperativeHandle(
         ref,
         () => ({
             scrollToTop: () => {
-                scrollView.current?.scrollTo({ x: 0, y: 0, animated: true });
+                listRef.current?.scrollToOffset({ offset: 0, animated: !reducedMotion });
             },
         }),
-        [],
+        [reducedMotion],
     );
 
-    // 生命週期
-    useEffect(() => {
-        getAppData(false);
-
-        const subscription = AppState.addEventListener('change', handleAppStateChange);
-
-        return () => {
-            // componentWillUnmount
-            subscription?.remove();
-        };
-    }, []);
-
-    // 其餘方法轉為函式
     // App 從背景回到前景時：更新 App 資訊，但不自動重打活動 API，
     // 否則每次從多工或鎖定回來都會讓活動列表閃爍/重載，體感不佳。活動列表請用下拉重新整理。
-    const handleAppStateChange = (nextAppState) => {
-        if (nextAppState === 'active') {
-            if (navigation?.isFocused()) {
-                setIsLoading(true);
-                getAppData(false);
-            }
+    const refreshAppInfo = useEffectEvent((initial) => {
+        if (initial || navigation?.isFocused()) {
+            getAppData(false);
         }
-    };
+    });
+
+    useEffect(() => {
+        refreshAppInfo(true);
+        const subscription = AppState.addEventListener('change', nextAppState => {
+            if (nextAppState === 'active') {
+                refreshAppInfo(false);
+            }
+        });
+        return () => subscription?.remove();
+    }, []);
 
     const getAppData = async (isLogin) => {
         let URL = BASE_URI + GET.APP_INFO;
-        setIsLoading(true);
         await axios
             .get(URL)
             .then(res => {
@@ -105,8 +101,6 @@ const HomeScreen = forwardRef(function HomeScreen({
                 if (err.code == 'ERR_NETWORK' || err.code == 'ECONNABORTED') {
                     setNetworkError(true);
                 }
-            }).finally(() => {
-                setIsLoading(false);
             });
     };
 
@@ -138,7 +132,6 @@ const HomeScreen = forwardRef(function HomeScreen({
             // console.error(e);
         }
         finally {
-            setIsLoading(false);
             setNetworkError(false);
         }
     };
@@ -171,30 +164,11 @@ const HomeScreen = forwardRef(function HomeScreen({
     // 打開/關閉底部Modal
     const tiggerModalBottom = () => setIsShowModal(!isShowModal);
 
-    // 處理 Scroll：觸底加載更多數據
-    const handleScroll = (event) => {
-        const {layoutMeasurement, contentOffset, contentSize} = event.nativeEvent;
-        scrollY.setValue(contentOffset.y);
-
-        if (isLoading || isLoadMore || refreshingRef.current) {return;}
-        // 僅 ARK 活動時瀑布流較短，提前約一屏觸發預載，避免滑到底才開始請求
-        const bottomThreshold = Math.max(layoutMeasurement.height, verticalScale(400));
-        const isCloseToBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - bottomThreshold;
-
-        // 接近底部時，獲取更多數據
-        if (isCloseToBottom && !isLoadMore && !isLoading) {
-            const thisFunc = eventPage?.current;
-            // 如果當前頁面有更多數據，則加載更多
-            if (thisFunc && !thisFunc.getNoMoreData()) {
-                setIsLoadMore(true);
-                thisFunc.loadMoreData();
-                // 延時鎖，避免到底觸發過多次
-                setTimeout(() => {
-                    setIsLoadMore(false);
-                }, 1000);
-            }
-        }
-    };
+    // 捲動偏移只供頂部遮罩使用，分頁交由列表的 onEndReached 處理。
+    const handleScroll = React.useMemo(() => Animated.event(
+        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+        { useNativeDriver: Platform.OS !== 'web' },
+    ), [scrollY]);
 
     const updateTitle = hasUpdate && serverInfo
         ? t('ARK v{{version}} 現已推出', { ns: 'common', version: serverInfo.app_version })
@@ -204,10 +178,12 @@ const HomeScreen = forwardRef(function HomeScreen({
     return (
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
-            <Reanimated.ScrollView
-                style={{ width: '100%' }}
+            <EventPage
+                ref={eventPage}
+                listRef={listRef}
                 contentInsetAdjustmentBehavior="never"
-                scrollIndicatorInsets={{ top: topChromeHeight }}
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                scrollIndicatorInsets={{ top: topChromeHeight, bottom: tabBarHeight, right: 1 }}
                 refreshControl={
                     <RefreshControl
                         colors={[themeColor]}
@@ -218,13 +194,13 @@ const HomeScreen = forwardRef(function HomeScreen({
                     />
                 }
                 alwaysBounceHorizontal={false}
-                ref={scrollView}
                 showsVerticalScrollIndicator={true}
-                onScroll={handleScroll}
+                onScroll={useNativeLiquidGlassHeader ? undefined : handleScroll}
                 scrollEventThrottle={16}
                 keyboardDismissMode={Platform.OS === 'android' ? 'none' : 'on-drag'}
                 keyboardShouldPersistTaps={Platform.OS === 'android' ? 'always' : 'handled'}
-                contentContainerStyle={{ width: '100%', alignItems: 'center', paddingTop: topChromeHeight + verticalScale(6) }}
+                topPadding={topChromeHeight + verticalScale(6)}
+                bottomPadding={Platform.OS === 'ios' ? tabBarHeight : 0}
             >
 
                 {/* 更新提示 */}
@@ -298,8 +274,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                 {networkError ? (
                     <Text style={{ alignSelf: 'center', marginTop: verticalScale(3), ...uiStyle.defaultText, color: black.third }}>網絡錯誤，請手動刷新！</Text>
                 ) : null}
-                <EventPage ref={eventPage} />
-            </Reanimated.ScrollView>
+            </EventPage>
             {useNativeLiquidGlassHeader ? null : (
                 <TopScrollEdgeBackdrop headerHeight={topChromeHeight} scrollY={scrollY} />
             )}

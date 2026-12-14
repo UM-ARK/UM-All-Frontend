@@ -11,37 +11,49 @@ import React, {
 import {
     View,
     StyleSheet,
-    FlatList,
-    Pressable,
     ActivityIndicator,
     useWindowDimensions,
 } from 'react-native';
-// TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
-// import { useNavigation } from '@react-navigation/native';
-// import { Image } from 'expo-image';
+import { AnimatedFlashList } from '@shopify/flash-list';
+import { useNavigation } from '@react-navigation/native';
 
 import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import {
     BASE_URI,
     BASE_HOST,
+    LOCAL_FEED_URL,
+    LOCAL_CLUB_ARCHIVE_URL,
     GET,
-    // ARK_HARBOR_LATEST,
-    // ARK_HARBOR_AVATAR,
+    ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
-// import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import HarborFeedCard from '../components/HarborFeedCard';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 
 import axios from 'axios';
 import Toast from 'react-native-simple-toast';
 import moment from 'moment-timezone';
+import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 // import TouchableScale from '../../../../components/TouchableScale';
 // import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import lodash from 'lodash';
 
 const PAGE_SIZE = 10;
+// 本地推薦頁固定批次（後端固定批次，前端只傳 limit=8 取首頁）
+const FEED_LIMIT = 8;
+const FEED_GAP = scale(5);
+const ARCHIVE_HEADER = { _id: 'feed:archive', type: 'ARCHIVE_HEADER' };
+const getItemType = item => {
+    if (item === ARCHIVE_HEADER) {return 'archiveHeader';}
+    if (item.type === 'HARBOR_TOPIC') {return item.image_url ? 'photo' : 'text';}
+    return item.um_event ? 'campus' : 'club';
+};
+const setItemSpan = (layout, item, index, columns) => {
+    layout.span = item === ARCHIVE_HEADER ? columns : 1;
+};
 const REQUEST_TIMEOUT = 8000;
 const RETRY_DELAY = 600;
 const MIN_LOADING_DURATION = 500;
@@ -76,7 +88,6 @@ const EventSkeletonCard = ({ cardWidth, imageRatio, titleWidth }) => {
             style={{
                 backgroundColor: white,
                 borderRadius: SKELETON_BORDER_RADIUS,
-                margin: scale(5),
                 width: cardWidth,
                 overflow: 'hidden',
             }}>
@@ -221,7 +232,7 @@ const requestWithRetry = async (request, signal, retries = 1) => {
         try {
             return await request();
         } catch (error) {
-            if (isCanceledRequest(error, signal)) {
+            if (isCanceledRequest(error, signal) || error.response?.status === 410) {
                 throw error;
             }
 
@@ -253,11 +264,20 @@ const getEventKey = item => {
     return item?._id || item?.id || `${item?.title}-${item?.startdatetime}`;
 };
 
-const orderEventList = eventList => {
-    const uniqueEvents = lodash.uniqBy(
-        eventList.filter(Boolean).map(normalizeEvent),
-        getEventKey,
-    );
+const orderEventList = (eventList, seen, previous = []) => {
+    // 只檢查新一頁，避免每次續頁都重新處理整份回顧。
+    const added = [];
+    for (const item of eventList) {
+        if (!item) {continue;}
+        const key = getEventKey(item);
+        if (seen.has(key)) {continue;}
+        seen.add(key);
+        added.push(normalizeEvent(item));
+    }
+    const uniqueEvents = previous.concat(added);
+    if (LOCAL_FEED_URL) {
+        return uniqueEvents;
+    }
     const now = moment();
     const activeEvents = [];
     const finishedEvents = [];
@@ -273,55 +293,31 @@ const orderEventList = eventList => {
     return activeEvents.concat(finishedEvents);
 };
 
-const interleaveColumn = (events, harborTopics, harborFirst) => {
-    // TODO: Harbor Card 暫時關閉，僅保留 ARK 活動
-    // const result = [];
-    // const itemCount = Math.max(events.length, harborTopics.length);
-    //
-    // for (let index = 0; index < itemCount; index++) {
-    //     if (harborFirst && harborTopics[index]) {
-    //         result.push(harborTopics[index]);
-    //     }
-    //     if (events[index]) {
-    //         result.push(events[index]);
-    //     }
-    //     if (!harborFirst && harborTopics[index]) {
-    //         result.push(harborTopics[index]);
-    //     }
-    // }
-    //
-    // return result;
-    void harborTopics;
-    void harborFirst;
-    return events;
-};
+const keyExtractor = item => String(getEventKey(item));
 
-const buildColumns = (eventList, harborList, numColumns) => {
-    const eventColumns = Array.from({ length: numColumns }, () => []);
-    // TODO: Harbor Card 暫時關閉
-    // const harborColumns = Array.from({ length: numColumns }, () => []);
-    void harborList;
-
-    eventList.forEach((item, index) => {
-        eventColumns[index % numColumns].push(item);
-    });
-    // harborList.forEach((item, index) => {
-    //     harborColumns[index % numColumns].push(item);
-    // });
-
-    return eventColumns.map((events, index) => {
-        // return interleaveColumn(events, harborColumns[index], index % 2 === 0);
-        return interleaveColumn(events, [], index % 2 === 0);
-    });
-};
-
-const fetchEventPage = async (page, signal) => {
+// LOCAL_FEED_URL（本地推薦頁）協議：
+// 首頁傳 seed=Date.now()、limit=8、harbor=local（沙盒）或 1（公開站）；下一頁只傳 cursor=上次 json.next_cursor；
+// 刷新可帶 previous=上批 json.session_id，讓服務端優先未見內容。
+// 回包：json.message=success，content 陣列，has_more 布林，另帶 next_cursor / session_id。
+// 原線上 API（num_of_item + page）維持兼容，走 else 分支。
+const fetchEventPage = async ({ page, cursor, seed, previous, signal }) => {
+    const useFeed = Boolean(LOCAL_FEED_URL);
     const response = await requestWithRetry(
-        () => axios.get(BASE_URI + GET.EVENT_INFO_ALL, {
-            params: {
-                num_of_item: PAGE_SIZE,
-                page,
-            },
+        () => axios.get(LOCAL_FEED_URL || BASE_URI + GET.EVENT_INFO_ALL, {
+            params: useFeed
+                ? (cursor != null
+                    // 下一頁只傳 cursor，後端固定批次
+                    ? { cursor }
+                    : {
+                        seed,
+                        harbor: ARK_HARBOR_LOCAL ? 'local' : 1,
+                        limit: FEED_LIMIT,
+                        ...(previous ? { previous } : {}),
+                    })
+                : {
+                    num_of_item: PAGE_SIZE,
+                    page,
+                },
             signal,
             timeout: REQUEST_TIMEOUT,
         }),
@@ -329,15 +325,21 @@ const fetchEventPage = async (page, signal) => {
     );
     const json = response.data;
 
+    if (useFeed && (!Array.isArray(json?.content) || !json.session_id ||
+        typeof json.has_more !== 'boolean' || (json.has_more && !json.next_cursor))) {
+        throw new Error('Invalid recommendation batch');
+    }
     if (json?.message === 'success') {
         const items = Array.isArray(json.content) ? json.content : [];
         return {
             items,
-            hasMore: items.length >= PAGE_SIZE,
+            hasMore: useFeed ? json.has_more === true : items.length >= PAGE_SIZE,
+            nextCursor: useFeed ? (json.next_cursor ?? null) : null,
+            sessionId: useFeed ? (json.session_id ?? null) : null,
         };
     }
     if (String(json?.code) === '2') {
-        return { items: [], hasMore: false };
+        return { items: [], hasMore: false, nextCursor: null, sessionId: null };
     }
 
     throw new Error('Invalid event response');
@@ -366,18 +368,37 @@ const fetchEventPage = async (page, signal) => {
 //     );
 // };
 
-const EventPage = forwardRef((props, ref) => {
-    // TODO: Harbor Card 暫時關閉
-    // const navigation = useNavigation();
+const EventPage = forwardRef(({ children, listRef, topPadding, bottomPadding, ...listProps }, ref) => {
+    const navigation = useNavigation();
     const { theme } = useTheme();
+    const { t, i18n } = useTranslation('common');
     const { black, white, themeColor, viewShadow, bg_color } = theme;
-    const s = StyleSheet.create({
+    const s = useMemo(() => StyleSheet.create({
+        container: {
+            flex: 1,
+            width: '100%',
+            backgroundColor: bg_color,
+            alignItems: 'center',
+        },
+        cell: {
+            alignItems: 'center',
+            paddingBottom: FEED_GAP,
+        },
         waterFlowContainer: {
             flexDirection: 'row',
             width: '100%',
+            columnGap: FEED_GAP,
+            paddingVertical: FEED_GAP,
             alignItems: 'flex-start',
             // 以內容寬度置中，避免 flex:1 把多餘空白擠到兩欄中間
             justifyContent: 'center',
+        },
+        archiveTitle: {
+            ...uiStyle.defaultText,
+            color: black.third,
+            textAlign: 'center',
+            fontSize: scale(13),
+            marginVertical: scale(10),
         },
         loadMore: {
             alignItems: 'center',
@@ -389,45 +410,46 @@ const EventPage = forwardRef((props, ref) => {
             marginBottom: scale(5),
             ...viewShadow,
         },
-    });
+    }), [bg_color, black.third, themeColor, viewShadow]);
 
     const [eventRawList, setEventRawList] = useState([]);
-    // TODO: Harbor Card 暫時關閉
-    // const [harborData, setHarborData] = useState([]);
+    const [archive, setArchive] = useState({ items: [], page: 0, hasMore: true });
     const [isLoading, setIsLoading] = useState(true);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [loadMoreError, setLoadMoreError] = useState(false);
     const [noMoreData, setNoMoreData] = useState(true);
-    const [numColumns, setNumColumns] = useState(2);
-    const [cardWidth, setCardWidth] = useState(scale(160));
     const [containerWidth, setContainerWidth] = useState(0);
     const windowLayout = useWindowDimensions();
     const pageRef = useRef(1);
+    // 下一頁沿用游標，刷新時傳回上一批的識別碼。
+    const cursorRef = useRef(null);
+    const sessionIdRef = useRef(null);
+    // 舊卡快照：刷新成功前不替換，成功後按 ID 比較新增幾項（不誤稱為新發佈）
+    const eventListRef = useRef([]);
+    const seenRef = useRef(new Set());
     const requestGenerationRef = useRef(0);
     const firstPageControllerRef = useRef(null);
     const loadMoreControllerRef = useRef(null);
     const loadingMoreRef = useRef(false);
 
-    const columnsData = useMemo(
-        // TODO: Harbor Card 暫時關閉，僅用空陣列佔位
-        // () => buildColumns(eventRawList, harborData, numColumns),
-        // [eventRawList, harborData, numColumns],
-        () => buildColumns(eventRawList, [], numColumns),
-        [eventRawList, numColumns],
-    );
+    const numColumns = windowLayout.width > windowLayout.height ? 3 : 2;
+    // 每個欄位左右各留半個間距，列表外側再補半個間距。
+    const listWidth = Math.min((containerWidth || windowLayout.width) - FEED_GAP, (scale(220) + FEED_GAP) * numColumns);
+    const cardWidth = listWidth / numColumns - FEED_GAP;
+    const listData = useMemo(() => archive.page
+        ? eventRawList.concat(ARCHIVE_HEADER, archive.items)
+        : eventRawList, [archive, eventRawList]);
+    const header = useMemo(() => <View>{children}</View>, [children]);
 
-    // 監聽螢幕尺寸，依據橫豎屏調整瀑布列數與卡片寬度
-    useEffect(() => {
-        const isLandscape = windowLayout.width > windowLayout.height;
-        const targetColumns = isLandscape ? 3 : 2; // 橫屏擴充三列，豎屏維持兩列
-        const gap = scale(10); // 欄間距，留白避免擁擠
-        const safeWidth = Math.max(containerWidth || windowLayout.width, 320);
-        const computedWidth = (safeWidth - gap * (targetColumns + 1)) / targetColumns;
-        setNumColumns(targetColumns);
-        // 卡片寬度加上上下限，避免極端螢幕尺寸過窄/過寬
-        setCardWidth(Math.min(Math.max(computedWidth, scale(140)), scale(220)));
-    }, [containerWidth, windowLayout.height, windowLayout.width]);
+    // 成功前不替換舊卡；成功後按已載入 ID 比較新增幾項（只代表本批多見幾項，不等於新發佈）
+    const countNewItems = (incomingItems, existingItems) => {
+        const prevKeys = new Set((existingItems || []).map(getEventKey));
+        return (incomingItems || []).filter(
+            item => !prevKeys.has(getEventKey(item)),
+        ).length;
+    };
 
-    const loadFirstPage = useCallback(async () => {
+    const loadFirstPage = useCallback(async (isManualRefresh = false) => {
         const requestGeneration = ++requestGenerationRef.current;
         firstPageControllerRef.current?.abort();
         loadMoreControllerRef.current?.abort();
@@ -437,16 +459,13 @@ const EventPage = forwardRef((props, ref) => {
         loadingMoreRef.current = false;
         setIsLoadingMore(false);
         setIsLoading(true);
+        // 首頁 seed 每次刷新重取；previous 帶上批 session_id 令服務端優先未見內容
+        const seed = Date.now();
+        const previous = sessionIdRef.current;
 
         try {
-            // TODO: Harbor Card 暫時關閉，僅請求 ARK 活動
-            // const [eventResult, harborResult] = await Promise.allSettled([
-            //     fetchEventPage(1, controller.signal),
-            //     fetchHarborTopics(controller.signal),
-            //     wait(MIN_LOADING_DURATION),
-            // ]);
             const [eventResult] = await Promise.allSettled([
-                fetchEventPage(1, controller.signal),
+                fetchEventPage({ page: 1, seed, previous, signal: controller.signal }),
                 wait(MIN_LOADING_DURATION),
             ]);
 
@@ -458,24 +477,31 @@ const EventPage = forwardRef((props, ref) => {
             }
 
             if (eventResult.status === 'fulfilled') {
+                const seen = new Set();
+                const ordered = orderEventList(eventResult.value.items, seen);
+                seenRef.current = seen;
+                const addedCount = countNewItems(ordered, eventListRef.current);
                 pageRef.current = 1;
-                setEventRawList(orderEventList(eventResult.value.items));
+                setArchive({ items: [], page: 0, hasMore: true });
+                cursorRef.current = eventResult.value.nextCursor;
+                if (eventResult.value.sessionId) {
+                    sessionIdRef.current = eventResult.value.sessionId;
+                }
+                eventListRef.current = ordered;
+                setEventRawList(ordered);
                 setNoMoreData(!eventResult.value.hasMore);
+                setLoadMoreError(false);
+                // 下拉刷新才簡短提示；首屏靜默，避免打擾
+                if (isManualRefresh && LOCAL_FEED_URL) {
+                    if (addedCount > 0) {
+                        Toast.show(t('今次有 {{count}} 項不同的推薦', { count: addedCount }));
+                    } else {
+                        Toast.show(t('暫時沒有新推薦'));
+                    }
+                }
             }
-            // if (harborResult.status === 'fulfilled') {
-            //     setHarborData(harborResult.value);
-            // }
-
-            // const failedCount = [eventResult, harborResult]
-            //     .filter(result => result.status === 'rejected')
-            //     .length;
-            // if (failedCount === 2) {
-            //     Toast.show('活動資料載入失敗，請檢查網絡後再試');
-            // } else if (failedCount === 1) {
-            //     Toast.show('部分活動資料載入失敗，請稍後下拉刷新');
-            // }
             if (eventResult.status === 'rejected') {
-                Toast.show('活動資料載入失敗，請檢查網絡後再試');
+                Toast.show(t('活動資料載入失敗，請檢查網絡後再試', { ns: 'common' }));
             }
         } finally {
             if (requestGeneration === requestGenerationRef.current) {
@@ -483,22 +509,46 @@ const EventPage = forwardRef((props, ref) => {
                 firstPageControllerRef.current = null;
             }
         }
-    }, []);
+    }, [t]);
 
-    const loadMoreData = useCallback(async () => {
-        if (isLoading || noMoreData || loadingMoreRef.current) {
+    const loadMoreData = useCallback(async (openArchive = false) => {
+        const inArchive = Boolean(LOCAL_CLUB_ARCHIVE_URL && noMoreData && archive.hasMore && (archive.page || openArchive));
+        if (isLoading || firstPageControllerRef.current || (noMoreData && !inArchive) || loadingMoreRef.current) {
             return;
         }
 
         loadingMoreRef.current = true;
         setIsLoadingMore(true);
+        setLoadMoreError(false);
         const requestGeneration = requestGenerationRef.current;
         const nextPage = pageRef.current + 1;
+        // 下一頁只傳 cursor（後端固定批次）；線上舊 API 才用 page
+        const cursor = LOCAL_FEED_URL ? cursorRef.current : null;
+        if (!inArchive && LOCAL_FEED_URL && cursor == null) {
+            loadingMoreRef.current = false;
+            setIsLoadingMore(false);
+            setNoMoreData(true);
+            return;
+        }
         const controller = new AbortController();
         loadMoreControllerRef.current = controller;
 
         try {
-            const result = await fetchEventPage(nextPage, controller.signal);
+            if (inArchive) {
+                const page = archive.page + 1;
+                const { data } = await axios.get(LOCAL_CLUB_ARCHIVE_URL, {
+                    params: { page }, signal: controller.signal, timeout: REQUEST_TIMEOUT,
+                });
+                if (controller.signal.aborted || requestGeneration !== requestGenerationRef.current) {
+                    return;
+                }
+                if (data?.message !== 'success' || !Array.isArray(data.content) || typeof data.has_more !== 'boolean') {
+                    throw new Error('Invalid archive response');
+                }
+                setArchive({ items: orderEventList(data.content, seenRef.current, archive.items), page, hasMore: data.has_more === true });
+                return;
+            }
+            const result = await fetchEventPage({ page: nextPage, cursor, signal: controller.signal });
             if (
                 controller.signal.aborted ||
                 requestGeneration !== requestGenerationRef.current
@@ -506,14 +556,29 @@ const EventPage = forwardRef((props, ref) => {
                 return;
             }
 
-            pageRef.current = nextPage;
-            setEventRawList(previous => {
-                return orderEventList(previous.concat(result.items));
-            });
-            setNoMoreData(!result.hasMore);
+            if (LOCAL_FEED_URL) {
+                cursorRef.current = result.nextCursor;
+                if (result.sessionId) {
+                    sessionIdRef.current = result.sessionId;
+                }
+            } else {
+                pageRef.current = nextPage;
+            }
+            const merged = orderEventList(result.items, seenRef.current, eventListRef.current);
+            eventListRef.current = merged;
+            setEventRawList(merged);
+            const reachedEnd = !result.hasMore || (LOCAL_FEED_URL && result.nextCursor == null);
+            setNoMoreData(reachedEnd);
         } catch (error) {
-            if (!isCanceledRequest(error, controller.signal)) {
-                Toast.show('更多活動載入失敗，請稍後再試');
+            if (!isCanceledRequest(error, controller.signal) && requestGeneration === requestGenerationRef.current) {
+                if (LOCAL_FEED_URL && !inArchive && error.response?.status === 410) {
+                    setLoadMoreError('expired');
+                    Toast.show(t('推薦已過期，輕觸重新整理'));
+                    return;
+                }
+                // 保留舊卡，底部轉為重試入口，輕觸即可重試
+                setLoadMoreError(true);
+                Toast.show(inArchive ? t('社團活動回顧載入失敗，請再試一次') : t('更多活動載入失敗，輕觸重試'));
             }
         } finally {
             if (requestGeneration === requestGenerationRef.current) {
@@ -522,35 +587,34 @@ const EventPage = forwardRef((props, ref) => {
                 loadMoreControllerRef.current = null;
             }
         }
-    }, [isLoading, noMoreData]);
+    }, [archive, isLoading, noMoreData, t]);
 
     const onRefresh = useCallback(async () => {
         trigger();
-        await loadFirstPage();
+        await loadFirstPage(true);
     }, [loadFirstPage]);
 
-    // TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
-    // const handleHarborTopicPress = useCallback(item => {
-    //     trigger();
-    //     logToFirebase('clickHarbor', {
-    //         title: item.title,
-    //         mode: 'app',
-    //     });
-    //
-    //     // TODO: 日後在此擴充其他 Harbor Card 類型的 App 內跳轉邏輯。
-    //     navigation.navigate('HarborTopicDetail', {
-    //         topicId: item.id,
-    //         topicTitle: item.unicode_title || item.title,
-    //     });
-    // }, [navigation]);
+    const handleHarborTopicPress = useCallback(item => {
+        if (!item?.topic_id) {return;}
+        trigger();
+        logToFirebase('funcUse', { funcName: 'home_harbor_topic' });
+        // 帖卡一律站內開啟詳情，不跳外部瀏覽器
+        navigation.navigate('HarborTopicDetail', {
+            topicId: item.topic_id,
+            topicTitle: item.title,
+        });
+    }, [navigation]);
 
-    useImperativeHandle(ref, () => ({
-        getNoMoreData: () => noMoreData,
-        loadMoreData,
-        onRefresh,
-    }), [loadMoreData, noMoreData, onRefresh]);
+    useImperativeHandle(ref, () => ({ onRefresh }), [onRefresh]);
 
-    // 首次載入 ARK 活動（Harbor 已暫時關閉）
+    const handleEndReached = useCallback(() => {
+        // 回顧須先由用戶開啟；失敗後只接受手動重試。
+        if (!loadMoreError && listData.length > 0) {
+            loadMoreData();
+        }
+    }, [listData.length, loadMoreData, loadMoreError]);
+
+    // 首次載入推薦
     useEffect(() => {
         loadFirstPage();
 
@@ -562,7 +626,7 @@ const EventPage = forwardRef((props, ref) => {
     }, [loadFirstPage]);
 
     const renderLoadMoreView = () => {
-        if (eventRawList.length === 0) {
+        if (eventRawList.length === 0 && !sessionIdRef.current) {
             return null;
         }
 
@@ -574,6 +638,30 @@ const EventPage = forwardRef((props, ref) => {
                 }}>
                 {isLoadingMore ? (
                     <ActivityIndicator size="small" color={themeColor} />
+                ) : loadMoreError ? (
+                    <ScalePressable
+                        style={s.loadMore}
+                        onPress={() => {
+                            if (loadMoreError === 'expired') {
+                                onRefresh();
+                                return;
+                            }
+                            trigger();
+                            loadMoreData(noMoreData);
+                        }}>
+                        <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
+                            {loadMoreError === 'expired' ? t('推薦已過期，輕觸重新整理') : t('更多活動載入失敗，輕觸重試')}
+                        </Text>
+                    </ScalePressable>
+                ) : noMoreData && LOCAL_CLUB_ARCHIVE_URL && archive.hasMore ? (
+                    <ScalePressable style={s.loadMore} onPress={() => {
+                        trigger();
+                        loadMoreData(true);
+                    }}>
+                        <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
+                            {archive.page ? t('查看更多社團活動') : t('社團活動回顧')}
+                        </Text>
+                    </ScalePressable>
                 ) : noMoreData ? (
                     <View style={{ alignItems: 'center' }}>
                         <Text style={{ ...uiStyle.defaultText, color: black.third, textAlign: 'center', fontSize: scale(12) }}>
@@ -582,58 +670,35 @@ const EventPage = forwardRef((props, ref) => {
                         <Text style={{ ...uiStyle.defaultText, color: black.third, fontSize: scale(12) }}>[]~(￣▽￣)~*</Text>
                     </View>
                 ) : (
-                    <Pressable
-                        style={({ pressed }) => [s.loadMore, pressed && { opacity: 0.8 }]}
-                        onPress={loadMoreData}>
+                    <ScalePressable
+                        style={s.loadMore}
+                        onPress={() => {
+                            trigger();
+                            loadMoreData();
+                        }}>
                         <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
-                            Load More
+                            {t('載入更多活動')}
                         </Text>
-                    </Pressable>
+                    </ScalePressable>
                 )}
             </View>
         );
     };
 
-    const renderOneList = (dataList) => {
-        return (<View>
-            <FlatList
-                data={dataList}
-                renderItem={({ item }) => {
-                    // TODO: Harbor Card 暫時關閉
-                    // if (item.type === 'harbor') {
-                    //     if (item.pinned === false) {
-                    //         return renderHarborMessage(item);
-                    //     }
-                    // } else {
-                    //     return <EventCard data={item} cardWidth={cardWidth} />;
-                    // }
-                    return <EventCard data={item} cardWidth={cardWidth} />;
-                }}
-                scrollEnabled={false}
-                keyExtractor={(item, index) => {
-                    // const prefix = item.type === 'harbor' ? 'harbor' : 'event';
-                    // return `${prefix}-${item.id || item._id || index}-${index}`;
-                    return `event-${item.id || item._id || index}-${index}`;
-                }}
-            />
-        </View>);
-    };
-
-    // 渲染主要內容
-    const renderPage = () => {
-        const columnsToRender = columnsData.length > 0 ? columnsData : Array.from({ length: numColumns }, () => []);
+    const renderItem = useCallback(({ item }) => {
+        if (item === ARCHIVE_HEADER) {
+            return <Text style={s.archiveTitle}>{t('社團活動回顧')}</Text>;
+        }
         return (
-            <View style={s.waterFlowContainer}>
-                {columnsToRender.map((col, idx) => (
-                    <View key={`water-col-${idx}`} style={{ alignItems: 'center' }}>
-                        {col.length > 0 ? (
-                            renderOneList(col)
-                        ) : null}
-                    </View>
-                ))}
+            <View style={s.cell}>
+                {item.type === 'HARBOR_TOPIC' ? (
+                    <HarborFeedCard data={item} cardWidth={cardWidth} onPress={handleHarborTopicPress} />
+                ) : (
+                    <EventCard data={item} cardWidth={cardWidth} inFeed />
+                )}
             </View>
         );
-    };
+    }, [cardWidth, handleHarborTopicPress, s, t]);
 
     // 首頁載入骨架：僅 ARK 活動卡（Harbor 骨架已暫時關閉）
     const renderSkeletonPage = () => (
@@ -645,7 +710,7 @@ const EventPage = forwardRef((props, ref) => {
                 return (
                     <View
                         key={`skeleton-col-${columnIndex}`}
-                        style={{ alignItems: 'center' }}>
+                        style={{ alignItems: 'center', rowGap: FEED_GAP }}>
                         {variants.map((item, itemIndex) =>
                             // item.kind === 'harbor' ? (
                             //     <HarborSkeletonCard
@@ -805,23 +870,41 @@ const EventPage = forwardRef((props, ref) => {
     return (
         <View
             onLayout={({ nativeEvent }) => setContainerWidth(nativeEvent.layout.width)}
-            style={{ ...props.style, width: '100%', backgroundColor: bg_color }}>
-            {columnsData.some(col => col.length > 0) ? (
-                <View>
-                    {renderPage()}
-                    {renderLoadMoreView()}
-                </View>
-            ) : isLoading ? (
-                renderSkeletonPage()
-            ) : (
-                <Text style={{
-                    ...uiStyle.defaultText,
-                    color: black.third,
-                    marginVertical: verticalScale(20),
-                }}>
-                    活動資料暫時無法載入，請下拉刷新
-                </Text>
-            )}
+            style={s.container}>
+            <View style={{ flex: 1, width: listWidth }}>
+                <AnimatedFlashList
+                    {...listProps}
+                    ref={listRef}
+                    masonry
+                    optimizeItemArrangement
+                    numColumns={numColumns}
+                    data={listData}
+                    extraData={`${cardWidth}:${bg_color}:${i18n.resolvedLanguage || i18n.language}`}
+                    keyExtractor={keyExtractor}
+                    getItemType={getItemType}
+                    overrideItemLayout={setItemSpan}
+                    renderItem={renderItem}
+                    maintainVisibleContentPosition={{ disabled: true }}
+                    contentContainerStyle={{ paddingTop: topPadding + FEED_GAP, paddingBottom: bottomPadding }}
+                    drawDistance={500}
+                    onEndReached={handleEndReached}
+                    onEndReachedThreshold={0.6}
+                    ListHeaderComponent={header}
+                    ListEmptyComponent={isLoading ? renderSkeletonPage() : sessionIdRef.current ? null : (
+                        <Text style={s.archiveTitle}>活動資料暫時無法載入，請下拉刷新</Text>
+                    )}
+                    ListFooterComponent={
+                        <View>
+                            {noMoreData && LOCAL_CLUB_ARCHIVE_URL && !archive.page && sessionIdRef.current ? (
+                                <Text style={s.archiveTitle}>
+                                    {eventRawList.length ? t('已看完本輪推薦') : t('暫時沒有新推薦')}
+                                </Text>
+                            ) : null}
+                            {renderLoadMoreView()}
+                        </View>
+                    }
+                />
+            </View>
         </View>
     );
 });
