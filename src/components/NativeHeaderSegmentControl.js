@@ -38,7 +38,8 @@ export default function NativeHeaderSegmentControl({
                 style={[
                     styles.inner,
                     { width: getNativeSegmentControlWidth(segmentCount) },
-                ]}>
+                ]}
+                pointerEvents="box-none">
                 <SegmentedControl
                     values={segmentValues}
                     selectedIndex={selectedIndex}
@@ -82,6 +83,7 @@ const styles = StyleSheet.create({
     inner: {
         maxWidth: '100%',
         justifyContent: 'center',
+        overflow: 'visible',
     },
     control: {
         width: '100%',

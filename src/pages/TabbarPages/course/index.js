@@ -78,8 +78,10 @@ const CourseNativeSegmentTitle = ({
             <TimetableTabBadgeView
                 conflictCount={conflictCount}
                 planCount={planCount}
+                anchored
             />
         )}
+        badgeStyle={nativeHeaderStyles.timetableBadgeAnchor}
     />
 );
 
@@ -556,6 +558,12 @@ const nativeHeaderStyles = StyleSheet.create({
         borderRadius: scale(16),
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    // 2 項原生分段每格 scale(68)。「課表」約 2 字寬，文字右緣距膠囊右約 scale(16–20)。
+    // 錨在文字右上，讓小紅點壓在「課表」右上角，而不是整顆膠囊外側。
+    timetableBadgeAnchor: {
+        top: scale(6),
+        right: scale(16),
     },
 });
 

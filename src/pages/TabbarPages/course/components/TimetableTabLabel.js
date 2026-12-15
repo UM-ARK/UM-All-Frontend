@@ -10,26 +10,40 @@ import { TAB_LABEL_FONT_SIZE } from '../constants';
 
 /**
  * 純顯示版課表角標，供原生導覽列 headerTitle（位於 CoursePlanProvider 外層）直接傳值渲染。
+ *
+ * @param {boolean} [anchored=false] 為 true 時不自行絕對定位。
+ *   自訂分段／寬屏標題把角標疊在「課表」文字上，要用負位移；
+ *   原生 SegmentedControl 沒有分段錨點，角標已掛在控制項的 overlay 上，
+ *   再套負位移會漂到膠囊外（iOS 26+）。
  */
-export const TimetableTabBadgeView = ({ conflictCount = 0, planCount = 0 }) => {
+export const TimetableTabBadgeView = ({
+    conflictCount = 0,
+    planCount = 0,
+    anchored = false,
+}) => {
     const { theme } = useTheme();
     const { unread, trueWhite } = theme;
+    const overlayStyle = anchored
+        ? null
+        : conflictCount > 0
+            ? { position: 'absolute', top: scale(-4), right: scale(-10) }
+            : { position: 'absolute', top: scale(-2), right: scale(-6) };
 
     if (conflictCount > 0) {
         return (
             <View
                 pointerEvents="none"
-                style={{
-                    position: 'absolute',
-                    top: scale(-4),
-                    right: scale(-10),
-                    minWidth: scale(13),
-                    paddingHorizontal: scale(3),
-                    borderRadius: scale(7),
-                    backgroundColor: unread,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                }}>
+                style={[
+                    {
+                        minWidth: scale(13),
+                        paddingHorizontal: scale(3),
+                        borderRadius: scale(7),
+                        backgroundColor: unread,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    },
+                    overlayStyle,
+                ]}>
                 <Text
                     style={{
                         ...uiStyle.defaultText,
@@ -47,15 +61,15 @@ export const TimetableTabBadgeView = ({ conflictCount = 0, planCount = 0 }) => {
         return (
             <View
                 pointerEvents="none"
-                style={{
-                    position: 'absolute',
-                    top: scale(-2),
-                    right: scale(-6),
-                    width: scale(7),
-                    height: scale(7),
-                    borderRadius: scale(4),
-                    backgroundColor: unread,
-                }}
+                style={[
+                    {
+                        width: scale(7),
+                        height: scale(7),
+                        borderRadius: scale(4),
+                        backgroundColor: unread,
+                    },
+                    overlayStyle,
+                ]}
             />
         );
     }
@@ -70,12 +84,13 @@ export const TimetableTabBadgeView = ({ conflictCount = 0, planCount = 0 }) => {
  *
  * 分段切換器與寬屏標題都將角標疊加在「課表」文字右上角，維持文字居中。
  */
-export const TimetableTabBadge = () => {
+export const TimetableTabBadge = ({ anchored = false }) => {
     const { conflictCount, planList, planSlots } = useCoursePlan();
     return (
         <TimetableTabBadgeView
             conflictCount={conflictCount}
             planCount={planSlots.length > 0 ? planList.length : 0}
+            anchored={anchored}
         />
     );
 };
