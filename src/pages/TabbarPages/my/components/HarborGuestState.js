@@ -7,13 +7,11 @@ import {
 } from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import TouchableScale from '../../../../components/TouchableScale';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {trigger} from '../../../../utils/trigger';
 import HarborLoginConsentModal from './HarborLoginConsentModal';
@@ -89,17 +87,17 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                 <Text style={[styles.description, {color: theme.black.third}]}>
                     {t('在一個地方查看你的 Harbor 身份、互動記錄與消息。')}
                 </Text>
-                <TouchableScale
+                <ScalePressable
                     accessibilityRole="button"
                     accessibilityState={{
                         busy: isAuthorizing,
                         disabled: isAuthorizing,
                     }}
-                    activeScale={0.97}
                     disabled={isAuthorizing}
                     style={[
                         styles.primaryButton,
                         {backgroundColor: theme.themeColor},
+                        theme.viewShadow,
                         isAuthorizing && styles.disabled,
                     ]}
                     onPress={() => {
@@ -111,10 +109,11 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                     {isAuthorizing ? (
                         <ActivityIndicator color={theme.trueWhite} />
                     ) : (
-                        <Ionicons
-                            name="log-in-outline"
-                            size={scale(20)}
+                        <PhosphorFeatureIcon
+                            name="sign-in"
+                            size={scale(18)}
                             color={theme.trueWhite}
+                            weight="regular"
                         />
                     )}
                     <Text
@@ -124,15 +123,10 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                         ]}>
                         {t(isAuthorizing ? '處理中…' : '登入 Harbor')}
                     </Text>
-                </TouchableScale>
+                </ScalePressable>
                 <ScalePressable
                     accessibilityRole="button"
-                    style={[
-                        styles.secondaryButton,
-                        {
-                            backgroundColor: theme.tonal.primary15,
-                        },
-                    ]}
+                    style={styles.secondaryButton}
                     onPress={() => {
                         trigger();
                         onBrowse();
@@ -144,17 +138,19 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                         ]}>
                         {t('先逛逛論壇')}
                     </Text>
-                    <Ionicons
-                        name="arrow-forward"
-                        size={scale(16)}
+                    <PhosphorFeatureIcon
+                        name="caret-right"
+                        size={scale(14)}
                         color={theme.themeColor}
+                        weight="regular"
                     />
                 </ScalePressable>
                 <View style={styles.securityNote}>
-                    <Ionicons
-                        name="shield-checkmark-outline"
-                        size={scale(15)}
+                    <PhosphorFeatureIcon
+                        name="shield"
+                        size={scale(14)}
                         color={theme.black.third}
+                        weight="regular"
                     />
                     <Text
                         style={[
@@ -276,14 +272,17 @@ const styles = StyleSheet.create({
         marginBottom: verticalScale(20),
     },
     primaryButton: {
-        width: '100%',
-        minHeight: verticalScale(48),
-        borderRadius: scale(10),
+        alignSelf: 'center',
+        minWidth: scale(216),
+        maxWidth: '100%',
+        minHeight: verticalScale(46),
+        borderRadius: scale(999),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: scale(8),
-        paddingHorizontal: scale(18),
+        paddingHorizontal: scale(28),
+        paddingVertical: verticalScale(10),
     },
     primaryButtonText: {
         ...uiStyle.defaultText,
@@ -294,27 +293,28 @@ const styles = StyleSheet.create({
         opacity: 0.65,
     },
     secondaryButton: {
-        width: '100%',
-        minHeight: verticalScale(44),
-        borderRadius: scale(10),
+        alignSelf: 'center',
+        minHeight: 44,
+        borderRadius: scale(999),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: scale(6),
-        marginTop: verticalScale(9),
+        gap: scale(4),
+        marginTop: verticalScale(8),
         paddingHorizontal: scale(18),
+        paddingVertical: verticalScale(8),
     },
     secondaryButtonText: {
         ...uiStyle.defaultText,
         fontSize: scale(14),
-        fontWeight: '650',
+        fontWeight: '600',
     },
     securityNote: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: scale(5),
-        marginTop: verticalScale(14),
+        marginTop: verticalScale(10),
     },
     securityText: {
         ...uiStyle.defaultText,
