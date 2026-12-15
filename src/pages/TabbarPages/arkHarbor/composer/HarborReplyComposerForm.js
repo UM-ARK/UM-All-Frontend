@@ -35,16 +35,27 @@ export const HarborReplyComposerState = ({
 
     return (
         <View style={styles.page}>
-            <Pressable
-                accessibilityLabel={t('取消')}
-                accessibilityRole="button"
-                onPress={onClose}
-                style={[
-                    StyleSheet.absoluteFill,
-                    styles.backdrop,
-                    {backgroundColor: theme.trueBlack},
-                ]}
-            />
+            {onClose ? (
+                <Pressable
+                    accessibilityLabel={t('取消')}
+                    accessibilityRole="button"
+                    onPress={onClose}
+                    style={[
+                        StyleSheet.absoluteFill,
+                        styles.backdrop,
+                        {backgroundColor: theme.trueBlack},
+                    ]}
+                />
+            ) : (
+                <View
+                    pointerEvents="none"
+                    style={[
+                        StyleSheet.absoluteFill,
+                        styles.backdrop,
+                        {backgroundColor: theme.trueBlack},
+                    ]}
+                />
+            )}
             <View
                 style={[
                     styles.stateSheet,

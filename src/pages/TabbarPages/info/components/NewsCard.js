@@ -7,6 +7,7 @@ import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { trigger } from '../../../../utils/trigger';
 import SearchHighlightText from './SearchHighlightText';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
+import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -107,10 +108,13 @@ const NewsCard = ({ data, type = 'news', language = 'en', searchQuery = '', toda
     const handlePress = useCallback(() => {
         trigger();
         setTimeout(() => {
-            navigation.navigate(
-                type === 'news' ? 'NewsDetail' : 'UMEventDetail',
-                { data },
-            );
+            if (type === 'news') {
+                navigation.navigate('NewsDetail', { data });
+            } else {
+                navigateAfterDismissingModals(navigation, 'UMEventDetail', {
+                    data,
+                });
+            }
         }, 50);
     }, [navigation, type, data]);
 

@@ -25,7 +25,6 @@ const IPHONE_MODAL_ROUTES = [
     'EatingSchedule',
     'UMOrg',
     'NewsDetail',
-    'UMEventDetail',
     'AllEvents',
     'ArkEvents',
 ];
@@ -33,6 +32,7 @@ const IPHONE_MODAL_ROUTES = [
 const CARD_ROUTES = [
     'HarborTopicDetail',
     'EventDetail',
+    'UMEventDetail',
     'HarborPendingPosts',
     'Tabbar',
 ];
@@ -54,9 +54,9 @@ describe('Modal 導航處理', () => {
     });
 
     describe('isModalPresentationRoute', () => {
-        it('iPhone 上七個 modal 路由均判斷為 modal', () => {
+        it('iPhone 上六個 modal 路由均判斷為 modal', () => {
             setPlatform({ os: 'ios', isPad: false });
-            expect(IPHONE_MODAL_ROUTE_NAMES.size).toBe(7);
+            expect(IPHONE_MODAL_ROUTE_NAMES.size).toBe(6);
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(true);
             });
@@ -71,14 +71,14 @@ describe('Modal 導航處理', () => {
             expect(isModalPresentationRoute({})).toBe(false);
         });
 
-        it('iPad 上七個路由判斷為非 modal', () => {
+        it('iPad 上六個路由判斷為非 modal', () => {
             setPlatform({ os: 'ios', isPad: true });
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(false);
             });
         });
 
-        it('Android 上七個路由判斷為非 modal', () => {
+        it('Android 上六個路由判斷為非 modal', () => {
             setPlatform({ os: 'android', isPad: false });
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(false);
@@ -111,7 +111,7 @@ describe('Modal 導航處理', () => {
             expect(getTrailingModalPopCount({})).toBe(0);
             expect(getTrailingModalPopCount({ routes: [] })).toBe(0);
             expect(getTrailingModalPopCount({
-                routes: [{ name: 'UMEventDetail' }],
+                routes: [{ name: 'AllEvents' }],
             })).toBe(0);
         });
 
@@ -120,7 +120,7 @@ describe('Modal 導航處理', () => {
             expect(getTrailingModalPopCount({
                 routes: [
                     { name: 'Tabbar' },
-                    { name: 'UMEventDetail' },
+                    { name: 'AllEvents' },
                 ],
             })).toBe(1);
             expect(getTrailingModalPopCount({
@@ -128,9 +128,9 @@ describe('Modal 導航處理', () => {
                     { name: 'Tabbar' },
                     { name: 'ClubDetail' },
                     { name: 'AllEvents' },
-                    { name: 'UMEventDetail' },
+                    { name: 'ArkEvents' },
                 ],
-            })).toBe(2);
+            })).toBe(1);
         });
 
         it('HarborComposer 的 reply 模式計入 modal 數量', () => {
@@ -150,8 +150,8 @@ describe('Modal 導航處理', () => {
                 index: 1,
                 routes: [
                     { name: 'Tabbar' },
-                    { name: 'UMEventDetail' },
                     { name: 'AllEvents' },
+                    { name: 'NewsDetail' },
                 ],
             })).toBe(1);
             expect(getTrailingModalPopCount({
@@ -159,7 +159,7 @@ describe('Modal 導航處理', () => {
                 routes: [
                     { name: 'Tabbar' },
                     { name: 'HarborTopicDetail' },
-                    { name: 'UMEventDetail' },
+                    { name: 'AllEvents' },
                 ],
             })).toBe(0);
         });
@@ -170,14 +170,14 @@ describe('Modal 導航處理', () => {
                 index: 2,
                 routes: [
                     { name: 'Tabbar' },
-                    { name: 'UMEventDetail' },
+                    { name: 'AllEvents' },
                     { name: 'HarborTopicDetail' },
                 ],
             })).toBe(2);
             expect(getTrailingModalPopCount({
                 routes: [
                     { name: 'Tabbar' },
-                    { name: 'UMEventDetail' },
+                    { name: 'AllEvents' },
                     { name: 'HarborTopicDetail' },
                     { name: 'ClubDetail' },
                 ],
@@ -195,9 +195,9 @@ describe('Modal 導航處理', () => {
             })).toBe(0);
             expect(getTrailingModalPopCount({
                 routes: [
-                    { name: 'UMEventDetail' },
                     { name: 'AllEvents' },
-                    { name: 'ArkEvents' },
+                    { name: 'NewsDetail' },
+                    { name: 'ClubDetail' },
                 ],
             })).toBe(2);
         });
@@ -216,7 +216,7 @@ describe('Modal 導航處理', () => {
             const navigation = createNavigation({
                 routes: [
                     { name: 'Tabbar' },
-                    { name: 'UMEventDetail' },
+                    { name: 'AllEvents' },
                 ],
             });
             const params = { topicId: 285, postNumber: 1 };
@@ -255,7 +255,7 @@ describe('Modal 導航處理', () => {
 
             const handled = navigateAfterDismissingModals(
                 navigation,
-                'UMEventDetail',
+                'NewsDetail',
                 { eventId: 'event/1' },
             );
 
@@ -263,10 +263,67 @@ describe('Modal 導航處理', () => {
             expect(navigation.dispatch).not.toHaveBeenCalled();
             expect(navigation.navigate).toHaveBeenCalledTimes(1);
             expect(navigation.navigate).toHaveBeenCalledWith(
-                'UMEventDetail',
+                'NewsDetail',
                 { eventId: 'event/1' },
             );
             expect(jest.getTimerCount()).toBe(0);
+        });
+
+        it('從校園活動詳情 push 話題詳情時不 pop', () => {
+            setPlatform({ os: 'ios', isPad: false });
+            jest.useFakeTimers();
+            const navigation = createNavigation({
+                routes: [
+                    { name: 'Tabbar' },
+                    { name: 'UMEventDetail' },
+                ],
+            });
+            const params = { topicId: 611, fromUmEvent: true };
+
+            const handled = navigateAfterDismissingModals(
+                navigation,
+                'HarborTopicDetail',
+                params,
+            );
+
+            expect(handled).toBe(false);
+            expect(navigation.dispatch).not.toHaveBeenCalled();
+            expect(navigation.navigate).toHaveBeenCalledWith(
+                'HarborTopicDetail',
+                params,
+            );
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
+        it('從活動列表 modal 開啟校園活動詳情時先 pop 再 push', () => {
+            setPlatform({ os: 'ios', isPad: false });
+            jest.useFakeTimers();
+            const navigation = createNavigation({
+                routes: [
+                    { name: 'Tabbar' },
+                    { name: 'AllEvents' },
+                ],
+            });
+            const params = { eventId: 'event/1' };
+
+            const handled = navigateAfterDismissingModals(
+                navigation,
+                'UMEventDetail',
+                params,
+            );
+
+            expect(handled).toBe(true);
+            expect(navigation.dispatch).toHaveBeenCalledWith(
+                StackActions.pop(1),
+            );
+            expect(navigation.navigate).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(IOS_MODAL_DISMISS_DELAY_MS);
+
+            expect(navigation.navigate).toHaveBeenCalledWith(
+                'UMEventDetail',
+                params,
+            );
         });
 
         it('popCount 為 0 時不 pop，同步 navigate', () => {
@@ -365,13 +422,13 @@ describe('Modal 導航處理', () => {
             const navigation = createNavigation({
                 routes: [
                     { name: 'Tabbar' },
-                    { name: 'UMEventDetail' },
+                    { name: 'AllEvents' },
                 ],
             });
             const callback = jest.fn();
 
             expect(dismissModalsAndRun(navigation, callback, {
-                targetRouteName: 'AllEvents',
+                targetRouteName: 'NewsDetail',
             })).toBe(false);
             expect(callback).toHaveBeenCalledTimes(1);
 
@@ -379,7 +436,7 @@ describe('Modal 導航處理', () => {
             navigation.dispatch.mockClear();
 
             expect(dismissModalsAndRun(navigation, callback, {
-                targetRouteName: 'AllEvents',
+                targetRouteName: 'NewsDetail',
                 force: true,
                 delayMs: 0,
             })).toBe(true);

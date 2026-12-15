@@ -49,7 +49,6 @@ import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
 import { useImmersiveHeroChrome } from '../components/DetailHeroLayout';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
-import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import UMEventDiscussionSection, {
     UMEventDiscussionBar,
     useUmEventDiscussion,
@@ -837,7 +836,7 @@ const UMEventDetail = ({ navigation, route }) => {
         if (!topicId) {
             return;
         }
-        navigateAfterDismissingModals(navigation, 'HarborTopicDetail', {
+        navigation.navigate('HarborTopicDetail', {
             topicId,
             topicTitle: eventTopicTitle,
             fromUmEvent: true,

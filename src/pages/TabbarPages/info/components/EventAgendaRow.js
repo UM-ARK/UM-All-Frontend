@@ -10,6 +10,7 @@ import {
     readEventDetailText,
 } from '../utils/umEventAgenda';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
+import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import SearchHighlightText from './SearchHighlightText';
 
 import { NavigationContext } from '@react-navigation/native';
@@ -119,7 +120,7 @@ const EventAgendaRow = ({
     const handlePress = useCallback(() => {
         trigger();
         setTimeout(() => {
-            navigation.navigate('UMEventDetail', {
+            navigateAfterDismissingModals(navigation, 'UMEventDetail', {
                 data: event,
                 ...(arkEventId ? { arkEventId } : null),
                 ...(discussion ? { discussion } : null),

@@ -172,3 +172,33 @@ export const openHarborComposer = (navigation, params) => {
 
     navigation.navigate('HarborComposer', params);
 };
+
+/**
+ * Composer 送出成功後前往話題詳情。
+ * 活動詳情已是 card push，從活動頁回覆時直接 replace 回覆 Modal，
+ * 不必再先 dismiss 再 navigate。
+ */
+export const showHarborComposerTopicResult = (
+    navigation,
+    {isNewTopic, isReply, params, resultParams},
+) => {
+    const state = navigation?.getState?.();
+    const routes = Array.isArray(state?.routes) ? state.routes : [];
+    const hasTopicDetailInStack = routes.some(
+        item => item?.name === 'HarborTopicDetail',
+    );
+
+    if (isReply && !hasTopicDetailInStack) {
+        if (typeof navigation.replace === 'function') {
+            navigation.replace('HarborTopicDetail', resultParams);
+            return;
+        }
+        navigation.navigate('HarborTopicDetail', resultParams);
+        return;
+    }
+    if (isNewTopic || typeof navigation.popTo !== 'function') {
+        navigation.replace('HarborTopicDetail', params);
+        return;
+    }
+    navigation.popTo('HarborTopicDetail', resultParams, {merge: true});
+};

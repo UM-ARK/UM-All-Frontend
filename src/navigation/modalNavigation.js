@@ -7,7 +7,6 @@ export const IPHONE_MODAL_ROUTE_NAMES = new Set([
     'EatingSchedule',
     'UMOrg',
     'NewsDetail',
-    'UMEventDetail',
     'AllEvents',
     'ArkEvents',
 ]);

@@ -2,6 +2,7 @@ import {
     isSameHarborComposerTarget,
     openHarborComposer,
     parseHarborUrl,
+    showHarborComposerTopicResult,
 } from '../harborNavigation';
 
 const HARBOR_BASE_URL = 'https://harbor.umall.one';
@@ -118,6 +119,95 @@ describe('openHarborComposer', () => {
 
         expect(pop).not.toHaveBeenCalled();
         expect(navigate).toHaveBeenCalledWith('HarborComposer', params);
+    });
+});
+
+describe('showHarborComposerTopicResult', () => {
+    const params = {topicId: 611, topicTitle: '活動', postNumber: 2};
+    const resultParams = {...params, composerRefreshAt: 123};
+
+    it('從活動詳情回覆且堆疊沒有話題詳情時，replace 成話題詳情並帶 loading 刷新參數', () => {
+        const navigation = {
+            replace: jest.fn(),
+            popTo: jest.fn(),
+            navigate: jest.fn(),
+            getState: () => ({
+                routes: [
+                    {name: 'Tabbar'},
+                    {name: 'UMEventDetail'},
+                    {name: 'HarborComposer', params: {mode: 'reply'}},
+                ],
+            }),
+        };
+
+        showHarborComposerTopicResult(navigation, {
+            isNewTopic: false,
+            isReply: true,
+            params,
+            resultParams,
+        });
+
+        expect(navigation.replace).toHaveBeenCalledWith(
+            'HarborTopicDetail',
+            resultParams,
+        );
+        expect(navigation.popTo).not.toHaveBeenCalled();
+        expect(navigation.navigate).not.toHaveBeenCalled();
+    });
+
+    it('話題詳情已在堆疊時 popTo 回去並合併刷新參數', () => {
+        const navigation = {
+            replace: jest.fn(),
+            popTo: jest.fn(),
+            navigate: jest.fn(),
+            getState: () => ({
+                routes: [
+                    {name: 'Tabbar'},
+                    {name: 'HarborTopicDetail', params: {topicId: 611}},
+                    {name: 'HarborComposer', params: {mode: 'reply'}},
+                ],
+            }),
+        };
+
+        showHarborComposerTopicResult(navigation, {
+            isNewTopic: false,
+            isReply: true,
+            params,
+            resultParams,
+        });
+
+        expect(navigation.popTo).toHaveBeenCalledWith(
+            'HarborTopicDetail',
+            resultParams,
+            {merge: true},
+        );
+        expect(navigation.replace).not.toHaveBeenCalled();
+    });
+
+    it('新話題仍 replace 為話題詳情', () => {
+        const navigation = {
+            replace: jest.fn(),
+            popTo: jest.fn(),
+            getState: () => ({
+                routes: [
+                    {name: 'Tabbar'},
+                    {name: 'HarborComposer', params: {mode: 'newTopic'}},
+                ],
+            }),
+        };
+
+        showHarborComposerTopicResult(navigation, {
+            isNewTopic: true,
+            isReply: false,
+            params,
+            resultParams,
+        });
+
+        expect(navigation.replace).toHaveBeenCalledWith(
+            'HarborTopicDetail',
+            params,
+        );
+        expect(navigation.popTo).not.toHaveBeenCalled();
     });
 });
 

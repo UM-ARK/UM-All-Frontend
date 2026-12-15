@@ -186,7 +186,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         const eventData = data;
         setTimeout(() => {
             if (eventData?.um_event) {
-                navigation.navigate('UMEventDetail', {
+                navigateAfterDismissingModals(navigation, 'UMEventDetail', {
                     data: eventData.um_event,
                     ...(arkEventId ? { arkEventId } : null),
                     ...(discussion ? { discussion } : null),
