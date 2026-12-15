@@ -5,7 +5,7 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
 import { uiStyle, ThemeContext, } from '../../../components/ThemeContext';
-import { BASE_URI, BASE_HOST, GET, USUAL_Q } from '../../../utils/pathMap';
+import { BASE_HOST, USUAL_Q } from '../../../utils/pathMap';
 import { clubTagList, clubTagMap } from '../../../utils/clubMap';
 import { openLink } from '../../../utils/browser';
 import { trigger } from '../../../utils/trigger';
@@ -16,7 +16,7 @@ import { useArkEvents } from './useArkEvents';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useTranslation } from 'react-i18next';
 import { filterClubsBySearchQuery } from './utils/clubSearchFilter';
-import axios from 'axios';
+import { loadClubDirectory } from './utils/clubDirectory';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,6 +66,11 @@ const ClubSkeletonCard = ({ cellWidth, white, tonal }) => (
         </View>
     </View>
 );
+
+const resolveClubLogoUrls = (clubDataList) => (clubDataList || []).map(itm => ({
+    ...itm,
+    logo_url: BASE_HOST + itm.logo_url,
+}));
 
 const clubFilter = (clubDataList, tag) => clubDataList.filter(a => a.tag === tag);
 
@@ -270,26 +275,22 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
         });
     }, [armProgrammaticScroll, finishProgrammaticScroll, nativeTopInset, reducedMotion, sections, showEventsPreview]);
 
-    const getData = useCallback(async ({ refreshing = false } = {}) => {
+    const getData = useCallback(async ({ refreshing = false, force = false } = {}) => {
         handleScrollStart();
         setIsLoading(true);
         setIsRefreshing(refreshing);
-        const URL = BASE_URI + GET.CLUB_INFO_ALL;
         try {
-            await axios.get(URL).then(res => {
-                const json = res.data;
-                if (json.message == 'success') {
-                    const clubDataList = json.content;
-                    clubDataList.forEach(itm => {
-                        itm.logo_url = BASE_HOST + itm.logo_url;
-                    });
-                    setAllClubs(clubDataList);
-                } else {
-                    Alert.alert('Warning:', String(json.message ?? ''));
-                }
+            const clubDataList = await loadClubDirectory({
+                force,
+                onRefresh: (rows) => {
+                    setAllClubs(resolveClubLogoUrls(rows));
+                },
             });
+            setAllClubs(resolveClubLogoUrls(clubDataList));
         } catch (error) {
-            if (error.code !== 'ERR_NETWORK' && error.code !== 'ECONNABORTED') {
+            if (error?.clubDirectoryMessage) {
+                Alert.alert('Warning:', String(error.message ?? ''));
+            } else if (error?.code !== 'ERR_NETWORK' && error?.code !== 'ECONNABORTED') {
                 Alert.alert('組織頁，未知錯誤，請聯繫開發者！\n也可能是國內網絡屏蔽所導致！');
             }
         } finally {
@@ -535,7 +536,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                         progressViewOffset={headerHeight - nativeTopInset}
                         onRefresh={() => {
                             if (!isLoading) {
-                                getData({ refreshing: true });
+                                getData({ refreshing: true, force: true });
                                 refresh();
                             }
                         }}

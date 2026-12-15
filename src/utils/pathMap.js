@@ -303,6 +303,10 @@ export const GET = {
     },
 };
 
+export const CLUB_DIRECTORY_URL = localEventsBase
+    ? localEventsBase + '/get_club_info/all'
+    : BASE_URI + GET.CLUB_INFO_ALL;
+
 export const POST = {
     // 學生登錄
     STD_LOGIN: 'student_signin/',

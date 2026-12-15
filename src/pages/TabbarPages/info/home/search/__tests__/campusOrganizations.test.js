@@ -1,9 +1,8 @@
-jest.mock('axios', () => ({
-    get: jest.fn(),
+jest.mock('../../../utils/clubDirectory', () => ({
+    loadClubDirectory: jest.fn(),
 }));
 jest.mock('../../../../../../utils/pathMap', () => ({
     BASE_HOST: 'https://umall.one',
-    UM_EVENTS_API_BASE: 'https://events.test/api/v2/um-events',
 }));
 jest.mock('../../../../../../utils/clubMap', () => ({
     clubTagMap: tag => ({
@@ -15,7 +14,7 @@ jest.mock('../../../../../../navigation/modalNavigation', () => ({
     navigateAfterDismissingModals: jest.fn(),
 }));
 
-import axios from 'axios';
+import { loadClubDirectory } from '../../../utils/clubDirectory';
 import { navigateAfterDismissingModals } from '../../../../../../navigation/modalNavigation';
 import {
     openCampusOrganization,
@@ -40,23 +39,18 @@ describe('campusOrganizations 校園組織搜尋', () => {
         jest.clearAllMocks();
     });
 
-    it('呼叫組織搜索接口並轉換顯示欄位', async () => {
-        const signal = new AbortController().signal;
-        axios.get.mockResolvedValueOnce({
-            data: { items: [makeOrg()], has_more: true, total: 2 },
-        });
+    it('本地比對簡繁、標籤及簡介，名稱命中優先', async () => {
+        loadClubDirectory.mockResolvedValueOnce([
+            { club_num: 26, name: '攝影學會', tag: 'CLUB', intro: '茶文化攝影' },
+            { club_num: 44, name: '茶文化學會', tag: 'CLUB', intro: '推廣茶文化',
+                logo_url: '/static/images/club/a/logo.png' },
+            { club_num: 45, name: '茶文化研究小組', tag: 'SOCIETY' },
+        ]);
 
-        const result = await searchCampusOrganizations({ query: '茶文化', page: 1, signal });
+        const result = await searchCampusOrganizations({ query: '茶文化 学会' });
 
-        expect(axios.get).toHaveBeenCalledWith(
-            'https://events.test/api/v2/um-events/search/organizations/',
-            {
-                params: { q: '茶文化', page: 1, limit: 20 },
-                signal,
-                timeout: 8000,
-            },
-        );
-        expect(result.hasMore).toBe(true);
+        expect(result.items.map(item => item.club_num)).toEqual([44, 26]);
+        expect(result.hasMore).toBe(false);
         expect(result.items[0]).toMatchObject({
             id: 'club:44',
             title: '茶文化學會',
@@ -67,13 +61,22 @@ describe('campusOrganizations 校園組織搜尋', () => {
         });
     });
 
-    it('回應格式錯誤時拋出錯誤，網路錯誤直接往上拋', async () => {
-        axios.get.mockResolvedValueOnce({ data: { items: {}, has_more: false } });
-        await expect(searchCampusOrganizations({ query: '茶' })).rejects.toThrow(
-            'Invalid campus organization search response',
-        );
+    it('按社團編號穩定分頁', async () => {
+        const clubs = Array.from({ length: 21 }, (_, i) => ({
+            club_num: 21 - i, name: '攝影小組', tag: 'SOCIETY',
+        }));
+        loadClubDirectory.mockResolvedValueOnce(clubs).mockResolvedValueOnce(clubs);
+        const first = await searchCampusOrganizations({ query: '摄影 社团' });
+        const last = await searchCampusOrganizations({ query: '摄影 社团', page: 2 });
+        expect(first.items).toHaveLength(20);
+        expect(first.hasMore).toBe(true);
+        expect(last.items.map(item => item.club_num)).toEqual([21]);
+        expect(last.hasMore).toBe(false);
+    });
+
+    it('清單載入失敗時向上拋出錯誤', async () => {
         const error = new Error('network');
-        axios.get.mockRejectedValueOnce(error);
+        loadClubDirectory.mockRejectedValueOnce(error);
         await expect(searchCampusOrganizations({ query: '茶' })).rejects.toBe(error);
     });
 

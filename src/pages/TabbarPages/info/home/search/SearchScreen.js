@@ -152,6 +152,7 @@ const SearchScreen = ({ navigation }) => {
         keyword,
         all || scope === '組織',
         focused,
+        { local: true },
     );
     const [history, setHistory] = useState([]);
     const scopeLabel = name => t(name, { ns: SCOPE_NAMESPACES[name] || 'common' });

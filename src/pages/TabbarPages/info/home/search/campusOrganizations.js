@@ -1,11 +1,12 @@
-import axios from 'axios';
+import { loadClubDirectory } from '../../utils/clubDirectory';
 
-import { BASE_HOST, UM_EVENTS_API_BASE } from '../../../../../utils/pathMap';
+import { BASE_HOST } from '../../../../../utils/pathMap';
+import { normalizeSearchText } from '../../../../../utils/featureSearch';
 import { clubTagMap } from '../../../../../utils/clubMap';
 import { navigateAfterDismissingModals } from '../../../../../navigation/modalNavigation';
 
 const SEARCH_LIMIT = 20;
-const SEARCH_TIMEOUT_MS = 8000;
+const indexes = new WeakMap();
 
 const normalizeImage = value => {
     if (typeof value !== 'string' || value.length === 0) {
@@ -33,23 +34,63 @@ const transformOrganization = item => {
     };
 };
 
-/**
- * 搜尋 ARK 組織：page 由 1 起，錯誤或取消直接拋出讓 hook 顯示重試。
- */
-export async function searchCampusOrganizations({ query, page = 1, signal } = {}) {
-    const response = await axios.get(`${UM_EVENTS_API_BASE}/search/organizations/`, {
-        params: { q: query, page, limit: SEARCH_LIMIT },
-        signal,
-        timeout: SEARCH_TIMEOUT_MS,
-    });
-    const data = response?.data;
-    if (!Array.isArray(data?.items) || typeof data?.has_more !== 'boolean') {
-        throw new Error('Invalid campus organization search response');
+const normalize = value => normalizeSearchText(String(value || '').normalize('NFKC'));
+
+function getIndex(clubs) {
+    if (!indexes.has(clubs)) {
+        const rows = clubs.filter(club => club?.club_num != null && club.name).map(club => {
+            const title = normalize(club.name);
+            const tag = normalize(clubTagMap(club.tag));
+            const text = [title, tag, normalize(club.tag), normalize(club.intro)].join(' ');
+            return { club, title, tag, text };
+        });
+        indexes.set(clubs, rows);
     }
-    return {
-        items: data.items.map(transformOrganization),
-        hasMore: data.has_more === true,
+    return indexes.get(clubs);
+}
+
+function scoreToken({ title, tag }, token) {
+    if (title === token) { return 0; }
+    if (title.startsWith(token)) { return 10; }
+    if (title.includes(token)) { return 20; }
+    return tag.includes(token) ? 30 : 40;
+}
+
+export async function searchCampusOrganizations({ query, page = 1, signal, onRefresh } = {}) {
+    const tokens = normalize(query).split(/\s+/).filter(Boolean).slice(0, 5);
+    if (!tokens.length) { return { items: [], hasMore: false }; }
+
+    const search = clubs => {
+        const matches = [];
+        for (const row of getIndex(clubs)) {
+            if (tokens.every(token => row.text.includes(token))) {
+                const score = tokens.reduce((sum, token) => sum + scoreToken(row, token), 0);
+                matches.push({ club: row.club, score });
+            }
+        }
+        matches.sort((a, b) => a.score - b.score || a.club.club_num - b.club.club_num);
+        const offset = (page - 1) * SEARCH_LIMIT;
+        const items = matches.slice(offset, offset + SEARCH_LIMIT).map(({ club }) =>
+            transformOrganization({
+                id: `club:${club.club_num}`,
+                source: 'club',
+                title: club.name,
+                tag: club.tag,
+                description: (club.intro || '').replace(/\s+/g, ' ').trim().slice(0, 240),
+                image: club.logo_url,
+                club_num: club.club_num,
+                club: { ...club, logo_url: normalizeImage(club.logo_url) },
+            }),
+        );
+        return { items, hasMore: offset + items.length < matches.length };
     };
+
+    const clubs = await loadClubDirectory({
+        onRefresh: rows => {
+            if (!signal?.aborted && onRefresh) { onRefresh(search(rows)); }
+        },
+    });
+    return signal?.aborted ? { items: [], hasMore: false } : search(clubs);
 }
 
 /** 開啟 ARK 組織詳情。 */
