@@ -227,7 +227,7 @@ const getColorDiy = (isLight) => {
         },
 
         // Harbor頁面配色
-        harbor_bg_color: isLight ? '#fbfdff' : '#111111',
+        harbor_bg_color: isLight ? '#fbfbfb' : '#111111',
         harborSearch: {
             background: isLight ? '#EDF0F2' : whiteColor,
             foreground: isLight ? '#666666' : '#A8A8AC',
