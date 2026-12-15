@@ -65,6 +65,7 @@ const getDraftContext = draft => {
             .replace(/\s+/g, ' ')
             .trim(),
         topicId: Number(appContext.topicId ?? data.topicId) || null,
+        arkEventId: appContext.arkEventId,
         topicTitle: appContext.topicTitle || data.topicTitle || '',
         postId: Number(data.postId) || null,
         postNumber: Number(appContext.postNumber) || null,
@@ -180,6 +181,7 @@ const HarborDraftsPage = ({
                 fromDraftBox: true,
                 categoryId: context.categoryId,
                 topicId: context.topicId,
+                arkEventId: context.arkEventId,
                 topicTitle: context.topicTitle,
                 postId: context.postId,
                 postNumber: context.postNumber,

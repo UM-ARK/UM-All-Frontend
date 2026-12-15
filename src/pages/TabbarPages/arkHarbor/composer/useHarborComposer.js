@@ -168,7 +168,7 @@ export function useHarborComposer({route, t}) {
                     fetchCachedHarborComposerSettings({
                         forceRefresh,
                     }),
-                    route.params?.fromDraftBox
+                    route.params?.fromDraftBox && route.params?.topicId
                         ? fetchHarborTopic(
                             route.params?.topicId,
                             {signal: controller.signal},

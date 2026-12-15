@@ -111,6 +111,7 @@ export function useHarborDraft({
         getHarborComposerDraftKey({
             mode,
             topicId: route.params?.topicId,
+            arkEventId: route.params?.arkEventId,
             postId: route.params?.postId,
         });
     const loadControllerRef = useRef(null);
@@ -191,6 +192,7 @@ export function useHarborDraft({
                     : [],
             appImageEditMode: mode === 'edit' ? 'grid' : undefined,
             appContext: {
+                arkEventId: route.params?.arkEventId,
                 topicId: Number(route.params?.topicId) || null,
                 topicTitle: route.params?.topicTitle || '',
                 postNumber: Number(route.params?.postNumber) || null,

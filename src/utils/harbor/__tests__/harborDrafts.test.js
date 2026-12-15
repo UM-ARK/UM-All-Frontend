@@ -89,6 +89,13 @@ describe('Harbor 草稿', () => {
         ).toBe('topic_31');
     });
 
+    it('未建話題時按活動保存首評，有話題時沿用回覆草稿', () => {
+        const params = {mode: 'reply', arkEventId: '6B1FE29B104C6E8AA046A376'};
+        expect(getHarborComposerDraftKey(params)).toBe('event_6b1fe29b104c6e8aa046a376');
+        expect(getHarborComposerDraftKey({...params, topicId: 31})).toBe('topic_31');
+        expect(getHarborComposerDraftKey({...params, arkEventId: ''})).toBe('');
+    });
+
     it('同話題的編輯與回覆草稿使用不同 key，避免互相覆蓋', () => {
         expect(
             getHarborComposerDraftKey({

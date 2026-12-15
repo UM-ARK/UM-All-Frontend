@@ -198,7 +198,7 @@ export const getHarborDraftAccountId = user => {
     return username ? `username:${username}` : null;
 };
 
-export const getHarborComposerDraftKey = ({mode, topicId, postId} = {}) => {
+export const getHarborComposerDraftKey = ({mode, topicId, postId, arkEventId} = {}) => {
     if (mode === 'newTopic') {
         return 'new_topic';
     }
@@ -220,6 +220,9 @@ export const getHarborComposerDraftKey = ({mode, topicId, postId} = {}) => {
             }
         }
         return `topic_${normalizedTopicId}`;
+    }
+    if (mode === 'reply' && typeof arkEventId === 'string' && /^[0-9a-f]{24}$/i.test(arkEventId)) {
+        return `event_${arkEventId.toLowerCase()}`;
     }
     return '';
 };
