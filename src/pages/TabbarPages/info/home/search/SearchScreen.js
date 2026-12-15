@@ -53,11 +53,20 @@ import {
 } from '../../../../../utils/courseNavigation';
 import { searchCampusEvents, openCampusEvent } from './campusEvents';
 import { searchCampusHarbor, openCampusHarbor } from './campusHarbor';
+import {
+    searchCampusOrganizations,
+    openCampusOrganization,
+} from './campusOrganizations';
 import { useCampusSearch } from './useCampusSearch';
 import { canRunHarborKeywordSearch } from '../../../../../utils/harbor/harborSearch';
 
 const PREVIEW_LIMIT = 3;
-const SCOPES = ['全部', '活動', '論壇', '服務'];
+const SCOPES = ['全部', '活動', '論壇', '組織', '服務'];
+const SCOPE_NAMESPACES = {
+    全部: 'home',
+    服務: 'home',
+    組織: 'home',
+};
 // 轉場結束後再短暫延遲，確保鍵盤從底部升起而非跟隨側滑
 const FOCUS_AFTER_TRANSITION_MS = 64;
 // 僅在無 transitionEnd（如無動畫進頁）時作為後備，須明顯長於原生 push 動畫
@@ -138,7 +147,14 @@ const SearchScreen = ({ navigation }) => {
     const forumReady = canRunHarborKeywordSearch(keyword);
     const events = useCampusSearch(searchCampusEvents, keyword, all || scope === '活動', focused);
     const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused);
+    const organizations = useCampusSearch(
+        searchCampusOrganizations,
+        keyword,
+        all || scope === '組織',
+        focused,
+    );
     const [history, setHistory] = useState([]);
+    const scopeLabel = name => t(name, { ns: SCOPE_NAMESPACES[name] || 'common' });
 
     const featureSections = useMemo(() => getFunctionArr(t), [t]);
     const flattenedFeatures = useMemo(
@@ -574,10 +590,10 @@ const SearchScreen = ({ navigation }) => {
     );
 
     React.useEffect(() => {
-        if (events.error || forum.error) {
+        if (events.error || forum.error || organizations.error) {
             Toast.show(t('搜索暫時失敗，請再試一次', { ns: 'home' }));
         }
-    }, [events.error, forum.error, t]);
+    }, [events.error, forum.error, organizations.error, t]);
 
     const selectScope = next => {
         if (next === scope) {
@@ -586,6 +602,7 @@ const SearchScreen = ({ navigation }) => {
         trigger('selection');
         events.goTo(1);
         forum.goTo(1);
+        organizations.goTo(1);
         setScope(next);
     };
 
@@ -597,47 +614,61 @@ const SearchScreen = ({ navigation }) => {
         </ScalePressable>
     );
 
-    const renderRemoteRow = (item, isEvent) => (
-        <ScalePressable
-            key={item.id}
-            accessibilityRole="button"
-            style={styles.resultRow}
-            onPress={() => {
-                trigger();
-                Keyboard.dismiss();
-                saveHistory(keyword);
-                const open = isEvent ? openCampusEvent : openCampusHarbor;
-                open(navigation, item);
-            }}>
-            {isEvent && item.image ? (
-                <Image source={{ uri: item.image }} style={styles.poster} contentFit="cover" />
-            ) : (
-                <View style={[styles.webSearchIcon, { backgroundColor: theme.tonal.primary15 }]}>
-                    <PhosphorFeatureIcon
-                        name={isEvent ? 'calendar' : 'chat-circle'}
-                        size={scale(20)}
-                        color={themeColor}
+    const renderRemoteRow = (item, kind) => {
+        const isEvent = kind === 'event';
+        const isOrganization = kind === 'organization';
+        const open = isEvent
+            ? openCampusEvent
+            : isOrganization
+                ? openCampusOrganization
+                : openCampusHarbor;
+        return (
+            <ScalePressable
+                key={item.id}
+                accessibilityRole="button"
+                style={styles.resultRow}
+                onPress={() => {
+                    trigger();
+                    Keyboard.dismiss();
+                    saveHistory(keyword);
+                    open(navigation, item);
+                }}>
+                {(isEvent || isOrganization) && item.image ? (
+                    <Image
+                        source={{ uri: item.image }}
+                        style={isOrganization ? [styles.logo, { backgroundColor: bg_color }] : styles.poster}
+                        contentFit={isOrganization ? 'contain' : 'cover'}
                     />
+                ) : (
+                    <View style={[styles.webSearchIcon, { backgroundColor: theme.tonal.primary15 }]}>
+                        <PhosphorFeatureIcon
+                            name={isEvent ? 'calendar' : isOrganization ? 'users-three' : 'chat-circle'}
+                            size={scale(20)}
+                            color={themeColor}
+                        />
+                    </View>
+                )}
+                <View style={styles.rowText}>
+                    {renderHighlightedText(item.title, [
+                        uiStyle.defaultText, styles.resultTitle, { color: black.main },
+                    ], 2)}
+                    <Text numberOfLines={2} style={[uiStyle.defaultText, styles.rowDescription, { color: black.third }]}>
+                        {kind === 'forum'
+                            ? item.excerpt || item.author?.username || 'Harbor'
+                            : item.subtitle}
+                    </Text>
                 </View>
-            )}
-            <View style={styles.rowText}>
-                {renderHighlightedText(item.title, [
-                    uiStyle.defaultText, styles.resultTitle, { color: black.main },
-                ], 2)}
-                <Text numberOfLines={2} style={[uiStyle.defaultText, styles.rowDescription, { color: black.third }]}>
-                    {isEvent ? item.subtitle : item.excerpt || item.author?.username || 'Harbor'}
-                </Text>
-            </View>
-            <PhosphorFeatureIcon name="caret-right" size={scale(16)} color={black.third} weight="regular" />
-        </ScalePressable>
-    );
+                <PhosphorFeatureIcon name="caret-right" size={scale(16)} color={black.third} weight="regular" />
+            </ScalePressable>
+        );
+    };
 
-    const renderGroup = (name, data) => {
+    const renderGroup = (name, data, kind) => {
         if (!all && scope !== name) {
             return null;
         }
         const { items, hasMore, page, loading, error, goTo, retry } = data;
-        const shortQuery = name === '論壇' && !forumReady;
+        const shortQuery = kind === 'forum' && !forumReady;
         if (all && !items.length && !loading && !error) {
             return null;
         }
@@ -650,7 +681,7 @@ const SearchScreen = ({ navigation }) => {
         return (
             <View style={styles.group}>
                 {renderSectionHeader(
-                    name === '服務' ? t('相關服務', { ns: 'home' }) : t(name),
+                    name === '服務' ? t('相關服務', { ns: 'home' }) : scopeLabel(name),
                     hasMoreRows && action(t('查看全部'), () => selectScope(name)),
                 )}
                 <View style={[styles.card, { backgroundColor: white }, viewShadow]}>
@@ -668,10 +699,10 @@ const SearchScreen = ({ navigation }) => {
                         </View>
                     ) : !rows.length ? (
                         renderEmpty(shortQuery)
-                    ) : name === '服務' ? (
+                    ) : kind === 'service' ? (
                         rows.map(renderResultRow)
                     ) : (
-                        rows.map(item => renderRemoteRow(item, name === '活動'))
+                        rows.map(item => renderRemoteRow(item, kind))
                     )}
                 </View>
                 {!all && (page > 1 || hasMore) && (
@@ -696,14 +727,15 @@ const SearchScreen = ({ navigation }) => {
     );
 
     const servicesFirst = localResults.some(item => normalizeSearchText(item.fn_name) === normalizedQuery);
-    const services = normalizedQuery && renderGroup('服務', { items: localResults });
+    const services = normalizedQuery && renderGroup('服務', { items: localResults }, 'service');
     const renderResults = () => (
         <>
             {servicesFirst && services}
-            {renderGroup('活動', events)}
-            {renderGroup('論壇', forum)}
+            {renderGroup('活動', events, 'event')}
+            {renderGroup('組織', organizations, 'organization')}
+            {renderGroup('論壇', forum, 'forum')}
             {!servicesFirst && services}
-            {all && !localResults.length && [events, forum].every(group =>
+            {all && !localResults.length && [events, forum, organizations].every(group =>
                 !group.loading && !group.error && !group.items.length,
             ) && renderEmpty(!forumReady)}
             <ScalePressable
@@ -834,13 +866,23 @@ const SearchScreen = ({ navigation }) => {
                         <Text style={[uiStyle.defaultText, styles.resultTitle, {
                             color: scope === name ? themeColor : black.third,
                         }]}>
-                            {t(name, { ns: name === '全部' || name === '服務' ? 'home' : 'common' })}
+                            {scopeLabel(name)}
                         </Text>
                     </ScalePressable>
                 ))}
             </View>
             <KeyboardAwareScrollView
-                key={scope + '-' + events.page + '-' + forum.page + '-' + Boolean(normalizedQuery)}
+                key={
+                    scope +
+                    '-' +
+                    events.page +
+                    '-' +
+                    forum.page +
+                    '-' +
+                    organizations.page +
+                    '-' +
+                    Boolean(normalizedQuery)
+                }
                 bottomOffset={verticalScale(24)}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
@@ -857,7 +899,9 @@ const SearchScreen = ({ navigation }) => {
                     <Text style={[uiStyle.defaultText, styles.emptyDescription, { color: black.third }]}>
                         {scope === '活動'
                             ? t('輸入活動名稱或主辦單位', { ns: 'home' })
-                            : t('搜索論壇請輸入至少兩個字', { ns: 'home' })}
+                            : scope === '組織'
+                                ? t('輸入組織名稱或關鍵詞', { ns: 'home' })
+                                : t('搜索論壇請輸入至少兩個字', { ns: 'home' })}
                     </Text>
                 )}
                 {!normalizedQuery && (all || scope === '服務') ? renderRecommended() : null}
@@ -958,6 +1002,11 @@ const styles = StyleSheet.create({
         width: scale(38),
         height: scale(50),
         borderRadius: scale(6),
+    },
+    logo: {
+        width: scale(40),
+        height: scale(40),
+        borderRadius: scale(20),
     },
     emptyDescription: {
         marginTop: verticalScale(5),
