@@ -77,7 +77,7 @@ const ModalIosBackButton = ({ navigation, headerBackProps }) => (
 
 const getImmersiveHeroRouteOptions = (navigation, theme) => ({
     ...getImmersiveHeroScreenOptions({ theme }),
-    // iOS 沿用原生返回鈕（含 Liquid Glass 膠囊）；僅 Android 用深色圓鈕兼顧深淺海報
+    // iOS 沿用原生 Regular 液態玻璃返回鈕；僅 Android 用深色圓鈕兼顧深淺海報
     ...(Platform.OS === 'android'
         ? {
             headerLeft: () => (

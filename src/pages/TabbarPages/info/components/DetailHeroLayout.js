@@ -75,9 +75,9 @@ export const resolveDetailMediaUrl = url => {
 
 /**
  * 沉浸式封面頁頂部導覽列與狀態列外觀控制（對齊 UMEventDetail）：
- * - iOS：沿用原生返回鈕（含 Liquid Glass 膠囊）
+ * - iOS 26：原生返回鈕用 Regular 液態玻璃 + label 色，不隨海報改白箭頭
  * - Android：固定深色半透明圓形返回鈕（淺／深色海報都可辨識）
- * - 停留在封面上方時：淺色狀態列；捲過封面後依主題切回
+ * - 非液態玻璃：停留在封面上方時用淺色狀態列／白圖示；捲過封面後依主題切回
  */
 export const useImmersiveHeroChrome = ({
     canShare = false,
@@ -125,23 +125,23 @@ export const useImmersiveHeroChrome = ({
         }
 
         const immersive = !overHero;
-        const tintColor = immersive ? theme.trueWhite : theme.black.main;
-        const shareTintColor = isLiquidGlassSupported ? theme.black.main : tintColor;
+        const themeStatusBarStyle = theme.isLight ? 'dark' : 'light';
+        const tintColor = isLiquidGlassSupported || !immersive
+            ? theme.black.main
+            : theme.trueWhite;
 
         navigation.setOptions({
-            statusBarStyle: immersive
-                ? 'light'
-                : (theme.isLight ? 'dark' : 'light'),
+            statusBarStyle: isLiquidGlassSupported || !immersive
+                ? themeStatusBarStyle
+                : 'light',
+            headerTintColor: tintColor,
             ...(canShare && onShare
                 ? getDeepLinkShareHeaderOptions({
                     accessibilityLabel: shareAccessibilityLabel,
                     onPress: onShare,
-                    themeColor: shareTintColor,
+                    themeColor: tintColor,
                 })
                 : {}),
-            ...(isLiquidGlassSupported
-                ? {}
-                : { headerTintColor: tintColor }),
         });
     }, [
         canShare,

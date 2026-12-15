@@ -32,8 +32,10 @@ export const getNativeStackScreenOptions = ({
 });
 
 /**
- * 封面圖沉浸式頁（活動詳情等）：不依賴 iOS 26 液態玻璃，
- * 讓海報延伸進狀態列，並以淺色狀態列圖示疊在封面上。
+ * 封面圖沉浸式頁（活動詳情等）：
+ * - iOS 26 Regular 液態玻璃：保留海報延伸，用 scroll edge 與 label 色維持返回鈕對比
+ *   （Clear 只適合浮在媒體上且需另加遮罩；白底 PDF／海報會讓膠囊消失）
+ * - 其餘平台：透明導覽列 + 白圖示，由頁面自行加頂部漸層
  */
 export const getImmersiveHeroScreenOptions = ({ theme }) => ({
     headerTransparent: true,
@@ -43,7 +45,15 @@ export const getImmersiveHeroScreenOptions = ({ theme }) => ({
         backgroundColor: 'transparent',
         elevation: 0,
     },
-    statusBarStyle: 'light',
     statusBarTranslucent: true,
-    headerTintColor: theme.trueWhite,
+    ...(isLiquidGlassSupported
+        ? {
+            scrollEdgeEffects: { top: 'soft' },
+            headerTintColor: theme.black.main,
+            statusBarStyle: theme.isLight ? 'dark' : 'light',
+        }
+        : {
+            statusBarStyle: 'light',
+            headerTintColor: theme.trueWhite,
+        }),
 });
