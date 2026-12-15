@@ -64,7 +64,8 @@ describe('umEventDiscussion', () => {
     });
 
     describe('parseArkEventExternalId', () => {
-        it('解析 ark-event:<24hex>', () => {
+        it('解析新舊活動話題識別碼', () => {
+            expect(parseArkEventExternalId(`ark-event-${ARK_ID}`)).toBe(ARK_ID);
             expect(parseArkEventExternalId(`ark-event:${ARK_ID}`)).toBe(ARK_ID);
         });
 

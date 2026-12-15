@@ -6,7 +6,7 @@ import {UM_EVENT_DISCUSSION_ENV_MISMATCH, UM_EVENTS_API_BASE} from './pathMap';
 const REQUEST_TIMEOUT = 15000;
 const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
 const FEED_ID_PATTERN = /^um:([0-9a-f]{24})$/i;
-const EXTERNAL_ID_PATTERN = /^ark-event:([0-9a-f]{24})$/i;
+const EXTERNAL_ID_PATTERN = /^ark-event[:-]([0-9a-f]{24})$/i;
 
 const normalizeObjectId = value => {
     if (typeof value !== 'string') {
@@ -43,7 +43,7 @@ export function extractArkEventId(eventData, routeParams) {
     return null;
 }
 
-/** 解析 Discourse 話題 external_id（`ark-event:<24hex>`），不符時回傳 null。 */
+/** 解析 Discourse 話題 external_id（`ark-event-<24hex>，兼容舊版冒號`），不符時回傳 null。 */
 export function parseArkEventExternalId(externalId) {
     if (typeof externalId !== 'string') {
         return null;
