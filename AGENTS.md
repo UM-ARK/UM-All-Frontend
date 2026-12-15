@@ -38,6 +38,7 @@
 | UI 設計細節、Tonal 層級、液態玻璃、觸覺語意、寬屏殼子分流與 `.web.js` 邊界 | `.agents/rules/ui-layout-design.md` |
 | i18n、API／v2 課程目錄快取、錯誤回饋與 Firebase 埋點細節 | `.agents/rules/domain-conventions.md` |
 | Git commit（Gitmoji + 繁中）與合併 PR 保留原作者 | `.agents/skills/git-commit/SKILL.md` |
+| 發版更新說明（GitHub Release `【】`＋`•`，App Store 普通 `*`） | `.agents/skills/release-changelog/SKILL.md` |
 | Web 版建置與部署至 `umall.one/webAPP/` | `.agents/skills/web-deploy/SKILL.md` |
 | 更新澳大校曆、v2 課程目錄、Harbor Emoji、App Icon | `.agents/skills/update-um-data/SKILL.md` |
 | 模擬器驗收流程（agent-device／Maestro／DebugView） | `.agents/skills/verify-ark-all/SKILL.md` |

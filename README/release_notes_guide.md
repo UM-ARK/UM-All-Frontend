@@ -23,6 +23,8 @@ ARK ALL 的 App 版本檢查、更新說明與官網 Android APK 下載皆由後
 
 ---
 
+請 agent 總結本輪改動、寫 changelog 或商店文案時，跟 [`.agents/skills/release-changelog/SKILL.md`](../.agents/skills/release-changelog/SKILL.md)：GitHub Release 用 `【新功能】`＋`•`，App Store 用普通 `*`。
+
 ## 2. Release Notes 撰寫規則
 
 **沒有硬性格式要求**——隨手寫幾句純文字即可正常顯示；若使用常見 Markdown 或條列寫法，App 會自動美化排版。
