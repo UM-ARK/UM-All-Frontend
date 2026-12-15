@@ -25,6 +25,7 @@ import {
     getCourseWeekPlanStorageKey,
     PROGRAMME_LEVELS,
 } from '../../../../utils/courseProgramme';
+import { reconcileCurrentCoursePlan } from '../../../../utils/reconcileCurrentCoursePlan';
 
 const CoursePlanContext = createContext(null);
 
@@ -102,6 +103,7 @@ export const CoursePlanProvider = ({ children }) => {
     } = useCourseData();
 
     const [planList, setPlanList] = useState([]);
+    const [planRolloverNotice, setPlanRolloverNotice] = useState(null);
 
     const planStorageKey = getCoursePlanStorageKey(
         programmeLevel,
@@ -111,11 +113,20 @@ export const CoursePlanProvider = ({ children }) => {
         programmeLevel,
         activeCoursePeriod,
     );
+    const currentPeriodYear = activeCoursePeriod?.year;
+    const currentPeriodSem = activeCoursePeriod?.sem;
+    const currentPeriodAcademicYear = activeCoursePeriod?.academicYear;
+    const catalogPeriodKey = Number.isInteger(currentPeriodYear) && currentPeriodSem
+        ? `${currentPeriodYear}-${currentPeriodSem}-${
+            isHistoricalPeriod ? 'h' : 'c'
+        }`
+        : `unknown-${isHistoricalPeriod ? 'h' : 'c'}`;
 
     const courseTimeList = useMemo(
         () => activeCatalog?.Courses || [],
         [activeCatalog],
     );
+    const catalogReadyKey = courseTimeList.length > 0 ? 'ready' : 'empty';
 
     const adddropCourseList = useMemo(
         () => buildAdddropCourseList(
@@ -157,6 +168,9 @@ export const CoursePlanProvider = ({ children }) => {
     // 同一個事件中可能連續呼叫多次增刪，用 ref 取代 state 閉包避免讀到舊清單
     const planListRef = useRef(planList);
     const loadedPlanStorageKeyRef = useRef(null);
+    const loadedCatalogPeriodRef = useRef(null);
+    const courseTimeListRef = useRef(courseTimeList);
+    courseTimeListRef.current = courseTimeList;
     useEffect(() => {
         planListRef.current = planList;
     }, [planList]);
@@ -180,42 +194,103 @@ export const CoursePlanProvider = ({ children }) => {
         [courseTimeList, planStorageKey, weekPlanStorageKey],
     );
 
-    // 掛載時還原選課清單。還原本身不回寫，避免蓋掉尚未讀取完成的儲存內容
+    const dismissPlanRolloverNotice = useCallback(() => {
+        setPlanRolloverNotice(null);
+    }, []);
+
+    // 掛載或切換學期時還原選課清單。現行學期若已滾到新學期，先把舊排課封存成歷史課表
     useEffect(() => {
         let cancelled = false;
 
         loadedPlanStorageKeyRef.current = null;
+        loadedCatalogPeriodRef.current = null;
         planListRef.current = [];
         setPlanList([]);
 
-        getLocalStorage(planStorageKey).then(storedPlanList => {
+        const loadPlan = async () => {
+            let nextPlanList = [];
+            let archivedPeriod = null;
+
+            if (
+                !isHistoricalPeriod &&
+                Number.isInteger(currentPeriodYear) &&
+                currentPeriodSem
+            ) {
+                const result = await reconcileCurrentCoursePlan({
+                    programmeLevel,
+                    currentPeriod: {
+                        year: currentPeriodYear,
+                        sem: currentPeriodSem,
+                        academicYear: currentPeriodAcademicYear,
+                    },
+                    catalogCourses: courseTimeListRef.current,
+                });
+                nextPlanList = result.planList;
+                if (result.didArchive) {
+                    archivedPeriod = result.archivedPeriod;
+                }
+            } else {
+                const storedPlanList = await getLocalStorage(planStorageKey);
+                nextPlanList = Array.isArray(storedPlanList)
+                    ? storedPlanList
+                    : [];
+            }
+
             if (cancelled) {
                 return;
             }
-            const nextPlanList = Array.isArray(storedPlanList)
-                ? storedPlanList
-                : [];
+
             loadedPlanStorageKeyRef.current = planStorageKey;
+            loadedCatalogPeriodRef.current = catalogPeriodKey;
             planListRef.current = nextPlanList;
             setPlanList(nextPlanList);
-        });
+            if (archivedPeriod) {
+                setPlanRolloverNotice(archivedPeriod);
+            }
+        };
+
+        loadPlan();
 
         return () => {
             cancelled = true;
         };
-    }, [planStorageKey]);
+    }, [
+        catalogPeriodKey,
+        catalogReadyKey,
+        currentPeriodAcademicYear,
+        currentPeriodSem,
+        currentPeriodYear,
+        isHistoricalPeriod,
+        planStorageKey,
+        programmeLevel,
+    ]);
 
     // planList 的寫入由 commitPlan 負責，這裡只處理課程資料更新的情況：
-    // 同一個 section 的上課時間可能被改動，需重算課節並更新首頁依賴的週課表
+    // 同一個 section 的上課時間可能被改動，需重算課節並更新首頁依賴的週課表。
+    // 對不上當前目錄的課節會被拿掉，避免舊學期幽靈課程繼續算進「已排」。
     useEffect(() => {
         if (loadedPlanStorageKeyRef.current !== planStorageKey) {
+            return;
+        }
+        if (loadedCatalogPeriodRef.current !== catalogPeriodKey) {
             return;
         }
         if (planListRef.current.length === 0) {
             return;
         }
-        commitPlan(planListRef.current);
-    }, [courseTimeList, commitPlan, planStorageKey]);
+        if (courseTimeList.length === 0) {
+            return;
+        }
+        const catalogKeys = new Set(
+            courseTimeList.map(
+                item => `${item['Course Code']}\u0000${item.Section}`,
+            ),
+        );
+        const nextPlanList = planListRef.current.filter(item =>
+            catalogKeys.has(`${item['Course Code']}\u0000${item.Section}`),
+        );
+        commitPlan(nextPlanList);
+    }, [catalogPeriodKey, courseTimeList, commitPlan, planStorageKey]);
 
     /**
      * 加入單一 section，同一 Course Code 的既有選擇會被取代。
@@ -405,6 +480,8 @@ export const CoursePlanProvider = ({ children }) => {
             conflictSlotKeys,
             getCourseStatus,
             getSectionConflicts,
+            planRolloverNotice,
+            dismissPlanRolloverNotice,
         }),
         [
             programmeLevel,
@@ -443,6 +520,8 @@ export const CoursePlanProvider = ({ children }) => {
             conflictSlotKeys,
             getCourseStatus,
             getSectionConflicts,
+            planRolloverNotice,
+            dismissPlanRolloverNotice,
         ],
     );
 

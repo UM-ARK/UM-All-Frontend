@@ -18,7 +18,7 @@ import { useCoursePlan } from '../context/CoursePlanContext';
  * 搵課段落底部的排課摘要膠囊。
  *
  * 讓使用者在挑課時隨時看到「已排幾科、撞了幾節」，點擊切到課表段落。
- * 未排課時不渲染，避免空狀態下多一塊沒有資訊量的浮層。
+ * 未排課、或已排課程在當前課表對不到課節時不渲染，避免空狀態或多一塊幽靈摘要。
  *
  * @param {number} bottom 距底部距離（呼叫端需扣掉 Tab Bar 高度）
  * @param {Function} onPress 點擊後的導覽行為
@@ -28,9 +28,9 @@ const PlanCapsule = ({ bottom, onPress }) => {
     const { black, white, unread, viewShadow, floatingShadow } = theme;
     const borderRadius = scale(20);
 
-    const { planList, conflictCount } = useCoursePlan();
+    const { planList, planSlots, conflictCount } = useCoursePlan();
 
-    if (planList.length === 0) {
+    if (planList.length === 0 || planSlots.length === 0) {
         return null;
     }
 

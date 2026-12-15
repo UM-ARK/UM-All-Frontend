@@ -144,6 +144,8 @@ export default {
     // 模擬課表頁。只列出帶插值的鍵：其餘鍵名本身即繁中，交由 fallbackNS 回退
     timetable: {
         已排課程數: '已排 {{num}} 科',
+        已將舊學期排課保存至歷史課表:
+            '已將 {{academicYear}} S{{sem}} 的排課保存，可在學期選單切回查看',
         衝突數: '{{num}} 節衝突',
         刪除Section確認: '將 {{code}}-{{section}} 移出課表？',
         刪除所有Section確認: '將 {{code}} 的所有 Section 移出課表？',

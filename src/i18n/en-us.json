@@ -1507,6 +1507,7 @@
         "無法導出純文字課表": "Unable to export plain text",
         "目前沒有可導出的課程": "No courses available to export.",
         "已排課程數": "{{num}} course(s) added",
+        "已將舊學期排課保存至歷史課表": "{{academicYear}} S{{sem}} timetable saved. Switch semester in the menu to view it.",
         "衝突數": "{{num}} conflict(s)",
         "晚上": "Evening",
         "下午": "Afternoon",

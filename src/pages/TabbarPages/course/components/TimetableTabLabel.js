@@ -71,11 +71,11 @@ export const TimetableTabBadgeView = ({ conflictCount = 0, planCount = 0 }) => {
  * 分段切換器與寬屏標題都將角標疊加在「課表」文字右上角，維持文字居中。
  */
 export const TimetableTabBadge = () => {
-    const { conflictCount, planList } = useCoursePlan();
+    const { conflictCount, planList, planSlots } = useCoursePlan();
     return (
         <TimetableTabBadgeView
             conflictCount={conflictCount}
-            planCount={planList.length}
+            planCount={planSlots.length > 0 ? planList.length : 0}
         />
     );
 };

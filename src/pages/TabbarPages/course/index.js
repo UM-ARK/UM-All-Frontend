@@ -20,6 +20,7 @@ import {
 } from '@react-navigation/native';
 import { Dialog } from '@rneui/themed';
 import { useTranslation } from 'react-i18next';
+import Toast from 'react-native-simple-toast';
 
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../components/ScalePressable';
@@ -132,8 +133,11 @@ const CourseTabContent = () => {
         initCourseData,
         refreshCourseData,
         planList,
+        planSlots,
         conflictCount,
         clearPlan,
+        planRolloverNotice,
+        dismissPlanRolloverNotice,
     } = useCoursePlan();
 
     const [isUpdating, setIsUpdating] = useState(false);
@@ -156,6 +160,24 @@ const CourseTabContent = () => {
             refreshCourseData();
         }
     }, [isFocused, refreshCourseData]);
+
+    useEffect(() => {
+        if (!planRolloverNotice) {
+            return;
+        }
+        const year = Number(planRolloverNotice.year);
+        const academicYear = Number.isInteger(year)
+            ? `${String(year).slice(-2)}/${String(year + 1).slice(-2)}`
+            : '';
+        Toast.show(
+            t('已將舊學期排課保存至歷史課表', {
+                ns: 'timetable',
+                academicYear,
+                sem: planRolloverNotice.sem,
+            }),
+        );
+        dismissPlanRolloverNotice();
+    }, [dismissPlanRolloverNotice, planRolloverNotice, t]);
 
     // 還原上次的頂欄段落（冷啟動後點選課 Tab 仍回到同一段）
     useEffect(() => {
@@ -285,7 +307,7 @@ const CourseTabContent = () => {
     const activeSegmentIndex =
         activeSegment === COURSE_TIMETABLE_SEGMENT ? 1 : 0;
     const segmentValues = useMemo(() => [t('搵課'), t('課表')], [t]);
-    const planCount = planList.length;
+    const planCount = planSlots.length > 0 ? planList.length : 0;
     const segmentOptions = useMemo(
         () => [
             { key: COURSE_SEARCH_SEGMENT, label: t('搵課') },
