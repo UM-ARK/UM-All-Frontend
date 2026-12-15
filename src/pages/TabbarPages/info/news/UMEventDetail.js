@@ -54,6 +54,23 @@ import UMEventDiscussionSection, {
 
 const HERO_HEIGHT = verticalScale(340);
 
+const EMPTY_PLACEHOLDER_PATTERN = /^[\s\-–—/\\|.·•_]+$/;
+const PLACEHOLDER_TEXTS = new Set(['n/a', 'na', 'nil', 'null']);
+
+const hasMeaningfulValue = value => {
+    if (Array.isArray(value)) {
+        return value.some(item => hasMeaningfulValue(item));
+    }
+    const text = String(value ?? '').trim();
+    if (!text) {
+        return false;
+    }
+    if (EMPTY_PLACEHOLDER_PATTERN.test(text)) {
+        return false;
+    }
+    return !PLACEHOLDER_TEXTS.has(text.toLowerCase());
+};
+
 const LANGUAGE_LABELS = {
     detailTitle: ['活動詳情', 'Event details', 'Detalhes do evento'],
     contactTitle: ['聯絡方式', 'Contact', 'Contacto'],
@@ -730,11 +747,8 @@ const UMEventDetail = ({ navigation, route }) => {
             label: item.labels[selectedLanguage],
             value: parsedData[`${item.key}_${locale}`],
         }))
-        .filter(item => (
-            Array.isArray(item.value)
-                ? item.value.length > 0
-                : Boolean(item.value)
-        )), [locale, parsedData, selectedLanguage]);
+        .filter(item => hasMeaningfulValue(item.value)),
+        [locale, parsedData, selectedLanguage]);
 
     const contacts = useMemo(() => CONTACT_CONFIG
         .map(item => ({
@@ -742,7 +756,7 @@ const UMEventDetail = ({ navigation, route }) => {
             label: item.labels[selectedLanguage],
             value: parsedData[`${item.key}_${locale}`],
         }))
-        .filter(item => Boolean(item.value)),
+        .filter(item => hasMeaningfulValue(item.value)),
         [locale, parsedData, selectedLanguage]);
 
     const eventTopicTitle = useMemo(
