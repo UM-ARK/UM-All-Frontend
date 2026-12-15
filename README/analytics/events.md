@@ -4,7 +4,7 @@
 
 - 統一入口：`src/utils/firebaseAnalytics.js`
 - 導覽頁面映射：`src/utils/navigationAnalytics.js`
-- Web 端說明：目前 Web 版由 `src/web-stubs/firebase-analytics.js` 靜默替身，實際上報來源為 iOS / Android 行動端。
+- Web 端：`src/web-stubs/firebase-analytics.js` 以 Firebase JS SDK 接到同一個 GA4 Property；每筆事件與使用者屬性都帶 `client`（`web` / `ios` / `android`）。GA4 內建 `platform` 也會是 Web / iOS / Android。請在 GA4 後台把 `client` 註冊為**事件範圍**與**使用者範圍** Custom Dimension，才能按來源拆報表。
 
 ---
 
@@ -76,7 +76,7 @@
 
 ## 6. 適合後續展示的核心指標建議
 
-- **整體活躍**：DAU / WAU / MAU、iOS vs Android 平台佔比、App 版本分佈（`appVersion`）。
+- **整體活躍**：DAU / WAU / MAU、`client`（web / ios / android）與內建 `platform` 佔比、App 版本分佈（`appVersion`）。
 - **模組熱度**：各主分頁 `screen_view` 排行、服務頁 `funcUse`（按 `funcName` 排行，例如校巴、停車場、餐飲、Moodle）。
 - **選課季高峰**：`CourseSearch` / `CourseTimetable` 瀏覽與 `course_timetable_add` / `course_timetable_export` 趨勢曲線（適合做學期回顧圖表）。
 - **社群與協作**：Harbor 互動趨勢、`team_schedule_create` → `team_schedule_join` → `team_schedule_availability_save` 轉換漏斗。

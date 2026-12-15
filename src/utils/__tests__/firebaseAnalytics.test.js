@@ -5,7 +5,11 @@ jest.mock('@react-native-firebase/analytics', () => ({
 
 import {getAnalytics, logEvent} from '@react-native-firebase/analytics';
 
-import {logScreenViewToFirebase, logToFirebase} from '../firebaseAnalytics';
+import {
+    ANALYTICS_CLIENT,
+    logScreenViewToFirebase,
+    logToFirebase,
+} from '../firebaseAnalytics';
 
 describe('Firebase Analytics 封裝', () => {
     beforeEach(() => {
@@ -25,7 +29,7 @@ describe('Firebase Analytics 封裝', () => {
         expect(logEvent).toHaveBeenCalledWith(
             analytics,
             'team_schedule_create',
-            {has_deadline: 1},
+            {has_deadline: 1, client: ANALYTICS_CLIENT},
         );
     });
 
@@ -43,6 +47,7 @@ describe('Firebase Analytics 封裝', () => {
             'checkCourse',
             {
                 courseCode: 'TEST1000',
+                client: ANALYTICS_CLIENT,
             },
         );
     });
@@ -61,7 +66,7 @@ describe('Firebase Analytics 封裝', () => {
             expect(logEvent).toHaveBeenCalledWith(
                 analytics,
                 'checkCourse',
-                {courseCode: 'TEST1000'},
+                {courseCode: 'TEST1000', client: ANALYTICS_CLIENT},
             );
         },
     );
@@ -85,6 +90,7 @@ describe('Firebase Analytics 封裝', () => {
         expect(logEvent).toHaveBeenCalledWith(analytics, 'screen_view', {
             screen_name: 'HarborHome',
             screen_class: 'HarborHome',
+            client: ANALYTICS_CLIENT,
         });
     });
 
@@ -101,6 +107,7 @@ describe('Firebase Analytics 封裝', () => {
             screen_name: 'InfoClub',
             screen_class: 'InfoTabContainer',
             source: 'subtab',
+            client: ANALYTICS_CLIENT,
         });
     });
 
@@ -117,6 +124,7 @@ describe('Firebase Analytics 封裝', () => {
         expect(logEvent).toHaveBeenCalledWith(analytics, 'screen_view', {
             screen_name: 'A'.repeat(100),
             screen_class: 'B'.repeat(100),
+            client: ANALYTICS_CLIENT,
         });
     });
 
@@ -150,6 +158,7 @@ describe('Firebase Analytics 封裝', () => {
         expect(logEvent).toHaveBeenCalledWith(analytics, 'screen_view', {
             screen_name: 'Foo',
             screen_class: 'Foo',
+            client: ANALYTICS_CLIENT,
         });
     });
 
@@ -159,5 +168,17 @@ describe('Firebase Analytics 封裝', () => {
         });
 
         expect(logEvent).not.toHaveBeenCalled();
+    });
+
+    it('即使呼叫端傳入 client 也會覆寫成目前平台來源', async () => {
+        const analytics = {};
+        getAnalytics.mockReturnValue(analytics);
+
+        await logToFirebase('funcUse', {funcName: 'moodle', client: 'spoofed'});
+
+        expect(logEvent).toHaveBeenCalledWith(analytics, 'funcUse', {
+            funcName: 'moodle',
+            client: ANALYTICS_CLIENT,
+        });
     });
 });

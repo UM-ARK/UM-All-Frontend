@@ -18,6 +18,7 @@
 - 僅對 React Navigation 感知不到的非路由子視圖（如 `PagerView` 分頁、寬屏分欄子頁）才可於白名單內手動呼叫 `logScreenViewToFirebase`，且**必須具備 focus／去重保護**，禁止在 `useEffect(..., [])` 無條件打點。
 - **外鏈與互動**：透過 `openLink` 開啟外部網頁／InAppBrowser 屬互動行為，一律走 `logToFirebase('funcUse', ...)`，**不可記為 `screen_view`**。
 - **隱私與基數上限**：禁止將高基數或個人／原始內容（教授姓名 `profName`、原始搜尋詞、無上限標題、`topicId` 等）放進 `screen_name` 或未控管事件參數；`screen_name` 與 `screen_class` 須同時傳入且 ≤ 100 字元。
+- **來源標記**：`client` 由 `logToFirebase` 強制寫入（`web` / `ios` / `android`），呼叫端不得覆蓋或省略。
 
 ## 四、命名與新檔匯入
 

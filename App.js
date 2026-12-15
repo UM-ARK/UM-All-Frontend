@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Dimensions, Alert, Appearance, StyleSheet, View } from 'react-native';
+import { Dimensions, Alert, Appearance, Platform, StyleSheet, View } from 'react-native';
 
 // 本地引用
 import Nav from './src/Nav';
@@ -97,6 +97,7 @@ const App = () => {
                 const modelName = getPreciseDeviceName();
                 const analyticsInstance = getAnalytics(getApp());
                 await setUserProperty(analyticsInstance, 'device_market_name', modelName);
+                await setUserProperty(analyticsInstance, 'client', Platform.OS);
             }
         };
 
