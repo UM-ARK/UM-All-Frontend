@@ -11,7 +11,6 @@ const LEGACY_ASYNC_STORAGE_ALLOWLIST = new Set([
     'src/pages/Features/SettingPage.js',
     'src/pages/Features/SettingPage.web.js',
     'src/pages/TabbarPages/info/AboutPage.js',
-    'src/pages/TabbarPages/info/club/ClubDetail.js',
     'src/pages/TabbarPages/info/home/index.js',
     'src/utils/storageKits.js',
 ]);
@@ -31,8 +30,6 @@ const LEGACY_TOUCHABLE_ALLOWLIST = new Set([
     'src/pages/TabbarPages/info/AboutPage.js',
     'src/pages/TabbarPages/info/ClubPage.js',
     'src/pages/TabbarPages/info/club/AllEvents.js',
-    'src/pages/TabbarPages/info/club/ClubDetail.js',
-    'src/pages/TabbarPages/info/club/EventDetail.js',
     'src/pages/TabbarPages/info/components/FilterTag.js',
     'src/pages/TabbarPages/info/home/components/HomeCard.js',
     'src/pages/TabbarPages/info/home/index.js',
@@ -47,7 +44,6 @@ const LEGACY_FLATLIST_ALLOWLIST = new Set([
     'src/pages/TabbarPages/info/ClubPage.js',
     'src/pages/TabbarPages/info/NewsPage.js',
     'src/pages/TabbarPages/info/club/AllEvents.js',
-    'src/pages/TabbarPages/info/club/ClubDetail.js',
     'src/pages/TabbarPages/info/home/EventPage.js',
     'src/pages/TabbarPages/info/home/index.js',
 ]);
@@ -67,8 +63,6 @@ const LEGACY_DIMENSIONS_GET_ALLOWLIST = new Set([
     'src/components/ModalBottom.js',
     'src/pages/TabbarPages/arkHarbor/topicDetail/HarborPostMoreSheet.js',
     'src/pages/TabbarPages/info/ClubPage.js',
-    'src/pages/TabbarPages/info/club/ClubDetail.js',
-    'src/pages/TabbarPages/info/club/EventDetail.js',
     'src/pages/TabbarPages/info/news/NewsDetail.js',
     'src/utils/scaling.js',
     'src/utils/stylesKits.js',

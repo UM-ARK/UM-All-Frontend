@@ -5,6 +5,7 @@ import { HeaderBackButton } from '@react-navigation/elements';
 
 import ScalePressable from '../components/ScalePressable';
 import { trigger } from '../utils/trigger';
+import { getImmersiveHeroScreenOptions } from './nativeStackOptions';
 
 import ClubDetail from '../pages/TabbarPages/info/club/ClubDetail';
 import EventDetail from '../pages/TabbarPages/info/club/EventDetail';
@@ -120,7 +121,23 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 options={{ headerTitle: t('澳大部門') }}
             />
             <Stack.Screen name="NewsDetail" component={NewsDetail} />
-            <Stack.Screen name="UMEventDetail" component={UMEventDetail} />
+            <Stack.Screen
+                name="UMEventDetail"
+                component={UMEventDetail}
+                options={({ navigation }) => ({
+                    ...getImmersiveHeroScreenOptions({ theme }),
+                    ...(Platform.OS === 'android'
+                        ? {
+                            headerLeft: () => (
+                                <ModalAndroidBackButton
+                                    navigation={navigation}
+                                    tintColor={theme.trueWhite}
+                                />
+                            ),
+                        }
+                        : {}),
+                })}
+            />
             <Stack.Screen name="AllEvents" component={AllEvents} />
             <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
         </Stack.Group>
@@ -136,13 +153,41 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={Bus}
                 options={{ headerTitle: t('校園巴士') }}
             />
-            {/* 圖片大標題頁：強制 light 讓狀態列圖示在深色封面圖上可見 */}
+            {/* 圖片大標題頁：沉浸式透明導覽列，海報延伸進狀態列（對齊 UMEventDetail） */}
             <Stack.Screen
                 name="ClubDetail"
                 component={ClubDetail}
-                options={{ statusBarStyle: 'light' }}
+                options={({ navigation }) => ({
+                    ...getImmersiveHeroScreenOptions({ theme }),
+                    ...(Platform.OS === 'android'
+                        ? {
+                            headerLeft: () => (
+                                <ModalAndroidBackButton
+                                    navigation={navigation}
+                                    tintColor={theme.trueWhite}
+                                />
+                            ),
+                        }
+                        : {}),
+                })}
             />
-            <Stack.Screen name="EventDetail" component={EventDetail} />
+            <Stack.Screen
+                name="EventDetail"
+                component={EventDetail}
+                options={({ navigation }) => ({
+                    ...getImmersiveHeroScreenOptions({ theme }),
+                    ...(Platform.OS === 'android'
+                        ? {
+                            headerLeft: () => (
+                                <ModalAndroidBackButton
+                                    navigation={navigation}
+                                    tintColor={theme.trueWhite}
+                                />
+                            ),
+                        }
+                        : {}),
+                })}
+            />
             <Stack.Screen
                 name="HarborTopicDetail"
                 component={HarborTopicDetail}

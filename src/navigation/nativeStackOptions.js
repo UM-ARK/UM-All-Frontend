@@ -30,3 +30,20 @@ export const getNativeStackScreenOptions = ({
     // 與 ThemeContext 一致（自訂淺/深色時勿跟隨系統預設 auto）
     statusBarStyle: theme.isLight ? 'dark' : 'light',
 });
+
+/**
+ * 封面圖沉浸式頁（活動詳情等）：不依賴 iOS 26 液態玻璃，
+ * 讓海報延伸進狀態列，並以淺色狀態列圖示疊在封面上。
+ */
+export const getImmersiveHeroScreenOptions = ({ theme }) => ({
+    headerTransparent: true,
+    headerShadowVisible: false,
+    headerBlurEffect: null,
+    headerStyle: {
+        backgroundColor: 'transparent',
+        elevation: 0,
+    },
+    statusBarStyle: 'light',
+    statusBarTranslucent: true,
+    headerTintColor: theme.trueWhite,
+});
