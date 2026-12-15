@@ -342,6 +342,7 @@ const UMEventDiscussionSection = ({
                     <ScalePressable
                         accessibilityRole="button"
                         accessibilityLabel="查看全部討論"
+                        hitSlop={scale(8)}
                         onPress={() => {
                             trigger();
                             onOpenTopic?.();
@@ -416,7 +417,7 @@ const UMEventDiscussionSection = ({
                         accessibilityLabel="進入 Harbor 查看全部討論"
                         onPress={() => {
                             trigger();
-                            onPrimaryAction?.();
+                            onOpenTopic?.();
                         }}
                         style={[
                             staticStyles.ctaButton,
