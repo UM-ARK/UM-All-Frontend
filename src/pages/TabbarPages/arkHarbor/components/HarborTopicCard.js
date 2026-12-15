@@ -17,6 +17,7 @@ import {
     ARK_HARBOR_AVATAR_TEMPLATE,
 } from '../../../../utils/pathMap';
 import { isHarborTopicUnseen } from '../../../../utils/harbor/harborTopicUpdates';
+import {isHarborSystemUsername} from '../../../../utils/harbor/harborUsers';
 import {
     formatHarborWikiTime,
     getHarborWikiUpdatedAt,
@@ -130,6 +131,8 @@ const HarborTopicCard = ({
     const category = topic.category?.name ? topic.category : null;
     const isWikiEntry =
         isHarborEncyclopediaTopic(topic) && !preserveAuthorIdentity;
+    const hideAuthor =
+        isWikiEntry || isHarborSystemUsername(author.username);
     const wikiUpdatedAt = isWikiEntry
         ? getHarborWikiUpdatedAt(topic)
         : null;
@@ -205,7 +208,7 @@ const HarborTopicCard = ({
                 },
             ]}>
             <View style={styles.authorRow}>
-                {isWikiEntry ? (
+                {hideAuthor ? (
                     <View style={styles.wikiAuthorText}>
                         {category ? (
                             <ScalePressable
@@ -221,7 +224,9 @@ const HarborTopicCard = ({
                                 <HarborCategoryIcon
                                     category={category}
                                     color={theme.themeColor}
-                                    fallbackIcon="book-open"
+                                    fallbackIcon={
+                                        isWikiEntry ? 'book-open' : 'folder'
+                                    }
                                     size={scale(12)}
                                 />
                                 <Text

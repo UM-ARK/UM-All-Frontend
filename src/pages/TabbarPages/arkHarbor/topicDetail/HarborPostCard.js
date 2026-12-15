@@ -18,6 +18,7 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
 import { parseHarborPostEvent } from '../../../../utils/harbor/harborPostEvent';
+import { isHarborSystemUsername } from '../../../../utils/harbor/harborUsers';
 import {
     formatHarborWikiTime,
     getHarborWikiContributors,
@@ -239,6 +240,8 @@ const HarborPostCard = memo(
             [isFirstPost, topic],
         );
         const isWikiFirstPost = isHarborEncyclopediaFirstPost(post, topic);
+        const hideFirstPostAuthor =
+            isWikiFirstPost || isHarborSystemUsername(post.username);
         // 目錄頁本身不顯示返回列，避免自己跳自己。
         const isWikiIndexTopic =
             wikiIndexTopicId != null &&
@@ -883,7 +886,7 @@ const HarborPostCard = memo(
                             </View>
                         ) : null}
                         <View style={styles.firstPostHeader}>
-                            {isWikiFirstPost ? (
+                            {hideFirstPostAuthor ? (
                                 hasTopicTags ? (
                             <View
                                 style={[
