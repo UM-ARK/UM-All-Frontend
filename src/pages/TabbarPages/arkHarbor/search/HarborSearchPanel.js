@@ -204,10 +204,8 @@ const HarborSearchPanel = forwardRef(
                                 searchFieldStyles.field,
                                 styles.searchInputContainer,
                                 {
-                                    // 對齊 ClubSearchBar／iOS UISearchBar 常見底色（ThemeContext 無對應語義 token）
-                                    backgroundColor: theme.isLight
-                                        ? '#E5E5EA'
-                                        : '#3A3A3C',
+                                    // 對齊 Harbor 搜尋列底色 token
+                                    backgroundColor: theme.harborSearch.background,
                                 },
                             ]}>
                             <PhosphorFeatureIcon

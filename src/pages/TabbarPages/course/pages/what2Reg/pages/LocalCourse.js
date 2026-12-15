@@ -149,10 +149,12 @@ const LocalCourseSkeletonSection = ({ themeColor, white, tonal, isFirst }) => (
 );
 
 /** 本地課程頁載入骨架：標題、Group By、班別列表 */
-const LocalCourseSkeleton = ({ bg_color, white, tonal, themeColor, insets }) => (
+const LocalCourseSkeleton = ({ bg_color, white, tonal, themeColor, insets, topInset }) => (
     <ScrollView
         style={{ flex: 1, backgroundColor: bg_color }}
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
+            paddingTop: topInset,
             paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
             paddingBottom: insets.bottom + scale(16),
         }}
@@ -655,14 +657,16 @@ const LocalCourse = (props) => {
                     tonal={tonal}
                     themeColor={themeColor}
                     insets={insets}
+                    topInset={overlayHeaderHeight}
                 />
             ) : preenrollCourseInfo ? (
                 <ScrollView
                     contentContainerStyle={{
+                        paddingTop: overlayHeaderHeight,
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
                         paddingBottom: insets.bottom + scale(24),
                     }}
-                    contentInsetAdjustmentBehavior="automatic">
+                    contentInsetAdjustmentBehavior="never">
                     <View style={{ alignItems: 'center', paddingTop: scale(4) }}>
                         <Text style={{ ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600', color: black.main, textAlign: 'center' }}>
                             {getCourseDisplayTitle(courseCode, preenrollCourseInfo['Course Title'])}
@@ -861,11 +865,12 @@ const LocalCourse = (props) => {
                 <ScrollView
                     ref={scrollViewRef}
                     contentContainerStyle={{
+                        paddingTop: overlayHeaderHeight,
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
                         // 避開 Android 系統導航列 / iOS Home Indicator
                         paddingBottom: insets.bottom + scale(16),
                     }}
-                    contentInsetAdjustmentBehavior="automatic">
+                    contentInsetAdjustmentBehavior="never">
                     {/* 課程基礎信息 */}
                     {courseInfo ? (
                         <View style={{ alignItems: 'center', paddingTop: scale(4) }}>

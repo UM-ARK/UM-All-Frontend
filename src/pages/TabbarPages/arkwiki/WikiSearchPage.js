@@ -6,6 +6,7 @@ import {
     View,
 } from 'react-native';
 
+import Ionicons from '@react-native-vector-icons/ionicons';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 import { FlashList } from '@shopify/flash-list';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
@@ -16,7 +17,9 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
+import TouchableScale from '../../../components/TouchableScale';
 import searchFieldStyles, {
+    SEARCH_FIELD_CLEAR_ICON_SIZE,
     SEARCH_FIELD_ICON_SIZE,
     SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
 } from '../../../components/searchFieldStyles';
@@ -100,6 +103,11 @@ const WikiSearchPage = ({route, navigation}) => {
             paddingTop: isLiquidGlassSupported ? headerHeight : 0,
         },
     ], [headerHeight, theme.bg_color]);
+
+    const handleClearQuery = useCallback(() => {
+        trigger();
+        setQuery('');
+    }, []);
 
     const submitSearch = async () => {
         const value = query.trim();
@@ -203,11 +211,25 @@ const WikiSearchPage = ({route, navigation}) => {
                     placeholderTextColor={theme.black.third}
                     returnKeyType="search"
                     autoCorrect={false}
-                    clearButtonMode="while-editing"
+                    clearButtonMode="never"
                     maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
                     style={[searchFieldStyles.text, searchFieldStyles.input, {color: theme.black.main}]}
                 />
                 {isLoading ? <ActivityIndicator size="small" color={theme.themeColor} /> : null}
+                {query.length > 0 ? (
+                    <TouchableScale
+                        accessibilityLabel={t('清除搜尋內容')}
+                        accessibilityRole="button"
+                        hitSlop={scale(8)}
+                        onPress={handleClearQuery}
+                        style={searchFieldStyles.clearButton}>
+                        <Ionicons
+                            name="close-circle"
+                            size={SEARCH_FIELD_CLEAR_ICON_SIZE}
+                            color={theme.black.third}
+                        />
+                    </TouchableScale>
+                ) : null}
             </View>
             <FlashList
                 data={results}

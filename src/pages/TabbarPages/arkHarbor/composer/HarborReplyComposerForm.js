@@ -119,6 +119,7 @@ const HarborReplyComposerForm = ({
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
+    const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
     const {
         maximumPostLength,
@@ -172,7 +173,13 @@ const HarborReplyComposerForm = ({
                 <View
                     style={[
                         styles.sheet,
-                        {backgroundColor: theme.white},
+                        {
+                            backgroundColor: theme.white,
+                            paddingBottom: Math.max(
+                                insets.bottom,
+                                verticalScale(8),
+                            ),
+                        },
                     ]}>
                     <TextInput
                         ref={inputRef}
@@ -424,7 +431,7 @@ const styles = StyleSheet.create({
     sheet: {
         borderTopLeftRadius: REPLY_SHEET_RADIUS,
         borderTopRightRadius: REPLY_SHEET_RADIUS,
-        paddingBottom: verticalScale(4),
+        paddingBottom: verticalScale(8),
         paddingHorizontal: REPLY_SHEET_PADDING,
         paddingTop: REPLY_SHEET_PADDING,
     },

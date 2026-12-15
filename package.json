@@ -14,6 +14,7 @@
     "iosOld": "npx expo run:ios --device \"iPhone 16 Pro\"",
     "iosTrue": "npx expo run:ios --device",
     "iosBig": "npx expo run:ios --device \"iPad Pro 13-inch (M5)\"",
+    "iosBigOld": "npx expo run:ios --device \"iPad Pro 13-inch (M4)\"",
     "iosRelease": "npx expo run:ios --configuration Release --device",
     "lint": "eslint .",
     "start": "node scripts/runWithAndroidEmulatorMetro.js npx expo start --reset-cache",

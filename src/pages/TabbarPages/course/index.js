@@ -105,7 +105,7 @@ const CourseTabContent = () => {
     const route = useRoute();
     // 達到 large（≥ 1200）才分屏：搵課自己在 ≥ 840 已會左右分欄，再窄就是三欄擠在一起
     const { isLarge } = useWindowSizeClass();
-    const useNativeHeader = Platform.OS === 'ios' && !isLarge;
+    const useNativeHeader = isLiquidGlassSupported && !isLarge;
     const useNativeLiquidGlassHeader =
         useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;

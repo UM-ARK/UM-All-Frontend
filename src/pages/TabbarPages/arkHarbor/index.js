@@ -11,7 +11,6 @@ import {
     Alert,
     Animated,
     AppState,
-    Platform,
     StyleSheet,
     View,
 } from 'react-native';
@@ -114,6 +113,7 @@ const HarborStickyToolbar = ({
 }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
+    const insets = useSafeAreaInsets();
     const isSignedIn = status === 'signedIn';
     const showLoginPromptBadge =
         status === 'signedOut' || status === 'expired';
@@ -153,11 +153,23 @@ const HarborStickyToolbar = ({
         </SearchFieldContainer>
     );
 
+    const searchBarHorizontalPadding = isCompact
+        ? harborTopicRowInsets.paddingHorizontal
+        : scale(6);
     const searchBarContent = (
         <View
             style={[
                 styles.searchBarRow,
                 isCompact && styles.compactSearchBarRow,
+                {
+                    paddingLeft: Math.max(
+                        insets.left,
+                        searchBarHorizontalPadding,
+                    ),
+                    paddingRight: isCompact
+                        ? Math.max(insets.right, searchBarHorizontalPadding)
+                        : searchBarHorizontalPadding,
+                },
             ]}>
             {renderSearchButton(false)}
         </View>
@@ -205,6 +217,10 @@ const HarborStickyToolbar = ({
                     styles.stickyToolbar,
                     {
                         paddingTop: topInset,
+                        paddingLeft: Math.max(insets.left, scale(10)),
+                        paddingRight: isCompact
+                            ? Math.max(insets.right, scale(10))
+                            : scale(10),
                         minHeight: topInset + STICKY_TOOLBAR_HEIGHT,
                     },
                 ]}>
@@ -389,7 +405,7 @@ const HarborFeedPane = ({
 const ForumPage = ({ navigation }) => {
     const { theme } = useTheme();
     const { isCompact, isExpanded } = useWindowSizeClass();
-    const useNativeHeader = Platform.OS === 'ios' && !isExpanded;
+    const useNativeHeader = isLiquidGlassSupported && !isExpanded;
     const useNativeLiquidGlassHeader =
         useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
@@ -1207,7 +1223,7 @@ const HarborDrawerNavigator = () => {
             }}>
             <Drawer.Screen
                 name="HarborHome"
-                component={Platform.OS === 'ios' ? HarborNativeStack : ForumPage}
+                component={isLiquidGlassSupported ? HarborNativeStack : ForumPage}
                 options={{ title: 'Harbor' }}
             />
         </Drawer.Navigator>

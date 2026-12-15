@@ -195,8 +195,13 @@ const AddCourseFab = ({
                 borderRadius: FAB_SIZE / 2,
                 overflow: 'hidden',
                 backgroundColor: isLiquidGlassSupported ? null : white,
-                ...(isLiquidGlassSupported ? {} : floatingShadow),
             },
+            pillShadow: isLiquidGlassSupported
+                ? null
+                : {
+                    borderRadius: FAB_SIZE / 2,
+                    ...floatingShadow,
+                },
         };
     }, [bottom, floatingShadow, white]);
 
@@ -235,7 +240,8 @@ const AddCourseFab = ({
                         }}
                         accessibilityRole="button"
                         accessibilityLabel={t('加課', { ns: 'timetable' })}
-                        hitSlop={scale(8)}>
+                        hitSlop={scale(8)}
+                        style={styles.pillShadow}>
                         <GlassView
                             key={`add-${glassKey}`}
                             isInteractive
@@ -257,7 +263,8 @@ const AddCourseFab = ({
                             }}
                             accessibilityRole="button"
                             accessibilityLabel={t('搵課')}
-                            hitSlop={scale(8)}>
+                            hitSlop={scale(8)}
+                            style={styles.pillShadow}>
                             <GlassView
                                 key={`search-${glassKey}`}
                                 isInteractive

@@ -9,13 +9,14 @@ import React, {
     useImperativeHandle,
     useMemo,
 } from 'react';
-import { Platform, View, RefreshControl, StyleSheet } from 'react-native';
+import { View, RefreshControl, StyleSheet } from 'react-native';
 import { AnimatedFlashList } from '@shopify/flash-list';
 
 import Text from '../../../components/AppText';
 import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
 import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
 import { LOCAL_AGENDA_URL, UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import {
     readUMOpenDataCache,
     UM_EVENT_CACHE_KEY,
@@ -123,7 +124,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     // 自動 contentInset 已關掉；iOS 浮動 Tab 需列表自行留白
-    const listBottomPad = Platform.OS === 'ios'
+    const listBottomPad = isLiquidGlassSupported
         ? tabBarHeight + verticalScale(10)
         : verticalScale(10);
     const { i18n } = useTranslation('common');
@@ -314,7 +315,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                     automaticallyAdjustsScrollIndicatorInsets={false}
                     scrollIndicatorInsets={{
                         top: topHeaderHeight,
-                        bottom: tabBarHeight,
+                        bottom: isLiquidGlassSupported ? tabBarHeight : 0,
                         right: 1,
                     }}
                     keyExtractor={item => item.key}

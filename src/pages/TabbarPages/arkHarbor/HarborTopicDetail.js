@@ -9,7 +9,6 @@ import React, {
 import {
     ActivityIndicator,
     Alert,
-    Platform,
     Pressable,
     RefreshControl,
     View,
@@ -322,7 +321,7 @@ const HarborTopicDetail = ({
         !canUpdatePostReaction(firstPost);
     const commentCount = Math.max(Number(topic?.posts_count || 1) - 1, 0);
     const postLongThreshold = Math.max(
-        height - headerHeight - topicActionBarHeight - verticalScale(24),
+        height - (isLiquidGlassSupported ? headerHeight : 0) - topicActionBarHeight - verticalScale(24),
         verticalScale(320),
     );
     const wiki = useWikiSections(
@@ -933,9 +932,9 @@ const HarborTopicDetail = ({
             headerTitle: wikiTitle == null ? '' : () => (
                 <WikiTitle title={wikiTitle} open={wiki.open} />
             ),
-            // iOS：原生 UIBarButtonItem，液態玻璃下才是標準圓形
+            // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
             headerRight:
-                hasFirstPost && Platform.OS !== 'ios'
+                hasFirstPost && !isLiquidGlassSupported
                     ? createHarborTopicMoreButton({
                         accessibilityLabel: t('更多'),
                         onPress: () => openFirstPostMoreRef.current?.(),
@@ -943,7 +942,7 @@ const HarborTopicDetail = ({
                     })
                     : undefined,
             unstable_headerRightItems:
-                hasFirstPost && Platform.OS === 'ios'
+                hasFirstPost && isLiquidGlassSupported
                     ? () => [
                         {
                             type: 'button',
@@ -1375,7 +1374,7 @@ const HarborTopicDetail = ({
             {showDirectory ? (
                 <HarborWikiNavigation
                     wiki={wiki}
-                    top={headerHeight}
+                    top={isLiquidGlassSupported ? headerHeight : 0}
                     bottom={listBottomInset}
                     paneWidth={paneWidth}
                     height={height}

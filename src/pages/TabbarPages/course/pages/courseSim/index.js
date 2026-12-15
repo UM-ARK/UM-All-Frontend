@@ -60,6 +60,7 @@ import searchFieldStyles, {
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../../utils/browser';
+import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
 import { UM_ISW } from '../../../../../utils/pathMap';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
@@ -406,12 +407,11 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         scrollY.setValue(event.nativeEvent.contentOffset.y);
     }, [scrollY]);
     const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    // Android：JS Bottom Tab 與內容分欄，場景底邊已在 Tab Bar 上方，勿再扣 tabBarHeight
-    // iOS：原生 Tab 多為半透明疊層，內容延伸至螢幕底，需扣 tabBarHeight 才不會被擋住
-    const floatingBottom =
-        Platform.OS === 'android'
-            ? verticalScale(10)
-            : tabBarHeight + verticalScale(10);
+    // 非液態玻璃（Android 及非液態玻璃 iOS）：JS Bottom Tab 與內容分欄，場景底邊已在 Tab Bar 上方，勿再扣 tabBarHeight
+    // 液態玻璃 iOS：原生 Tab 多為半透明疊層，內容延伸至螢幕底，需扣 tabBarHeight 才不會被擋住
+    const floatingBottom = isLiquidGlassSupported
+        ? tabBarHeight + verticalScale(10)
+        : verticalScale(10);
 
     const s = StyleSheet.create({
         firstUseText: {
@@ -638,7 +638,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         measuredOverviewMaxHeight ??
         windowHeight -
         (courseSimTopInset || insets.top) -
-        tabBarHeight -
+        (isLiquidGlassSupported ? tabBarHeight : 0) -
         OVERVIEW_RESERVED_HEIGHT,
     );
     // 預扣貼底擴展墊：最後一節矮卡可向下伸展，且總高仍落入可視區（無需翻頁）
@@ -2400,7 +2400,9 @@ E11-0000
                     renderItem={renderReplacementItem}
                     renderScrollComponent={replacementListScrollable}
                     contentContainerStyle={{
-                        paddingBottom: tabBarHeight + verticalScale(30),
+                        paddingBottom:
+                            Math.max(insets.bottom, verticalScale(16)) +
+                            verticalScale(24),
                     }}
                     ListEmptyComponent={
                         <View
@@ -2501,7 +2503,9 @@ E11-0000
 
                 <BottomSheetScrollView
                     contentContainerStyle={{
-                        paddingBottom: tabBarHeight + verticalScale(50),
+                        paddingBottom:
+                            Math.max(insets.bottom, verticalScale(16)) +
+                            verticalScale(24),
                     }}>
                     {/* 篩選條件（星期與時間） */}
                     {renderDayFilter()}
@@ -3132,7 +3136,7 @@ E11-0000
                 onScroll={handleTopScroll}
                 contentContainerStyle={{
                     paddingTop: courseSimTopInset,
-                    // 預留底部分段切換器；Android 場景底已在 Tab 上方，勿再扣 tabBarHeight
+                    // 預留底部分段切換器；非液態玻璃場景底已在 Tab 上方，勿再扣 tabBarHeight
                     paddingBottom: floatingBottom + verticalScale(50),
                 }}>
                 {/* 渲染課表或首次使用提示 */}

@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect} from 'react';
-import {Image, Platform, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
+import {Image, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
 import {isLiquidGlassSupported} from '../../utils/glassEffect';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {useIsFocused} from '@react-navigation/native';
@@ -207,7 +207,7 @@ const BusScreen = ({navigation}) => {
 
     const busUrl = i18n.resolvedLanguage === 'en' ? UM_BUS_LOOP_EN : UM_BUS_LOOP_ZH;
 
-    // 右上角：官方網站 / 服務說明（iOS 走原生 UIBarButtonItem，保留液態玻璃）
+    // 右上角：官方網站 / 服務說明（液態玻璃 iOS 走原生 UIBarButtonItem，保留液態玻璃）
     const openBusOfficialPage = useCallback(() => {
         openLink(busUrl);
     }, [busUrl]);
@@ -219,7 +219,7 @@ const BusScreen = ({navigation}) => {
     useLayoutEffect(() => {
         navigation.setOptions({
             headerRight:
-                Platform.OS === 'ios'
+                isLiquidGlassSupported
                     ? undefined
                     : () => (
                         <View style={staticStyles.headerRightRow}>
@@ -254,7 +254,7 @@ const BusScreen = ({navigation}) => {
                         </View>
                     ),
             unstable_headerRightItems:
-                Platform.OS === 'ios'
+                isLiquidGlassSupported
                     ? () => [
                         {
                             type: 'button',

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -84,9 +84,9 @@ const HarborTopicListPage = ({ route, navigation }) => {
                 : isTagPage
                     ? `#${typeof tag === 'string' ? tag : tag?.name || ''}`
                     : categoryName || t('分類話題'),
-            // iOS：原生 UIBarButtonItem，液態玻璃下才是標準圓形
+            // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
             headerRight: canCompose
-                ? Platform.OS === 'ios'
+                ? isLiquidGlassSupported
                     ? undefined
                     : createHarborComposeButton({
                           accessibilityLabel: t('發佈話題'),
@@ -95,7 +95,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
                       })
                 : undefined,
             unstable_headerRightItems:
-                canCompose && Platform.OS === 'ios'
+                canCompose && isLiquidGlassSupported
                     ? () => [
                           {
                               type: 'button',

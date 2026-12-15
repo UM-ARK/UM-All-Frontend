@@ -42,7 +42,10 @@ const PlanCapsule = ({ bottom, onPress }) => {
                 alignSelf: 'center',
             }}>
             <TouchableScale
-                style={isLiquidGlassSupported ? { borderRadius, ...viewShadow } : undefined}
+                style={{
+                    borderRadius,
+                    ...(isLiquidGlassSupported ? viewShadow : floatingShadow),
+                }}
                 onPress={() => {
                     trigger();
                     onPress?.();
@@ -57,7 +60,6 @@ const PlanCapsule = ({ bottom, onPress }) => {
                         borderRadius,
                         overflow: 'hidden',
                         backgroundColor: isLiquidGlassSupported ? null : white,
-                        ...(isLiquidGlassSupported ? {} : floatingShadow),
                     }}>
                     <PhosphorFeatureIcon
                         name="calendar"

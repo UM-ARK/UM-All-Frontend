@@ -7,8 +7,11 @@ import {
     Platform,
     Switch,
 } from 'react-native';
+import { useHeaderHeight } from '@react-navigation/elements';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../components/ThemeContext';
 import AppText from '../../components/AppText';
+import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import { useHarborSession } from '../../contexts/HarborSessionContext';
 import { useAppUpdate } from '../../contexts/AppUpdateContext';
 import { useSupportUs } from '../../contexts/SupportUsContext';
@@ -48,6 +51,8 @@ import SettingReduceMotionItem from './components/SettingReduceMotionItem';
  */
 const SettingPage = ({ navigation }) => {
     const { theme, themeMode, setThemeMode } = useTheme();
+    const headerHeight = useHeaderHeight();
+    const insets = useSafeAreaInsets();
     const { bg_color, black, themeColor, featureIconTones } = theme;
     const { t, i18n } = useTranslation(['setting', 'about', 'common', 'my']);
     const { status, user, login } = useHarborSession();
@@ -273,7 +278,12 @@ const SettingPage = ({ navigation }) => {
 
     return (
         <View style={{ flex: 1, backgroundColor: bg_color }}>
-            <ScrollView contentInsetAdjustmentBehavior="automatic">
+            <ScrollView
+                contentInsetAdjustmentBehavior="never"
+                contentContainerStyle={{
+                    paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+                    paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
+                }}>
                 {status === 'signedIn' && user ? (
                     <>
                         <SettingSection
@@ -623,8 +633,6 @@ const SettingPage = ({ navigation }) => {
                     </>
                 ) : null}
 
-                {/* 底部間距 */}
-                <View style={{ height: verticalScale(30) }} />
             </ScrollView>
         </View>
     );

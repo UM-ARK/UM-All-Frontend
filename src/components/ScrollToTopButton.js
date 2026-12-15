@@ -46,7 +46,7 @@ const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, onScrollToT
     const snapPoints = useMemo(() => {
         const left = Math.min(scale(20) + buttonRadius, width / 2);
         const right = width - left;
-        const bottomMargin = tabBarHeight + verticalScale(16);
+        const bottomMargin = isLiquidGlassSupported ? tabBarHeight + verticalScale(16) : verticalScale(16);
         const bottom = Math.max(buttonRadius, height - bottomMargin - buttonRadius);
         const top = Math.min(topInset + verticalScale(16) + buttonRadius, bottom);
         const middle = Math.min(

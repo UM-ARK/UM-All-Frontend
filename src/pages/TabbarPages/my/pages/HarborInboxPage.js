@@ -2,7 +2,6 @@ import React from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Platform,
     Pressable,
     RefreshControl,
     StyleSheet,
@@ -504,7 +503,7 @@ const HarborInboxPage = ({
         navigation.setOptions({
             headerTitle: t('消息中心'),
             headerRight: canMarkAllRead
-                ? Platform.OS === 'ios'
+                ? isLiquidGlassSupported
                     ? undefined
                     : createHarborInboxMarkAllButton({
                         accessibilityLabel: t('全部已讀'),
@@ -513,7 +512,7 @@ const HarborInboxPage = ({
                     })
                 : undefined,
             unstable_headerRightItems:
-                canMarkAllRead && Platform.OS === 'ios'
+                canMarkAllRead && isLiquidGlassSupported
                     ? () => [
                         {
                             type: 'button',

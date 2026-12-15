@@ -11,6 +11,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
 import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
@@ -22,6 +23,7 @@ import searchFieldStyles, {
     SEARCH_FIELD_CLEAR_ICON_SIZE,
     SEARCH_FIELD_ICON_SIZE,
     SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
+    SEARCH_FIELD_MIN_HEIGHT,
 } from '../../../../../components/searchFieldStyles';
 import FeatureIcon from './components/FeatureIcon';
 import PhosphorFeatureIcon from './components/PhosphorFeatureIcon';
@@ -118,6 +120,7 @@ const SearchScreen = ({ navigation }) => {
     } = theme;
     const { t } = useTranslation(['common', 'home', 'features']);
     const headerHeight = useHeaderHeight();
+    const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
     const [query, setQuery] = useState('');
     const [history, setHistory] = useState([]);
@@ -748,7 +751,13 @@ const SearchScreen = ({ navigation }) => {
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.content}>
+                contentContainerStyle={[
+                    styles.content,
+                    {
+                        paddingBottom:
+                            Math.max(insets.bottom, verticalScale(24)) + verticalScale(16),
+                    },
+                ]}>
                 {normalizedQuery ? renderResults() : renderHistory()}
                 {!normalizedQuery ? renderRecommended() : null}
             </KeyboardAwareScrollView>
@@ -767,6 +776,7 @@ const styles = StyleSheet.create({
     },
     inputContainer: {
         borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: SEARCH_FIELD_MIN_HEIGHT / 2,
         paddingRight: scale(8),
     },
     clearInputButton: {
@@ -779,7 +789,6 @@ const styles = StyleSheet.create({
     content: {
         paddingHorizontal: scale(14),
         paddingTop: verticalScale(8),
-        paddingBottom: verticalScale(40),
     },
     sectionHeader: {
         minHeight: verticalScale(34),

@@ -93,7 +93,10 @@ const iosTabScreen = {
 const IPAD_FLOATING_TAB_BAR_FALLBACK_HEIGHT = 50;
 
 const IOSNativeTabScreen = props => {
-    const Screen = iosTabScreen[props.route.name];
+    // 僅液態玻璃 iOS 使用單頁 Native Stack 頂欄；其餘 iOS 與 Android 一致走 JS 自訂標題列
+    const Screen = isLiquidGlassSupported
+        ? iosTabScreen[props.route.name]
+        : tabScreen[props.route.name];
     const parentInsets = useSafeAreaInsets();
     const [tabTopInset, setTabTopInset] = useState(parentInsets.top);
     const { isLarge } = useWindowSizeClass();

@@ -260,16 +260,16 @@ function FeatureListPage({ navigation }) {
     }, []);
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    // 同 courseSim：Android 場景底已在 Tab 上方；iOS 浮動 Tab 需自行預留
+    // 同 courseSim：非液態玻璃場景底已在 Tab 上方；液態玻璃浮動 Tab 需自行預留
     const listBottomPad =
-        Platform.OS === 'ios'
+        isLiquidGlassSupported
             ? tabBarHeight + verticalScale(10)
             : verticalScale(10);
-    // iOS sheet 延伸至螢幕底時，內容勿被 Tab 擋住
+    // 液態玻璃 sheet 延伸至螢幕底時，內容勿被 Tab 擋住
     const sheetContentBottomPad =
-        Platform.OS === 'ios'
+        isLiquidGlassSupported
             ? tabBarHeight + verticalScale(12)
-            : verticalScale(20);
+            : Math.max(insets.bottom, verticalScale(12)) + verticalScale(8);
 
     const featureByKey = useMemo(() => {
         const map = new Map();
@@ -1396,7 +1396,7 @@ export default function Index() {
     const { t } = useTranslation(['common', 'features']);
     const navigation = useNavigation();
     const insets = useSafeAreaInsets();
-    const useNativeHeader = Platform.OS === 'ios';
+    const useNativeHeader = isLiquidGlassSupported;
     const useNativeLiquidGlassHeader =
         useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;

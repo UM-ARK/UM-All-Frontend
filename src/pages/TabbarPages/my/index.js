@@ -26,6 +26,7 @@ import Text from '../../../components/AppText';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { useSupportUs } from '../../../contexts/SupportUsContext';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { trigger } from '../../../utils/trigger';
 import TeamSchedulePreviewSection from '../../TeamSchedule/components/TeamSchedulePreviewSection';
 import HarborGuestState from './components/HarborGuestState';
@@ -256,7 +257,9 @@ const MyScreen = ({ navigation }) => {
                     styles.scrollContent,
                     {
                         paddingTop: contentTopInset,
-                        paddingBottom: insets.bottom + verticalScale(92),
+                        paddingBottom: isLiquidGlassSupported
+                            ? insets.bottom + verticalScale(92)
+                            : verticalScale(24),
                     },
                 ]}
                 refreshControl={

@@ -1119,9 +1119,9 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             headerTitle: isInvitePending
                 ? t('組隊邀請')
                 : event?.title || t('組隊詳情'),
-            // iOS：原生 UIBarButtonItem + UIMenu，液態玻璃才是標準圓形
+            // 液態玻璃 iOS：原生 UIBarButtonItem + UIMenu 才是標準圓形；其餘平台用 JS 選單按鈕
             headerRight:
-                hasMenu && Platform.OS !== 'ios'
+                hasMenu && !isLiquidGlassSupported
                     ? () => (
                           <MenuView
                               key={`team-menu-${event?.status}-${isFavorite}`}
@@ -1145,7 +1145,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                       )
                     : undefined,
             unstable_headerRightItems:
-                hasMenu && Platform.OS === 'ios'
+                hasMenu && isLiquidGlassSupported
                     ? () => [
                           {
                               type: 'menu',
@@ -1289,6 +1289,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                 ]}>
                 <ScrollView
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
                     refreshControl={
                         <RefreshControl
@@ -1332,6 +1333,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                 ]}>
                 <ScrollView
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
                     refreshControl={
                         <RefreshControl
@@ -1362,6 +1364,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                 ]}>
                 <ScrollView
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
                     refreshControl={
                         <RefreshControl
@@ -1442,9 +1445,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
             <ScrollView
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
-                }
+                contentInsetAdjustmentBehavior="never"
                 contentContainerStyle={contentPad}
                 scrollEnabled={!isPainting}
                 refreshControl={

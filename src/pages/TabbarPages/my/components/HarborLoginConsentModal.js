@@ -9,6 +9,7 @@ import {
 import {useTranslation} from 'react-i18next';
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {scale, verticalScale} from 'react-native-size-matters';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -22,6 +23,7 @@ const GUIDELINES_URL = `${ARK_HARBOR}/guidelines`;
 const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('my');
+    const insets = useSafeAreaInsets();
     const [agreed, setAgreed] = React.useState(false);
 
     React.useEffect(() => {
@@ -69,7 +71,15 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
             transparent
             animationType="fade"
             onRequestClose={handleCancel}>
-            <View style={styles.backdrop}>
+            <View
+                style={[
+                    styles.backdrop,
+                    {
+                        paddingBottom:
+                            Math.max(insets.bottom, verticalScale(16)) +
+                            verticalScale(12),
+                    },
+                ]}>
                 <View
                     style={[
                         StyleSheet.absoluteFill,
@@ -232,7 +242,6 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'flex-end',
         padding: scale(16),
-        paddingBottom: verticalScale(28),
     },
     backdropDim: {
         opacity: 0.55,

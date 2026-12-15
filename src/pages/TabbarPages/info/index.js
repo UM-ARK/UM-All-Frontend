@@ -10,7 +10,6 @@ import React, {
 import {
     Animated,
     DeviceEventEmitter,
-    Platform,
     StyleSheet,
     View,
 } from 'react-native';
@@ -88,7 +87,7 @@ export default function NewsScreen() {
     const insets = useSafeAreaInsets();
     const frame = useSafeAreaFrame();
 
-    const useNativeHeader = Platform.OS === 'ios';
+    const useNativeHeader = isLiquidGlassSupported;
     const useNativeLiquidGlassHeader = useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
 
@@ -486,7 +485,11 @@ export default function NewsScreen() {
                     onLayout={handleAndroidChromeLayout}
                     style={[
                         styles.androidTopChrome,
-                        { paddingTop: insets.top },
+                        {
+                            paddingTop: insets.top,
+                            paddingLeft: Math.max(scale(12), insets.left),
+                            paddingRight: Math.max(scale(12), insets.right),
+                        },
                     ]}>
                     <View style={styles.androidChromeInner}>
                         <View style={styles.androidSegmentWrap}>

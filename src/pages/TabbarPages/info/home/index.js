@@ -21,6 +21,7 @@ import ModalBottom from '../../../../components/ModalBottom.js';
 import { setAPPInfo, handleLogout } from '../../../../utils/storageKits.js';
 import { useAppUpdate } from '../../../../contexts/AppUpdateContext';
 import { trigger } from '../../../../utils/trigger.js';
+import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -202,7 +203,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                 keyboardDismissMode={Platform.OS === 'android' ? 'none' : 'on-drag'}
                 keyboardShouldPersistTaps={Platform.OS === 'android' ? 'always' : 'handled'}
                 topPadding={topChromeHeight + verticalScale(6)}
-                bottomPadding={Platform.OS === 'ios' ? tabBarHeight : 0}
+                bottomPadding={isLiquidGlassSupported ? tabBarHeight : 0}
             >
 
                 {/* 更新提示 */}

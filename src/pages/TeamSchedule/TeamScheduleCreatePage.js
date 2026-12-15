@@ -414,9 +414,7 @@ const TeamScheduleCreatePage = ({navigation}) => {
                         paddingTop: headerHeight + verticalScale(8),
                     },
                 ]}
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? undefined : 'automatic'
-                }>
+                contentInsetAdjustmentBehavior="never">
                 <View style={styles.sectionHeaderRow}>
                     <PhosphorFeatureIcon
                         name="note"

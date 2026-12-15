@@ -39,13 +39,15 @@ const BUS_PANEL_EXPANDED = 520;
 const BUS_PANEL_BOTTOM_PAD = 10;
 // Android 部分機型 insets.bottom 為 0 但仍有手勢條，需保底
 const BUS_PANEL_ANDROID_MIN_SAFE_BOTTOM = 24;
+// iOS 主頁鍵機型 insets.bottom 為 0，需提供最低安全內距
+const BUS_PANEL_MIN_SAFE_BOTTOM = 16;
 
 const getBusPanelBottomInset = (safeBottom = 0) => (
     BUS_PANEL_BOTTOM_PAD + Math.max(
         safeBottom || 0,
         Platform.OS === 'android'
             ? verticalScale(BUS_PANEL_ANDROID_MIN_SAFE_BOTTOM)
-            : 0,
+            : verticalScale(BUS_PANEL_MIN_SAFE_BOTTOM),
     )
 );
 

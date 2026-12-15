@@ -11,7 +11,6 @@ import React, {
 } from 'react';
 import {
     Animated,
-    Platform,
     View,
     VirtualizedList,
     RefreshControl,
@@ -33,6 +32,7 @@ import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 import { uiStyle, ThemeContext } from '../../../components/ThemeContext';
 import { UM_API_NEWS, UM_API_TOKEN } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import {
     readUMOpenDataCache,
     UM_NEWS_CACHE_KEY,
@@ -93,7 +93,7 @@ const NewsPage = forwardRef(function NewsPage({
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     // 自動 contentInset 已關掉；iOS 浮動 Tab 需列表自行留白
-    const listBottomPad = Platform.OS === 'ios'
+    const listBottomPad = isLiquidGlassSupported
         ? tabBarHeight + verticalScale(10)
         : verticalScale(10);
     const { t, i18n } = useTranslation('common');
@@ -404,7 +404,7 @@ const NewsPage = forwardRef(function NewsPage({
                         automaticallyAdjustsScrollIndicatorInsets={false}
                         scrollIndicatorInsets={{
                             top: topHeaderHeight,
-                            bottom: tabBarHeight,
+                            bottom: isLiquidGlassSupported ? tabBarHeight : 0,
                             right: 1,
                         }}
                         // 初始渲染的元素，設置為剛好覆蓋屏幕

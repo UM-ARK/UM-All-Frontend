@@ -779,7 +779,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                   )
                 : undefined,
             headerRight:
-                showHeaderAction && Platform.OS !== 'ios'
+                showHeaderAction && !isLiquidGlassSupported
                     ? () => (
                           <ScalePressable
                               accessibilityRole="button"
@@ -821,7 +821,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                       )
                     : undefined,
             unstable_headerRightItems:
-                showHeaderAction && Platform.OS === 'ios'
+                showHeaderAction && isLiquidGlassSupported
                     ? () =>
                           isEditing
                               ? [

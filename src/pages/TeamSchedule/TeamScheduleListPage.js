@@ -124,9 +124,7 @@ const TeamScheduleListPage = ({ navigation }) => {
             <View
                 style={[styles.container, { backgroundColor: theme.bg_color }]}>
                 <ScrollView
-                    contentInsetAdjustmentBehavior={
-                        isLiquidGlassSupported ? 'never' : 'automatic'
-                    }
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.skeletonWrap, listTopPad]}
                     refreshControl={refreshControl}>
                     <TeamScheduleSkeletonList rows={3} />
@@ -145,9 +143,7 @@ const TeamScheduleListPage = ({ navigation }) => {
                 scrollIndicatorInsets={
                     isLiquidGlassSupported ? { top: headerHeight } : undefined
                 }
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
-                }
+                contentInsetAdjustmentBehavior="never"
                 contentContainerStyle={[styles.content, listTopPad]}
                 showsVerticalScrollIndicator={false}
                 renderItem={renderItem}

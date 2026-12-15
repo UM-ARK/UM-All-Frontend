@@ -1,9 +1,8 @@
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
     Animated,
-    Platform,
     StyleSheet,
     View,
 } from 'react-native';
@@ -12,7 +11,6 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { FlashList } from '@shopify/flash-list';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import moment from 'moment';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -92,13 +90,9 @@ const WikiHome = ({navigation}) => {
     const handleTopScroll = useCallback(event => {
         scrollY.setValue(event.nativeEvent.contentOffset.y);
     }, [scrollY]);
-    const tabBarHeight =
-        useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    // 服務頁外層不再預留 Tab 高度；iOS 浮動 Tab 需列表自行留白
+    // Wiki 位於 Root Stack（無 Tab Bar），列表底部只需避開底部安全區
     const listBottomPad =
-        Platform.OS === 'ios'
-            ? tabBarHeight + verticalScale(10)
-            : verticalScale(28);
+        Math.max(insets.bottom, verticalScale(12)) + verticalScale(16);
     const [recentChanges, setRecentChanges] = useState([]);
     const [isLoadingRecent, setIsLoadingRecent] = useState(true);
     const [showAllRecent, setShowAllRecent] = useState(false);

@@ -3,7 +3,6 @@ import {
     ActivityIndicator,
     Alert,
     AppState,
-    Platform,
     StyleSheet,
     View,
 } from 'react-native';
@@ -536,9 +535,9 @@ const HarborChatChannelPage = ({navigation, route}) => {
         const canOpenPeerProfile = Boolean(peerUsername);
         navigation.setOptions({
             headerTitle: route.params?.channelTitle || t('Chat'),
-            // iOS：原生 UIBarButtonItem，液態玻璃下才是標準圓形
+            // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
             headerRight: canOpenPeerProfile
-                ? Platform.OS === 'ios'
+                ? isLiquidGlassSupported
                     ? undefined
                     : createHarborChatProfileButton({
                           accessibilityLabel: t('查看個人檔案'),
@@ -547,7 +546,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                       })
                 : undefined,
             unstable_headerRightItems:
-                canOpenPeerProfile && Platform.OS === 'ios'
+                canOpenPeerProfile && isLiquidGlassSupported
                     ? () => [
                           {
                               type: 'button',
