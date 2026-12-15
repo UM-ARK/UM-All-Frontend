@@ -60,7 +60,7 @@ import searchFieldStyles, {
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../../utils/browser';
-import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
+import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { UM_ISW } from '../../../../../utils/pathMap';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
@@ -409,11 +409,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         scrollY.setValue(event.nativeEvent.contentOffset.y);
     }, [scrollY]);
     const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    // 非液態玻璃（Android 及非液態玻璃 iOS）：JS Bottom Tab 與內容分欄，場景底邊已在 Tab Bar 上方，勿再扣 tabBarHeight
-    // 液態玻璃 iOS：原生 Tab 多為半透明疊層，內容延伸至螢幕底，需扣 tabBarHeight 才不會被擋住
-    const floatingBottom = isLiquidGlassSupported
-        ? tabBarHeight + verticalScale(10)
-        : verticalScale(10);
+    // iOS 原生 Tab 疊在場景上（含非液態玻璃）；Android JS Tab 已把內容推到 Tab 上方
+    const floatingBottom = overlayTabBarOffset(tabBarHeight) + verticalScale(10);
 
     const s = StyleSheet.create({
         firstUseText: {
@@ -640,7 +637,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         measuredOverviewMaxHeight ??
         windowHeight -
         (courseSimTopInset || insets.top) -
-        (isLiquidGlassSupported ? tabBarHeight : 0) -
+        overlayTabBarOffset(tabBarHeight) -
         OVERVIEW_RESERVED_HEIGHT,
     );
     // 預扣貼底擴展墊：最後一節矮卡可向下伸展，且總高仍落入可視區（無需翻頁）
@@ -3140,7 +3137,7 @@ E11-0000
                 onScroll={handleTopScroll}
                 contentContainerStyle={{
                     paddingTop: courseSimTopInset,
-                    // 預留底部分段切換器；非液態玻璃場景底已在 Tab 上方，勿再扣 tabBarHeight
+                    // 預留底部分段切換器；iOS 原生 Tab 疊層已計入 floatingBottom
                     paddingBottom: floatingBottom + verticalScale(50),
                 }}>
                 {/* 渲染課表或首次使用提示 */}

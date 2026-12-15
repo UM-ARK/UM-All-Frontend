@@ -9,7 +9,7 @@ import { BASE_URI, BASE_HOST, GET, USUAL_Q } from '../../../utils/pathMap';
 import { clubTagList, clubTagMap } from '../../../utils/clubMap';
 import { openLink } from '../../../utils/browser';
 import { trigger } from '../../../utils/trigger';
-import { isLiquidGlassSupported } from '../../../utils/glassEffect';
+import { overlayTabBarOffset } from '../../../utils/tabBarLayout';
 import ClubCard from './components/ClubCard';
 import ArkEventsPreview from './components/ArkEventsPreview';
 import { useArkEvents } from './useArkEvents';
@@ -304,7 +304,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
     }, [getData]);
 
     const renderBottomInfo = useCallback(() => (
-        <View style={{ marginBottom: isLiquidGlassSupported ? tabBarHeight + scale(20) : scale(20) }}>
+        <View style={{ marginBottom: overlayTabBarOffset(tabBarHeight) + scale(20) }}>
             <Text
                 style={{
                     ...uiStyle.defaultText,
@@ -408,7 +408,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                     position: 'absolute',
                     zIndex: 2,
                     right: scale(10),
-                    bottom: isLiquidGlassSupported ? tabBarHeight + verticalScale(16) : verticalScale(16),
+                    bottom: overlayTabBarOffset(tabBarHeight) + verticalScale(16),
                     opacity: 0.9,
                     backgroundColor: white,
                     borderRadius: scale(10),

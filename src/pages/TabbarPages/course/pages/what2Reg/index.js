@@ -20,7 +20,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { trigger } from '../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../utils/browser';
-import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
+import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { getLocalStorage, setLocalStorage } from '../../../../../utils/storageKits';
 import { USER_AGREE, getOfficialCourseSearchUrl, WHAT_2_REG } from '../../../../../utils/pathMap';
 import { COURSE_TIMETABLE_SEGMENT } from '../../../../../utils/courseNavigation';
@@ -187,12 +187,10 @@ const What2Reg = ({ isSplitPane = false }) => {
     // 與課表頁一致：優先讀 Tab Bar 實際高度，否則回退 safe area + 預設高度
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    // 非液態玻璃（Android 及非液態玻璃 iOS）：JS Bottom Tab 與內容分欄，場景底邊已在 Tab Bar 上方，勿再扣 tabBarHeight
-    // 液態玻璃 iOS：原生 Tab 多為半透明疊層，內容延伸至螢幕底，需扣 tabBarHeight 才不會被擋住
-    const floatingBottom = isLiquidGlassSupported
-        ? tabBarHeight + verticalScale(10)
-        : verticalScale(10);
-    const scrollIndicatorBottom = isLiquidGlassSupported ? floatingBottom : 0;
+    // iOS 原生 Tab 疊在場景上（含非液態玻璃）；Android JS Tab 已把內容推到 Tab 上方
+    const tabBarOverlay = overlayTabBarOffset(tabBarHeight);
+    const floatingBottom = tabBarOverlay + verticalScale(10);
+    const scrollIndicatorBottom = tabBarOverlay ? floatingBottom : 0;
     // 頂部安全區與切換欄浮於頁面之上，實際預留高度由 CourseChromeContext 的 topChromeHeight 提供
 
     // 課程資料、模擬課表與衝突狀態一律取自容器的 CoursePlanProvider，
