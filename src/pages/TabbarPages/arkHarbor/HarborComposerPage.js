@@ -189,8 +189,9 @@ const HarborComposerPage = ({route, navigation}) => {
         categoryId,
         editMetadata,
         images,
+        initialEditImages,
         isComposerLoading: isLoading,
-        isEditingBlocked: false,
+        isEditingBlocked: Boolean(loadError),
         isEditingFirstPost,
         mode,
         navigation,
@@ -633,7 +634,7 @@ const HarborComposerPage = ({route, navigation}) => {
         const shouldShowDiscard =
             canShowHeaderActions && hasDraftContent;
         const isPublishDisabled =
-            isSubmitDisabled || isDeleting;
+            isSubmitDisabled || isDeleting || (isEdit && !hasDraftContent);
         navigation.setOptions({
             headerTitle: isNewTopic
                 ? t('發佈話題')

@@ -6,6 +6,7 @@ import React, {
     useState,
 } from 'react';
 import {
+    ActivityIndicator,
     ScrollView,
     StyleSheet,
     Switch,
@@ -94,6 +95,7 @@ const HarborProEditorForm = ({
         setIsAnonymousEdit,
     } = proEditor;
 
+    const [editorReady, setEditorReady] = useState(false);
     const [editorMode, setEditorMode] = useState('wysiwyg');
     const [activeSectionIndex, setActiveSectionIndex] = useState(null);
     const [activeFormats, setActiveFormats] = useState({});
@@ -181,10 +183,10 @@ const HarborProEditorForm = ({
     const imageUrlMap = useMemo(() => {
         const map = {};
         (images || []).forEach(image => {
-            if (image.inlineUrl && localPreviews.current.has(image.inlineUrl)) {
-                map[image.inlineUrl] = localPreviews.current.get(image.inlineUrl);
+            if (image.inlineUrl) {
+                map[image.inlineUrl] = localPreviews.current.get(image.inlineUrl) || image.remoteUrl;
             }
-            if (image?.shortUrl && (image.remoteUrl || image.localUri)) {
+            if (image?.shortUrl && !map[image.shortUrl] && (image.remoteUrl || image.localUri)) {
                 map[image.shortUrl] = image.remoteUrl || image.localUri;
             }
         });
@@ -263,7 +265,14 @@ const HarborProEditorForm = ({
             return;
         }
         if (payload.type === 'ready') {
-            pushSectionToWebView(editorValueRef.current);
+            if (editorValueRef.current !== mountContent.raw ||
+                imageUrlMapRef.current !== mountContent.imageUrlMap ||
+                localPreviews.current.size > 0) {
+                pushSectionToWebView(editorValueRef.current);
+            } else {
+                lastWebViewRawRef.current = mountContent.raw;
+            }
+            setEditorReady(true);
             return;
         }
         if (payload.type === 'change') {
@@ -307,7 +316,7 @@ const HarborProEditorForm = ({
                 setActiveFormats(formats);
             }
         }
-    }, [activeSectionIndex, pushSectionToWebView, setRaw]);
+    }, [activeSectionIndex, mountContent, pushSectionToWebView, setRaw]);
 
     const handleSelectSection = useCallback(sectionIndex => {
         trigger('selection');
@@ -426,6 +435,9 @@ const HarborProEditorForm = ({
     }, [allowImageInsert, handleAddImages, handleChangeText, injectEditorCommand]);
 
     const handlePressToolbarAction = useCallback(actionKey => {
+        if (editorModeRef.current === 'wysiwyg' && !editorReady) {
+            return;
+        }
         if (actionKey === 'map') {
             trigger('selection');
             setMapModalState({ visible: true, mapId: null, initialRaw: '' });
@@ -442,7 +454,7 @@ const HarborProEditorForm = ({
         }
         trigger('selection');
         handleMarkdownFormatAction(actionKey);
-    }, [handleInsertImage, handleMarkdownFormatAction, injectEditorCommand]);
+    }, [editorReady, handleInsertImage, handleMarkdownFormatAction, injectEditorCommand]);
 
     const handleChangeEditorMode = useCallback(nextMode => {
         if (nextMode !== 'markdown' && nextMode !== 'wysiwyg') {
@@ -453,9 +465,45 @@ const HarborProEditorForm = ({
         }
         trigger('selection');
         markdownFocusedRef.current = false;
+        setEditorReady(false);
         setEditorMode(nextMode);
         setActiveFormats({});
     }, []);
+
+    const handleEditorError = useCallback(() => {
+        if (editorModeRef.current !== 'wysiwyg') {
+            return;
+        }
+        setEditorMode('markdown');
+        setEditorReady(false);
+        setActiveFormats({});
+        Toast.show(t('未能載入視覺編輯器，已切換至 Markdown。'));
+    }, [t]);
+
+    useEffect(() => {
+        if (editorMode !== 'wysiwyg' || editorReady) {
+            return;
+        }
+        const timer = setTimeout(handleEditorError, 15000);
+        return () => clearTimeout(timer);
+    }, [editorMode, editorReady, handleEditorError]);
+
+    // 上傳後只更新圖片來源，避免重設正文及游標。
+    const previousImageUrls = useRef(imageUrlMap);
+    useEffect(() => {
+        const previous = previousImageUrls.current;
+        previousImageUrls.current = imageUrlMap;
+        if (!editorReady || editorMode !== 'wysiwyg') {
+            return;
+        }
+        images.forEach(({inlineUrl, remoteUrl}) => {
+            if (inlineUrl && remoteUrl && !previous[inlineUrl] && !localPreviews.current.has(inlineUrl)) {
+                webViewRef.current?.injectJavaScript(
+                    `window.__harborEditor?.showLocalImage(${JSON.stringify(inlineUrl)}, ${JSON.stringify(remoteUrl)});true;`,
+                );
+            }
+        });
+    }, [editorMode, editorReady, imageUrlMap, images]);
 
     // WebView 不能直接讀取相簿檔案。預覽只留在記憶體，草稿只記錄本機代號。
     useEffect(() => {
@@ -815,6 +863,8 @@ const HarborProEditorForm = ({
                         scrollEnabled
                         showsVerticalScrollIndicator={false}
                         style={styles.webView}
+                        onLoadStart={() => setEditorReady(false)}
+                        onError={handleEditorError}
                         onMessage={handleWebViewMessage}
                     />
                 ) : (
@@ -836,6 +886,14 @@ const HarborProEditorForm = ({
                         value={editorValue}
                     />
                 )}
+                {editorMode === 'wysiwyg' && !editorReady ? (
+                    <View style={[styles.editorLoading, { backgroundColor: theme.white }]}>
+                        <ActivityIndicator color={theme.themeColor} />
+                        <Text style={[styles.loadingLabel, { color: theme.black.second }]}>
+                            {t('正在載入編輯器…')}
+                        </Text>
+                    </View>
+                ) : null}
                 {maximumPostLength != null &&
                 visibleTextLength > maximumPostLength ? (
                     <Text
@@ -941,6 +999,15 @@ const styles = StyleSheet.create({
         flex: 1,
         paddingHorizontal: 0,
         paddingTop: verticalScale(2),
+    },
+    editorLoading: {
+        ...StyleSheet.absoluteFillObject,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: scale(8),
+    },
+    loadingLabel: {
+        fontSize: scale(13),
     },
     editorInput: {
         flex: 1,

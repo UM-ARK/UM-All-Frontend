@@ -1,4 +1,4 @@
-import {canUseHarborComposerImageGrid} from '../harborComposerText';
+import {canUseHarborComposerImageGrid, splitHarborComposerRaw} from '../harborComposerText';
 
 const PRO_EDITOR_LONG_FORM_LENGTH = 600;
 const PRO_EDITOR_HEADING_PATTERN = /^#{1,3}\s+\S/m;
@@ -38,6 +38,44 @@ export function shouldUseHarborProEditor({
         PRO_EDITOR_FOOTNOTE_PATTERN.test(text) ||
         PRO_EDITOR_MATH_PATTERN.test(text)
     );
+}
+
+// 專業編輯器保留原文，圖片只供預覽，避免保存時再附加到文末。
+export function prepareHarborEditBody(raw, post, params, options) {
+    const inline = shouldUseHarborProEditor({
+        mode: 'edit',
+        isEdit: true,
+        isEncyclopediaFirstPost: params?.isEncyclopediaFirstPost ?? post.isEncyclopedia,
+        isWikiPost: params?.isWikiPost ?? post.wiki,
+        raw,
+    });
+    if (!inline) {
+        return {...splitHarborComposerRaw(raw, options), inline};
+    }
+    // 預覽按原文圖片順序配對，正文保留行內位置及原有換行。
+    const matches = raw
+        .replace(/```[\s\S]*?```|`[^`\n]+`/g, '')
+        .match(/!\[[^\]\n]*\]\([^\s)]+(?:\s+["'][^)]*["'])?\)/g) || [];
+    const uploads = [];
+    const previewUrls = [];
+    matches.forEach((markdown, index) => {
+        if (/^!\[[^\]]*\]\(upload:\/\//i.test(markdown)) {
+            uploads.push(markdown);
+            previewUrls.push(options?.previewUrls?.[index]);
+        }
+    });
+    const {images} = splitHarborComposerRaw(uploads.join('\n'), {
+        existingImages: options?.existingImages,
+        previewUrls,
+    });
+    return {
+        text: raw,
+        images: images.map(image => ({
+            ...image,
+            inlineUrl: image.shortUrl,
+        })),
+        inline,
+    };
 }
 
 const SECTION_HEADING_PATTERN = /^(#{1,3})\s+(.+?)\s*$/;

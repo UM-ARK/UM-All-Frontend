@@ -26,10 +26,7 @@ import {
     COMPOSER_MODES,
     getEditPost,
 } from './harborComposerModels';
-import {
-    canUseHarborComposerImageGrid,
-    splitHarborComposerRaw,
-} from '../harborComposerText';
+import {prepareHarborEditBody} from './harborProEditorUtils';
 
 export function useHarborComposer({route, t}) {
     const {
@@ -238,16 +235,14 @@ export function useHarborComposer({route, t}) {
                 )
                     ? route.params.editImageUrls
                     : [];
-                const splitPost = splitHarborComposerRaw(postRaw, {
+                const splitPost = prepareHarborEditBody(postRaw, post, route.params, {
                     previewUrls:
                         routeImageUrls.length > 0
                             ? routeImageUrls
                             : post.imageUrls || [],
                 });
-                const canUseImageGrid =
-                    canUseHarborComposerImageGrid(postRaw);
-                setRequiresWebImageEditing(!canUseImageGrid);
-                setRaw(canUseImageGrid ? splitPost.text : postRaw);
+                setRequiresWebImageEditing(splitPost.inline);
+                setRaw(splitPost.text);
                 setInitialEditImages(splitPost.images);
                 setOriginalText(
                     String(post.originalText ?? post.original_text ?? postRaw),
@@ -338,6 +333,8 @@ export function useHarborComposer({route, t}) {
         route.params?.fromDraftBox,
         route.params?.categoryId,
         route.params?.editImageUrls,
+        route.params?.isEncyclopediaFirstPost,
+        route.params?.isWikiPost,
         route.params?.topicId,
         route.params?.tags,
         route.params?.topicTitle,

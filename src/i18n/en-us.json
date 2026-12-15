@@ -720,6 +720,8 @@
         "正在確認 Harbor 登入狀態…": "Checking your Harbor session…",
         "正在編輯第 {{count}} 樓": "Editing post #{{count}}",
         "正在載入貼文…": "Loading post…",
+        "正在載入編輯器…": "Loading editor…",
+        "未能載入視覺編輯器，已切換至 Markdown。": "Couldn’t load the visual editor. Switched to Markdown.",
         "正文": "Body",
         "無法連接 Harbor，請檢查網絡後再試。": "Unable to connect to Harbor. Check your connection and try again.",
         "登入後即可使用 Harbor Composer": "Sign in to Use Harbor Composer",

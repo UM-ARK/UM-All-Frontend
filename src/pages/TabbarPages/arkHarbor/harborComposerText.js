@@ -32,7 +32,7 @@ export function buildHarborComposerRaw(text, images = []) {
     const imageMarkdown = images
         .map(image => {
             if (image?.inlineUrl) {
-                if (image.shortUrl) {
+                if (image.shortUrl && image.shortUrl !== image.inlineUrl) {
                     body = body.split(image.inlineUrl + ')').join(image.shortUrl + ')');
                 }
                 return '';
