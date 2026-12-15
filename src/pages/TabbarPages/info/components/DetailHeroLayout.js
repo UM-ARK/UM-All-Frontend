@@ -75,7 +75,8 @@ export const resolveDetailMediaUrl = url => {
 
 /**
  * 沉浸式封面頁頂部導覽列與狀態列外觀控制（對齊 UMEventDetail）：
- * - 固定深色半透明圓形返回鈕（淺／深色海報都可辨識）
+ * - iOS：沿用原生返回鈕（含 Liquid Glass 膠囊）
+ * - Android：固定深色半透明圓形返回鈕（淺／深色海報都可辨識）
  * - 停留在封面上方時：淺色狀態列；捲過封面後依主題切回
  */
 export const useImmersiveHeroChrome = ({
@@ -97,7 +98,7 @@ export const useImmersiveHeroChrome = ({
         : Math.max(headerHeight, insets.top + verticalScale(56));
 
     useLayoutEffect(() => {
-        if (Platform.OS === 'web') {
+        if (Platform.OS !== 'android') {
             return;
         }
         navigation.setOptions({

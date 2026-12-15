@@ -10,8 +10,9 @@ import { trigger } from '../utils/trigger';
 const BUTTON_SIZE = 36;
 
 /**
- * 沉浸式封面頁返回鈕：深色半透明圓 + 白箭頭，
+ * Android 沉浸式封面頁返回鈕：深色半透明圓 + 白箭頭，
  * 在淺色／深色海報上都能辨識觸控範圍（不跟隨主題切換）。
+ * iOS 請沿用原生返回鈕（含 Liquid Glass 膠囊），不要使用此元件。
  */
 export default function ImmersiveHeaderBackButton({ navigation }) {
     const { theme } = useTheme();
