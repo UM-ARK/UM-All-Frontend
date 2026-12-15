@@ -515,6 +515,7 @@ const barStyles = StyleSheet.create({
         ...uiStyle.defaultText,
         fontSize: scale(12),
         fontWeight: '700',
+        marginLeft: scale(4),
     },
 });
 
@@ -585,12 +586,18 @@ export const UMEventDiscussionBar = ({
                         barStyles.countPill,
                         { backgroundColor: theme.tonal.primary15 },
                     ]}>
+                    <PhosphorFeatureIcon
+                        name="message-circle"
+                        size={scale(16)}
+                        color={theme.themeColor}
+                        weight="regular"
+                    />
                     <Text
                         style={[
                             barStyles.countText,
                             { color: theme.themeColor },
                         ]}>
-                        {`💬 ${replyCount}`}
+                        {replyCount}
                     </Text>
                 </ScalePressable>
             ) : null}

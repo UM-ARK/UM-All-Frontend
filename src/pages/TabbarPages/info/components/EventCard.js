@@ -18,6 +18,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Ionicons from "@react-native-vector-icons/ionicons";
 import TouchableScale from '../../../../components/TouchableScale';
 import ScalePressable from '../../../../components/ScalePressable';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const DEFAULT_IMAGE_SIZE = scale(160);
 const BORDER_RADIUS = scale(8);
@@ -336,6 +337,12 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                                         staticStyles.discussionPill,
                                         { backgroundColor: theme.tonal.primary15 },
                                     ]}>
+                                        <PhosphorFeatureIcon
+                                            name="message-circle"
+                                            size={scale(10)}
+                                            color={theme.themeColor}
+                                            weight="regular"
+                                        />
                                         <Text
                                             numberOfLines={1}
                                             style={{
@@ -343,8 +350,9 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                                                 color: theme.themeColor,
                                                 fontSize: verticalScale(9),
                                                 fontWeight: '600',
+                                                marginLeft: scale(2),
                                             }}>
-                                            {`💬 ${discussionReplyCount}`}
+                                            {discussionReplyCount}
                                         </Text>
                                     </View>
                                 ) : null}
