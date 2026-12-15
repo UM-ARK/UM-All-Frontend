@@ -683,10 +683,10 @@ function FeatureListPage({ navigation }) {
                     alignItems: 'center',
                 }}
                 activeOpacity={0.7}
-                onPressIn={() => {
-                    trigger();
+                onPress={() => {
+                    trigger('tap');
+                    handleFeaturePress(item);
                 }}
-                onPress={() => handleFeaturePress(item)}
                 onLongPress={() => handleFeatureLongPress(item)}
                 key={itemKey}>
                 {isMatch ? (
