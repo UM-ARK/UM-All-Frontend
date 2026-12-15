@@ -37,7 +37,8 @@ export function isModalPresentationRoute(route) {
 }
 
 /**
- * 計算 Stack 頂端連續的 Modal 路由數量（保留索引 0 的根路由不彈出）。
+ * 計算由目前頂端回退至最高一層 Modal 所需彈出的路由數量
+ * （保留索引 0 的根路由不彈出；亦涵蓋 Modal 上方誤疊 card 的情況）。
  */
 export function getTrailingModalPopCount(state) {
     const routes = state?.routes;
@@ -47,15 +48,16 @@ export function getTrailingModalPopCount(state) {
     const activeIndex = Number.isInteger(state?.index)
         ? Math.min(state.index, routes.length - 1)
         : routes.length - 1;
-
-    let popCount = 0;
-    for (let i = activeIndex; i >= 1; i -= 1) {
-        if (!isModalPresentationRoute(routes[i])) {
-            break;
-        }
-        popCount += 1;
+    if (activeIndex <= 0) {
+        return 0;
     }
-    return popCount;
+
+    for (let i = activeIndex; i >= 1; i -= 1) {
+        if (isModalPresentationRoute(routes[i])) {
+            return activeIndex - i + 1;
+        }
+    }
+    return 0;
 }
 
 const getNavigationState = navigation => (

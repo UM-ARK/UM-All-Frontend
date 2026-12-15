@@ -350,21 +350,38 @@ const HarborComposerPage = ({route, navigation}) => {
                     }
                     : null),
             };
+            const resultParams = {
+                ...params,
+                composerRefreshAt: Date.now(),
+            };
+            const state = navigation?.getState?.();
+            const routes = Array.isArray(state?.routes) ? state.routes : [];
+            const hasTopicDetailInStack = routes.some(
+                item => item?.name === 'HarborTopicDetail',
+            );
+            // 回覆 Modal（例如從活動詳情開啟）若堆疊內沒有話題詳情，popTo／replace
+            // 只會把 card 疊在 iPhone Modal 背後；需先退掉所有 Modal 再導航。
+            if (isReply && !hasTopicDetailInStack) {
+                navigateAfterDismissingModals(
+                    navigation,
+                    'HarborTopicDetail',
+                    resultParams,
+                );
+                return;
+            }
             if (isNewTopic || typeof navigation.popTo !== 'function') {
                 navigation.replace('HarborTopicDetail', params);
                 return;
             }
             navigation.popTo(
                 'HarborTopicDetail',
-                {
-                    ...params,
-                    composerRefreshAt: Date.now(),
-                },
+                resultParams,
                 {merge: true},
             );
         },
         [
             isNewTopic,
+            isReply,
             navigation,
             route.params?.arkEventId,
             route.params?.topicTitle,

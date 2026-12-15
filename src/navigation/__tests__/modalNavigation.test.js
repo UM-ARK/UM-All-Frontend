@@ -164,6 +164,26 @@ describe('Modal 導航處理', () => {
             })).toBe(0);
         });
 
+        it('Modal 上方誤疊 card 時仍會退回並一併彈出', () => {
+            setPlatform({ os: 'ios', isPad: false });
+            expect(getTrailingModalPopCount({
+                index: 2,
+                routes: [
+                    { name: 'Tabbar' },
+                    { name: 'UMEventDetail' },
+                    { name: 'HarborTopicDetail' },
+                ],
+            })).toBe(2);
+            expect(getTrailingModalPopCount({
+                routes: [
+                    { name: 'Tabbar' },
+                    { name: 'UMEventDetail' },
+                    { name: 'HarborTopicDetail' },
+                    { name: 'ClubDetail' },
+                ],
+            })).toBe(3);
+        });
+
         it('永不彈出索引 0 的路由', () => {
             setPlatform({ os: 'ios', isPad: false });
             expect(getTrailingModalPopCount({
