@@ -1,5 +1,5 @@
 // 網站地址映射
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 
 // 用適配API返回的圖片相對路徑
 export const BASE_HOST = 'https://umall.one';
@@ -14,9 +14,32 @@ export const BASE_URI = API_HOST + '/api/';
 // 開啟時本機推薦／更新／活動相關 base 改指 8019 沙盒；未開啟時行為完全不變。
 export const CAMPUS_SANDBOX =
     __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1';
-// Android 模擬器要打宿主機用 10.0.2.2；iOS 用 127.0.0.1，避開 localhost 解析到 ::1。
-export const LOCAL_LOOPBACK_HOST =
-    Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
+// 只接受私人網絡 IPv4，避免把本機登入資料帶到公網或 Expo tunnel。
+function localHost() {
+    const fallback = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
+    if (!__DEV__ || Platform.OS === 'web' ||
+        (!CAMPUS_SANDBOX && process.env.EXPO_PUBLIC_HARBOR_ENV !== 'local' &&
+            process.env.EXPO_PUBLIC_FEED_ENV !== 'local')) {
+        return fallback;
+    }
+    const {isLanAddress} = require('./localNetwork');
+    const override = process.env.EXPO_PUBLIC_LOCAL_HOST?.trim();
+    if (isLanAddress(override)) {
+        return override;
+    }
+    if (!require('expo-device').isDevice) {
+        return fallback;
+    }
+    const source = TurboModuleRegistry?.get('SourceCode');
+    const script = source?.getConstants?.()?.scriptURL || source?.scriptURL || '';
+    const host = /^https?:\/\/([\d.]+)(?=[:/]|$)/i.exec(script)?.[1];
+    if (isLanAddress(host)) {
+        return host;
+    }
+    const launcherHost = process.env.EXPO_PUBLIC_METRO_LAN_HOST;
+    return isLanAddress(launcherHost) ? launcherHost : fallback;
+}
+export const LOCAL_LOOPBACK_HOST = localHost();
 export const SANDBOX_BASE =
     `http://${LOCAL_LOOPBACK_HOST}:8019/api/v2`;
 // 原生開發版的推薦及活動日程共用本機服務，發行版沿用原本主機。

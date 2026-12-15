@@ -249,7 +249,12 @@ export function buildHarborAuthUrl({
         params.set('push_url', pushUrl);
     }
 
-    return `${ARK_HARBOR}${AUTH_PATH}?${params.toString()}`;
+    // iOS 模擬器須與 Discourse 登入頁使用同一主機，才能保留 destination_url Cookie。
+    const authOrigin = ARK_HARBOR_LOCAL && Platform.OS === 'ios' &&
+        ARK_HARBOR === 'http://127.0.0.1:4200'
+        ? 'http://localhost:4200'
+        : ARK_HARBOR;
+    return `${authOrigin}${AUTH_PATH}?${params.toString()}`;
 }
 
 export function isHarborAuthCallback(url) {

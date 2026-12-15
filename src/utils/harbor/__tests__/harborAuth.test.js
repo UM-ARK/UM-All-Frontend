@@ -139,6 +139,54 @@ describe('Harbor User API Key 授權工具', () => {
         expect(mockAuthStorage.saveHarborRsaKeyPair).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['ios', '127.0.0.1', 'localhost'],
+        ['android', '10.0.2.2', '10.0.2.2'],
+        ['ios', '192.168.1.100', '192.168.1.100'],
+        ['android', '192.168.1.100', '192.168.1.100'],
+    ])('%s 本機授權保留登入主機 %s', (os, host, expected) => {
+        jest.isolateModules(() => {
+            const paths = require('../../pathMap');
+            const {Platform} = require('react-native');
+            const original = {...paths};
+            const originalOS = Platform.OS;
+            try {
+                Platform.OS = os;
+                paths.ARK_HARBOR_LOCAL = true;
+                paths.ARK_HARBOR = `http://${host}:4200`;
+                const auth = require('../harborAuth');
+                const url = new URL(auth.buildHarborAuthUrl({
+                    clientId: 'test', nonce: 'test', publicKey: 'test',
+                    redirectUrl: auth.getHarborAuthRedirect(),
+                }));
+                expect(url.origin).toBe(`http://${expected}:4200`);
+                expect(url.searchParams.get('auth_redirect')).toBe('one.umall://auth/discourse');
+                expect(url.searchParams.has('push_url')).toBe(false);
+            } finally {
+                Platform.OS = originalOS;
+                delete paths.ARK_HARBOR_LOCAL;
+                Object.assign(paths, original);
+            }
+        });
+    });
+
+    it.each([
+        ['ios', '17.3', 'one.umall://auth/discourse'],
+        ['ios', '17.4', 'https://umall.one/auth/discourse'],
+        ['android', 36, 'https://umall.one/auth/discourse'],
+    ])('%s %s 正式站回跳地址', (os, version, expected) => {
+        const {Platform} = require('react-native');
+        const {OS, Version} = Platform;
+        try {
+            Platform.OS = os;
+            Platform.Version = version;
+            expect(require('../harborAuth').getHarborAuthRedirect()).toBe(expected);
+        } finally {
+            Platform.OS = OS;
+            Platform.Version = Version;
+        }
+    });
+
     it('建立包含 OAEP 與必要參數的授權 URL', () => {
         const authUrl = buildHarborAuthUrl({
             clientId: 'installation-id',

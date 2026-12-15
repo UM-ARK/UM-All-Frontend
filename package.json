@@ -17,6 +17,8 @@
     "iosRelease": "npx expo run:ios --configuration Release --device",
     "lint": "eslint .",
     "start": "node scripts/runWithAndroidEmulatorMetro.js npx expo start --reset-cache",
+    "start:lan": "node scripts/startLan.js",
+    "start:lan:sandbox": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 node scripts/startLan.js",
     "start:sandbox": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 node scripts/runWithAndroidEmulatorMetro.js npx expo start --reset-cache",
     "test": "jest"
   },

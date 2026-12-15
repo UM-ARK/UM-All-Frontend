@@ -122,6 +122,14 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 4. **EAS 雲端建置**：雲端不會自動帶上本機 `.env`，請於 [Expo Environment variables](https://docs.expo.dev/eas/environment-variables/) 為對應 profile 設定同名變數 `EXPO_PUBLIC_UM_API_TOKEN`。
 5. **取得方式**：依澳門大學 Open Data 官方流程申請；開源貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
 
+#### 真機連接本機 Harbor 和活動後端
+
+在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。保留本機 Harbor（4200）和活動後端（8018）運行，在前端目錄用 `pnpm start:lan` 取代 `pnpm start`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。要用 8019 沙盒，先啟動該後端，再用 `pnpm start:lan:sandbox`。
+
+指令自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和所選活動服務的局域網入口。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:lan` 指定本機地址，此覆寫亦適用於模擬器。
+
+局域網入口使用 HTTP，同網絡的其他裝置也可能存取，請只用本機測試帳號，避免在校園或公共 Wi-Fi 開啟。按 Ctrl+C 會關閉 Metro 和局域網入口，保留原有本機服務。一般 `pnpm start` 不會開放這些入口。
+
 #### Harbor 本機測試
 
 預設連接正式站 `https://harbor.umall.one`。使用本機 Harbor 時，在專案根目錄的 `.env.local` 加入以下設定，不用修改原始碼。
