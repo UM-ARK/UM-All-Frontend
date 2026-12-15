@@ -20,6 +20,7 @@ import {useTranslation} from 'react-i18next';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {useTheme} from '../../../components/ThemeContext';
+import {navigateAfterDismissingModals} from '../../../navigation/modalNavigation';
 import {openLink} from '../../../utils/browser';
 import {
     deleteHarborPost,
@@ -273,7 +274,7 @@ const HarborComposerPage = ({route, navigation}) => {
 
     const handleOpenPendingPosts = useCallback(() => {
         trigger();
-        navigation.navigate('HarborPendingPosts');
+        navigateAfterDismissingModals(navigation, 'HarborPendingPosts');
     }, [navigation]);
 
     // 點擊回覆／編輯上下文：從話題詳情進入則返回；從草稿箱進入則跳到對應樓層

@@ -1,6 +1,6 @@
 // 專門存放路由，其他頁面可使用this.props.navigation.navigate("對應下方創建棧的路由名")進行跳轉
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import {
     NavigationContainer,
     useNavigationContainerRef,
@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 // 本地頁面，首字母需大寫
 import Tabbar from './Tabbar';
 import { getNativeStackScreenOptions } from './navigation/nativeStackOptions';
+import { dismissModalsAndRun, navigateAfterDismissingModals } from './navigation/modalNavigation';
 import { renderSharedStackScreens } from './navigation/sharedScreens';
 import { useTheme } from './components/ThemeContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
@@ -73,6 +74,25 @@ const Nav = () => {
         };
     }, [theme]);
 
+    // 深層連結：若目前有 Modal 頁，先退掉 Modal 再處理 APP_LINKING
+    const linking = useMemo(() => ({
+        ...APP_LINKING,
+        subscribe(listener) {
+            const subscription = Linking.addEventListener('url', ({ url }) => {
+                if (
+                    navigationRef.isReady() &&
+                    typeof url === 'string' &&
+                    APP_LINKING.prefixes.some(prefix => url.startsWith(prefix))
+                ) {
+                    dismissModalsAndRun(navigationRef, () => listener(url));
+                    return;
+                }
+                listener(url);
+            });
+            return () => subscription.remove();
+        },
+    }), [navigationRef]);
+
     const handleQuickAction = useCallback(
         action => {
             if (!action) {
@@ -86,10 +106,10 @@ const Nav = () => {
 
             switch (action.id) {
                 case 'bus':
-                    navigationRef.navigate('Bus');
+                    navigateAfterDismissingModals(navigationRef, 'Bus');
                     break;
                 case 'search':
-                    navigationRef.navigate('Search');
+                    navigateAfterDismissingModals(navigationRef, 'Search');
                     break;
                 default:
                     break;
@@ -122,7 +142,8 @@ const Nav = () => {
         }
         handledLoginIntentRef.current = intentId;
         requestAnimationFrame(() => {
-            navigationRef.navigate(
+            navigateAfterDismissingModals(
+                navigationRef,
                 pendingLoginIntent.routeName,
                 pendingLoginIntent.params,
             );
@@ -154,7 +175,7 @@ const Nav = () => {
                 result: 'campus_digest',
             });
             requestAnimationFrame(() => {
-                navigationRef.navigate('Tabbar', {screen: 'NewsTabbar'});
+                navigateAfterDismissingModals(navigationRef, 'Tabbar', {screen: 'NewsTabbar'});
                 consumePendingNotificationResponse();
             });
             return;
@@ -196,12 +217,14 @@ const Nav = () => {
                         : 'sign_in_required',
             });
             requestAnimationFrame(() => {
-                navigationRef.navigate('Tabbar', {screen: 'MyTabbar'});
-                Alert.alert(
-                    t('需要 Harbor 登入'),
-                    t('請登入接收此通知的 Harbor 帳號。'),
-                    [{text: t('確定'), onPress: () => trigger()}],
-                );
+                dismissModalsAndRun(navigationRef, () => {
+                    navigationRef.navigate('Tabbar', {screen: 'MyTabbar'});
+                    Alert.alert(
+                        t('需要 Harbor 登入'),
+                        t('請登入接收此通知的 Harbor 帳號。'),
+                        [{text: t('確定'), onPress: () => trigger()}],
+                    );
+                });
                 consumePendingNotificationResponse();
             });
             return;
@@ -228,7 +251,11 @@ const Nav = () => {
             refreshChatUnreadCount(),
         ]);
         requestAnimationFrame(() => {
-            navigationRef.navigate(target.routeName, target.params);
+            navigateAfterDismissingModals(
+                navigationRef,
+                target.routeName,
+                target.params,
+            );
             consumePendingNotificationResponse();
         });
     }, [
@@ -319,7 +346,7 @@ const Nav = () => {
         <NavigationContainer
             ref={navigationRef}
             theme={navigationTheme}
-            linking={APP_LINKING}
+            linking={linking}
             onReady={handleNavigationReady}
             onStateChange={trackCurrentRoute}>
             <Stack.Navigator

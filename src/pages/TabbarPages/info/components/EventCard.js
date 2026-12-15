@@ -18,6 +18,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Ionicons from "@react-native-vector-icons/ionicons";
 import TouchableScale from '../../../../components/TouchableScale';
 import ScalePressable from '../../../../components/ScalePressable';
+import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const DEFAULT_IMAGE_SIZE = scale(160);
@@ -181,7 +182,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
             } else if (type === 'WEBSITE') {
                 openLink(link);
             } else {
-                navigation.navigate('EventDetail', {
+                navigateAfterDismissingModals(navigation, 'EventDetail', {
                     data: eventData,
                 });
             }

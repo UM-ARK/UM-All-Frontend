@@ -34,6 +34,7 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
     const {t} = useTranslation('my');
     const insets = useSafeAreaInsets();
     const sheetRef = useRef(null);
+    const pendingSubmitRef = useRef(null);
     const [linkText, setLinkText] = useState('');
 
     useEffect(() => {
@@ -41,6 +42,7 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
             setLinkText('');
             return;
         }
+        pendingSubmitRef.current = null;
         let cancelled = false;
         // 開啟時嘗試帶入剪貼板中的邀請連結
         (async () => {
@@ -86,10 +88,10 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
             );
             return;
         }
-        onSubmit?.({
+        pendingSubmitRef.current = {
             eventId: parsed.eventId,
             invite: parsed.invite,
-        });
+        };
         sheetRef.current?.hide();
     };
 
@@ -104,7 +106,16 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
                 borderTopLeftRadius: scale(16),
                 borderTopRightRadius: scale(16),
             }}
-            onClose={() => onClose?.()}>
+            onClose={() => {
+                onClose?.();
+                const pendingSubmit = pendingSubmitRef.current;
+                pendingSubmitRef.current = null;
+                if (pendingSubmit) {
+                    requestAnimationFrame(() => {
+                        onSubmit?.(pendingSubmit);
+                    });
+                }
+            }}>
             <KeyboardAwareScrollView
                 bottomOffset={verticalScale(24)}
                 keyboardDismissMode="on-drag"

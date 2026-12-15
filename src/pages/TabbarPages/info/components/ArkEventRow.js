@@ -8,6 +8,7 @@ import { trigger } from '../../../../utils/trigger';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { BASE_HOST } from '../../../../utils/pathMap';
+import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -129,7 +130,7 @@ const ArkEventRow = ({ event }) => {
             openLink(link);
             return;
         }
-        navigation.navigate('EventDetail', { data: event });
+        navigateAfterDismissingModals(navigation, 'EventDetail', { data: event });
     }, [event, link, navigation, type]);
 
     if (!event) {
