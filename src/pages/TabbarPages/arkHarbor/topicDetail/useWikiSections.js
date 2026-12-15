@@ -111,10 +111,17 @@ export default function useWikiSections(listRef, article, topInset, bodyHeight) 
             jump(target.y - topInset - 6);
         }
     }, [jump, sections, topInset]);
+    const focus = useCallback(id => {
+        setVisible(false);
+        const target = sections.find(section => section.id === id);
+        if (target) {
+            jump(target.y - topInset - 6);
+        }
+    }, [jump, sections, topInset]);
     const goBack = () => {
         jump(previous);
         setPrevious(null);
     };
     const open = useCallback(() => setVisible(true), []);
-    return { registry, sections, active, update, open, visible, setVisible, select, previous, goBack };
+    return { registry, sections, active, update, open, visible, setVisible, select, focus, previous, goBack };
 }

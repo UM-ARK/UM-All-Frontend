@@ -848,14 +848,29 @@ const HarborPostCard = memo(
                                         </Text>
                                     </ScalePressable>
                                     {wikiIndexSection ? (
-                                        <Text
-                                            numberOfLines={1}
-                                            style={[
-                                                styles.wikiIndexSectionText,
-                                                { color: black.third },
-                                            ]}>
-                                            {`/ ${wikiIndexSection}`}
-                                        </Text>
+                                        <ScalePressable
+                                            accessibilityRole="link"
+                                            accessibilityLabel={t(
+                                                '前往百科目錄分區：{{section}}',
+                                                { section: wikiIndexSection },
+                                            )}
+                                            hitSlop={scale(8)}
+                                            onPress={() => {
+                                                trigger();
+                                                onPressWikiIndex?.(
+                                                    wikiIndexSection,
+                                                );
+                                            }}
+                                            style={styles.wikiIndexSectionLink}>
+                                            <Text
+                                                numberOfLines={1}
+                                                style={[
+                                                    styles.wikiIndexSectionText,
+                                                    { color: black.second },
+                                                ]}>
+                                                {`/ ${wikiIndexSection}`}
+                                            </Text>
+                                        </ScalePressable>
                                     ) : null}
                                     {topic?.title ? (
                                         <View style={styles.wikiIndexTrail}>

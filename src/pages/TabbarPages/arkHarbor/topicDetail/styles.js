@@ -301,6 +301,10 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         marginLeft: scale(2),
     },
+    wikiIndexSectionLink: {
+        flexShrink: 1,
+        minWidth: 0,
+    },
     wikiIndexSectionText: {
         ...uiStyle.defaultText,
         fontSize: scale(12),

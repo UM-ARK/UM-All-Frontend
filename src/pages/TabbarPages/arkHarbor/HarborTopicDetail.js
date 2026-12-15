@@ -169,6 +169,10 @@ const HarborTopicDetail = ({
     const requestedPostNumber = Number(route.params?.postNumber);
     const composerRefreshAt = route.params?.composerRefreshAt;
     const pendingReplyDraft = route.params?.pendingReplyDraft;
+    const requestedWikiSection =
+        typeof route.params?.focusWikiSection === 'string'
+            ? route.params.focusWikiSection
+            : null;
     const listRef = useRef(null);
     const imageViewerRef = useRef(null);
     const pendingReplyDraftFrameRef = useRef(null);
@@ -176,6 +180,7 @@ const HarborTopicDetail = ({
     const sessionStatusRef = useRef(sessionStatus);
     const lastSplitPaneTopicIdRef = useRef(null);
     const openFirstPostMoreRef = useRef(null);
+    const lastWikiFocusRef = useRef(null);
     const resetTopicReading = useCallback(() => {
         readingBridgeRef.current.resetTopicReading?.();
     }, []);
@@ -350,6 +355,42 @@ const HarborTopicDetail = ({
     );
     const showPostNavigation =
         isCurrentPostLong && !isCurrentPostCollapsed && !showDirectory;
+
+    useEffect(() => {
+        if (!requestedWikiSection || !wiki.sections.length) {
+            return;
+        }
+        const normalize = value =>
+            String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const wanted = normalize(requestedWikiSection);
+        if (!wanted) {
+            return;
+        }
+        const focusKey = `${topicId}:${wanted}`;
+        if (lastWikiFocusRef.current === focusKey) {
+            return;
+        }
+        const leaf = normalize(wanted.split('/').pop());
+        let target = null;
+        for (let index = 0; index < wiki.sections.length; index += 1) {
+            const section = wiki.sections[index];
+            const title = normalize(section.title);
+            const path = normalize(sectionPath(wiki.sections, index));
+            if (
+                title === wanted ||
+                path === wanted ||
+                (wanted.includes('/') && title === leaf)
+            ) {
+                target = section;
+                break;
+            }
+        }
+        if (!target) {
+            return;
+        }
+        lastWikiFocusRef.current = focusKey;
+        wiki.focus(target.id);
+    }, [requestedWikiSection, topicId, wiki.sections, wiki.focus]);
 
     useEffect(() => {
         if (!isSplitPane || !topicId) {
@@ -532,15 +573,19 @@ const HarborTopicDetail = ({
             ),
         [topic?.category, topic?.id],
     );
-    const openWikiIndex = useCallback(() => {
+    const openWikiIndex = useCallback(section => {
+        const sectionName =
+            typeof section === 'string' ? section.trim() : '';
+        const entry = sectionName ? 'breadcrumb_section' : 'breadcrumb';
         if (Number.isInteger(wikiIndexTopicId) && wikiIndexTopicId > 0) {
             logToFirebase('harbor_wiki_action', {
                 action: 'open_index',
-                entry: 'breadcrumb',
+                entry,
                 fallback_to_category: 0,
             });
             navigation.push('HarborTopicDetail', {
                 topicId: wikiIndexTopicId,
+                ...(sectionName ? { focusWikiSection: sectionName } : {}),
             });
             return;
         }
@@ -552,7 +597,7 @@ const HarborTopicDetail = ({
         }
         logToFirebase('harbor_wiki_action', {
             action: 'open_index',
-            entry: 'breadcrumb',
+            entry,
             fallback_to_category: 1,
         });
         openCategory({
