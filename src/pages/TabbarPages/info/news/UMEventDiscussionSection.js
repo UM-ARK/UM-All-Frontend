@@ -338,7 +338,7 @@ const UMEventDiscussionSection = ({
                         </Text>
                     </View>
                 ) : null}
-                {hasTopic ? (
+                {hasTopic && replyCount > 0 ? (
                     <ScalePressable
                         accessibilityRole="button"
                         accessibilityLabel="查看全部討論"
@@ -440,7 +440,7 @@ const UMEventDiscussionSection = ({
                             { color: theme.black.main },
                         ]}>
                         {hasTopic || discussion
-                            ? '暫時未有同學回覆，快來搶沙發'
+                            ? '暫時未有同學討論，快來發起討論'
                             : '暫時未有同學討論呢個活動'}
                     </Text>
                     <Text
@@ -466,7 +466,7 @@ const UMEventDiscussionSection = ({
                                 staticStyles.ctaText,
                                 { color: theme.themeColor },
                             ]}>
-                            {hasTopic || discussion ? '去回覆' : '發起首則討論'}
+                            {hasTopic || discussion ? '發起討論' : '發起首則討論'}
                         </Text>
                     </ScalePressable>
                 </View>
@@ -526,10 +526,12 @@ export const UMEventDiscussionBar = ({
     onCompose,
     onLayoutHeight,
     onOpenTopic,
+    onScrollToDiscussion,
     replyCount,
 }) => {
     const { theme } = useTheme();
     const insets = useSafeAreaInsets();
+    const hasReplies = hasTopic && replyCount > 0;
 
     return (
         <View
@@ -570,12 +572,12 @@ export const UMEventDiscussionBar = ({
                         barStyles.inputText,
                         { color: theme.black.third },
                     ]}>
-                    {hasTopic
+                    {hasReplies
                         ? '說點什麼，或約同學一齊去…'
                         : '成為第一個討論呢個活動嘅同學…'}
                 </Text>
             </ScalePressable>
-            {hasTopic ? (
+            {hasReplies ? (
                 <ScalePressable
                     accessibilityRole="button"
                     accessibilityLabel="查看全部討論"
@@ -601,7 +603,26 @@ export const UMEventDiscussionBar = ({
                         {replyCount}
                     </Text>
                 </ScalePressable>
-            ) : null}
+            ) : (
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel="查看同學討論"
+                    onPress={() => {
+                        trigger();
+                        onScrollToDiscussion?.();
+                    }}
+                    style={[
+                        barStyles.countPill,
+                        { backgroundColor: theme.tonal.primary15 },
+                    ]}>
+                    <PhosphorFeatureIcon
+                        name="message-circle"
+                        size={scale(16)}
+                        color={theme.themeColor}
+                        weight="regular"
+                    />
+                </ScalePressable>
+            )}
         </View>
     );
 };

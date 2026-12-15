@@ -40,6 +40,7 @@ import {
 } from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { openHarborComposer } from '../../../../utils/harbor/harborNavigation';
 import { trigger } from '../../../../utils/trigger';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
@@ -605,6 +606,8 @@ const UMEventDetail = ({ navigation, route }) => {
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const styles = useMemo(() => createStyles(theme), [theme]);
     const imageScrollViewer = useRef(null);
+    const scrollViewRef = useRef(null);
+    const reducedMotion = useAppReducedMotion();
     const scrollY = useSharedValue(0);
     const { topFadeHeight } = useImmersiveHeroChrome({
         heroHeight: HERO_HEIGHT,
@@ -765,6 +768,7 @@ const UMEventDetail = ({ navigation, route }) => {
     );
     const { login: harborLogin, status: harborStatus } = useHarborSession();
     const [discussionBarHeight, setDiscussionBarHeight] = useState(0);
+    const hasReplies = topicId > 0 && (preview?.replyCount ?? 0) > 0;
 
     const handleDiscussionCompose = useCallback(async () => {
         if (UM_EVENT_DISCUSSION_ENV_MISMATCH) {
@@ -787,6 +791,7 @@ const UMEventDetail = ({ navigation, route }) => {
                 mode: 'reply',
                 topicId,
                 topicTitle: eventTopicTitle,
+                isFirstDiscussion: !hasReplies,
             });
             return;
         }
@@ -798,6 +803,7 @@ const UMEventDetail = ({ navigation, route }) => {
                     mode: 'reply',
                     topicId: Number(refreshed.discussion.topic_id),
                     topicTitle: eventTopicTitle,
+                    isFirstDiscussion: !hasReplies,
                 });
                 return;
             }
@@ -808,12 +814,13 @@ const UMEventDetail = ({ navigation, route }) => {
                 mode: 'reply',
                 topicTitle: eventTopicTitle,
                 arkEventId: targetArkEventId,
+                isFirstDiscussion: !hasReplies,
             });
         } else {
             trigger('warning');
             Toast.show('此活動暫時無法建立討論，請稍後再試');
         }
-    }, [arkEventId, eventTopicTitle, harborLogin, harborStatus, navigation, refreshMeta, t, topicId]);
+    }, [arkEventId, eventTopicTitle, harborLogin, harborStatus, hasReplies, navigation, refreshMeta, t, topicId]);
 
     const handleOpenDiscussionTopic = useCallback(() => {
         if (!topicId) {
@@ -826,6 +833,12 @@ const UMEventDetail = ({ navigation, route }) => {
             ...(arkEventId ? { arkEventId } : null),
         });
     }, [arkEventId, eventTopicTitle, navigation, topicId]);
+
+    const handleScrollToDiscussion = useCallback(() => {
+        scrollViewRef.current?.scrollToEnd({
+            animated: !reducedMotion,
+        });
+    }, [reducedMotion]);
 
     const scrollHandler = useAnimatedScrollHandler({
         onScroll: event => {
@@ -854,6 +867,7 @@ const UMEventDetail = ({ navigation, route }) => {
                 imageUrls={parsedData.imageUrls}
             />
             <Animated.ScrollView
+                ref={scrollViewRef}
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 contentInsetAdjustmentBehavior="never"
                 onScroll={scrollHandler}
@@ -981,6 +995,7 @@ const UMEventDetail = ({ navigation, route }) => {
                     onCompose={handleDiscussionCompose}
                     onLayoutHeight={setDiscussionBarHeight}
                     onOpenTopic={handleOpenDiscussionTopic}
+                    onScrollToDiscussion={handleScrollToDiscussion}
                     replyCount={preview?.replyCount ?? 0}
                 />
             ) : null}

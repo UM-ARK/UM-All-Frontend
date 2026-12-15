@@ -149,7 +149,9 @@ const HarborReplyComposerForm = ({
     ).trim();
     const replyTarget = replyToUsername
         ? `${t('回覆')} @${replyToUsername}`
-        : t('回覆這個話題');
+        : route.params?.isFirstDiscussion
+            ? t('說點什麼，發起討論…')
+            : t('回覆這個話題');
     const sendDisabled = isSubmitDisabled || !isPostLengthValid;
 
     const addImages = useCallback(async () => {

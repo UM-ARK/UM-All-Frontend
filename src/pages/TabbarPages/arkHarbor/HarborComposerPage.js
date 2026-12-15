@@ -646,7 +646,9 @@ const HarborComposerPage = ({route, navigation}) => {
             headerTitle: isNewTopic
                 ? t('發佈話題')
                 : isReply
-                    ? t('回覆話題')
+                    ? route.params?.isFirstDiscussion
+                        ? t('發起討論')
+                        : t('回覆話題')
                     : t('編輯貼文'),
             headerRight: canShowHeaderActions
                 ? () => (
@@ -714,6 +716,7 @@ const HarborComposerPage = ({route, navigation}) => {
         isSubmitting,
         loadError,
         navigation,
+        route.params?.isFirstDiscussion,
         sessionStatus,
         t,
         theme.black.third,
