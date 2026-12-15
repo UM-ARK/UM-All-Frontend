@@ -783,7 +783,7 @@ const HarborComposerPage = ({route, navigation}) => {
                     icon="account-lock-outline"
                     onAction={handleLogin}
                     onClose={closeReplyComposer}
-                    title={t('登入後即可使用 Harbor Composer')}
+                    title={t('登入後即可發帖與編輯')}
                 />
             );
         }
@@ -803,7 +803,7 @@ const HarborComposerPage = ({route, navigation}) => {
                         styles.stateTitle,
                         {color: theme.black.main},
                     ]}>
-                    {t('登入後即可使用 Harbor Composer')}
+                    {t('登入後即可發帖與編輯')}
                 </Text>
                 <Text
                     style={[
@@ -846,7 +846,7 @@ const HarborComposerPage = ({route, navigation}) => {
         if (isReply) {
             return (
                 <HarborReplyComposerState
-                    description={t('正在準備 Composer…')}
+                    description={t('正在準備編輯器…')}
                     isLoading
                     onClose={closeReplyComposer}
                 />
@@ -866,7 +866,7 @@ const HarborComposerPage = ({route, navigation}) => {
                     ]}>
                     {isEdit
                         ? t('正在載入貼文…')
-                        : t('正在準備 Composer…')}
+                        : t('正在準備編輯器…')}
                 </Text>
             </View>
         );
@@ -884,7 +884,7 @@ const HarborComposerPage = ({route, navigation}) => {
                         loadComposerData();
                     }}
                     onClose={closeReplyComposer}
-                    title={t('Composer 載入失敗')}
+                    title={t('編輯器載入失敗')}
                 />
             );
         }
@@ -904,7 +904,7 @@ const HarborComposerPage = ({route, navigation}) => {
                         styles.stateTitle,
                         {color: theme.black.main},
                     ]}>
-                    {t('Composer 載入失敗')}
+                    {t('編輯器載入失敗')}
                 </Text>
                 <Text
                     style={[
@@ -1031,7 +1031,6 @@ const HarborComposerPage = ({route, navigation}) => {
                 onOpenCategorySheet={openCategorySheet}
                 onOpenMarkdownGuide={handleOpenMarkdownGuide}
                 onOpenTagSheet={openTagSheet}
-                onPressContext={handlePressContext}
                 onSelectCategory={handleSelectCategory}
                 proEditor={{
                     editReason,

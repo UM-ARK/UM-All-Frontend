@@ -49,7 +49,6 @@ const HarborProEditorForm = ({
     imagesState,
     onOpenCategorySheet,
     onOpenTagSheet,
-    onPressContext,
     onSelectCategory,
     proEditor,
     route,
@@ -600,111 +599,73 @@ const HarborProEditorForm = ({
                     paddingTop: isLiquidGlassSupported ? headerHeight : 0,
                 },
             ]}>
-            {(showSectionBar || isEdit) ? (
+            {showSectionBar ? (
                 <View style={styles.topRow}>
-                    {showSectionBar ? (
-                        <ScrollView
-                            horizontal
-                            contentContainerStyle={styles.sectionBarContent}
-                            keyboardShouldPersistTaps="handled"
-                            showsHorizontalScrollIndicator={false}
-                            style={styles.sectionBar}>
+                    <ScrollView
+                        horizontal
+                        contentContainerStyle={styles.sectionBarContent}
+                        keyboardShouldPersistTaps="handled"
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.sectionBar}>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: activeSectionIndex == null }}
+                            onPress={() => handleSelectSection(null)}
+                            style={[
+                                styles.sectionChip,
+                                {
+                                    backgroundColor:
+                                        activeSectionIndex == null
+                                            ? theme.themeColor
+                                            : theme.tonal.primary08,
+                                },
+                            ]}>
+                            <Text
+                                style={[
+                                    styles.sectionChipText,
+                                    {
+                                        color:
+                                            activeSectionIndex == null
+                                                ? theme.trueWhite
+                                                : theme.black.second,
+                                    },
+                                ]}>
+                                {t('全文')}
+                            </Text>
+                        </ScalePressable>
+                        {sections.map(section => (
                             <ScalePressable
+                                key={`pro-section-${section.index}`}
                                 accessibilityRole="button"
-                                accessibilityState={{ selected: activeSectionIndex == null }}
-                                onPress={() => handleSelectSection(null)}
+                                accessibilityState={{
+                                    selected: activeSectionIndex === section.index,
+                                }}
+                                onPress={() => handleSelectSection(section.index)}
                                 style={[
                                     styles.sectionChip,
                                     {
                                         backgroundColor:
-                                            activeSectionIndex == null
+                                            activeSectionIndex === section.index
                                                 ? theme.themeColor
                                                 : theme.tonal.primary08,
                                     },
                                 ]}>
                                 <Text
+                                    numberOfLines={1}
                                     style={[
                                         styles.sectionChipText,
                                         {
                                             color:
-                                                activeSectionIndex == null
+                                                activeSectionIndex === section.index
                                                     ? theme.trueWhite
                                                     : theme.black.second,
                                         },
                                     ]}>
-                                    {t('全文')}
+                                    {section.title}
                                 </Text>
                             </ScalePressable>
-                            {sections.map(section => (
-                                <ScalePressable
-                                    key={`pro-section-${section.index}`}
-                                    accessibilityRole="button"
-                                    accessibilityState={{
-                                        selected: activeSectionIndex === section.index,
-                                    }}
-                                    onPress={() => handleSelectSection(section.index)}
-                                    style={[
-                                        styles.sectionChip,
-                                        {
-                                            backgroundColor:
-                                                activeSectionIndex === section.index
-                                                    ? theme.themeColor
-                                                    : theme.tonal.primary08,
-                                        },
-                                    ]}>
-                                    <Text
-                                        numberOfLines={1}
-                                        style={[
-                                            styles.sectionChipText,
-                                            {
-                                                color:
-                                                    activeSectionIndex === section.index
-                                                        ? theme.trueWhite
-                                                        : theme.black.second,
-                                            },
-                                        ]}>
-                                        {section.title}
-                                    </Text>
-                                </ScalePressable>
-                            ))}
-                        </ScrollView>
-                    ) : (
-                        <View style={styles.topRowSpacer} />
-                    )}
-                    {isEdit ? (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('查看原帖')}
-                            onPress={onPressContext}
-                            style={styles.contextButton}>
-                            <PhosphorFeatureIcon
-                                name="pencil-simple"
-                                size={scale(20)}
-                                color={theme.themeColor}
-                            />
-                        </ScalePressable>
-                    ) : null}
-                </View>
-            ) : null}
-
-            {isRawOnlyEdit ? (
-                <View
-                    style={[
-                        styles.rawOnlyPill,
-                        { backgroundColor: theme.tonal.primary08 },
-                    ]}>
-                    <PhosphorFeatureIcon
-                        name="book-open"
-                        size={scale(16)}
-                        color={theme.themeColor}
-                    />
-                    <Text
-                        style={[
-                            styles.rawOnlyText,
-                            { color: theme.black.second },
-                        ]}>
-                        {t('共筆模式：僅修訂正文')}
-                    </Text>
+                        ))}
+                    </ScrollView>
                 </View>
             ) : null}
 
@@ -817,7 +778,7 @@ const HarborProEditorForm = ({
                             styles.anonymousLabel,
                             { color: theme.black.main },
                         ]}>
-                        {t('匿名提交修訂')}
+                        {t('匿名編輯')}
                     </Text>
                     <Switch
                         onValueChange={handleToggleAnonymous}
@@ -976,10 +937,6 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
-    contextButton: {
-        paddingHorizontal: scale(8),
-        paddingVertical: verticalScale(6),
-    },
     counter: {
         alignSelf: 'flex-end',
         fontSize: scale(11),
@@ -1046,21 +1003,6 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         lineHeight: scale(16),
     },
-    rawOnlyPill: {
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        borderRadius: scale(16),
-        flexDirection: 'row',
-        gap: scale(6),
-        marginHorizontal: scale(12),
-        marginTop: verticalScale(8),
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(6),
-    },
-    rawOnlyText: {
-        fontSize: scale(12),
-        fontWeight: '600',
-    },
     sectionBar: {
         flex: 1,
     },
@@ -1097,12 +1039,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: scale(4),
         paddingBottom: verticalScale(6),
-        paddingLeft: scale(14),
-        paddingRight: scale(6),
+        paddingHorizontal: scale(14),
         paddingTop: verticalScale(6),
-    },
-    topRowSpacer: {
-        flex: 1,
     },
     webView: {
         backgroundColor: 'transparent',

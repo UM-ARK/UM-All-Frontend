@@ -541,7 +541,7 @@ const HarborDraftsPage = ({
                                 styles.stateText,
                                 {color: theme.black.third},
                             ]}>
-                            {t('離開 Composer 時，有內容的草稿會自動保存在這裡。')}
+                            {t('離開編輯頁時，有內容的草稿會自動保存在這裡。')}
                         </Text>
                     </View>
                 }
