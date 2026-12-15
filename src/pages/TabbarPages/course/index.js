@@ -43,6 +43,8 @@ import CourseMoreMenu from './components/CourseMoreMenu';
 import CourseTabBar from './components/CourseTabBar';
 import CoursePaneHeader from './components/CoursePaneHeader';
 import SplitPaneDivider from './components/SplitPaneDivider';
+import LocalCourseInspector from './components/LocalCourseInspector';
+import { LocalCourseInspectorProvider } from './context/LocalCourseInspectorContext';
 import {
     TimetableTabBadge,
     TimetableTabBadgeView,
@@ -520,6 +522,7 @@ const CourseTabContent = () => {
                 overlayStyle={{ backgroundColor: bg_color }}>
                 <Dialog.Loading />
             </Dialog>
+            <LocalCourseInspector />
         </View>
     );
 };
@@ -541,7 +544,9 @@ const nativeHeaderStyles = StyleSheet.create({
 export default function CourseTab() {
     return (
         <CoursePlanProvider>
-            <CourseTabContent />
+            <LocalCourseInspectorProvider>
+                <CourseTabContent />
+            </LocalCourseInspectorProvider>
         </CoursePlanProvider>
     );
 }

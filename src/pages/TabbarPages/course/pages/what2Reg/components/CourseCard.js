@@ -31,6 +31,8 @@ import Animated, {
 import lodash from 'lodash';
 import { t } from 'i18next';
 import { PROGRAMME_LEVELS } from '../../../../../../utils/courseProgramme';
+import { openLocalCourse } from '../../../utils/courseInfoMenu';
+import { useLocalCourseInspector } from '../../../context/LocalCourseInspectorContext';
 
 /** 與 TouchableScale 預設相近的彈簧參數 */
 const COURSE_CARD_SPRING = {
@@ -54,6 +56,7 @@ const CourseCard = memo(
     ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', isHistoricalPeriod = false, cardWidth, cardHeight, onMeasureHeight, sectionStatuses, shakeNonce }) => {
         // const { item, mode, prof_info, courseMode = 'ad' } = props;
         const navigation = useContext(NavigationContext);
+        const inspector = useLocalCourseInspector();
         const { theme } = useTheme();
         const { themeColor, black, secondThemeColor, white } = theme;
         const reducedMotion = useAppReducedMotion();
@@ -277,10 +280,14 @@ const CourseCard = memo(
                         courseCode: courseCode,
                         action: 'section',
                     });
-                    navigation.navigate('LocalCourse', {
-                        courseCode,
-                        programmeLevel,
-                        ...(sectionStatuses ? {sectionStatuses} : {}),
+                    openLocalCourse({
+                        navigation,
+                        inspector,
+                        params: {
+                            courseCode,
+                            programmeLevel,
+                            ...(sectionStatuses ? {sectionStatuses} : {}),
+                        },
                     });
                     break;
                 }

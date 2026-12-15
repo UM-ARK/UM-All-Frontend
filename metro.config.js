@@ -20,6 +20,7 @@ const WEB_STUBS = {
     'react-native-simple-toast': 'simple-toast.js',
     'expo-media-library': 'media-library.js',
     'react-native-quick-crypto': 'quick-crypto.js',
+    'react-native-pager-view': 'pager-view.js',
 };
 // 全平台：把 react-native-size-matters 指向本地替身，寬屏（iPad／桌面）下把縮放係數封頂，
 // 手機行為不變；3000 多處 scale() 調用無需逐一修改。替身本身不得再 import 該包，否則自我循環

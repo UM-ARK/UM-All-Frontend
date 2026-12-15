@@ -88,6 +88,7 @@ import {
     getCourseInfoMenuActions,
     handleCourseInfoMenuAction,
 } from '../../utils/courseInfoMenu';
+import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { COURSE_SEARCH_SEGMENT } from '../../../../../utils/courseNavigation';
 import {
@@ -199,6 +200,7 @@ function TimetableCourseMenuCard({
  * @param {boolean} [isSplitPane] 是否與搵課左右分屏：搵課就在左欄，FAB 不再提供「切到搵課」
  */
 function CourseSim({ route, navigation, isSplitPane = false }) {
+    const inspector = useLocalCourseInspector();
     // 課程資料與排課狀態一律來自 CoursePlanProvider，本段落不再自行持有
     const {
         catalogMetadata,
@@ -942,6 +944,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     actionId,
                     course,
                     navigation,
+                    inspector,
                 })) {
                     return;
                 }
@@ -2173,6 +2176,7 @@ E11-0000
                             actionId,
                             course: courseInfo,
                             navigation,
+                            inspector,
                         })) {
                             return;
                         }

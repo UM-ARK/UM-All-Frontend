@@ -47,18 +47,22 @@ const LocalCourseOfferingMenuCard = ({
     highlightStatus,
     isSelected = false,
     onMenuOpen,
+    paneWidth,
+    stayInPlace = false,
 }) => {
     const { width: windowWidth } = useWindowDimensions();
-    // Section 單卡置中：用螢幕寬扣除左右邊距
+    // 嵌入懸浮窗時用父層寬度；全頁時退回視窗寬，保持原卡片尺寸
+    const layoutWidth = paneWidth > 0 ? paneWidth : windowWidth;
+    // Section 單卡置中：用可用寬扣除左右邊距
     // Teacher 橫滑：保留下一張卡的露出空間，同時確保時段不會互相擠壓
     const teacherCardWidth =
-        (windowWidth -
+        (layoutWidth -
             TEACHER_LIST_SIDE_INSET * 2 -
             TEACHER_NEXT_CARD_PEEK) -
         TEACHER_CARD_MARGIN * 2;
     const cardWidth =
         variant === 'section'
-            ? windowWidth - scale(40)
+            ? Math.max(scale(160), layoutWidth - scale(40))
             : Math.max(TEACHER_CARD_MIN_WIDTH, teacherCardWidth);
     const { theme } = useTheme();
     const { themeColor, black, white, tonal, warning } = theme;
@@ -179,7 +183,7 @@ const LocalCourseOfferingMenuCard = ({
                     courseCode: courseRow['Course Code'],
                     action: 'coursesim',
                 });
-                if (navigation.canGoBack()) {
+                if (!stayInPlace && navigation.canGoBack()) {
                     navigation.goBack();
                 }
                 navigateToCourseTab(navigation, {
@@ -190,7 +194,7 @@ const LocalCourseOfferingMenuCard = ({
             }
             case `${keyPrefix}-add-coursesim`: {
                 // 加課後直接落在課表段落即為可見回饋，故不再多一層 Alert 確認
-                if (navigation.canGoBack()) {
+                if (!stayInPlace && navigation.canGoBack()) {
                     navigation.goBack();
                 }
                 navigateToCourseTab(navigation, {
