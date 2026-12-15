@@ -1,5 +1,7 @@
+import { recordCampusRead } from '../../../../utils/campusSubscription';
 import React, {
     useCallback,
+    useEffect,
     useMemo,
     useRef,
     useState,
@@ -631,6 +633,10 @@ const UMEventDetail = ({ navigation, route }) => {
         initialArkEventId,
         initialDiscussion: route.params?.discussion || null,
     });
+
+    useEffect(() => {
+        if (arkEventId) {recordCampusRead('um', arkEventId);}
+    }, [arkEventId]);
 
     const parsedData = useMemo(() => {
         const result = {

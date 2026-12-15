@@ -29,6 +29,7 @@ import {
     GET,
     ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
+import { isCampusCardRead } from '../../../../utils/campusSubscription';
 import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
@@ -267,7 +268,7 @@ const getEventKey = item => {
     return item?._id || item?.id || `${item?.title}-${item?.startdatetime}`;
 };
 
-const orderEventList = (eventList, seen, previous = []) => {
+const orderEventList = (eventList, seen, previous = [], prioritiseUnread = true) => {
     // 只檢查新一頁，避免每次續頁都重新處理整份回顧。
     const added = [];
     for (const item of eventList) {
@@ -276,6 +277,20 @@ const orderEventList = (eventList, seen, previous = []) => {
         if (seen.has(key)) {continue;}
         seen.add(key);
         added.push(normalizeEvent(item));
+    }
+    // 只在收取新一批卡片時調整同類位置，保留推送置頂、社團名額和目前捲動位置。
+    if (getFeedBase() && prioritiseUnread) {
+        const slots = new Map();
+        added.forEach((item, index) => {
+            const kind = item.feed_category || item.type;
+            if (!slots.has(kind)) {slots.set(kind, []);}
+            slots.get(kind).push(index);
+        });
+        slots.forEach(indices => {
+            const items = indices.map(index => added[index]);
+            items.sort((a, b) => Number(isCampusCardRead(a)) - Number(isCampusCardRead(b)));
+            indices.forEach((index, i) => {added[index] = items[i];});
+        });
     }
     const uniqueEvents = previous.concat(added);
     if (getFeedBase()) {
@@ -500,7 +515,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
 
             if (eventResult.status === 'fulfilled') {
                 const seen = new Set();
-                const ordered = orderEventList(eventResult.value.items, seen);
+                const ordered = orderEventList(eventResult.value.items, seen, [], !focus && since == null);
                 seenRef.current = seen;
                 pageRef.current = 1;
                 cursorRef.current = eventResult.value.nextCursor;

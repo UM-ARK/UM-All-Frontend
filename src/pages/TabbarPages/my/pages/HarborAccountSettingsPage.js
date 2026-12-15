@@ -241,7 +241,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
             Alert.alert(t('請先開啟推送通知'));
             return;
         }
-        Alert.alert(t('校園動態摘要'), t('每日最多接收兩次澳大活動、ARK 活動及 Harbor 新話題摘要。開啟後會保存澳大新聞、ARK 活動及 Harbor 話題的閱讀時間和內容編號 30 日，並向 Harbor 查詢已讀狀態。關閉後會清除摘要的閱讀紀錄。'), [
+        Alert.alert(t('校園動態摘要'), t('每日最多接收兩次校園動態摘要。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉摘要會停止推送，閱讀紀錄會繼續同步。'), [
             {text: t('暫不更改'), style: 'cancel'},
             ...(enabled ? [{text: t('關閉摘要'), onPress: () => saveCampus([])}] : []),
             ...(!enabled || (!campus.current && isPushEnabled) ? [{

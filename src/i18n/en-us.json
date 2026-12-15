@@ -995,7 +995,7 @@
         "繼續分享、回覆與參與 Harbor 社群吧。": "Keep sharing, replying, and participating in Harbor.",
         "Harbor 帳號": "Harbor Account",
         "校園動態摘要": "Campus Digest",
-        "每日最多接收兩次澳大活動、ARK 活動及 Harbor 新話題摘要。開啟後會保存澳大新聞、ARK 活動及 Harbor 話題的閱讀時間和內容編號 30 日，並向 Harbor 查詢已讀狀態。關閉後會清除摘要的閱讀紀錄。": "Receive up to two daily digests of new UM events, ARK events and Harbor topics. We store IDs and reading times for UM news, ARK events and Harbor topics for 30 days and check Harbor reading status. Turning this off clears these records.",
+        "每日最多接收兩次校園動態摘要。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉摘要會停止推送，閱讀紀錄會繼續同步。": "Receive up to two campus digests a day. While signed in, content IDs, reading times and Harbor reading progress for events, news and topics sync across devices and are kept for 30 days. Turning off digests stops notifications. Reading history continues to sync.",
         "請先開啟推送通知": "Enable push notifications first",
         "暫不更改": "Cancel",
         "關閉摘要": "Turn Off Digest",

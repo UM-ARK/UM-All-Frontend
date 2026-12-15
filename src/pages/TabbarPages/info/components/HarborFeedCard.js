@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { View, StyleSheet } from 'react-native';
 
+import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
@@ -35,6 +36,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const width = cardWidth || DEFAULT_CARD_WIDTH;
     const coverHeight = Math.round((width * 4) / 3);
 
+    const titleColor = useCampusCardRead(data) ? black.third : black.main;
     const title = normalizeText(data?.title);
     const excerpt = normalizeText(data?.excerpt);
     const topicId = Number(data?.topic_id) || 0;
@@ -101,7 +103,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                             numberOfLines={5}
                             style={[
                                 styles.fallbackTitle,
-                                { color: black.main },
+                                { color: titleColor },
                             ]}>
                             {title}
                         </Text>
@@ -112,7 +114,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                     {hasCover ? (
                         <Text
                             numberOfLines={2}
-                            style={[styles.title, { color: black.main }]}>
+                            style={[styles.title, { color: titleColor }]}>
                             {title}
                         </Text>
                     ) : showExcerpt ? (

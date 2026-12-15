@@ -169,12 +169,14 @@ const useHarborTopicReading = ({
                 latestVisiblePostRef.current,
                 maxVisiblePostRef.current,
             );
+        if (lastPostNumber > 0 && latestTopic && Number(latestTopic.id) === Number(topicId)) {
+            recordCampusRead('harbor', topicId, lastPostNumber);
+        }
         if (
             lastPostNumber > 0 &&
             sessionStatusRef.current === 'signedIn'
         ) {
             const now = Date.now();
-            recordCampusRead('harbor', topicId);
             saveHarborTopicTimings(topicId, {
                 postNumber: lastPostNumber,
                 timeMs: now - lastTimingsAtRef.current,

@@ -6,6 +6,7 @@ import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
+import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { readEventDetailText } from '../utils/umEventAgenda';
 import { getUMEventCardBadge } from '../utils/umEventCardBadge';
@@ -96,6 +97,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
 
     const imageSize = cardWidth || DEFAULT_IMAGE_SIZE;
     const umEvent = data?.um_event;
+    const isRead = useCampusCardRead(inFeed ? data : null);
     const isArk = inFeed && !umEvent;
     const isAnnouncement = isArk && (data?.feed_category === 'announcement' || String(data?.created_by) === '0');
 
@@ -250,7 +252,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                         <View style={staticStyles.fullWidth}>
                             {/* 活動標題 */}
                             <Text
-                                style={isFinish ? dynamic.disabledText : dynamic.titleText}
+                                style={isFinish ? dynamic.disabledText : [dynamic.titleText, isRead && { color: black.third }]}
                                 numberOfLines={inFeed ? 2 : 3}>
                                 {title}
                             </Text>
