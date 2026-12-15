@@ -263,11 +263,12 @@ export function useHarborDraft({
     const saveCurrentDraft = useCallback(async () => {
         if (
             completedRef.current ||
-            !accountId ||
-            !draftKey ||
             !hasDraftContent
         ) {
-            return draftRef.current;
+            return null;
+        }
+        if (!accountId || !draftKey) {
+            throw new Error('Missing Harbor draft identity');
         }
         const record = buildDraftRecord();
         const signature = JSON.stringify(record.data);
@@ -639,7 +640,10 @@ export function useHarborDraft({
                 leavingRef.current = true;
                 clearTimeout(autosaveTimerRef.current);
                 const saveAndLeave = () => saveCurrentDraft()
-                    .then(() => {
+                    .then(saved => {
+                        if (!saved?.data) {
+                            throw new Error('Harbor draft not saved');
+                        }
                         Toast.show(t('草稿已自動保存。'));
                         allowNextRemovalRef.current = true;
                         navigation.dispatch(event.data.action);
