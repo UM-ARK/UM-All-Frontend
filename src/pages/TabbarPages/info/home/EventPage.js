@@ -70,16 +70,19 @@ const SKELETON_COLUMN_VARIANTS = [
         { kind: 'event', imageRatio: 1, titleWidth: '88%' },
         // { kind: 'harbor', excerptHeight: verticalScale(72) },
         { kind: 'event', imageRatio: 0.78, titleWidth: '72%' },
+        { kind: 'event', imageRatio: 0.92, titleWidth: '76%' },
     ],
     [
         // { kind: 'harbor', excerptHeight: verticalScale(56) },
         { kind: 'event', imageRatio: 1, titleWidth: '84%' },
         { kind: 'event', imageRatio: 0.9, titleWidth: '64%' },
+        { kind: 'event', imageRatio: 0.82, titleWidth: '90%' },
     ],
     [
         { kind: 'event', imageRatio: 0.86, titleWidth: '80%' },
         // { kind: 'harbor', excerptHeight: verticalScale(84) },
         { kind: 'event', imageRatio: 1, titleWidth: '70%' },
+        { kind: 'event', imageRatio: 0.94, titleWidth: '68%' },
     ],
 ];
 
