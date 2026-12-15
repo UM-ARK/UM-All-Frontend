@@ -39,7 +39,7 @@ import { trigger } from '../../../../utils/trigger';
 const TIMING_MS = 220;
 const PLACEHOLDER_ROTATE_MS = 4000;
 const PLACEHOLDER_TEXTS = [
-    '關於澳大的一切...',
+    '活動、帖子、校園服務…',
     '校曆',
     '校園巴士',
     '圖書館',

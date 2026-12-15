@@ -202,7 +202,7 @@ export default function NewsScreen() {
                 return t('搜索澳大新聞', { ns: 'common' });
             case 'home':
             default:
-                return `${t('搜索', { ns: 'common' })}: ${t('關於澳大的一切...', { ns: 'features' })}`;
+                return `${t('搜索', { ns: 'common' })}: ${t('活動、帖子、校園服務…', { ns: 'features' })}`;
         }
     }, [activeTabKey, t]);
 

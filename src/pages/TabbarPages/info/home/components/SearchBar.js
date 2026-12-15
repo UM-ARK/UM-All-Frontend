@@ -18,7 +18,7 @@ import { useForeground } from '../../../../../utils/useForeground';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 
 const PLACEHOLDER_TEXTS = [
-    '關於澳大的一切...',
+    '活動、帖子、校園服務…',
     '校曆',
     '校園巴士',
     '圖書館',
