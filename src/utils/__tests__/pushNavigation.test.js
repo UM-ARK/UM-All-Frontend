@@ -1,4 +1,5 @@
 import {
+    getCampusPushNavigationTarget,
     getHarborPushNavigationTarget,
     getNotificationResponseId,
 } from '../pushNavigation';
@@ -19,7 +20,7 @@ describe('pushNavigation', () => {
         });
     });
 
-    it('Chat 未完成真實 payload 驗證前只 fallback Inbox', () => {
+    it('Chat 依頻道和訊息編號導航，忽略外部網址', () => {
         expect(
             getHarborPushNavigationTarget({
                 source: 'harbor',
@@ -29,10 +30,27 @@ describe('pushNavigation', () => {
                 url: 'https://evil.example',
             }),
         ).toEqual({
-            routeName: 'HarborInbox',
-            params: undefined,
-            kind: 'chat_fallback',
+            routeName: 'HarborChatChannel',
+            params: {channelId: 12, messageId: 456},
+            kind: 'chat',
         });
+    });
+
+    it('審核通知只採用審核編號，缺少編號時回到收件箱', () => {
+        const data = {source: 'harbor', type: 'harbor_review', topicId: 3};
+        expect(getHarborPushNavigationTarget({...data, reviewableId: 17}))
+            .toMatchObject({routeName: 'HarborReviewDetail', params: {reviewableId: 17}});
+        expect(getHarborPushNavigationTarget(data)).toMatchObject({routeName: 'HarborInbox'});
+    });
+
+    it('每則校園通知只開啟指定內容', () => {
+        const target = key => getCampusPushNavigationTarget({source: 'activity', type: 'campus_event', key});
+        const arkEventId = '0123456789abcdef01234567';
+        expect(target('um:' + arkEventId)).toMatchObject({routeName: 'UMEventDetail', params: {arkEventId}});
+        expect(target('ark:event-1')).toMatchObject({routeName: 'EventDetail', params: {eventId: 'event-1'}});
+        expect(target('harbor:123')).toMatchObject({routeName: 'HarborTopicDetail', params: {topicId: 123}});
+        expect(target('harbor:1,harbor:2')).toBeNull();
+        expect(target('ark:../other')).toBeNull();
     });
 
     it('未知 Harbor payload fallback Inbox，其他來源不處理', () => {

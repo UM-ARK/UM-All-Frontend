@@ -89,7 +89,8 @@ Notifications.setNotificationHandler({
             isCampusDigestEnabled() &&
             data?.source === 'activity' &&
             data?.type === 'campus_digest';
-        const isVisible = isHarbor || isCampusDigest;
+        const isCampusEvent = data?.source === 'activity' && data.type === 'campus_event';
+        const isVisible = isHarbor || isCampusDigest || isCampusEvent;
         return {
             shouldPlaySound:
                 isVisible && foregroundPermission?.allowsSound === true,
@@ -1001,9 +1002,9 @@ export const PushRegistrationProvider = ({children}) => {
             Notifications.addNotificationReceivedListener(notification => {
                 const data = notification?.request?.content?.data;
                 if (
-                    isCampusDigestEnabled() &&
                     data?.source === 'activity' &&
-                    data?.type === 'campus_digest'
+                    (data.type === 'campus_event' ||
+                        (isCampusDigestEnabled() && data.type === 'campus_digest'))
                 ) {
                     logPushEvent(
                         'notification.received',

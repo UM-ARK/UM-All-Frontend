@@ -94,6 +94,7 @@ const HARBOR_NOTIFICATION_TYPES = Object.freeze({
     801: 'following_created_topic',
     802: 'following_replied',
     900: 'circles_activity',
+    1010: 'review',
 });
 
 const USER_ACTION_FILTERS = {

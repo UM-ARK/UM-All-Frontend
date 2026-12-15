@@ -8,8 +8,7 @@ import { setPendingCampusDigest } from './campusDigest';
 // 校園動態本機聯測專用：只在 CAMPUS_SANDBOX 開啟時啟用，正式推送流程不受影響。
 // App 在前景時定期輪詢沙盒通知接口，出現新內容時發一條本機通知，
 // title／body／data 與正式推送同形，走同一條
-// addNotificationResponseReceivedListener → 推薦頁置頂路徑；
-// 前景收到亦寫入 setPendingCampusDigest，方便不點通知也能驗證。
+// addNotificationResponseReceivedListener → 內容詳情，舊摘要仍可置頂。
 const POLL_INTERVAL_MS = 15000;
 const REQUEST_TIMEOUT_MS = 5000;
 

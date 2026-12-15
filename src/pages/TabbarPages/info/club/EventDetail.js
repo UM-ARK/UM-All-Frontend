@@ -41,6 +41,7 @@ import {
     BASE_URI,
     CAMPUS_SANDBOX,
     GET,
+    LOCAL_FEED_URL,
     MAIL,
 } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
@@ -355,13 +356,25 @@ const EventDetail = ({ navigation, route }) => {
         }
         if (CAMPUS_SANDBOX) {
             setClubData(undefined);
-            if (routeEventData?._id === targetId && routeEventData) {
-                const coverUrl = resolveDetailMediaUrl(routeEventData.cover_image_url);
+            let card = routeEventData;
+            if (!card) {
+                try {
+                    const response = await axios.get(LOCAL_FEED_URL, {
+                        params: { focus: targetId, harbor: 'local', limit: 1 },
+                        timeout: 15000,
+                    });
+                    card = response.data?.content?.find(item => item._id === targetId);
+                } catch {
+                    card = null;
+                }
+            }
+            if (card?._id === targetId) {
+                const coverUrl = resolveDetailMediaUrl(card.cover_image_url);
                 setEventData({
-                    ...routeEventData,
+                    ...card,
                     cover_image_url: coverUrl,
-                    relate_image_url: Array.isArray(routeEventData.relate_image_url)
-                        ? routeEventData.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
+                    relate_image_url: Array.isArray(card.relate_image_url)
+                        ? card.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
                         : [],
                 });
                 setViewerImages(coverUrl);

@@ -33,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
 import ARKImageView from '../../../../components/ARKImageView';
 import HyperlinkText from '../../../../components/HyperlinkText';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
@@ -46,7 +47,7 @@ import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { openHarborComposer } from '../../../../utils/harbor/harborNavigation';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../utils/trigger';
-import { extractArkEventId } from '../../../../utils/umEventDiscussion';
+import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
 import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
 import { useImmersiveHeroChrome } from '../components/DetailHeroLayout';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
@@ -603,6 +604,64 @@ const InfoRow = React.memo(
 );
 
 const UMEventDetail = ({ navigation, route }) => {
+    const { theme } = useTheme();
+    const { t } = useTranslation('harbor');
+    const { data, arkEventId } = route.params || {};
+    const [loaded, setLoaded] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        if (data) {
+            return;
+        }
+        let active = true;
+        fetchUmEventMeta({ arkEventId }).then(meta => {
+            if (!active) {
+                return;
+            }
+            if (meta?.event) {
+                setLoaded({ arkEventId, data: meta.event, discussion: meta.discussion });
+                return;
+            }
+            setLoaded({ arkEventId, failed: true });
+        });
+        return () => { active = false; };
+    }, [arkEventId, data, attempt]);
+
+    if (!data && (!loaded || loaded.arkEventId !== arkEventId)) {
+        return <ActivityIndicator style={{ flex: 1 }} color={theme.themeColor} />;
+    }
+    if (!data && loaded?.failed) {
+        return (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: scale(24) }}>
+                <Text style={[uiStyle.defaultText, { color: theme.black.main, fontSize: scale(15) }]}>
+                    {t('活動可能已下架，或網絡暫時無法連線。')}
+                </Text>
+                <ScalePressable
+                    accessibilityRole="button"
+                    style={{ padding: scale(14) }}
+                    onPress={() => {
+                        trigger();
+                        setLoaded(null);
+                        setAttempt(value => value + 1);
+                    }}>
+                    <Text style={[uiStyle.defaultText, { color: theme.themeColor, fontSize: scale(15) }]}>
+                        {t('重試')}
+                    </Text>
+                </ScalePressable>
+            </View>
+        );
+    }
+    return (
+        <UMEventContent
+            key={arkEventId || data?._id}
+            navigation={navigation}
+            route={data ? route : { ...route, params: loaded }}
+        />
+    );
+};
+
+const UMEventContent = ({ navigation, route }) => {
     const { theme } = useTheme();
     const { i18n, t } = useTranslation('harbor');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;

@@ -32,6 +32,7 @@ import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
 import {
+    fetchHarborChatChannels,
     fetchHarborChatMessages,
     markHarborChatChannelRead,
     sendHarborChatMessage,
@@ -391,7 +392,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const draftEditedRef = useRef(false);
     const draftSaveTimerRef = useRef(null);
     const channelId = Number(route.params?.channelId);
-    const isGroup = Boolean(route.params?.isGroup);
+    const isGroup = route.params?.isGroup ?? true;
     const initialTargetMessageId = Number(route.params?.messageId) || null;
     const initialCacheKey = getHarborChatMessagesCacheKey(
         user?.username,
@@ -417,6 +418,26 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const [isSending, setIsSending] = useState(false);
     const [error, setError] = useState(false);
     const username = user?.username || '';
+    // 鎖屏通知只帶編號，對話名稱及成員由目前帳號載入。
+    useEffect(() => {
+        if (!username || !channelId || route.params?.isGroup != null) {
+            return;
+        }
+        const controller = new AbortController();
+        fetchHarborChatChannels({signal: controller.signal}).then(result => {
+            const channel = result.items.find(item => item.id === channelId);
+            if (channel && !controller.signal.aborted) {
+                navigation.setParams({
+                    channelTitle: channel.title,
+                    channelUsers: channel.users,
+                    isGroup: channel.isGroup,
+                });
+            }
+        }).catch(() => {
+            // 補充資料暫不可用時仍可讀取訊息，沿用通用標題。
+        });
+        return () => controller.abort();
+    }, [channelId, navigation, route.params?.isGroup, username]);
     const draftAccountId = getHarborDraftAccountId(user);
     const cacheIdentityRef = useRef(`${username}:${channelId}`);
     const peerUsername = useMemo(

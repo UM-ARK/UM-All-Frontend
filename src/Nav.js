@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Alert, Linking, Platform } from 'react-native';
 import {
     NavigationContainer,
+    StackActions,
     useNavigationContainerRef,
     DefaultTheme,
     DarkTheme,
@@ -25,11 +26,23 @@ import { useAppReducedMotion } from './contexts/ReducedMotionContext';
 import { APP_LINKING } from './utils/appLinks';
 import { createNavigationScreenTracker } from './utils/navigationAnalytics';
 import { logPushEvent } from './utils/pushLogger';
-import { getHarborPushNavigationTarget } from './utils/pushNavigation';
+import { getCampusPushNavigationTarget, getHarborPushNavigationTarget } from './utils/pushNavigation';
 import { isCampusDigestEnabled, setPendingCampusDigest } from './utils/campusDigest';
 import { useWindowSizeClass } from './utils/windowSizeClass';
 
 const Stack = createNativeStackNavigator();
+
+function openPushTarget(navigation, target) {
+    const { routeName, params } = target;
+    dismissModalsAndRun(navigation, () => {
+        if (params && navigation.getCurrentRoute()?.name === routeName) {
+            // 連續點開同類通知時，讓新詳情頁獨立載入，避免沿用上一則的狀態。
+            navigation.dispatch(StackActions.push(routeName, params));
+        } else {
+            navigation.navigate(routeName, params);
+        }
+    }, { targetRouteName: routeName, targetParams: params });
+}
 
 const Nav = () => {
     const { theme } = useTheme();
@@ -158,7 +171,22 @@ const Nav = () => {
 
         const data = pendingNotificationResponse.notification?.request?.content
             ?.data;
-        // 校園推薦：冷熱啟動皆進資訊頁推薦分頁，不依賴 Harbor 登入狀態
+        if (data?.source === 'activity' && data.type === 'campus_event') {
+            const target = getCampusPushNavigationTarget(data);
+            consumePendingNotificationResponse();
+            logPushEvent('notification.response.handled', {
+                result: target?.kind || 'invalid_campus_event',
+            });
+            if (!target) {
+                Alert.alert(t('暫時無法開啟此通知的內容。'));
+                return;
+            }
+            requestAnimationFrame(() => {
+                openPushTarget(navigationRef, target);
+            });
+            return;
+        }
+        // 舊版摘要仍開啟推薦分頁。
         if (
             isCampusDigestEnabled() &&
             data?.source === 'activity' &&
@@ -178,6 +206,12 @@ const Nav = () => {
                 navigateAfterDismissingModals(navigationRef, 'Tabbar', {screen: 'NewsTabbar'});
                 consumePendingNotificationResponse();
             });
+            return;
+        }
+
+        if (data?.source !== 'harbor') {
+            consumePendingNotificationResponse();
+            logPushEvent('notification.response.handled', {result: 'unsupported_source'});
             return;
         }
 
@@ -251,11 +285,7 @@ const Nav = () => {
             refreshChatUnreadCount(),
         ]);
         requestAnimationFrame(() => {
-            navigateAfterDismissingModals(
-                navigationRef,
-                target.routeName,
-                target.params,
-            );
+            openPushTarget(navigationRef, target);
             consumePendingNotificationResponse();
         });
     }, [

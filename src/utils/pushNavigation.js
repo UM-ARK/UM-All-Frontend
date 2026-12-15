@@ -1,4 +1,7 @@
 function positiveInteger(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !/^[1-9]\d*$/.test(value))) {
+        return null;
+    }
     const parsed = Number(value);
     return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
@@ -10,6 +13,27 @@ export function getNotificationResponseId(response) {
         return null;
     }
     return `${identifier}:${actionIdentifier || 'default'}`;
+}
+
+export function getCampusPushNavigationTarget(data) {
+    if (data?.source !== 'activity' || data.type !== 'campus_event' || typeof data.key !== 'string') {
+        return null;
+    }
+    const key = data.key;
+    if (/^um:[0-9a-f]{24}$/i.test(key)) {
+        return {routeName: 'UMEventDetail', params: {arkEventId: key.slice(3)}, kind: 'um_event'};
+    }
+    if (key.startsWith('harbor:')) {
+        const topicId = positiveInteger(key.slice(7));
+        return topicId ? {routeName: 'HarborTopicDetail', params: {topicId}, kind: 'campus_topic'} : null;
+    }
+    if (key.startsWith('ark:')) {
+        const eventId = key.slice(4);
+        if (/^[a-zA-Z0-9_-][a-zA-Z0-9_:-]{0,127}$/.test(eventId)) {
+            return {routeName: 'EventDetail', params: {eventId}, kind: 'ark_event'};
+        }
+    }
+    return null;
 }
 
 export function getHarborPushNavigationTarget(data) {
@@ -32,7 +56,20 @@ export function getHarborPushNavigationTarget(data) {
         }
     }
 
-    // Chat 的真實 User API push 欄位及帳號 discriminator 尚待 canary 驗證。
+    if (data.type === 'harbor_review') {
+        const reviewableId = positiveInteger(data.reviewableId);
+        if (reviewableId) {
+            return {routeName: 'HarborReviewDetail', params: {reviewableId}, kind: 'review'};
+        }
+    }
+    if (data.type === 'harbor_chat') {
+        const channelId = positiveInteger(data.channelId);
+        const messageId = positiveInteger(data.messageId);
+        if (channelId && messageId) {
+            return {routeName: 'HarborChatChannel', params: {channelId, messageId}, kind: 'chat'};
+        }
+    }
+
     return {
         routeName: 'HarborInbox',
         params: undefined,

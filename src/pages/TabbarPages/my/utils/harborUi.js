@@ -26,6 +26,7 @@ export const activityMeta = {
 };
 
 const notificationMeta = {
+    review: {icon: 'shield-checkmark-outline', label: '有內容待審核'},
     mentioned: {icon: 'at-outline', label: '提及'},
     group_mentioned: {icon: 'people-outline', label: '提及'},
     replied: {icon: 'arrow-undo-outline', label: '回覆'},
@@ -277,6 +278,12 @@ export function getHarborInboxActor(item) {
 }
 
 export function getHarborNotificationTarget(item, username) {
+    if (item?.type === 1010) {
+        const reviewableId = Number(item.data?.reviewable_id);
+        return Number.isSafeInteger(reviewableId) && reviewableId > 0
+            ? {kind: 'review', reviewableId}
+            : {kind: 'reviewQueue'};
+    }
     if (item?.topicId) {
         return {
             kind: 'topic',

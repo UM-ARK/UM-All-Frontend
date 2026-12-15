@@ -294,9 +294,9 @@ const HarborAccountSettingsPage = ({navigation}) => {
         logToFirebase('harbor_account_setting', {
             action: 'campus_digest_edit',
         });
-        Alert.alert(t('校園動態摘要'), t('每日最多接收兩次校園動態摘要。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉摘要會停止推送，閱讀紀錄會繼續同步。'), [
+        Alert.alert(t('校園動態通知'), t('每日最多收到兩則校園通知，每則介紹一個活動或一篇 Harbor 話題。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉校園通知後，閱讀紀錄會繼續同步。'), [
             {text: t('暫不更改'), style: 'cancel'},
-            ...(enabled ? [{text: t('關閉摘要'), onPress: () => saveCampus([])}] : []),
+            ...(enabled ? [{text: t('關閉校園通知'), onPress: () => saveCampus([])}] : []),
             ...(!enabled || (!campus.current && isPushEnabled) ? [{
                 text: t('在此裝置接收'),
                 onPress: () => saveCampus(['um', 'ark', 'harbor']),
@@ -411,12 +411,12 @@ const HarborAccountSettingsPage = ({navigation}) => {
                             grouped
                             icon="bell"
                             iconColor={theme.themeColor}
-                            title={t('校園動態摘要')}
+                            title={t('校園動態通知')}
                             subtitle={!campus || savingCampus ? '…' : campus.failed
                                 ? t('點按重試')
                                 : campus.sources.length
                                     ? t(campus.current ? '此裝置接收' : '其他裝置接收')
-                                    : t('未開啟摘要')}
+                                    : t('未開啟校園通知')}
                             onPress={editCampus}
                         />
                     ) : null}

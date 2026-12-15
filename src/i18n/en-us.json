@@ -1,5 +1,6 @@
 {
     "common": {
+        "暫時無法開啟此通知的內容。": "Unable to open this notification right now.",
         "ABOUT": "About",
         "是": "YES",
         "否": "NO",
@@ -296,6 +297,7 @@
         "取消": "Cancel"
     },
     "harbor": {
+        "活動可能已下架，或網絡暫時無法連線。": "This event may no longer be available, or there may be a connection problem.",
         "瀏覽方式偏好": "Browsing Preference",
         "選擇最適合您的 Harbor 論壇瀏覽體驗": "Choose the best Harbor forum browsing experience for you",
         "系統瀏覽器 (推薦)": "System Browser (Recommended)",
@@ -993,6 +995,7 @@
         "消息中心": "Message Center",
         "收件匣載入失敗": "Unable to Load Inbox",
         "無法取得 Harbor 消息，請檢查網絡後再試。": "Unable to load Harbor messages. Check your connection and try again.",
+        "有內容待審核": "An item is waiting for review",
         "Harbor 通知": "Harbor Notification",
         "點擊查看相關內容": "Tap to view related content",
         "點擊查看獲得的徽章": "Tap to view the badge you earned",
@@ -1016,16 +1019,16 @@
         "還沒有獲得徽章": "No Badges Yet",
         "繼續分享、回覆與參與 Harbor 社群吧。": "Keep sharing, replying, and participating in Harbor.",
         "Harbor 帳號": "Harbor Account",
-        "校園動態摘要": "Campus Digest",
-        "每日最多接收兩次校園動態摘要。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉摘要會停止推送，閱讀紀錄會繼續同步。": "Receive up to two campus digests a day. While signed in, content IDs, reading times and Harbor reading progress for events, news and topics sync across devices and are kept for 30 days. Turning off digests stops notifications. Reading history continues to sync.",
+        "校園動態通知": "Campus Notifications",
+        "每日最多收到兩則校園通知，每則介紹一個活動或一篇 Harbor 話題。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉校園通知後，閱讀紀錄會繼續同步。": "Receive up to two notifications a day, each about one event or Harbor topic. While signed in, content IDs, reading times and Harbor reading progress for events, news and topics sync across devices and are kept for 30 days. Reading history continues to sync when campus notifications are off.",
         "請先開啟推送通知": "Enable push notifications first",
         "暫不更改": "Cancel",
-        "關閉摘要": "Turn Off Digest",
+        "關閉校園通知": "Turn Off Campus Notifications",
         "在此裝置接收": "Receive on This Device",
         "此裝置接收": "On this device",
         "其他裝置接收": "On another device",
         "點按重試": "Tap to retry",
-        "未開啟摘要": "Off",
+        "未開啟校園通知": "Off",
         "個人資料": "Profile",
         "編輯個人資料": "Edit Profile",
         "網頁版個人主頁": "Profile on the Web",

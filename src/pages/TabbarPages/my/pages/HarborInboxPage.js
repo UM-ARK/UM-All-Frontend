@@ -625,7 +625,11 @@ const HarborInboxPage = ({
         }
 
         const target = getHarborNotificationTarget(item, username);
-        if (target.kind === 'topic') {
+        if (target.kind === 'review') {
+            navigation.navigate('HarborReviewDetail', {reviewableId: target.reviewableId});
+        } else if (target.kind === 'reviewQueue') {
+            navigation.navigate('HarborReviewQueue');
+        } else if (target.kind === 'topic') {
             navigation.navigate('HarborTopicDetail', {
                 topicId: target.topicId,
                 postNumber: target.postNumber,
