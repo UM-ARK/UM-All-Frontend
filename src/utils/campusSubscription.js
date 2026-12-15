@@ -15,6 +15,49 @@ let storageKey = null;
 const retention = 30 * 24 * 60 * 60 * 1000;
 let generation = 0;
 const reads = new Map();
+const impressions = new Map();
+const week = 7 * 24 * 60 * 60 * 1000;
+let historyReady = Promise.resolve();
+let impressionKey = null;
+
+function recentEntries(entries, duration) {
+    const cutoff = Date.now() - duration;
+    return [...entries].filter(([, entry]) => entry.at > cutoff)
+        .sort((a, b) => b[1].at - a[1].at).slice(0, 500);
+}
+
+export function recordFeedImpressions(items) {
+    const at = Date.now();
+    for (const item of items) {
+        const key = String(item._id);
+        const earlier = impressions.get(key)?.at || 0;
+        impressions.set(key, { at, earlier, signal: item.feed_signal || {} });
+    }
+    const recent = recentEntries(impressions, week);
+    if (impressions.size > recent.length) {
+        impressions.clear();
+        recent.forEach(([key, entry]) => impressions.set(key, entry));
+    }
+    if (impressionKey) {void setLocalStorageSilently(impressionKey, recent);}
+}
+
+export async function feedHistory() {
+    // 首頁可能早於上層的登入狀態 effect 掛載。
+    await Promise.resolve();
+    await historyReady;
+    const rows = new Map();
+    for (const [key, entry] of recentEntries(impressions, week)) {
+        rows.set(key, [key, entry.at, entry.earlier, entry.signal, 0, 0]);
+    }
+    for (const [key, entry] of recentEntries(reads, retention)) {
+        if (key.startsWith('news:')) {continue;}
+        const row = rows.get(key) || [key, 0, 0, {}, 0, 0];
+        row[4] = entry.at;
+        row[5] = entry.floor;
+        rows.set(key, row);
+    }
+    return [...rows.values()];
+}
 const listeners = new Set();
 const notify = () => listeners.forEach(listener => listener());
 const subscribe = listener => {
@@ -32,9 +75,7 @@ function remember(key, floor = 0, at = Date.now()) {
 
 function saveReads() {
     if (!storageKey) {return;}
-    const cutoff = Date.now() - retention;
-    const recent = [...reads].filter(([, entry]) => entry.at > cutoff)
-        .sort((a, b) => b[1].at - a[1].at).slice(0, 500);
+    const recent = recentEntries(reads, retention);
     void setLocalStorageSilently(storageKey, recent);
 }
 
@@ -78,10 +119,13 @@ export function useCampusPresence(status, user) {
             ? `campusReads:${process.env.EXPO_PUBLIC_FEED_ENV || 'default'}:${owner}`
             : null;
         reads.clear();
+        impressions.clear();
+        impressionKey = storageKey ? `feedImpressions:${storageKey}` : null;
+        historyReady = Promise.resolve();
         notify();
         let disposed = false;
         if (storageKey) {
-            getLocalStorage(storageKey).then(saved => {
+            historyReady = Promise.all([getLocalStorage(storageKey).then(saved => {
                 if (disposed || current !== generation || !Array.isArray(saved)) {return;}
                 for (const row of saved) {
                     if (Array.isArray(row) && typeof row[0] === 'string' &&
@@ -91,12 +135,21 @@ export function useCampusPresence(status, user) {
                 }
                 saveReads();
                 notify();
-            });
+            }), getLocalStorage(impressionKey).then(saved => {
+                if (disposed || current !== generation || !Array.isArray(saved)) {return;}
+                for (const row of saved) {
+                    if (Array.isArray(row) && typeof row[0] === 'string' && row[1]?.at > Date.now() - week &&
+                        Number.isSafeInteger(row[1].earlier) && row[1].signal && !impressions.has(row[0])) {
+                        impressions.set(row[0], row[1]);
+                    }
+                }
+            })]);
         }
         if (!syncReads) {
             return () => {
                 disposed = true;
                 storageKey = null;
+                impressionKey = null;
             };
         }
         const update = async () => {
@@ -127,6 +180,7 @@ export function useCampusPresence(status, user) {
             disposed = true;
             syncReads = false;
             storageKey = null;
+            impressionKey = null;
             listener.remove();
             clearInterval(timer);
         };

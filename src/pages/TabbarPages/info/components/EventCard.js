@@ -10,6 +10,7 @@ import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { readEventDetailText } from '../utils/umEventAgenda';
 import { getUMEventCardBadge } from '../utils/umEventCardBadge';
+import FeedReasonLabel, { getFeedReasonKey } from './FeedReasonLabel';
 import { useTranslation } from 'react-i18next';
 
 import { NavigationContext } from '@react-navigation/native';
@@ -78,6 +79,9 @@ const staticStyles = StyleSheet.create({
         borderRadius: scale(10),
         flexShrink: 0,
     },
+    feedReason: {
+        marginTop: scale(3),
+    },
     arkOutline: {
         position: 'absolute',
         top: 0,
@@ -136,6 +140,15 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
             t,
         })
         : null;
+    const feedReasonKey = getFeedReasonKey(data?.feed_reason);
+    const hasFeedReason = Boolean(feedReasonKey);
+    const feedReasonDuplicatesBadge = Boolean(
+        umEventBadge?.state === 'upcoming' && (
+            (feedReasonKey === 'today' && umEventBadge.label.includes(t('今天'))) ||
+            (feedReasonKey === 'tomorrow' && umEventBadge.label.includes(t('明天')))
+        )
+    );
+    const showFeedReason = hasFeedReason && !feedReasonDuplicatesBadge;
 
     // 主題相關 style 只依賴有限 key，避免每次 render 重建
     const dynamic = useMemo(() => ({
@@ -262,10 +275,13 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                         <View style={staticStyles.fullWidth}>
                             {/* 活動標題 */}
                             <Text
-                                style={isFinish ? dynamic.disabledText : [dynamic.titleText, isRead && { color: black.third }]}
+                                style={isFinish ? dynamic.disabledText : [dynamic.titleText, isRead && !hasFeedReason && { color: black.third }]}
                                 numberOfLines={inFeed ? 2 : 3}>
                                 {title}
                             </Text>
+                            {showFeedReason ? (
+                                <FeedReasonLabel reason={data?.feed_reason} style={staticStyles.feedReason} />
+                            ) : null}
                             {/* 標識 & 組織名 */}
                             <View style={staticStyles.metaRow}>
                                 {/* 即將結束標識 */}

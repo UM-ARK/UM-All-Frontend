@@ -20,6 +20,7 @@ import EventPage from './EventPage.js';
 import ModalBottom from '../../../../components/ModalBottom.js';
 import { setAPPInfo, handleLogout } from '../../../../utils/storageKits.js';
 import { useAppUpdate } from '../../../../contexts/AppUpdateContext';
+import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { trigger } from '../../../../utils/trigger.js';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -45,6 +46,8 @@ const HomeScreen = forwardRef(function HomeScreen({
     useNativeLiquidGlassHeader = false,
 }, ref) {
     const { theme } = useTheme();
+    const { status, user } = useHarborSession();
+    const feedOwner = Platform.OS === 'web' ? 'web' : status === 'signedIn' ? user?.id : status;
     const { white, bg_color, black, themeColor, viewShadow } = theme;
     const { t } = useTranslation(['common', 'home']);
     const { hasUpdate, isPreviewMode, serverInfo, summaryLine, syncServerInfo, openUpdateSheet } = useAppUpdate();
@@ -180,7 +183,8 @@ const HomeScreen = forwardRef(function HomeScreen({
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
             <EventPage
-                active={active}
+                key={feedOwner}
+                active={active && feedOwner !== 'restoring' && feedOwner !== 'authorizing'}
                 digestVersion={digestVersion}
                 ref={eventPage}
                 listRef={listRef}

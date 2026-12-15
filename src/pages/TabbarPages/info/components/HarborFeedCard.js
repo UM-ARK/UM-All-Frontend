@@ -10,6 +10,8 @@ import {
     ARK_HARBOR_AVATAR_TEMPLATE,
 } from '../../../../utils/pathMap';
 
+import FeedReasonLabel, { getFeedReasonKey } from './FeedReasonLabel';
+
 import { Image } from 'expo-image';
 import { useRecyclingState } from '@shopify/flash-list';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -36,7 +38,9 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const width = cardWidth || DEFAULT_CARD_WIDTH;
     const coverHeight = Math.round((width * 4) / 3);
 
-    const titleColor = useCampusCardRead(data) ? black.third : black.main;
+    const isRead = useCampusCardRead(data);
+    const hasFeedReason = Boolean(getFeedReasonKey(data?.feed_reason));
+    const titleColor = isRead && !hasFeedReason ? black.third : black.main;
     const title = normalizeText(data?.title);
     const excerpt = normalizeText(data?.excerpt);
     const topicId = Number(data?.topic_id) || 0;
@@ -110,7 +114,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                     </View>
                 )}
 
-                <View style={hasCover || showExcerpt ? styles.body : null}>
+                <View style={hasCover || showExcerpt || hasFeedReason ? styles.body : null}>
                     {hasCover ? (
                         <Text
                             numberOfLines={2}
@@ -126,6 +130,9 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                             ]}>
                             {excerpt}
                         </Text>
+                    ) : null}
+                    {hasFeedReason ? (
+                        <FeedReasonLabel reason={data?.feed_reason} style={styles.feedReason} />
                     ) : null}
                 </View>
 
@@ -218,6 +225,9 @@ const styles = StyleSheet.create({
         fontSize: verticalScale(10),
         lineHeight: verticalScale(15),
         fontWeight: '500',
+    },
+    feedReason: {
+        marginTop: verticalScale(4),
     },
     excerpt: {
         ...uiStyle.defaultText,

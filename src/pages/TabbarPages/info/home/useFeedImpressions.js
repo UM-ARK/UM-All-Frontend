@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
+import { recordFeedImpressions } from '../../../../utils/campusSubscription';
+
+export const feedViewability = { itemVisiblePercentThreshold: 50, minimumViewTime: 0 };
+
+// FlashList 會預載畫面外的卡片。只有推薦頁在前景連續可見一秒才計算。
+export default function useFeedImpressions(active, items, session) {
+    const visible = useRef([]);
+    const pending = useRef(new Map());
+    const recorded = useRef(new Set());
+    const enabled = useRef(false);
+    const current = useRef(items);
+
+    const schedule = useCallback(() => {
+        const candidates = new Set(enabled.current ? visible.current.map(index => current.current[index])
+            .filter(item => item?.feed_signal && !recorded.current.has(item._id)) : []);
+        const timers = pending.current;
+        timers.forEach((group, item) => {
+            if (!candidates.has(item)) {
+                group.items.delete(item);
+                if (!group.items.size) {clearTimeout(group.timer);}
+                timers.delete(item);
+            }
+        });
+        timers.forEach((_, item) => candidates.delete(item));
+        if (!candidates.size) {return;}
+        const group = { items: candidates };
+        group.timer = setTimeout(() => {
+            candidates.forEach(item => timers.delete(item));
+            if (!enabled.current || AppState.currentState !== 'active') {return;}
+            candidates.forEach(item => recorded.current.add(item._id));
+            recordFeedImpressions([...candidates]);
+        }, 1000);
+        candidates.forEach(item => timers.set(item, group));
+    }, []);
+
+    useEffect(() => {
+        recorded.current.clear();
+    }, [session]);
+
+    useEffect(() => {
+        current.current = items;
+        schedule();
+    }, [items, schedule]);
+
+    useEffect(() => {
+        const update = state => {
+            enabled.current = active && state === 'active';
+            schedule();
+        };
+        update(AppState.currentState);
+        const listener = AppState.addEventListener('change', update);
+        return () => {
+            listener.remove();
+            update('inactive');
+        };
+    }, [active, schedule]);
+
+    return useCallback(({ viewableItems }) => {
+        visible.current = viewableItems.map(token => token.index);
+        schedule();
+    }, [schedule]);
+}

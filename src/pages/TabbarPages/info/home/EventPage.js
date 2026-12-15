@@ -29,7 +29,8 @@ import {
     GET,
     ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
-import { isCampusCardRead } from '../../../../utils/campusSubscription';
+import { feedHistory, isCampusCardRead } from '../../../../utils/campusSubscription';
+import useFeedImpressions, { feedViewability } from './useFeedImpressions';
 import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
@@ -279,7 +280,7 @@ const orderEventList = (eventList, seen, previous = [], prioritiseUnread = true)
         added.push(normalizeEvent(item));
     }
     // 只在收取新一批卡片時調整同類位置，保留推送置頂、社團名額和目前捲動位置。
-    if (getFeedBase() && prioritiseUnread) {
+    if (getFeedBase() && prioritiseUnread && !added.some(item => item.feed_signal)) {
         const slots = new Map();
         added.forEach((item, index) => {
             const kind = item.feed_category || item.type;
@@ -315,7 +316,7 @@ const keyExtractor = item => String(getEventKey(item));
 
 // LOCAL_FEED_URL（本地推薦頁）協議：
 // 首頁傳 seed=Date.now()、limit=8、harbor=local（沙盒）或 1（公開站）；下一頁只傳 cursor=上次 json.next_cursor；
-// 刷新可帶 previous=上批 json.session_id，讓服務端優先未見內容。
+// 首批以 POST 正文傳入曝光及已讀記錄。舊服務只支援 GET，沿用 previous。
 // 回包：json.message=success，content 陣列，has_more 布林，另帶 next_cursor / session_id。
 // 正式推薦（CAMPUS_FEED_URL）首批回包另帶整數 revision；同級 updates/?since=數字 回 {total, revision}；
 // 點擊浮動刷新帶 since=原 revision、可選 focus=keys；Web 保持舊版，走 else 分支。
@@ -323,8 +324,19 @@ const keyExtractor = item => String(getEventKey(item));
 const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, focus }) => {
     const feedBase = getFeedBase();
     const useFeed = Boolean(feedBase);
+    const history = useFeed && cursor == null ? await feedHistory() : null;
+    const requestPage = async config => {
+        if (history) {
+            try {
+                return await axios.post(feedBase, history, { ...config, withCredentials: false });
+            } catch (error) {
+                if (error.response?.status !== 405) {throw error;}
+            }
+        }
+        return axios.get(feedBase || BASE_URI + GET.EVENT_INFO_ALL, config);
+    };
     const response = await requestWithRetry(
-        () => axios.get(feedBase || BASE_URI + GET.EVENT_INFO_ALL, {
+        () => requestPage({
             params: useFeed
                 ? (cursor != null
                     // 下一頁只傳 cursor，後端固定批次
@@ -357,6 +369,7 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, foc
         const revision = Number.isInteger(json?.revision) ? json.revision : null;
         return {
             items,
+            recommendedCount: json.recommended_count,
             hasMore: useFeed ? json.has_more === true : items.length >= PAGE_SIZE,
             nextCursor: useFeed ? (json.next_cursor ?? null) : null,
             sessionId: useFeed ? (json.session_id ?? null) : null,
@@ -480,6 +493,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const listWidth = Math.min((containerWidth || windowLayout.width) - FEED_GAP, (scale(220) + FEED_GAP) * numColumns);
     const cardWidth = listWidth / numColumns - FEED_GAP;
     const listData = useMemo(() => eventRawList, [eventRawList]);
+    const onViewableItemsChanged = useFeedImpressions(active && Boolean(getFeedBase()), listData, sessionIdRef.current);
     const header = useMemo(() => <View>{children}</View>, [children]);
 
     const loadFirstPage = useCallback(async (options) => {
@@ -514,6 +528,11 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             }
 
             if (eventResult.status === 'fulfilled') {
+                if (options?.manual && eventResult.value.recommendedCount === 0 &&
+                    eventListRef.current.length && sessionIdRef.current && !options.expired) {
+                    Toast.show(t('暫時沒有新推薦'));
+                    return;
+                }
                 const seen = new Set();
                 const ordered = orderEventList(eventResult.value.items, seen, [], !focus && since == null);
                 seenRef.current = seen;
@@ -614,8 +633,8 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const onRefresh = useCallback(async () => {
         trigger();
         focusKeysRef.current = null;
-        await loadFirstPage();
-    }, [loadFirstPage]);
+        await loadFirstPage({ manual: true, expired: loadMoreError === 'expired' });
+    }, [loadFirstPage, loadMoreError]);
 
     const scrollToTop = useCallback(() => {
         listRef?.current?.scrollToOffset?.({ offset: 0, animated: !reducedMotion });
@@ -977,6 +996,8 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     optimizeItemArrangement
                     numColumns={numColumns}
                     data={listData}
+                    viewabilityConfig={feedViewability}
+                    onViewableItemsChanged={onViewableItemsChanged}
                     extraData={`${cardWidth}:${bg_color}:${i18n.resolvedLanguage || i18n.language}`}
                     keyExtractor={keyExtractor}
                     getItemType={getItemType}
