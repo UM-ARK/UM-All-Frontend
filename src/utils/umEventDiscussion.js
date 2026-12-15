@@ -4,6 +4,16 @@ import axios from 'axios';
 import {UM_EVENT_DISCUSSION_ENV_MISMATCH, UM_EVENTS_API_BASE} from './pathMap';
 
 const REQUEST_TIMEOUT = 15000;
+const replyListeners = new Set();
+
+export function subscribeUmEventReplies(listener) {
+    replyListeners.add(listener);
+    return () => replyListeners.delete(listener);
+}
+
+export function publishUmEventReply(reply) {
+    replyListeners.forEach(listener => listener(reply));
+}
 const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
 const FEED_ID_PATTERN = /^um:([0-9a-f]{24})$/i;
 const EXTERNAL_ID_PATTERN = /^ark-event[:-]([0-9a-f]{24})$/i;

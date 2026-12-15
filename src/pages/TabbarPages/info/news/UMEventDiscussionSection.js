@@ -1,6 +1,7 @@
 import React, {
     useCallback,
     useEffect,
+    useRef,
     useState,
 } from 'react';
 import {
@@ -30,6 +31,7 @@ import {
 import {
     fetchUmEventMeta,
     isArkEventId,
+    subscribeUmEventReplies,
 } from '../../../../utils/umEventDiscussion';
 import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
@@ -71,20 +73,23 @@ export function useUmEventDiscussion({
     const [discussion, setDiscussion] = useState(initialDiscussion || null);
     const [preview, setPreview] = useState(null);
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+    const [published, setPublished] = useState(null);
+    const metaGeneration = useRef(0);
 
     const refreshMeta = useCallback(async () => {
+        const generation = ++metaGeneration.current;
         const meta = await fetchUmEventMeta({
             arkEventId: initialArkEventId,
             itemId: eventData?.itemId,
         });
-        if (!meta) {
+        if (!meta || generation !== metaGeneration.current) {
             return null;
         }
         if (isArkEventId(meta.id)) {
             setArkEventId(meta.id);
         }
         if (meta.discussion !== undefined) {
-            setDiscussion(meta.discussion || null);
+            setDiscussion(current => meta.discussion || (current?.topic_id ? current : null));
         }
         return meta;
     }, [eventData?.itemId, initialArkEventId]);
@@ -96,7 +101,25 @@ export function useUmEventDiscussion({
 
     const topicId = UM_EVENT_DISCUSSION_ENV_MISMATCH ? 0 : Number(discussion?.topic_id) || 0;
 
-    useEffect(() => {
+    useEffect(() => subscribeUmEventReplies(reply => {
+        if (UM_EVENT_DISCUSSION_ENV_MISMATCH ||
+            (reply.topicId !== topicId && (!arkEventId || reply.arkEventId !== arkEventId))) {
+            return;
+        }
+        metaGeneration.current += 1;
+        setDiscussion(current => ({...current, topic_id: reply.topicId}));
+        setPublished(reply);
+        setPreview(current => ({
+            replyCount: (current?.replyCount || 0) + 1,
+            replies: [...(current?.replies || []), {
+                username: reply.post?.username || reply.post?.display_username || '',
+                createdAt: reply.post?.created_at || '',
+                text: stripHtml(reply.post?.cooked || reply.post?.raw || '').trim(),
+            }].slice(-2),
+        }));
+    }), [arkEventId, topicId]);
+
+    useFocusEffect(useCallback(() => {
         if (!topicId) {
             setPreview(null);
             setIsPreviewLoading(false);
@@ -104,7 +127,8 @@ export function useUmEventDiscussion({
         }
         let cancelled = false;
         setIsPreviewLoading(true);
-        fetchHarborTopic(topicId)
+        const postNumber = published?.topicId === topicId ? published.postNumber : undefined;
+        fetchHarborTopic(topicId, { postNumber })
             .then(topic => {
                 if (cancelled) {
                     return;
@@ -115,6 +139,9 @@ export function useUmEventDiscussion({
                 const replies = posts.filter(
                     post => Number(post?.post_number) >= 2,
                 );
+                if (postNumber && !replies.some(post => Number(post.post_number) === postNumber)) {
+                    return;
+                }
                 setPreview({
                     replyCount: Math.max(
                         0,
@@ -133,11 +160,7 @@ export function useUmEventDiscussion({
                     })),
                 });
             })
-            .catch(() => {
-                if (!cancelled) {
-                    setPreview(null);
-                }
-            })
+            .catch(() => null)
             .finally(() => {
                 if (!cancelled) {
                     setIsPreviewLoading(false);
@@ -146,7 +169,7 @@ export function useUmEventDiscussion({
         return () => {
             cancelled = true;
         };
-    }, [topicId]);
+    }, [published, topicId]));
 
     return {
         arkEventId,
@@ -335,7 +358,7 @@ const UMEventDiscussionSection = ({
                 ) : null}
             </View>
 
-            {isPreviewLoading ? (
+            {isPreviewLoading && !replies.length ? (
                 <View style={staticStyles.loadingWrap}>
                     <ActivityIndicator
                         size="small"

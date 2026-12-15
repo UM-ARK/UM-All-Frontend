@@ -14,7 +14,7 @@ import {
     updateHarborPost,
 } from '../../../../utils/harbor/harborApi';
 import {loadHarborCredentials} from '../../../../utils/harbor/harborAuthStorage';
-import {ensureUmEventDiscussion} from '../../../../utils/umEventDiscussion';
+import {ensureUmEventDiscussion, publishUmEventReply} from '../../../../utils/umEventDiscussion';
 import {publishHarborTopicUpdate} from '../../../../utils/harbor/harborTopicUpdates';
 import {trigger} from '../../../../utils/trigger';
 import {
@@ -384,6 +384,15 @@ export function useHarborComposerSubmit({
 
             submitted = true;
             logHarborOperation('composer_submit', 'success', {mode, stage});
+            if (isReply) {
+                const data = result?.data || result;
+                publishUmEventReply({
+                    arkEventId: lazyArkEventId,
+                    topicId: resultTopicId,
+                    postNumber: resultPostNumber,
+                    post: data?.post || data,
+                });
+            }
             publishHarborTopicUpdate(resultTopicId, {
                 invalidateActivity: true,
                 invalidateDetail: true,
