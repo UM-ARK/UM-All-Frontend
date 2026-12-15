@@ -79,9 +79,16 @@ const staticStyles = StyleSheet.create({
         flexShrink: 0,
     },
     arkOutline: {
-        ...StyleSheet.absoluteFillObject,
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
         borderWidth: scale(1),
         borderRadius: BORDER_RADIUS,
+    },
+    arkGlow: {
+        borderWidth: scale(3),
     },
 });
 
@@ -139,6 +146,9 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         },
         arkOutline: {
             borderColor: theme.tonal.primary50,
+        },
+        arkGlow: {
+            borderColor: theme.tonal.primary15,
         },
         unFinish: {
             borderColor: theme.secondThemeColor,
@@ -362,10 +372,15 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                             </View>
                         </View>
                     </View>
-                    {isArk ? <View pointerEvents="none" style={[staticStyles.arkOutline, dynamic.arkOutline]} /> : null}
                 </View>
             ) : null
             }
+            {isArk ? (
+                <>
+                    <View pointerEvents="none" style={[staticStyles.arkOutline, staticStyles.arkGlow, dynamic.arkGlow]} />
+                    <View pointerEvents="none" style={[staticStyles.arkOutline, dynamic.arkOutline]} />
+                </>
+            ) : null}
         </CardPressable>
     );
 };
