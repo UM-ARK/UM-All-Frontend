@@ -1314,8 +1314,6 @@ function FeatureListPage({ navigation }) {
                             hasQuery={isSearching}
                             matchCount={totalMatchCount}
                             liquidGlass={useNativeLiquidGlassHeader}
-                            fieldSurfaceBg={!isSearching ? coastCalendar.searchBg : undefined}
-                            fieldBorderColor={!isSearching ? coastCalendar.searchBorder : undefined}
                         />
                     </View>
                 </View>
