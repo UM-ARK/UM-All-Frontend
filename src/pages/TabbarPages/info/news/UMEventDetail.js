@@ -6,12 +6,15 @@ import React, {
 } from 'react';
 import {
     ActivityIndicator,
+    Platform,
     Pressable,
     StyleSheet,
     View,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import moment from 'moment-timezone';
+import Toast from 'react-native-simple-toast';
 import Animated, {
     Extrapolation,
     FadeInUp,
@@ -25,7 +28,6 @@ import {
     scale,
     verticalScale,
 } from 'react-native-size-matters';
-import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 
 import Text from '../../../../components/AppText';
 import ARKImageView from '../../../../components/ARKImageView';
@@ -36,7 +38,15 @@ import {
     useTheme,
 } from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
+import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { openHarborComposer } from '../../../../utils/harbor/harborNavigation';
 import { trigger } from '../../../../utils/trigger';
+import { extractArkEventId } from '../../../../utils/umEventDiscussion';
+import { useImmersiveHeroChrome } from '../components/DetailHeroLayout';
+import UMEventDiscussionSection, {
+    UMEventDiscussionBar,
+    useUmEventDiscussion,
+} from './UMEventDiscussionSection';
 
 const HERO_HEIGHT = verticalScale(340);
 
@@ -162,6 +172,12 @@ const createStyles = theme => {
         heroShade: {
             ...StyleSheet.absoluteFillObject,
             backgroundColor: `${trueBlack}18`,
+        },
+        heroTopFade: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
         },
         heroLoadingOverlay: {
             ...StyleSheet.absoluteFillObject,
@@ -318,9 +334,7 @@ const createStyles = theme => {
             fontSize: moderateScale(11),
             fontWeight: '600',
         },
-        contactCard: {
-            marginBottom: verticalScale(18),
-        },
+        contactCard: {},
         bottomSpacer: {
             height: verticalScale(40),
         },
@@ -341,6 +355,7 @@ const HeroSection = React.memo(
         onImagePress,
         scrollY,
         setImageLoading,
+        topFadeHeight,
     }) => {
         const { theme } = useTheme();
         const styles = useMemo(() => createStyles(theme), [theme]);
@@ -389,6 +404,20 @@ const HeroSection = React.memo(
                         ) : null}
                     </Pressable>
                 </Animated.View>
+                {topFadeHeight > 0 ? (
+                    <LinearGradient
+                        pointerEvents="none"
+                        colors={[
+                            `${theme.trueBlack}A8`,
+                            `${theme.trueBlack}00`,
+                        ]}
+                        locations={[0, 1]}
+                        style={[
+                            styles.heroTopFade,
+                            { height: topFadeHeight },
+                        ]}
+                    />
+                ) : null}
             </View>
         );
     },
@@ -554,7 +583,28 @@ const UMEventDetail = ({ navigation, route }) => {
     const styles = useMemo(() => createStyles(theme), [theme]);
     const imageScrollViewer = useRef(null);
     const scrollY = useSharedValue(0);
+    const { topFadeHeight } = useImmersiveHeroChrome({
+        heroHeight: HERO_HEIGHT,
+        navigation,
+        scrollY,
+    });
     const eventData = route.params.data;
+    const initialArkEventId = useMemo(
+        () => extractArkEventId(eventData, route.params),
+        [eventData, route.params],
+    );
+    const {
+        arkEventId,
+        discussion,
+        isPreviewLoading,
+        preview,
+        refreshMeta,
+        topicId,
+    } = useUmEventDiscussion({
+        eventData,
+        initialArkEventId,
+        initialDiscussion: route.params?.discussion || null,
+    });
 
     const parsedData = useMemo(() => {
         const result = {
@@ -686,6 +736,69 @@ const UMEventDetail = ({ navigation, route }) => {
         .filter(item => Boolean(item.value)),
         [locale, parsedData, selectedLanguage]);
 
+    const eventTopicTitle = useMemo(
+        () => parsedData[`title_${locale}`] || parsedData.title_cn || parsedData.title_en || '',
+        [locale, parsedData],
+    );
+    const { login: harborLogin, status: harborStatus } = useHarborSession();
+    const [discussionBarHeight, setDiscussionBarHeight] = useState(0);
+
+    const handleDiscussionCompose = useCallback(async () => {
+        if (harborStatus !== 'signedIn') {
+            try {
+                const loggedIn = await harborLogin();
+                if (loggedIn !== true) {
+                    return;
+                }
+            } catch {
+                return;
+            }
+        }
+        if (topicId > 0) {
+            openHarborComposer(navigation, {
+                mode: 'reply',
+                topicId,
+                topicTitle: eventTopicTitle,
+            });
+            return;
+        }
+        let targetArkEventId = arkEventId;
+        if (!targetArkEventId) {
+            const refreshed = await refreshMeta();
+            if (refreshed?.discussion?.topic_id > 0) {
+                openHarborComposer(navigation, {
+                    mode: 'reply',
+                    topicId: Number(refreshed.discussion.topic_id),
+                    topicTitle: eventTopicTitle,
+                });
+                return;
+            }
+            targetArkEventId = refreshed?.id || null;
+        }
+        if (targetArkEventId) {
+            openHarborComposer(navigation, {
+                mode: 'reply',
+                topicTitle: eventTopicTitle,
+                arkEventId: targetArkEventId,
+            });
+        } else {
+            trigger('warning');
+            Toast.show('此活動暫時無法建立討論，請稍後再試');
+        }
+    }, [arkEventId, eventTopicTitle, harborLogin, harborStatus, navigation, refreshMeta, topicId]);
+
+    const handleOpenDiscussionTopic = useCallback(() => {
+        if (!topicId) {
+            return;
+        }
+        navigation.navigate('HarborTopicDetail', {
+            topicId,
+            topicTitle: eventTopicTitle,
+            fromUmEvent: true,
+            ...(arkEventId ? { arkEventId } : null),
+        });
+    }, [arkEventId, eventTopicTitle, navigation, topicId]);
+
     const scrollHandler = useAnimatedScrollHandler({
         onScroll: event => {
             scrollY.value = event.contentOffset.y;
@@ -713,9 +826,8 @@ const UMEventDetail = ({ navigation, route }) => {
                 imageUrls={parsedData.imageUrls}
             />
             <Animated.ScrollView
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? undefined : 'automatic'
-                }
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                contentInsetAdjustmentBehavior="never"
                 onScroll={scrollHandler}
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}>
@@ -725,6 +837,7 @@ const UMEventDetail = ({ navigation, route }) => {
                     onImagePress={handleImagePress}
                     scrollY={scrollY}
                     setImageLoading={setImageLoading}
+                    topFadeHeight={topFadeHeight}
                 />
 
                 <View style={styles.contentWrapper}>
@@ -808,9 +921,41 @@ const UMEventDetail = ({ navigation, route }) => {
                         </SectionCard>
                     ) : null}
 
-                    <View style={styles.bottomSpacer} />
+                    {Platform.OS !== 'web' ? (
+                        <Animated.View
+                            entering={FadeInUp.delay(320).duration(350)}>
+                            <UMEventDiscussionSection
+                                discussion={discussion}
+                                isPreviewLoading={isPreviewLoading}
+                                onOpenTopic={handleOpenDiscussionTopic}
+                                onPrimaryAction={handleDiscussionCompose}
+                                preview={preview}
+                                topicId={topicId}
+                            />
+                        </Animated.View>
+                    ) : null}
+
+                    <View
+                        style={[
+                            styles.bottomSpacer,
+                            Platform.OS !== 'web' && {
+                                height:
+                                    (discussionBarHeight || verticalScale(64)) +
+                                    verticalScale(24),
+                            },
+                        ]}
+                    />
                 </View>
             </Animated.ScrollView>
+            {Platform.OS !== 'web' ? (
+                <UMEventDiscussionBar
+                    hasTopic={topicId > 0}
+                    onCompose={handleDiscussionCompose}
+                    onLayoutHeight={setDiscussionBarHeight}
+                    onOpenTopic={handleOpenDiscussionTopic}
+                    replyCount={preview?.replyCount ?? 0}
+                />
+            ) : null}
         </View>
     );
 };

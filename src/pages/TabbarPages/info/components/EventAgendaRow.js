@@ -80,6 +80,8 @@ const EventAgendaRow = ({
     dimmed = false,
     language = 'tc',
     searchQuery = '',
+    arkEventId = null,
+    discussion = null,
 }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
@@ -117,9 +119,13 @@ const EventAgendaRow = ({
     const handlePress = useCallback(() => {
         trigger();
         setTimeout(() => {
-            navigation.navigate('UMEventDetail', { data: event });
+            navigation.navigate('UMEventDetail', {
+                data: event,
+                ...(arkEventId ? { arkEventId } : null),
+                ...(discussion ? { discussion } : null),
+            });
         }, 50);
-    }, [event, navigation]);
+    }, [arkEventId, discussion, event, navigation]);
 
     return (
         <ScalePressable

@@ -13,6 +13,8 @@ import {
     submitHarborAnonymousWikiRevision,
     updateHarborPost,
 } from '../../../../utils/harbor/harborApi';
+import {loadHarborCredentials} from '../../../../utils/harbor/harborAuthStorage';
+import {ensureUmEventDiscussion} from '../../../../utils/umEventDiscussion';
 import {publishHarborTopicUpdate} from '../../../../utils/harbor/harborTopicUpdates';
 import {trigger} from '../../../../utils/trigger';
 import {
@@ -251,6 +253,29 @@ export function useHarborComposerSubmit({
                 return;
             }
             stage = 'submit';
+            // 活動首則討論：送出時才建話題，取消則不留空話題。
+            const routeTopicId = Number(route.params?.topicId);
+            const needsLazyDiscussion =
+                !isEdit &&
+                !isNewTopic &&
+                (!Number.isInteger(routeTopicId) || routeTopicId <= 0);
+            const lazyArkEventId = needsLazyDiscussion
+                ? route.params?.arkEventId
+                : null;
+            let ensuredTopicId = null;
+            if (needsLazyDiscussion && lazyArkEventId) {
+                stage = 'ensure_discussion';
+                const credentials = await loadHarborCredentials().catch(
+                    () => null,
+                );
+                const ensured = await ensureUmEventDiscussion({
+                    arkEventId: lazyArkEventId,
+                    userApiKey: credentials?.userApiKey,
+                    clientId: credentials?.clientId,
+                });
+                ensuredTopicId = Number(ensured?.discussion?.topic_id);
+            }
+            stage = 'submit';
             const result = isEdit
                 ? isAnonymousEdit
                     ? await submitHarborAnonymousWikiRevision(
@@ -302,7 +327,7 @@ export function useHarborComposerSubmit({
                             tags: selectedTags,
                         }
                         : {
-                            topicId: Number(route.params?.topicId),
+                            topicId: ensuredTopicId || routeTopicId,
                             ...(route.params?.replyToPostNumber
                                 ? {
                                     replyToPostNumber: Number(
@@ -331,6 +356,7 @@ export function useHarborComposerSubmit({
             }
             const resultTopicId =
                 composerResult.topicId ??
+                ensuredTopicId ??
                 Number(
                     editMetadata.topicId ??
                     editMetadata.topic_id ??

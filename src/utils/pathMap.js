@@ -36,6 +36,9 @@ export const LOCAL_AGENDA_URL = localEventsBase && localEventsBase + '/um-events
 // TODO: 上線前修改 umall.one
 // export const SCHEDULING_BASE_URI = 'http://192.168.1.230:8000/api/v2';
 export const SCHEDULING_BASE_URI = API_HOST + '/api/v2';
+// 校園活動詳情及討論關聯：本機沙盒走本機服務，正式走 Scheduling。
+export const UM_EVENTS_API_BASE =
+    (localEventsBase || SCHEDULING_BASE_URI) + '/um-events';
 export const HARBOR_PUSH_URL = SCHEDULING_BASE_URI + '/push/harbor';
 
 export const UM_BUS_LIVE = API_HOST + '/api/v2/bus/live';

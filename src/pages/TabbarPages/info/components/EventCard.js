@@ -6,6 +6,7 @@ import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
+import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { readEventDetailText } from '../utils/umEventAgenda';
 import { getUMEventCardBadge } from '../utils/umEventCardBadge';
 import { useTranslation } from 'react-i18next';
@@ -65,6 +66,15 @@ const staticStyles = StyleSheet.create({
         marginLeft: scale(3),
         flex: 1,
     },
+    discussionPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginLeft: scale(4),
+        paddingHorizontal: scale(6),
+        paddingVertical: scale(1),
+        borderRadius: scale(10),
+        flexShrink: 0,
+    },
     arkOutline: {
         ...StyleSheet.absoluteFillObject,
         borderWidth: scale(1),
@@ -103,6 +113,10 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
     const finishTimeStamp = data?.enddatetime;
     const type = data?.type;
     const link = data?.link;
+    // 推薦卡或攢入 ark_event_id／discussion 時透傳，詳情頁可直接顯示討論入口。
+    const arkEventId = useMemo(() => extractArkEventId(data, null), [data]);
+    const discussion = data?.discussion || null;
+    const discussionReplyCount = Number(discussion?.reply_count) || 0;
     const umEventBadge = umEvent
         ? getUMEventCardBadge({
             startdatetime: data?.startdatetime,
@@ -158,7 +172,11 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         const eventData = data;
         setTimeout(() => {
             if (eventData?.um_event) {
-                navigation.navigate('UMEventDetail', { data: eventData.um_event });
+                navigation.navigate('UMEventDetail', {
+                    data: eventData.um_event,
+                    ...(arkEventId ? { arkEventId } : null),
+                    ...(discussion ? { discussion } : null),
+                });
             } else if (type === 'WEBSITE') {
                 openLink(link);
             } else {
@@ -174,7 +192,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
             title: title,
             clubName: clubName,
         });
-    }, [data, navigation, type, link, title, clubName]);
+    }, [arkEventId, data, discussion, navigation, type, link, title, clubName]);
 
     // 當前時刻時間戳
     const nowTimeStamp = moment(new Date()).valueOf();
@@ -311,6 +329,24 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                                 </View>
                                 {inFeed && type === 'WEBSITE' ? (
                                     <Ionicons name="link" size={scale(12)} color={black.third} />
+                                ) : null}
+                                {/* 有同學回覆時顯示輕量討論數，不喧賓奪主 */}
+                                {discussionReplyCount > 0 ? (
+                                    <View style={[
+                                        staticStyles.discussionPill,
+                                        { backgroundColor: theme.tonal.primary15 },
+                                    ]}>
+                                        <Text
+                                            numberOfLines={1}
+                                            style={{
+                                                ...uiStyle.defaultText,
+                                                color: theme.themeColor,
+                                                fontSize: verticalScale(9),
+                                                fontWeight: '600',
+                                            }}>
+                                            {`💬 ${discussionReplyCount}`}
+                                        </Text>
+                                    </View>
                                 ) : null}
                             </View>
                         </View>

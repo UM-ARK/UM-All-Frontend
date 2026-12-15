@@ -114,7 +114,20 @@ export const isSameHarborComposerTarget = (routeParams, targetParams) => {
         return false;
     }
 
-    if (Number(routeParams?.topicId) !== Number(targetParams?.topicId)) {
+    // 未建話題的活動討論以 arkEventId 去重，避免重複疊層。
+    const routeTopicId = Number(routeParams?.topicId);
+    const targetTopicId = Number(targetParams?.topicId);
+    const hasTopicTarget =
+        (Number.isInteger(routeTopicId) && routeTopicId > 0) ||
+        (Number.isInteger(targetTopicId) && targetTopicId > 0);
+    if (hasTopicTarget) {
+        if (routeTopicId !== targetTopicId) {
+            return false;
+        }
+    } else if (
+        (routeParams?.arkEventId || null) !==
+        (targetParams?.arkEventId || null)
+    ) {
         return false;
     }
 

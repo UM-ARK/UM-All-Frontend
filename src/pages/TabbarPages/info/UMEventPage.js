@@ -131,6 +131,8 @@ const UMEventPage = forwardRef(function UMEventPage({
 
     const [data, setData] = useState(undefined);
     const [isLoading, setIsLoading] = useState(true);
+    // 後端日程如附帶 ark_meta（key 為 String(itemId)），透傳給詳情頁顯示討論入口。
+    const [arkMeta, setArkMeta] = useState(null);
     const {
         scrollY,
         onScroll: onSearchScroll,
@@ -187,6 +189,12 @@ const UMEventPage = forwardRef(function UMEventPage({
             }
             hasVisibleDataRef.current = true;
             setData(result);
+            const metaPayload = res.data?.ark_meta;
+            setArkMeta(
+                metaPayload && typeof metaPayload === 'object' && !Array.isArray(metaPayload)
+                    ? metaPayload
+                    : null,
+            );
             writeUMOpenDataCache(EVENT_CACHE_KEY, result);
         } catch (error) {
             if (!canApply()) {
@@ -219,6 +227,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             if (cached) {
                 hasVisibleDataRef.current = true;
                 setData(cached.items);
+                setArkMeta(null);
                 setIsLoading(false);
                 if (cached.isFresh) {
                     return;
@@ -260,6 +269,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             if (item.type === 'header') {
                 return <DayHeader day={item.day} kind={item.kind} />;
             }
+            const metaEntry = arkMeta?.[String(item.event?.itemId)] || null;
             return (
                 <EventAgendaRow
                     event={item.event}
@@ -270,10 +280,12 @@ const UMEventPage = forwardRef(function UMEventPage({
                     dimmed={item.dimmed}
                     language={currentLanguage}
                     searchQuery={searchQuery}
+                    arkEventId={metaEntry?.id || null}
+                    discussion={metaEntry?.discussion || null}
                 />
             );
         },
-        [currentLanguage, searchQuery],
+        [arkMeta, currentLanguage, searchQuery],
     );
 
     // 渲染主要內容

@@ -999,6 +999,25 @@ const styles = StyleSheet.create({
     listFooter: {
         height: verticalScale(12),
     },
+    // 關聯校園活動橫幅：tonal 淺底，緊貼帖子列表頂部
+    eventBannerWrap: {
+        paddingHorizontal: scale(16),
+        paddingBottom: verticalScale(8),
+    },
+    eventBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: scale(12),
+        paddingHorizontal: scale(12),
+        paddingVertical: verticalScale(10),
+        columnGap: scale(6),
+    },
+    eventBannerText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(13),
+        fontWeight: '600',
+    },
     newRepliesButton: {
         position: 'absolute',
         left: scale(28),

@@ -341,6 +341,13 @@ const HarborComposerPage = ({route, navigation}) => {
                 topicId: resultTopicId,
                 topicTitle: title || route.params?.topicTitle,
                 postNumber: resultPostNumber,
+                // 活動討論 Composer 建話題後，帶回關聯以顯示快照收合。
+                ...(route.params?.arkEventId
+                    ? {
+                        fromUmEvent: true,
+                        arkEventId: route.params.arkEventId,
+                    }
+                    : null),
             };
             if (isNewTopic || typeof navigation.popTo !== 'function') {
                 navigation.replace('HarborTopicDetail', params);
@@ -358,6 +365,7 @@ const HarborComposerPage = ({route, navigation}) => {
         [
             isNewTopic,
             navigation,
+            route.params?.arkEventId,
             route.params?.topicTitle,
             title,
         ],

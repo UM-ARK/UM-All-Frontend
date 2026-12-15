@@ -40,6 +40,10 @@ import {
     parseHarborUrl,
 } from '../../../utils/harbor/harborNavigation';
 import {
+    fetchUmEventMeta,
+    parseArkEventExternalId,
+} from '../../../utils/umEventDiscussion';
+import {
     ARK_HARBOR,
     ARK_HARBOR_TOPIC_SHARE_URL,
     ARK_HARBOR_TOPIC_URL,
@@ -280,8 +284,17 @@ const HarborTopicDetail = ({
         verticalScale(48),
     );
     const [postBodyHeights, setPostBodyHeights] = useState({});
-    const [collapsedPostNumbers, setCollapsedPostNumbers] = useState({});
+    // 從活動頁進入時預設收起 1 樓系統快照，直接顯示同學回覆。
+    const fromUmEvent = route.params?.fromUmEvent === true;
+    const [collapsedPostNumbers, setCollapsedPostNumbers] = useState(() => (
+        fromUmEvent ? { 1: true } : {}
+    ));
     const [postMoreMenu, setPostMoreMenu] = useState(null);
+    const [isOpeningEvent, setIsOpeningEvent] = useState(false);
+    const linkedArkEventId =
+        route.params?.arkEventId ||
+        parseArkEventExternalId(topic?.external_id) ||
+        null;
 
     const firstPost = useMemo(
         () =>
@@ -354,8 +367,8 @@ const HarborTopicDetail = ({
 
     useEffect(() => {
         setPostBodyHeights({});
-        setCollapsedPostNumbers({});
-    }, [topicId]);
+        setCollapsedPostNumbers(fromUmEvent ? { 1: true } : {});
+    }, [fromUmEvent, topicId]);
 
     const handlePostBodyLayout = useCallback((postNumber, event) => {
         if (collapsedPostNumbers[postNumber]) {
@@ -815,6 +828,31 @@ const HarborTopicDetail = ({
         [navigation],
     );
 
+    // 關聯校園活動橫幅：讀取活動詳情後跳轉，讀不到則留在話題。
+    const handleOpenLinkedEvent = useCallback(async () => {
+        if (!linkedArkEventId || isOpeningEvent) {
+            return;
+        }
+        trigger();
+        setIsOpeningEvent(true);
+        try {
+            const meta = await fetchUmEventMeta({
+                arkEventId: linkedArkEventId,
+            });
+            if (!meta?.event) {
+                Toast.show(t('活動詳情載入失敗，請稍後再試'));
+                return;
+            }
+            navigation.navigate('UMEventDetail', {
+                data: meta.event,
+                arkEventId: linkedArkEventId,
+                ...(meta.discussion ? { discussion: meta.discussion } : null),
+            });
+        } finally {
+            setIsOpeningEvent(false);
+        }
+    }, [isOpeningEvent, linkedArkEventId, navigation, t]);
+
     const openOriginalTopic = useCallback(() => {
         trigger();
         openLink({
@@ -952,7 +990,8 @@ const HarborTopicDetail = ({
                 collapsedPostNumbers[postNumber],
             );
             const isPostLong =
-                Number(postBodyHeights[postNumber] || 0) > postLongThreshold;
+                Number(postBodyHeights[postNumber] || 0) > postLongThreshold ||
+                (isFirstPost && fromUmEvent);
 
             return (
                 <View>
@@ -1089,6 +1128,11 @@ const HarborTopicDetail = ({
                         reactionsEnabled={validReactions.length > 0}
                         isPostCollapsed={isPostCollapsed}
                         isPostLong={isPostLong}
+                        expandPostLabel={
+                            isFirstPost && fromUmEvent
+                                ? t('展開活動快照')
+                                : undefined
+                        }
                         mentionedCourses={
                             isFirstPost ? mentionedCourses : undefined
                         }
@@ -1141,6 +1185,7 @@ const HarborTopicDetail = ({
             togglePostLike,
             topic,
             topicId,
+            fromUmEvent,
             toggleNestedReplies,
             unreadAfterPostNumber,
             validReactions,
@@ -1224,6 +1269,41 @@ const HarborTopicDetail = ({
                 style={{ marginRight: paneWidth }}
                 data={listData}
                 renderItem={renderPost}
+                ListHeaderComponent={
+                    linkedArkEventId ? (
+                        <View style={styles.eventBannerWrap}>
+                            <ScalePressable
+                                accessibilityRole="link"
+                                accessibilityLabel={t('查看關聯校園活動')}
+                                onPress={handleOpenLinkedEvent}
+                                style={[
+                                    styles.eventBanner,
+                                    { backgroundColor: tonal.primary15 },
+                                ]}>
+                                {isOpeningEvent ? (
+                                    <ActivityIndicator
+                                        size="small"
+                                        color={themeColor}
+                                    />
+                                ) : (
+                                    <PhosphorFeatureIcon
+                                        name="calendar"
+                                        size={scale(18)}
+                                        color={themeColor}
+                                        weight="regular"
+                                    />
+                                )}
+                                <Text
+                                    style={[
+                                        styles.eventBannerText,
+                                        { color: themeColor },
+                                    ]}>
+                                    關聯校園活動 · 查看活動詳情 ›
+                                </Text>
+                            </ScalePressable>
+                        </View>
+                    ) : null
+                }
                 keyExtractor={item => {
                     return `harbor-post-${item.id}`;
                 }}

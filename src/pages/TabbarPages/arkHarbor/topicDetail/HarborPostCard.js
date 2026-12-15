@@ -164,6 +164,7 @@ const HarborPostCard = memo(
         reactionsEnabled,
         isPostCollapsed,
         isPostLong,
+        expandPostLabel,
         mentionedCourses,
         showFirstPostMore = false,
     }) => {
@@ -675,7 +676,9 @@ const HarborPostCard = memo(
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                    isPostCollapsed ? t('展開正文') : t('收起正文')
+                    isPostCollapsed
+                        ? expandPostLabel || t('展開正文')
+                        : t('收起正文')
                 }
                 onLongPress={event => {
                     event?.stopPropagation?.();
@@ -703,7 +706,9 @@ const HarborPostCard = memo(
                         styles.postContentToggleText,
                         { color: themeColor },
                     ]}>
-                    {isPostCollapsed ? t('展開正文') : t('收起正文')}
+                    {isPostCollapsed
+                        ? expandPostLabel || t('展開正文')
+                        : t('收起正文')}
                 </Text>
             </Pressable>
         ) : null;
