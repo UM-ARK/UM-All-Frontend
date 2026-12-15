@@ -13,6 +13,7 @@ import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import {
     BASE_URI,
+    CAMPUS_SANDBOX,
     GET,
 } from '../../../../utils/pathMap.js';
 import EventPage from './EventPage.js';
@@ -86,6 +87,7 @@ const HomeScreen = forwardRef(function HomeScreen({
     }, [active, focused]);
 
     const getAppData = async (isLogin) => {
+        if (CAMPUS_SANDBOX) {return;}
         let URL = BASE_URI + GET.APP_INFO;
         await axios
             .get(URL)

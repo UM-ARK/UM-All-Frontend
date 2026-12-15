@@ -243,12 +243,26 @@ npx expo prebuild --clean --platform android # 僅生成 Android
 | 操作 | 指令 | 說明 |
 | --- | --- | --- |
 | 啟動 Metro | `pnpm start` | 清快取啟動開發伺服器（`--reset-cache`） |
+| 啟動沙盒 Metro | `pnpm run start:sandbox` | 校園動態沙盒模式（連本機 8019，毋須改 `.env.local`；並行可加 `-- --port 8082`） |
 | 運行 iOS（選擇裝置） | `pnpm ios` / `pnpm iosTrue` | 互動選擇模擬器或已連線真機 |
 | 運行指定 iOS 模擬器 | `pnpm iosNew` / `pnpm iosBig` | iPhone 17 Pro / iPad Pro 13-inch (M5) |
 | 運行 Android | `pnpm android` | 先於 Android Studio 啟動模擬器或連接真機 |
 | 運行 Web | `npx expo start --web` | 啟動 Web 版，Metro 自動代理 `/api/*` |
 | 程式碼檢查 | `pnpm lint` | 執行 ESLint |
 | 單元測試 | `pnpm test` | 若遇 Watchman 權限錯誤請加 `-- --watchman=false` |
+
+#### 校園動態沙盒模式
+
+日常畫面開發用 `pnpm start`（配合 `.env.local` 的 `EXPO_PUBLIC_FEED_ENV=local` 連本機 8018）。需要測試推薦頁更新提示、手機摘要推送、已讀去重或前景暫緩時才用沙盒，兩套互不影響：
+
+| 項目 | 日常本機開發 | 校園動態沙盒 |
+| --- | --- | --- |
+| 前端啟動 | `pnpm start` | `pnpm run start:sandbox` |
+| 後端啟動（UM-All-Backend 根目錄） | `sh api/um_events/local.sh runserver 127.0.0.1:8018 --noreload` | `sh api/um_events/sandbox.sh`（不帶參數預設 `serve`，啟動時印出控制檯網址） |
+| MongoDB 庫 | `ark_events_local` | `ark_campus_sandbox` |
+| 用途 | 改畫面、推薦流排版、活動詳情與討論區，資料乾淨真實 | 隨時造假資料與模擬推送，附 HTML 控制檯 `http://127.0.0.1:8019/api/v2/sandbox/console/` |
+
+沙盒操作指令與驗證流程見 UM-All-Backend 的 `deploy/push/campus-digest.md`。
 
 ---
 

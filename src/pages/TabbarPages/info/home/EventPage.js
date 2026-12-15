@@ -25,6 +25,7 @@ import {
     BASE_HOST,
     LOCAL_FEED_URL,
     CAMPUS_FEED_URL,
+    CAMPUS_SANDBOX,
     GET,
     ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
@@ -315,7 +316,7 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, foc
                     ? { cursor }
                     : {
                         seed,
-                        harbor: ARK_HARBOR_LOCAL ? 'local' : 1,
+                        harbor: CAMPUS_SANDBOX || ARK_HARBOR_LOCAL ? 'local' : 1,
                         limit: FEED_LIMIT,
                         ...(previous ? { previous } : {}),
                         ...(since != null ? { since } : {}),
@@ -642,6 +643,34 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         loadMoreControllerRef.current?.abort();
     }, []);
 
+    // 更新輪詢本體：回傳 {total, revision} 或 null。
+    const checkForUpdatesNow = useCallback(async () => {
+        const base = getFeedBase();
+        const since = revisionRef.current;
+        if (!base || !Number.isInteger(since) || firstPageControllerRef.current) {
+            return null;
+        }
+        if (updatesControllerRef.current) {
+            return null;
+        }
+        const controller = new AbortController();
+        updatesControllerRef.current = controller;
+        try {
+            const { total, revision } = await fetchFeedUpdates({ base, since, signal: controller.signal });
+            if (!controller.signal.aborted && revisionRef.current === since) {
+                setPendingTotal(total);
+            }
+            return { total, revision };
+        } catch {
+            // 背景更新失敗時保留原有提示，下次輪詢再試。
+            return null;
+        } finally {
+            if (updatesControllerRef.current === controller) {
+                updatesControllerRef.current = null;
+            }
+        }
+    }, []);
+
     // 只在推薦頁可見時取走摘要。失焦時保留列表與捲動位置。
     useEffect(() => {
         if (!active) {return undefined;}
@@ -659,25 +688,8 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         if (!base) {return undefined;}
 
         const checkForUpdates = async () => {
-            const since = revisionRef.current;
-            if (disposed || !Number.isInteger(since) || firstPageControllerRef.current ||
-                updatesControllerRef.current) {
-                return;
-            }
-            const controller = new AbortController();
-            updatesControllerRef.current = controller;
-            try {
-                const { total } = await fetchFeedUpdates({ base, since, signal: controller.signal });
-                if (!disposed && !controller.signal.aborted && revisionRef.current === since) {
-                    setPendingTotal(total);
-                }
-            } catch {
-                // 背景更新失敗時保留原有提示，下次輪詢再試。
-            } finally {
-                if (updatesControllerRef.current === controller) {
-                    updatesControllerRef.current = null;
-                }
-            }
+            if (disposed) {return;}
+            await checkForUpdatesNow();
         };
         if (!initial && !focus) {checkForUpdates();}
         const timer = setInterval(checkForUpdates, FEED_POLL_INTERVAL);
@@ -687,7 +699,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             updatesControllerRef.current?.abort();
             updatesControllerRef.current = null;
         };
-    }, [active, digestVersion, loadFirstPage, scrollToTop]);
+    }, [active, digestVersion, loadFirstPage, scrollToTop, checkForUpdatesNow]);
 
     const renderLoadMoreView = () => {
         if (eventRawList.length === 0 && !sessionIdRef.current) {

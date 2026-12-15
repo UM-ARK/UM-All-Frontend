@@ -16,7 +16,7 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
 import { useAppShare } from '../../../../contexts/AppShareContext';
-import { BASE_URI, BASE_HOST, GET, ARK_EVENT_SHARE_URL, POST, MAIL } from '../../../../utils/pathMap';
+import { BASE_URI, BASE_HOST, GET, ARK_EVENT_SHARE_URL, POST, MAIL, CAMPUS_SANDBOX } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import ModalBottom from '../../../../components/ModalBottom';
 import ARKImageView from '../../../../components/ARKImageView';
@@ -152,6 +152,25 @@ const EventDetail = (props) => {
 
     // 按eventID獲取活動資訊，包含是否已follow
     const getEventData = useCallback(async (eventID) => {
+        if (CAMPUS_SANDBOX) {
+            const eventData = props.route.params?.data;
+            if (eventData?._id === eventID && eventData) {
+                updateState({
+                    coverImgUrl: eventData.cover_image_url,
+                    title: eventData.title,
+                    introduction: eventData.introduction,
+                    startTimeStamp: eventData.startdatetime,
+                    finishTimeStamp: eventData.enddatetime,
+                    type: eventData.type,
+                    imageUrls: eventData.cover_image_url,
+                    relateImgUrl: [],
+                    location: eventData.location,
+                    eventData,
+                    isLoading: false,
+                });
+            }
+            return;
+        }
         let URL = BASE_URI + GET.EVENT_INFO_EVENT_ID;
         try {
             const res = await axios.get(URL + eventID);
@@ -183,7 +202,7 @@ const EventDetail = (props) => {
         } catch (err) {
             console.log('err', err);
         }
-    }, [getClubData]);
+    }, [getClubData, props.route.params?.data]);
 
     // 監聽 route.params 變化
     useEffect(() => {
@@ -505,6 +524,7 @@ const EventDetail = (props) => {
 
     // Follow 按鈕
     const renderFollowButton = () => {
+        if (CAMPUS_SANDBOX) {return null;}
         return (
             <ScalePressable
                 style={{

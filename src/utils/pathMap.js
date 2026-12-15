@@ -10,13 +10,23 @@ const API_HOST = Platform.OS === 'web' ? '' : BASE_HOST;
 
 // 服務器基地址，其他分地址可以直接寫'/bus'、'/login'
 export const BASE_URI = API_HOST + '/api/';
+// 校園動態本機聯測沙盒：開發版 + EXPO_PUBLIC_CAMPUS_SANDBOX=1 才開啟。
+// 開啟時本機推薦／更新／活動相關 base 改指 8019 沙盒；未開啟時行為完全不變。
+export const CAMPUS_SANDBOX =
+    __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1';
+export const SANDBOX_BASE =
+    `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8019/api/v2`;
 // 原生開發版的推薦及活動日程共用本機服務，發行版沿用原本主機。
-const localEventsBase = __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_FEED_ENV === 'local'
-    ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8018/api/v2`
-    : null;
+const localEventsBase = CAMPUS_SANDBOX
+    ? SANDBOX_BASE
+    : (__DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_FEED_ENV === 'local'
+        ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8018/api/v2`
+        : null);
 export const LOCAL_FEED_URL = localEventsBase && localEventsBase + '/feed/recommended/';
 // 正式校園推薦頁：手機端以 EXPO_PUBLIC_CAMPUS_FEED_ENABLED=1 開啟，Web 保持舊版。
+// 沙盒必須為 null，令 EventPage 走 LOCAL_FEED_URL 並帶 harbor=local。
 export const CAMPUS_FEED_URL =
+    !CAMPUS_SANDBOX &&
     Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1'
         ? API_HOST + '/api/v2/um-events/feed/recommended/'
         : null;
@@ -111,7 +121,10 @@ export function ARK_HARBOR_ABSOLUTE_URL(url) {
         return url;
     }
     if (url.startsWith('//')) {
-        return `https:${url}`;
+        // 協定相對網址沿用 Harbor 本體的 scheme。
+        // 本機沙盒是 http://localhost:4200，硬轉 https 會讓列表配圖載入失敗。
+        const scheme = ARK_HARBOR.startsWith('http://') ? 'http:' : 'https:';
+        return scheme + url;
     }
     return ARK_HARBOR + (url.startsWith('/') ? url : `/${url}`);
 }

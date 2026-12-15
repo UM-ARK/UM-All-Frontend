@@ -27,6 +27,7 @@ import {
 } from '../utils/pushLogger';
 import {getNotificationResponseId} from '../utils/pushNavigation';
 import {isCampusDigestEnabled} from '../utils/campusDigest';
+import {useCampusSandboxNotification} from '../utils/campusSandboxNotification';
 import {
     canAutomaticallyRetryHarborDisable,
     canAutomaticallyRetryPushRegistration,
@@ -147,6 +148,8 @@ function nextDisableRetryState(current, error) {
 }
 
 export const PushRegistrationProvider = ({children}) => {
+    // 沙盒聯測本機通知橋接：只在 CAMPUS_SANDBOX 開啟時輪詢，正式流程不受影響。
+    useCampusSandboxNotification();
     const {
         status: harborSessionStatus,
         authorizationPhase,

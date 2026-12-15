@@ -23,6 +23,16 @@ describe('Harbor upload URL', () => {
             ARK_HARBOR_UPLOAD_URL('/uploads/default/avatar.png'),
         ).toBe('https://harbor.umall.one/uploads/default/avatar.png');
     });
+
+    it('正式站協定相對網址補 https', () => {
+        expect(
+            ARK_HARBOR_UPLOAD_URL(
+                '//harbor.umall.one/uploads/default/optimized/cover.jpeg',
+            ),
+        ).toBe(
+            'https://harbor.umall.one/uploads/default/optimized/cover.jpeg',
+        );
+    });
 });
 
 describe('本機沙盒 Harbor 環境切換', () => {
@@ -57,6 +67,20 @@ describe('本機沙盒 Harbor 環境切換', () => {
         );
         expect(pathMap.ARK_HARBOR_AVATAR('ark-user')).toBe(
             'http://localhost:4200/user_avatar/localhost/ark-user/96/1.png',
+        );
+        expect(
+            pathMap.ARK_HARBOR_ABSOLUTE_URL(
+                '//localhost:4200/uploads/default/optimized/cover.jpeg',
+            ),
+        ).toBe(
+            'http://localhost:4200/uploads/default/optimized/cover.jpeg',
+        );
+        expect(
+            pathMap.ARK_HARBOR_UPLOAD_URL(
+                '//localhost:4200/uploads/default/optimized/cover.jpeg',
+            ),
+        ).toBe(
+            'http://localhost:4200/uploads/default/optimized/cover.jpeg',
         );
     });
 

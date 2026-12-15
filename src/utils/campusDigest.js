@@ -1,11 +1,13 @@
 import { DeviceEventEmitter } from 'react-native';
 
+import { CAMPUS_SANDBOX } from './pathMap';
+
 export const CAMPUS_DIGEST_EVENT_NAME = 'campusDigest';
 
 let pendingCampusDigestKeys = null;
 
 export function isCampusDigestEnabled() {
-    return process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1';
+    return CAMPUS_SANDBOX || process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1';
 }
 
 function normalizeCampusDigestKeys(keys) {
