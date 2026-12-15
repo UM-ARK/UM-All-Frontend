@@ -110,6 +110,13 @@ const HarborComposerPage = ({route, navigation}) => {
         visibleTextLength,
     } = useHarborComposer({route, t});
 
+    const context = isEdit
+        ? 'edit'
+        : isReply
+            ? (route.params?.arkEventId ? 'um_event' : 'topic_reply')
+            : 'new_topic';
+    const isFirstDiscussion = Boolean(route.params?.isFirstDiscussion);
+
     useFocusEffect(
         useCallback(() => {
             if (composerOpenLoggedRef.current) {
@@ -119,8 +126,10 @@ const HarborComposerPage = ({route, navigation}) => {
             logToFirebase('harbor_composer_open', {
                 mode,
                 source: route.params?.fromDraftBox ? 'draft_box' : 'composer_entry',
+                context,
+                is_first_discussion: isFirstDiscussion ? 1 : 0,
             });
-        }, [mode, route.params?.fromDraftBox]),
+        }, [context, isFirstDiscussion, mode, route.params?.fromDraftBox]),
     );
 
     const {

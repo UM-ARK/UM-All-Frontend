@@ -176,7 +176,8 @@ const HarborWikiCredits = memo(({
                     accessibilityState={{expanded}}
                     onPress={() => {
                         trigger();
-                        setExpanded(value => !value);
+                        const next = !expanded;
+                        setExpanded(next);
                         setShowRevisions(false);
                     }}
                     style={styles.history}>
@@ -201,7 +202,8 @@ const HarborWikiCredits = memo(({
                     accessibilityState={{expanded: showRevisions}}
                     onPress={() => {
                         trigger();
-                        setShowRevisions(value => !value);
+                        const next = !showRevisions;
+                        setShowRevisions(next);
                     }}
                     style={styles.history}>
                     <PhosphorFeatureIcon

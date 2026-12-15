@@ -41,7 +41,7 @@ export async function showSandboxNotification(notification, { force = false } = 
         ? notification.data
         : {};
     if (typeof data.keys === 'string' && data.keys.trim()) {
-        setPendingCampusDigest(data.keys);
+        setPendingCampusDigest(data.keys, 'foreground');
     }
     try {
         await Notifications.scheduleNotificationAsync({

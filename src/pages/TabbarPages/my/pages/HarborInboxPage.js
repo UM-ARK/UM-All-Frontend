@@ -24,6 +24,7 @@ import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {openLink} from '../../../../utils/browser';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {
     calculateHarborInboxUnreadCount,
     fetchHarborChatChannels,
@@ -461,8 +462,16 @@ const HarborInboxPage = ({
                         item.unreadCount > 0,
                 ).length,
             );
+            logToFirebase('harbor_inbox_action', {
+                action: 'mark_all_read',
+                outcome: 'success',
+            });
             Toast.show(t('通知已全部標為已讀'));
         } catch (error) {
+            logToFirebase('harbor_inbox_action', {
+                action: 'mark_all_read',
+                outcome: 'failure',
+            });
             Toast.show(t('通知已讀狀態更新失敗，請稍後再試。'));
         } finally {
             markingAllRef.current = false;
@@ -865,6 +874,13 @@ const HarborInboxPage = ({
                                                 ? 'tap'
                                                 : 'selection',
                                         );
+                                        logToFirebase('harbor_inbox_action', {
+                                            action: 'filter_change',
+                                            filter:
+                                                index === 1
+                                                    ? 'unread'
+                                                    : 'all',
+                                        });
                                         setNotificationFilterIndex(
                                             index,
                                         );

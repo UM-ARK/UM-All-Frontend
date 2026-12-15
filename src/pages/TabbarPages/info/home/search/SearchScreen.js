@@ -79,6 +79,12 @@ const RECOMMENDED_FEATURE_KEYS = [
     '失物認領',
 ];
 
+const getQueryLengthBucket = length =>
+    length <= 2 ? '1-2' : length <= 5 ? '3-5' : '6+';
+
+const getResultCountBucket = count =>
+    count <= 0 ? '0' : count <= 3 ? '1-3' : count <= 10 ? '4-10' : '11+';
+
 const escapeRegExp = value =>
     String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -139,6 +145,7 @@ const SearchScreen = ({ navigation }) => {
     const headerHeight = useHeaderHeight();
     const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
+    const lastSearchLogKeyRef = useRef('');
     const [query, setQuery] = useState('');
     const [scope, setScope] = useState('全部');
     const focused = useIsFocused();
@@ -322,12 +329,14 @@ const SearchScreen = ({ navigation }) => {
 
     const handleHistoryPress = useCallback(record => {
         trigger();
+        logToFirebase('campus_search_history', { action: 'open' });
         setQuery(record.query);
         inputRef.current?.focus();
     }, []);
 
     const handleRemoveHistory = useCallback(async record => {
         trigger();
+        logToFirebase('campus_search_history', { action: 'remove' });
         const nextHistory = await removeSearchHistory(record.query);
         setHistory(nextHistory);
     }, []);
@@ -347,6 +356,7 @@ const SearchScreen = ({ navigation }) => {
                     style: 'destructive',
                     onPress: async () => {
                         trigger();
+                        logToFirebase('campus_search_history', { action: 'clear' });
                         await clearSearchHistory();
                         setHistory([]);
                     },
@@ -596,11 +606,84 @@ const SearchScreen = ({ navigation }) => {
         }
     }, [events.error, forum.error, organizations.error, t]);
 
+    const eventsEnabled = all || scope === '活動';
+    const forumEnabled = forumReady && (all || scope === '論壇');
+    const organizationsEnabled = all || scope === '組織';
+
+    // 遠端群組全部完成後才上報搜尋分母，同一 scope＋關鍵詞只記一次
+    React.useEffect(() => {
+        if (!focused || !keyword) {
+            lastSearchLogKeyRef.current = '';
+            return;
+        }
+        if (!eventsEnabled && !forumEnabled && !organizationsEnabled) {
+            return;
+        }
+        const pending =
+            (eventsEnabled && events.loading) ||
+            (forumEnabled && forum.loading) ||
+            (organizationsEnabled && organizations.loading);
+        if (pending) {
+            return;
+        }
+        const logKey = `${scope}\u0000${keyword}`;
+        if (lastSearchLogKeyRef.current === logKey) {
+            return;
+        }
+        lastSearchLogKeyRef.current = logKey;
+        const eventsFailed = eventsEnabled && Boolean(events.error);
+        const forumFailed = forumEnabled && Boolean(forum.error);
+        const organizationsFailed =
+            organizationsEnabled && Boolean(organizations.error);
+        const hasError = eventsFailed || forumFailed || organizationsFailed;
+        const eventsCount = eventsFailed ? 0 : eventsEnabled ? events.items.length : 0;
+        const forumCount = forumFailed ? 0 : forumEnabled ? forum.items.length : 0;
+        const organizationsCount = organizationsFailed
+            ? 0
+            : organizationsEnabled
+                ? organizations.items.length
+                : 0;
+        const totalRemoteResults =
+            eventsCount + forumCount + organizationsCount;
+        logToFirebase('campus_search', {
+            scope,
+            source: 'home_search',
+            has_error: hasError ? 1 : 0,
+            zero_results: !hasError && totalRemoteResults === 0 ? 1 : 0,
+            result_count_bucket: getResultCountBucket(totalRemoteResults),
+            events_count_bucket: getResultCountBucket(eventsCount),
+            organizations_count_bucket: getResultCountBucket(
+                organizationsCount,
+            ),
+            forum_count_bucket: getResultCountBucket(forumCount),
+        });
+    }, [
+        focused,
+        keyword,
+        scope,
+        eventsEnabled,
+        forumEnabled,
+        organizationsEnabled,
+        events.loading,
+        events.error,
+        events.items,
+        forum.loading,
+        forum.error,
+        forum.items,
+        organizations.loading,
+        organizations.error,
+        organizations.items,
+    ]);
+
     const selectScope = next => {
         if (next === scope) {
             return;
         }
         trigger('selection');
+        logToFirebase('campus_search_scope_change', {
+            scope: next,
+            source: 'home_search',
+        });
         events.goTo(1);
         forum.goTo(1);
         organizations.goTo(1);
@@ -632,6 +715,11 @@ const SearchScreen = ({ navigation }) => {
                     trigger();
                     Keyboard.dismiss();
                     saveHistory(keyword);
+                    logToFirebase('campus_search_result_click', {
+                        result_type: kind,
+                        scope,
+                        source: 'home_search',
+                    });
                     open(navigation, item);
                 }}>
                 {(isEvent || isOrganization) && item.image ? (
@@ -815,6 +903,13 @@ const SearchScreen = ({ navigation }) => {
                         onSubmitEditing={() => {
                             Keyboard.dismiss();
                             if (keyword) {
+                                logToFirebase('campus_search_submit', {
+                                    scope,
+                                    source: 'home_search',
+                                    query_length_bucket: getQueryLengthBucket(
+                                        keyword.length,
+                                    ),
+                                });
                                 saveHistory(keyword);
                             }
                         }}

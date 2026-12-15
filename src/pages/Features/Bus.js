@@ -13,6 +13,7 @@ import ARKImageView from '../../components/ARKImageView';
 import ScalePressable from '../../components/ScalePressable';
 import {UM_BUS_LIVE, UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS_STATS, UM_MAP} from '../../utils/pathMap';
 import {openLink} from '../../utils/browser';
+import {logToFirebase} from '../../utils/firebaseAnalytics';
 import {getLocalStorage, setLocalStorageSilently} from '../../utils/storageKits';
 import {trigger} from '../../utils/trigger';
 import {useWindowSizeClass} from '../../utils/windowSizeClass';
@@ -209,10 +210,18 @@ const BusScreen = ({navigation}) => {
 
     // 右上角：官方網站 / 服務說明（液態玻璃 iOS 走原生 UIBarButtonItem，保留液態玻璃）
     const openBusOfficialPage = useCallback(() => {
+        logToFirebase('funcUse', {
+            funcName: 'bus_official_web',
+            source: 'bus',
+        });
         openLink(busUrl);
     }, [busUrl]);
 
     const openBusServiceInfo = useCallback(() => {
+        logToFirebase('funcUse', {
+            funcName: 'bus_service_info',
+            source: 'bus',
+        });
         openLink(UM_BUS_LOOP_SERVICE);
     }, []);
 
@@ -482,6 +491,10 @@ const BusScreen = ({navigation}) => {
         fetchBusInfo({manual: true});
     };
 
+    const handlePanelRefresh = useCallback(() => {
+        fetchBusInfo({manual: true});
+    }, [fetchBusInfo]);
+
     const handleSelectStop = useCallback(code => {
         setSelectedStop(code);
         setLocalStorageSilently(BUS_SELECTED_STOP_KEY, code);
@@ -609,9 +622,15 @@ const BusScreen = ({navigation}) => {
                         maxHeight={panelMaxHeight}
                         now={now}
                         onCollapsedHeightChange={setCollapsedPanelHeight}
-                        onOpenMap={() => openLink({URL: UM_MAP, mode: 'fullScreen'})}
+                        onOpenMap={() => {
+                            logToFirebase('funcUse', {
+                                funcName: 'bus_campus_map',
+                                source: 'bus',
+                            });
+                            openLink({URL: UM_MAP, mode: 'fullScreen'});
+                        }}
                         onOpenStats={() => setStatsVisible(true)}
-                        onRefresh={handleRefresh}
+                        onRefresh={handlePanelRefresh}
                         onSelectStop={handleSelectStop}
                         onSelectVehicle={setSelectedVehiclePlate}
                         onToggleExpanded={() => setPanelExpanded(value => !value)}

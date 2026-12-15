@@ -9,7 +9,6 @@ import {
     HARBOR_SEARCH_FALLBACK_THRESHOLD,
     mergeHarborSearchItems,
 } from '../../../../../utils/harbor/harborSearch';
-import {logToFirebase} from '../../../../../utils/firebaseAnalytics';
 import {navigateAfterDismissingModals} from '../../../../../navigation/modalNavigation';
 
 const isPositiveInteger = value => {
@@ -129,11 +128,6 @@ export function openCampusHarbor(navigation, item) {
     if (!isPositiveInteger(topicId)) {
         return;
     }
-
-    logToFirebase('harbor_search_result_click', {
-        source: 'campus_search',
-        result_type: 'topic',
-    });
 
     if (item?.searchLogId && isPositiveInteger(topicId)) {
         trackHarborSearchTopicClick(

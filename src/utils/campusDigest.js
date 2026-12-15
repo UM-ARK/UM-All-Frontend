@@ -5,6 +5,7 @@ import { CAMPUS_SANDBOX } from './pathMap';
 export const CAMPUS_DIGEST_EVENT_NAME = 'campusDigest';
 
 let pendingCampusDigestKeys = null;
+let pendingCampusDigestEntry = null;
 
 export function isCampusDigestEnabled() {
     return CAMPUS_SANDBOX || process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1';
@@ -18,7 +19,11 @@ function normalizeCampusDigestKeys(keys) {
     return normalized ? normalized : null;
 }
 
-export function setPendingCampusDigest(keys) {
+function normalizeCampusDigestEntry(entry) {
+    return entry === 'push' || entry === 'foreground' ? entry : 'foreground';
+}
+
+export function setPendingCampusDigest(keys, entry = 'foreground') {
     if (!isCampusDigestEnabled()) {
         return null;
     }
@@ -27,6 +32,7 @@ export function setPendingCampusDigest(keys) {
         return null;
     }
     pendingCampusDigestKeys = normalized;
+    pendingCampusDigestEntry = normalizeCampusDigestEntry(entry);
     DeviceEventEmitter.emit(CAMPUS_DIGEST_EVENT_NAME, normalized);
     return normalized;
 }
@@ -38,9 +44,18 @@ export function hasPendingDigest() {
 export function takePendingDigest() {
     if (!isCampusDigestEnabled()) {
         pendingCampusDigestKeys = null;
+        pendingCampusDigestEntry = null;
         return null;
     }
     const keys = pendingCampusDigestKeys;
+    const entry = pendingCampusDigestEntry;
     pendingCampusDigestKeys = null;
-    return keys;
+    pendingCampusDigestEntry = null;
+    if (!keys) {
+        return null;
+    }
+    return {
+        keys,
+        entry: entry || 'foreground',
+    };
 }

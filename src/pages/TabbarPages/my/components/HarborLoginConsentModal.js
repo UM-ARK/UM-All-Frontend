@@ -15,6 +15,7 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {openLink} from '../../../../utils/browser';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {ARK_HARBOR, USER_AGREE} from '../../../../utils/pathMap';
 import {trigger} from '../../../../utils/trigger';
 
@@ -34,6 +35,10 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
 
     const handleCancel = () => {
         trigger();
+        logToFirebase('harbor_login_consent', {
+            action: 'cancel',
+            source: 'consent_modal',
+        });
         onCancel();
     };
 
@@ -42,6 +47,10 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
             return;
         }
         trigger();
+        logToFirebase('harbor_login_consent', {
+            action: 'accept',
+            source: 'consent_modal',
+        });
         onConfirm();
     };
 

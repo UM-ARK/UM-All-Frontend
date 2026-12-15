@@ -19,6 +19,7 @@ import {useTheme, uiStyle} from '../../../../components/ThemeContext';
 import {useAppShare} from '../../../../contexts/AppShareContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {ARK_COURSE_SHARE_URL} from '../../../../utils/pathMap';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {trigger} from '../../../../utils/trigger';
 import LocalCourse from '../pages/what2Reg/pages/LocalCourse';
 import {
@@ -132,6 +133,7 @@ const LocalCourseInspectorPane = ({
     }));
 
     const shareCourse = () => {
+        logToFirebase('local_course_inspector', {action: 'share'});
         openShare({
             title: courseCode,
             url: ARK_COURSE_SHARE_URL(courseCode),

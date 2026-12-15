@@ -197,6 +197,11 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
     const handleJumpToDetail = useCallback(() => {
         trigger();
         const eventData = data;
+        logToFirebase('clickEvent', {
+            content_type: eventData?.um_event ? 'um_event' : type === 'WEBSITE' ? 'website' : 'ark_event',
+            source: inFeed ? 'info_feed' : 'list',
+            in_feed: inFeed ? 1 : 0,
+        });
         setTimeout(() => {
             if (eventData?.um_event) {
                 navigateAfterDismissingModals(navigation, 'UMEventDetail', {
@@ -212,14 +217,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                 });
             }
         }, 50);
-        if (eventData?.um_event) {
-            return;
-        }
-        logToFirebase('clickEvent', {
-            title: title,
-            clubName: clubName,
-        });
-    }, [arkEventId, data, discussion, navigation, type, link, title, clubName]);
+    }, [arkEventId, data, discussion, navigation, type, link, inFeed]);
 
     // 當前時刻時間戳
     const nowTimeStamp = moment(new Date()).valueOf();

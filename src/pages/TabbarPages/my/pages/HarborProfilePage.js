@@ -60,6 +60,7 @@ import {
     readHarborProfileQuery,
 } from '../../../../utils/harbor/harborPageQueries';
 import { openLink } from '../../../../utils/browser';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { ARK_HARBOR } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 
@@ -745,8 +746,16 @@ const HarborProfilePage = ({ navigation, route }) => {
             invalidateHarborProfileQuery(username);
             await refresh();
             setMode('preview');
+            logToFirebase('harbor_profile_action', {
+                action: 'edit_save',
+                outcome: 'success',
+            });
             Alert.alert(t('已儲存'), t('Harbor 個人資料已更新。'));
         } catch (error) {
+            logToFirebase('harbor_profile_action', {
+                action: 'edit_save',
+                outcome: 'failure',
+            });
             showOperationError();
         } finally {
             setIsSaving(false);
@@ -897,6 +906,10 @@ const HarborProfilePage = ({ navigation, route }) => {
             }
             syncIdentity().catch(() => null);
             setIsUsernameEditorVisible(false);
+            logToFirebase('harbor_profile_action', {
+                action: 'username_update',
+                outcome: 'success',
+            });
             Alert.alert(
                 t('使用者名稱已更新'),
                 t('你在 Harbor 的使用者名稱已改為 @{{username}}。', {
@@ -904,6 +917,10 @@ const HarborProfilePage = ({ navigation, route }) => {
                 }),
             );
         } catch (error) {
+            logToFirebase('harbor_profile_action', {
+                action: 'username_update',
+                outcome: 'failure',
+            });
             Alert.alert(
                 t('無法修改使用者名稱'),
                 getHarborUsernameErrorMessage(error) ||
@@ -1007,8 +1024,16 @@ const HarborProfilePage = ({ navigation, route }) => {
             syncIdentity().catch(() => null);
             invalidateHarborProfileQuery(username);
             await refresh();
+            logToFirebase('harbor_profile_action', {
+                action: 'avatar_update',
+                outcome: 'success',
+            });
             handleCloseAvatarPicker();
         } catch (error) {
+            logToFirebase('harbor_profile_action', {
+                action: 'avatar_update',
+                outcome: 'failure',
+            });
             Alert.alert(
                 t('Harbor 操作失敗'),
                 t('無法更新 Harbor 頭像，請稍後再試。'),
@@ -1033,6 +1058,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         if (!username || isOpeningChat) {
             return;
         }
+        logToFirebase('harbor_profile_action', { action: 'chat_start' });
         trigger();
         const knownReason = getHarborChatStartFailureReason(null, user);
         if (knownReason === 'self') {

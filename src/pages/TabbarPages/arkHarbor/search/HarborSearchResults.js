@@ -23,6 +23,7 @@ import {
     getHarborEncyclopediaCategoryId,
 } from '../../../../utils/harbor/harborSearch';
 import {trigger} from '../../../../utils/trigger';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {
     HarborFullState,
@@ -184,9 +185,15 @@ const HarborSearchResults = ({
                         accessibilityRole="button"
                         onPress={() => {
                             trigger();
+                            logToFirebase('harbor_search_history', {
+                                action: 'open',
+                            });
                             onCollapseSearch();
                             setQuery(item.query);
-                            runSearch({queryOverride: item.query});
+                            runSearch({
+                                queryOverride: item.query,
+                                source: 'history',
+                            });
                         }}
                         style={[
                             styles.historyRow,
@@ -220,6 +227,9 @@ const HarborSearchResults = ({
                             onPress={async event => {
                                 event.stopPropagation?.();
                                 trigger();
+                                logToFirebase('harbor_search_history', {
+                                    action: 'remove',
+                                });
                                 onCollapseSearch();
                                 await removeHistory(item.query);
                             }}

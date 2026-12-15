@@ -13,6 +13,7 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {trigger} from '../../../../utils/trigger';
 import HarborLoginConsentModal from './HarborLoginConsentModal';
 import HarborSectionHeader from './HarborSectionHeader';
@@ -103,6 +104,10 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                     onPress={() => {
                         trigger();
                         if (!isAuthorizing) {
+                            logToFirebase('harbor_login_consent', {
+                                action: 'entry_press',
+                                source: 'my_guest',
+                            });
                             setConsentVisible(true);
                         }
                     }}>
@@ -129,6 +134,10 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                     style={styles.secondaryButton}
                     onPress={() => {
                         trigger();
+                        logToFirebase('harbor_login_consent', {
+                            action: 'browse',
+                            source: 'my_guest',
+                        });
                         onBrowse();
                     }}>
                     <Text

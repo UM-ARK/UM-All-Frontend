@@ -17,6 +17,7 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle} from '../../../components/ThemeContext';
 import {trigger} from '../../../utils/trigger';
+import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {
     BUS_STOPS,
     getBusStop,
@@ -559,7 +560,7 @@ const BusArrivalPanel = ({
     const toggleFromHeader = useCallback(() => {
         trigger();
         onToggleExpanded();
-    }, [onToggleExpanded]);
+    }, [expanded, onToggleExpanded]);
 
     const panGesture = useMemo(() => Gesture.Pan()
         .activeOffsetY([-8, 8])
@@ -689,6 +690,7 @@ const BusArrivalPanel = ({
                                 unstable_pressDelay={100}
                                 onPress={() => {
                                     trigger();
+                                    logToFirebase('bus_interaction', {action: 'open_map'});
                                     onOpenMap();
                                 }}
                                 style={styles.headingAction}>
@@ -838,7 +840,10 @@ const BusArrivalPanel = ({
                             onPressIn={() => {
                                 trigger();
                             }}
-                            onPress={onOpenStats}
+                            onPress={() => {
+                                logToFirebase('bus_interaction', {action: 'stats_open'});
+                                onOpenStats();
+                            }}
                             style={styles.statsButton}>
                             <PhosphorFeatureIcon name="chart-line-up" color={featureIconTones.blue.foreground} size={20} />
                             <View style={styles.statsButtonContent}>

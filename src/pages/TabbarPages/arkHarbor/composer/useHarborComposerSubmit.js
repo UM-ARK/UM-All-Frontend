@@ -72,6 +72,12 @@ export function useHarborComposerSubmit({
     const submittingRef = useRef(false);
     const [submitError, setSubmitError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const context = isEdit
+        ? 'edit'
+        : isReply
+            ? (route.params?.arkEventId ? 'um_event' : 'topic_reply')
+            : 'new_topic';
+    const isFirstDiscussion = Boolean(route.params?.isFirstDiscussion);
     const composedRaw = supportsImages
         ? buildHarborComposerRaw(raw, images)
         : raw;
@@ -204,7 +210,7 @@ export function useHarborComposerSubmit({
 
         const validationError = validateForm({beforeUpload: true});
         if (validationError) {
-            logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation'});
+            logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation', context, isFirstDiscussion});
             setSubmitError(validationError);
             Toast.show(validationError);
             return;
@@ -229,7 +235,7 @@ export function useHarborComposerSubmit({
                     image => image.status !== 'uploaded',
                 );
             if (stillUnready) {
-                logHarborOperation('composer_submit', 'failure', {mode, stage});
+                logHarborOperation('composer_submit', 'failure', {mode, stage, context, isFirstDiscussion});
                 const uploadError = t(
                     '部分圖片上傳失敗，請重試或移除後再發布。',
                 );
@@ -251,7 +257,7 @@ export function useHarborComposerSubmit({
                 unreadyImages: false,
             });
             if (finalValidationError) {
-                logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation'});
+                logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation', context, isFirstDiscussion});
                 setSubmitError(finalValidationError);
                 Toast.show(finalValidationError);
                 return;
@@ -350,7 +356,7 @@ export function useHarborComposerSubmit({
                     result?.data?.pending_review === true);
             if (composerResult.pending || anonymousPending) {
                 submitted = true;
-                logHarborOperation('composer_submit', 'pending_review', {mode, stage});
+                logHarborOperation('composer_submit', 'pending_review', {mode, stage, context, isFirstDiscussion});
                 await onPublished();
                 trigger('success');
                 Toast.show(
@@ -388,7 +394,7 @@ export function useHarborComposerSubmit({
             }
 
             submitted = true;
-            logHarborOperation('composer_submit', 'success', {mode, stage});
+            logHarborOperation('composer_submit', 'success', {mode, stage, context, isFirstDiscussion});
             if (isReply) {
                 const data = result?.data || result;
                 publishUmEventReply({
@@ -416,7 +422,7 @@ export function useHarborComposerSubmit({
             onSuccess(resultTopicId, resultPostNumber);
         } catch (error) {
             if (error?.response?.status === 409) {
-                logHarborOperation('composer_submit', 'conflict', {mode, stage, error});
+                logHarborOperation('composer_submit', 'conflict', {mode, stage, error, context, isFirstDiscussion});
                 trigger('error');
                 Alert.alert(
                     t('貼文已在其他地方更新'),
@@ -439,7 +445,7 @@ export function useHarborComposerSubmit({
                 return;
             }
             if (error?.harborPostUpdated) {
-                logHarborOperation('composer_submit', 'partial_success', {mode, stage, error});
+                logHarborOperation('composer_submit', 'partial_success', {mode, stage, error, context, isFirstDiscussion});
                 const partialResult = getHarborComposerResult(
                     error.harborUpdatedPost,
                 );
@@ -475,6 +481,8 @@ export function useHarborComposerSubmit({
                 mode,
                 stage: submitted ? 'after_submit' : stage,
                 error,
+                context,
+                isFirstDiscussion,
             });
             const message = getComposerErrorMessage(error, t);
             trigger('error');
@@ -487,6 +495,7 @@ export function useHarborComposerSubmit({
     }, [
         baseUpdatedAt,
         categoryId,
+        context,
         editMetadata,
         editReason,
         hasUnreadyImages,
@@ -494,6 +503,7 @@ export function useHarborComposerSubmit({
         isAnonymousEdit,
         isEdit,
         isEditingFirstPost,
+        isFirstDiscussion,
         isNewTopic,
         isReply,
         mode,

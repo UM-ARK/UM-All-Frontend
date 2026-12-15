@@ -53,17 +53,23 @@ const linkSearchLog = result => result.items.map(item => ({
     searchLogId: item.topicId ? result.searchLogId : null,
 }));
 
+const getHarborResultCountBucket = count =>
+    count <= 0 ? '0' : count <= 3 ? '1-3' : count <= 10 ? '4-10' : '11+';
+
 const logSearchResults = (search, resultTab) => {
     if (search.logged) {
         return;
     }
     search.logged = true;
-    const resultCount = search.counts[resultTab] || 0;
+    const resultCount = search.counts?.[resultTab] || 0;
     logToFirebase('harbor_search', {
         ...search.params,
-        resultTab,
-        result_count: resultCount,
+        result_tab: resultTab,
+        result_count_bucket: getHarborResultCountBucket(resultCount),
         zero_results: resultCount === 0 ? 1 : 0,
+        topic_count_bucket: getHarborResultCountBucket(search.counts?.topics || 0),
+        wiki_count_bucket: getHarborResultCountBucket(search.counts?.wiki || 0),
+        user_count_bucket: getHarborResultCountBucket(search.counts?.users || 0),
     });
 };
 
@@ -417,17 +423,19 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                         setCommittedQuery(userQuery);
                         const userCount = result.items.filter(item => item.kind === 'user').length;
                         const encyclopediaCategoryId = getHarborEncyclopediaCategoryId(categories);
+                        const wikiCount = result.items.filter(
+                            item => item.kind !== 'user' &&
+                                isHarborEncyclopediaSearchItem(item, encyclopediaCategoryId),
+                        ).length;
                         searchAnalytics.counts = {
-                            topics: result.items.length - userCount,
+                            topics: result.items.length - userCount - wikiCount,
                             users: userCount,
-                            wiki: result.items.filter(
-                                item => item.kind !== 'user' &&
-                                    isHarborEncyclopediaSearchItem(item, encyclopediaCategoryId),
-                            ).length,
+                            wiki: wikiCount,
                         };
+                        searchAnalytics.encyclopediaCategoryId = encyclopediaCategoryId;
                         displayedSearchRef.current = searchAnalytics;
                         if (!silent) {
-                            logSearchResults(searchAnalytics, resultTab);
+                            logSearchResults(searchAnalytics, normalizedResultTab);
                         }
                     }
                     setItems(currentItems => {
@@ -486,11 +494,29 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     const trackResultOpen = useCallback(item => {
         const search = displayedSearchRef.current;
         if (search) {
-            const resultType = item.kind === 'user' ? 'user' : 'topic';
-            logSearchResults(search, resultType === 'user' ? 'users' : 'topics');
+            const isEncyclopedia =
+                item.kind !== 'user' &&
+                isHarborEncyclopediaSearchItem(
+                    item,
+                    search.encyclopediaCategoryId,
+                );
+            const resultType =
+                item.kind === 'user'
+                    ? 'user'
+                    : isEncyclopedia
+                        ? 'wiki'
+                        : 'topic';
+            const normalizedTab =
+                resultType === 'user'
+                    ? 'users'
+                    : resultType === 'wiki'
+                        ? 'wiki'
+                        : 'topics';
+            logSearchResults(search, normalizedTab);
             logToFirebase('harbor_search_result_click', {
                 source: search.params.source,
                 result_type: resultType,
+                result_tab: normalizedTab,
             });
         }
         if (item.topicId) {
@@ -552,6 +578,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             if (nextTab === resultTab) {
                 return;
             }
+            logToFirebase('harbor_search_tab', {
+                result_tab: nextTab,
+                has_searched: hasSearched ? 1 : 0,
+            });
             setResultTab(nextTab);
             // 話題／百科分頁查詢範圍不同：已有搜尋結果時切換即重查
             if (
@@ -592,6 +622,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     ]);
 
     const resetFilters = useCallback(() => {
+        logToFirebase('harbor_search_filter', { action: 'reset' });
         debouncedLiveSearch.cancel();
         invalidateSearchResults();
         setCategory(null);
@@ -602,6 +633,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     }, [debouncedLiveSearch, invalidateSearchResults]);
 
     const clearHistory = useCallback(async () => {
+        logToFirebase('harbor_search_history', { action: 'clear' });
         setHistory(await clearHarborSearchHistory());
     }, []);
 

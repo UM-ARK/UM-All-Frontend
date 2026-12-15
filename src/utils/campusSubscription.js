@@ -5,6 +5,7 @@ import { CAMPUS_SANDBOX, SANDBOX_BASE } from './pathMap';
 import { getSchedulingDeviceId } from './scheduling/schedulingAuthStorage';
 import { getLocalStorage, setLocalStorageSilently } from './storageKits';
 import { requestSchedulingWithAuth } from './scheduling/schedulingApi';
+import { logToFirebase } from './firebaseAnalytics';
 
 export const campusAvailable = Platform.OS !== 'web' &&
     process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1' &&
@@ -190,7 +191,20 @@ export function useCampusPresence(status, user) {
 export function recordCampusRead(kind, id, postNumber) {
     if (!id) {return;}
     const key = kind === 'ark' ? String(id) : `${kind}:${id}`;
+    const isFirstRead = !reads.has(key);
     remember(key, postNumber);
+    if (isFirstRead) {
+        const contentType = kind === 'um'
+            ? 'um_event'
+            : kind === 'news'
+                ? 'um_news'
+                : kind === 'ark'
+                    ? 'ark_event'
+                    : kind === 'harbor'
+                        ? 'harbor_topic'
+                        : 'other';
+        logToFirebase('campus_feed_read', { content_type: contentType });
+    }
     notify();
     saveReads();
     if (syncReads) {

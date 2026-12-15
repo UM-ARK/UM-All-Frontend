@@ -377,7 +377,10 @@ function FeatureListPage({ navigation }) {
         pendingCalendarJumpRef.current = targetDate;
         setSearchQuery('');
         listRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
-        logToFirebase('funcUse', { funcName: 'features_calendar_search_jump' });
+        logToFirebase('features_calendar_action', {
+            action: 'search_jump',
+            via: 'search',
+        });
         if (!isSearching) {
             pendingCalendarJumpRef.current = null;
             coastCalendarRef.current?.jumpToDate(targetDate);
@@ -485,9 +488,6 @@ function FeatureListPage({ navigation }) {
     const handleFeaturePress = useCallback(
         item => {
             searchInputRef.current?.blur();
-            logToFirebase('funcUse', {
-                funcName: item.key_name || item.fn_name,
-            });
 
             const { go_where, webview_param, needLogin, loginRoute } = item;
             // web 端只掛了部分頁面（見 Nav.web.js），站內路由未註冊時提示改用 APP；
@@ -507,6 +507,9 @@ function FeatureListPage({ navigation }) {
                 );
                 return;
             }
+            logToFirebase('funcUse', {
+                funcName: item.key_name || item.fn_name,
+            });
             if (needLogin) {
                 if (harborStatus === 'signedIn' && harborUser) {
                     navigation.navigate(go_where);

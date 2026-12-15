@@ -175,7 +175,7 @@ export default function HarborWikiHistory({postId}) {
                     {!showAll && text.length > 180 ? text.slice(0, 180) + '…' : text}
                 </Text>
             ))}
-            {!showAll && truncated ? action(t('顯示全部變更')) : null}
+            {!showAll && truncated ? action(t('顯示全部變更'), null) : null}
             {older || newer ? (
                 <View style={styles.row}>
                     {older ? action('‹ ' + t('較早一版'), older) : <View />}

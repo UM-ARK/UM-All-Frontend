@@ -3,8 +3,10 @@ import React, {
     useCallback,
     useContext,
     useMemo,
+    useRef,
     useState,
 } from 'react';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 
 const LocalCourseInspectorActionsContext = createContext({
     open: null,
@@ -74,25 +76,47 @@ export function focusInspectorWindow(windows, courseCode) {
 
 export function LocalCourseInspectorProvider({children}) {
     const [windows, setWindows] = useState([]);
+    const windowsRef = useRef(windows);
+    windowsRef.current = windows;
     const open = useCallback(nextParams => {
-        setWindows(current => upsertInspectorWindow(current, nextParams));
+        const normalized = normalizeLocalCourseParams(nextParams);
+        if (!normalized.courseCode) {
+            return;
+        }
+        const nextWindows = upsertInspectorWindow(windowsRef.current, normalized);
+        windowsRef.current = nextWindows;
+        const count = nextWindows.length;
+        logToFirebase('local_course_inspector', {
+            action: 'open',
+            window_count_bucket: count >= 3 ? '3+' : String(count),
+        });
+        setWindows(nextWindows);
     }, []);
     const close = useCallback(courseCode => {
-        setWindows(current => removeInspectorWindow(current, courseCode));
+        const current = windowsRef.current;
+        if (!current.some(window => window.courseCode === courseCode)) {
+            return;
+        }
+        const nextWindows = removeInspectorWindow(current, courseCode);
+        windowsRef.current = nextWindows;
+        setWindows(nextWindows);
     }, []);
     const focus = useCallback(courseCode => {
-        setWindows(current => focusInspectorWindow(current, courseCode));
+        const nextWindows = focusInspectorWindow(windowsRef.current, courseCode);
+        windowsRef.current = nextWindows;
+        setWindows(nextWindows);
     }, []);
     const closeTop = useCallback(() => {
-        setWindows(current => {
-            if (current.length === 0) {
-                return current;
-            }
-            const top = current.reduce((highest, window) =>
-                window.z >= highest.z ? window : highest,
-            );
-            return removeInspectorWindow(current, top.courseCode);
-        });
+        const current = windowsRef.current;
+        if (current.length === 0) {
+            return;
+        }
+        const top = current.reduce((highest, window) =>
+            window.z >= highest.z ? window : highest,
+        );
+        const nextWindows = removeInspectorWindow(current, top.courseCode);
+        windowsRef.current = nextWindows;
+        setWindows(nextWindows);
     }, []);
     const actions = useMemo(
         () => ({open, close, focus, closeTop}),

@@ -19,6 +19,7 @@ import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {usePushRegistration} from '../../../../contexts/PushRegistrationContext';
 import {openLink} from '../../../../utils/browser';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {ARK_HARBOR} from '../../../../utils/pathMap';
 import {PUSH_SERVICE_UNAVAILABLE_ERROR_CODE} from '../../../../utils/pushRegistration';
 import {trigger} from '../../../../utils/trigger';
@@ -150,6 +151,12 @@ const HarborAccountSettingsPage = ({navigation}) => {
         pushActionInFlightRef.current = true;
         setIsPushActionLoading(true);
         trigger();
+        const nextEnabled =
+            harborState.pendingAction === 'disable' ||
+            harborDisplayStatus === 'enabled' ||
+            harborDisplayStatus === 'silent'
+                ? 0
+                : 1;
         try {
             if (
                 harborDisplayStatus === 'needs_permission' &&
@@ -157,6 +164,11 @@ const HarborAccountSettingsPage = ({navigation}) => {
             ) {
                 const currentPermission = await updatePermission();
                 if (!currentPermission?.usable) {
+                    logToFirebase('harbor_account_setting', {
+                        action: 'push_toggle',
+                        enabled: nextEnabled,
+                        outcome: 'denied',
+                    });
                     await Linking.openSettings();
                     return;
                 }
@@ -171,7 +183,20 @@ const HarborAccountSettingsPage = ({navigation}) => {
             } else {
                 await enableHarborPush();
             }
+            logToFirebase('harbor_account_setting', {
+                action: 'push_toggle',
+                enabled: nextEnabled,
+                outcome: 'success',
+            });
         } catch (error) {
+            logToFirebase('harbor_account_setting', {
+                action: 'push_toggle',
+                enabled: nextEnabled,
+                outcome:
+                    error?.code === 'harbor_push_authorization_cancelled'
+                        ? 'cancel'
+                        : 'failure',
+            });
             showOperationError(error);
         } finally {
             pushActionInFlightRef.current = false;
@@ -180,6 +205,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
     };
 
     const handleReauthorize = async () => {
+        logToFirebase('harbor_account_setting', {action: 'reauthorize'});
         try {
             await login({
                 routeName: 'HarborAccountSettings',
@@ -197,7 +223,13 @@ const HarborAccountSettingsPage = ({navigation}) => {
                 {
                     text: t('取消'),
                     style: 'cancel',
-                    onPress: () => trigger(),
+                    onPress: () => {
+                        trigger();
+                        logToFirebase('harbor_account_setting', {
+                            action: 'disconnect',
+                            outcome: 'cancel',
+                        });
+                    },
                 },
                 {
                     text: t('解除連接'),
@@ -206,8 +238,16 @@ const HarborAccountSettingsPage = ({navigation}) => {
                         trigger();
                         try {
                             await logout();
+                            logToFirebase('harbor_account_setting', {
+                                action: 'disconnect',
+                                outcome: 'success',
+                            });
                             navigation.popToTop();
                         } catch (error) {
+                            logToFirebase('harbor_account_setting', {
+                                action: 'disconnect',
+                                outcome: 'failure',
+                            });
                             showOperationError();
                         }
                     },
@@ -223,7 +263,17 @@ const HarborAccountSettingsPage = ({navigation}) => {
             const result = await campusRequest(sources ? 'subscribe' : 'status', {sources});
             setCampus(result);
             trigger('success');
+            logToFirebase('harbor_account_setting', {
+                action: 'campus_digest_save',
+                enabled: sources ? 1 : 0,
+                outcome: 'success',
+            });
         } catch (error) {
+            logToFirebase('harbor_account_setting', {
+                action: 'campus_digest_save',
+                enabled: sources ? 1 : 0,
+                outcome: 'failure',
+            });
             showOperationError(error);
         } finally {
             setSavingCampus(false);
@@ -241,6 +291,9 @@ const HarborAccountSettingsPage = ({navigation}) => {
             Alert.alert(t('請先開啟推送通知'));
             return;
         }
+        logToFirebase('harbor_account_setting', {
+            action: 'campus_digest_edit',
+        });
         Alert.alert(t('校園動態摘要'), t('每日最多接收兩次校園動態摘要。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉摘要會停止推送，閱讀紀錄會繼續同步。'), [
             {text: t('暫不更改'), style: 'cancel'},
             ...(enabled ? [{text: t('關閉摘要'), onPress: () => saveCampus([])}] : []),

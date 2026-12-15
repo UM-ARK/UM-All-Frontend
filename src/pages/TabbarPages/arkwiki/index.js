@@ -29,6 +29,7 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { openLink } from '../../../utils/browser';
+import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { ARK_WIKI } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import { fetchRandomWikiTitle, fetchWikiRecentChanges } from '../../../utils/wikiApi';
@@ -179,8 +180,16 @@ const WikiHome = ({navigation}) => {
             if (!title) {
                 throw new Error('Random article unavailable');
             }
+            logToFirebase('wiki_home_action', {
+                action: 'random_article',
+                outcome: 'success',
+            });
             navigation.navigate('WikiArticle', {title});
         } catch (_error) {
+            logToFirebase('wiki_home_action', {
+                action: 'random_article',
+                outcome: 'failure',
+            });
             Alert.alert(t('暫時無法取得隨機條目'), t('請稍後再試'));
         }
     };
@@ -323,6 +332,7 @@ const WikiHome = ({navigation}) => {
                 accessibilityRole="button"
                 onPress={() => {
                     trigger();
+                    logToFirebase('wiki_home_action', {action: 'open_search'});
                     navigation.navigate('WikiSearch');
                 }}
                 style={[
@@ -360,6 +370,7 @@ const WikiHome = ({navigation}) => {
                 <ScalePressable
                     onPress={() => {
                         trigger();
+                        logToFirebase('wiki_home_action', {action: 'open_web_contrib'});
                         openLink(ARK_WIKI);
                     }}
                     style={[styles.quickButton, {backgroundColor: featuresScreen.cardBg}]}>

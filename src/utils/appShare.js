@@ -1,3 +1,40 @@
+import {
+    ARK_APP_LINK,
+    ARK_WIKI,
+} from './pathMap';
+
+const getShareContentType = (payload, url, teamInviteSource) => {
+    const explicitContentType = typeof payload.contentType === 'string'
+        ? payload.contentType.trim()
+        : '';
+    if (explicitContentType) {
+        return explicitContentType;
+    }
+    if (teamInviteSource) {
+        return 'team_schedule_invite';
+    }
+    if (url.startsWith(ARK_WIKI)) {
+        return 'wiki';
+    }
+    if (
+        url.startsWith(`${ARK_APP_LINK}/harbor/topic/`) ||
+        /\/harbor\/topic\/[^/]+/.test(url) ||
+        /\/t\/topic\/[^/]+/.test(url)
+    ) {
+        return 'harbor_topic';
+    }
+    if (url.startsWith(`${ARK_APP_LINK}/club/`)) {
+        return 'club';
+    }
+    if (url.startsWith(`${ARK_APP_LINK}/event/`)) {
+        return 'event';
+    }
+    if (url.startsWith(`${ARK_APP_LINK}/course/`)) {
+        return 'course';
+    }
+    return 'other';
+};
+
 export function normalizeAppSharePayload(payload) {
     if (!payload || typeof payload !== 'object') {
         return null;
@@ -8,6 +45,15 @@ export function normalizeAppSharePayload(payload) {
     if (!url && !message) {
         return null;
     }
+    const teamInviteSource = payload.teamInviteSource === 'management_sheet' ||
+        payload.teamInviteSource === 'detail_header'
+        ? payload.teamInviteSource
+        : '';
+    const contentType = getShareContentType(payload, url, teamInviteSource);
+    const explicitSource = typeof payload.source === 'string'
+        ? payload.source.trim()
+        : '';
+    const source = explicitSource || contentType;
     const baseMessage = message || title;
     const shareMessage =
         url && !baseMessage.includes(url)
@@ -17,9 +63,10 @@ export function normalizeAppSharePayload(payload) {
         title,
         url,
         message: shareMessage,
-        ...(payload.teamInviteSource === 'management_sheet' ||
-        payload.teamInviteSource === 'detail_header'
-            ? {teamInviteSource: payload.teamInviteSource}
+        contentType,
+        source,
+        ...(teamInviteSource
+            ? {teamInviteSource}
             : {}),
     };
 }

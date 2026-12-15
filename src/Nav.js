@@ -166,7 +166,7 @@ const Nav = () => {
             typeof data?.keys === 'string' &&
             data.keys.trim()
         ) {
-            const keys = setPendingCampusDigest(data.keys);
+            const keys = setPendingCampusDigest(data.keys, 'push');
             if (!keys) {
                 consumePendingNotificationResponse();
                 return;

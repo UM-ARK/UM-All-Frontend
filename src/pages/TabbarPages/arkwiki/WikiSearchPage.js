@@ -25,9 +25,34 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { openLink } from '../../../utils/browser';
+import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { ARK_WIKI_SEARCH } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import { fetchWikiFullSearch, fetchWikiPrefixSearch } from '../../../utils/wikiApi';
+
+const getQueryLengthBucket = value => {
+    const length = String(value || '').trim().length;
+    if (length <= 2) {
+        return '1-2';
+    }
+    if (length <= 5) {
+        return '3-5';
+    }
+    return '6+';
+};
+
+const getResultCountBucket = count => {
+    if (count <= 0) {
+        return '0';
+    }
+    if (count <= 3) {
+        return '1-3';
+    }
+    if (count <= 10) {
+        return '4-10';
+    }
+    return '11+';
+};
 
 const WikiSearchPage = ({route, navigation}) => {
     const {theme} = useTheme();
@@ -36,6 +61,7 @@ const WikiSearchPage = ({route, navigation}) => {
     const inputRef = useRef(null);
     const autoOpenHandledRef = useRef(false);
     const searchRequestIdRef = useRef(0);
+    const lastResultsLoggedQueryRef = useRef('');
     const initialQuery = typeof route.params?.query === 'string' ? route.params.query : '';
     const [query, setQuery] = useState(initialQuery);
     const [results, setResults] = useState([]);
@@ -47,9 +73,13 @@ const WikiSearchPage = ({route, navigation}) => {
         navigation.setOptions({headerTitle: t('搜尋 ARK Wiki')});
     }, [navigation, t]);
 
-    const openArticle = useCallback(item => {
+    const openArticle = useCallback((item, index) => {
         trigger();
         Keyboard.dismiss();
+        logToFirebase('wiki_search_result_click', {
+            surface: 'arkwiki',
+            index_bucket: index === 0 ? '0' : index < 4 ? '1-3' : '4+',
+        });
         navigation.navigate('WikiArticle', {title: item.title});
     }, [navigation]);
 
@@ -73,6 +103,15 @@ const WikiSearchPage = ({route, navigation}) => {
                 }
                 setResults(nextResults);
                 setHasSearched(true);
+                if (lastResultsLoggedQueryRef.current !== value) {
+                    lastResultsLoggedQueryRef.current = value;
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'results',
+                        result_count_bucket: getResultCountBucket(nextResults.length),
+                        zero_results: nextResults.length === 0 ? 1 : 0,
+                    });
+                }
                 if (
                     route.params?.autoOpenUnique &&
                     value === initialQuery.trim() &&
@@ -80,11 +119,22 @@ const WikiSearchPage = ({route, navigation}) => {
                     nextResults.length === 1
                 ) {
                     autoOpenHandledRef.current = true;
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'auto_open',
+                        result_count_bucket: '1',
+                        zero_results: 0,
+                    });
                     navigation.replace('WikiArticle', {title: nextResults[0].title});
                 }
             } catch (searchError) {
                 if (searchError?.name !== 'AbortError') {
                     setError(true);
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'error',
+                        query_length_bucket: getQueryLengthBucket(value),
+                    });
                 }
             } finally {
                 setIsLoading(false);
@@ -117,6 +167,11 @@ const WikiSearchPage = ({route, navigation}) => {
         }
         trigger();
         Keyboard.dismiss();
+        logToFirebase('wiki_search', {
+            surface: 'arkwiki',
+            source: 'submit',
+            query_length_bucket: getQueryLengthBucket(value),
+        });
         const requestId = ++searchRequestIdRef.current;
         setIsLoading(true);
         setError(false);
@@ -125,9 +180,23 @@ const WikiSearchPage = ({route, navigation}) => {
             const nextResults = await fetchWikiFullSearch(value);
             if (requestId === searchRequestIdRef.current) {
                 setResults(nextResults);
+                if (lastResultsLoggedQueryRef.current !== value) {
+                    lastResultsLoggedQueryRef.current = value;
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'results',
+                        result_count_bucket: getResultCountBucket(nextResults.length),
+                        zero_results: nextResults.length === 0 ? 1 : 0,
+                    });
+                }
             }
         } catch (_error) {
             setError(true);
+            logToFirebase('wiki_search', {
+                surface: 'arkwiki',
+                source: 'error',
+                query_length_bucket: getQueryLengthBucket(value),
+            });
         } finally {
             if (requestId === searchRequestIdRef.current) {
                 setIsLoading(false);
@@ -135,9 +204,9 @@ const WikiSearchPage = ({route, navigation}) => {
         }
     };
 
-    const renderResult = ({item}) => (
+    const renderResult = ({item, index}) => (
         <ScalePressable
-            onPress={() => openArticle(item)}
+            onPress={() => openArticle(item, index)}
             style={[
                 styles.result,
                 {
@@ -184,6 +253,11 @@ const WikiSearchPage = ({route, navigation}) => {
                 <ScalePressable
                     onPress={() => {
                         trigger();
+                        logToFirebase('wiki_search', {
+                            surface: 'arkwiki',
+                            source: 'web_fallback',
+                            query_length_bucket: getQueryLengthBucket(query),
+                        });
                         openLink(ARK_WIKI_SEARCH + encodeURIComponent(query.trim()));
                     }}
                     style={[

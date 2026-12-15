@@ -14,7 +14,28 @@ describe('APP 內分享資料', () => {
             title: 'CPED1000',
             url: 'https://example.com/course/CPED1000',
             message: 'CPED1000\nhttps://example.com/course/CPED1000',
+            contentType: 'other',
+            source: 'other',
         });
+    });
+
+    it('依 Universal Link 前綴判斷分享內容類型', () => {
+        expect(normalizeAppSharePayload({
+            title: '屬會',
+            url: 'https://umall.one/app/club/42',
+        }).contentType).toBe('club');
+        expect(normalizeAppSharePayload({
+            title: '活動',
+            url: 'https://umall.one/app/event/event-1',
+        }).contentType).toBe('event');
+        expect(normalizeAppSharePayload({
+            title: 'CPED1000',
+            url: 'https://umall.one/app/course/CPED1000',
+        }).contentType).toBe('course');
+        expect(normalizeAppSharePayload({
+            title: 'Harbor',
+            url: 'https://umall.one/app/harbor/topic/12/3',
+        }).contentType).toBe('harbor_topic');
     });
 
     it('拒絕沒有內容的分享 payload', () => {

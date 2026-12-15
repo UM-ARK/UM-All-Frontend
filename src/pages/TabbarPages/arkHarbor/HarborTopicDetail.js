@@ -534,6 +534,11 @@ const HarborTopicDetail = ({
     );
     const openWikiIndex = useCallback(() => {
         if (Number.isInteger(wikiIndexTopicId) && wikiIndexTopicId > 0) {
+            logToFirebase('harbor_wiki_action', {
+                action: 'open_index',
+                entry: 'breadcrumb',
+                fallback_to_category: 0,
+            });
             navigation.push('HarborTopicDetail', {
                 topicId: wikiIndexTopicId,
             });
@@ -545,6 +550,11 @@ const HarborTopicDetail = ({
         if (!Number.isInteger(categoryId) || categoryId <= 0) {
             return;
         }
+        logToFirebase('harbor_wiki_action', {
+            action: 'open_index',
+            entry: 'breadcrumb',
+            fallback_to_category: 1,
+        });
         openCategory({
             categoryId,
             categorySlug:
@@ -1061,7 +1071,16 @@ const HarborTopicDetail = ({
                         onPostBodyLayout={event =>
                             handlePostBodyLayout(postNumber, event)
                         }
-                        onTogglePost={() => togglePostCollapsed(postNumber)}
+                        onTogglePost={() => {
+                            if (isFirstPost && fromUmEvent) {
+                                logToFirebase('harbor_topic_action', {
+                                    action: 'toggle_snapshot',
+                                    expanded: isPostCollapsed ? 1 : 0,
+                                    source: 'um_event',
+                                });
+                            }
+                            togglePostCollapsed(postNumber);
+                        }}
                         onPressReply={scrollToPost}
                         onPressShare={sharePost}
                         onPressTag={openTag}

@@ -8,6 +8,7 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { trigger } from '../../../../utils/trigger';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import HarborWikiDirectory from './HarborWikiDirectory';
 import { FINE_STEP, fineRailIndex, railIndex, sectionPath } from './wikiSections';
 
@@ -20,6 +21,7 @@ export function WikiTitle({ title, open }) {
             accessibilityLabel={title ? t('文章目錄') + ' · ' + title : t('文章目錄')}
             onPress={() => {
                 trigger();
+                logToFirebase('harbor_wiki_action', { action: 'open_directory' });
                 open();
             }}
             hitSlop={6}
@@ -179,6 +181,7 @@ function WikiRail({ wiki, height }) {
         // 只有真正輕點（未出現過預覽、也未滑走）才開目錄。
         if (!press.current.moved) {
             trigger();
+            logToFirebase('harbor_wiki_action', { action: 'open_directory' });
             wiki.open();
         }
     };
@@ -206,6 +209,7 @@ function WikiRail({ wiki, height }) {
                 onAccessibilityAction={event => {
                     if (event.nativeEvent.actionName === 'activate') {
                         trigger();
+                        logToFirebase('harbor_wiki_action', { action: 'open_directory' });
                         wiki.open();
                     }
                 }}

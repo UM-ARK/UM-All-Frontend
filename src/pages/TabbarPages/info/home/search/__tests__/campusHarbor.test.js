@@ -276,7 +276,7 @@ describe('campusHarbor 校園搜尋論壇結果', () => {
         ).rejects.toBe(error);
     });
 
-    it('開啟 Harbor 話題詳情並沿用搜尋點擊歸因與埋點', () => {
+    it('開啟 Harbor 話題詳情並沿用搜尋點擊歸因', () => {
         const navigation = {navigate: jest.fn()};
         openCampusHarbor(navigation, {
             topicId: 42,
@@ -284,10 +284,7 @@ describe('campusHarbor 校園搜尋論壇結果', () => {
             searchLogId: 9,
         });
 
-        expect(logToFirebase).toHaveBeenCalledWith(
-            'harbor_search_result_click',
-            {source: 'campus_search', result_type: 'topic'},
-        );
+        expect(logToFirebase).not.toHaveBeenCalled();
         expect(trackHarborSearchTopicClick).toHaveBeenCalledWith(9, 42);
         expect(navigateAfterDismissingModals).toHaveBeenCalledWith(
             navigation,

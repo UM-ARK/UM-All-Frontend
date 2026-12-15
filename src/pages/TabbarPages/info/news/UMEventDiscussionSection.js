@@ -357,7 +357,7 @@ const UMEventDiscussionSection = ({
                         hitSlop={scale(8)}
                         onPress={() => {
                             trigger();
-                            onOpenTopic?.();
+                            onOpenTopic?.('section_open_all');
                         }}
                         style={staticStyles.openAll}>
                         <Text
@@ -429,7 +429,7 @@ const UMEventDiscussionSection = ({
                         accessibilityLabel="進入 Harbor 查看全部討論"
                         onPress={() => {
                             trigger();
-                            onOpenTopic?.();
+                            onOpenTopic?.('section_cta_all');
                         }}
                         style={[
                             staticStyles.ctaButton,
@@ -467,7 +467,7 @@ const UMEventDiscussionSection = ({
                         accessibilityLabel="發起首則討論"
                         onPress={() => {
                             trigger();
-                            onPrimaryAction?.();
+                            onPrimaryAction?.('section_cta');
                         }}
                         style={[
                             staticStyles.ctaButton,
@@ -566,7 +566,7 @@ export const UMEventDiscussionBar = ({
                 accessibilityLabel="參與活動討論"
                 onPress={() => {
                     trigger();
-                    onCompose?.();
+                    onCompose?.('bar_input');
                 }}
                 style={[
                     barStyles.inputPill,
@@ -595,7 +595,7 @@ export const UMEventDiscussionBar = ({
                     accessibilityLabel="查看全部討論"
                     onPress={() => {
                         trigger();
-                        onOpenTopic?.();
+                        onOpenTopic?.('bar_count');
                     }}
                     style={[
                         barStyles.countPill,

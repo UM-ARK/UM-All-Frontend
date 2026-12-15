@@ -633,6 +633,9 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
 
     const onRefresh = useCallback(async () => {
         trigger();
+        logToFirebase('campus_feed_refresh', {
+            trigger: loadMoreError === 'expired' ? 'expired' : 'pull',
+        });
         focusKeysRef.current = null;
         await loadFirstPage({ manual: true, expired: loadMoreError === 'expired' });
     }, [loadFirstPage, loadMoreError]);
@@ -642,18 +645,30 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     }, [listRef, reducedMotion]);
 
     // 點擊浮動 ↑ 刷新：帶 since=原 revision、可選 focus=keys，刷新回頂。
-    const handlePendingPress = useCallback(async () => {
+    const handlePendingPress = useCallback(async (triggerSource = 'update_prompt') => {
+        const pendingBucket = pendingTotal <= 0
+            ? '0'
+            : pendingTotal === 1
+                ? '1'
+                : pendingTotal <= 5
+                    ? '2-5'
+                    : '6+';
+        logToFirebase('campus_feed_update_prompt_click', {
+            trigger: triggerSource,
+            pending_count_bucket: pendingBucket,
+        });
         const since = Number.isInteger(revisionRef.current) ? revisionRef.current : undefined;
         const focus = focusKeysRef.current || undefined;
         trigger();
         await loadFirstPage(since != null || focus ? { since, focus } : undefined);
         scrollToTop();
-    }, [loadFirstPage, scrollToTop]);
+    }, [loadFirstPage, scrollToTop, pendingTotal]);
 
     const handleHarborTopicPress = useCallback(item => {
         if (!item?.topic_id) {return;}
         trigger();
         logToFirebase('funcUse', { funcName: 'home_harbor_topic' });
+        logToFirebase('clickEvent', { content_type: 'harbor_topic', source: 'info_feed' });
         // 帖卡一律站內開啟詳情，不跳外部瀏覽器
         navigation.navigate('HarborTopicDetail', {
             topicId: item.topic_id,
@@ -710,10 +725,14 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     useEffect(() => {
         if (!active) {return undefined;}
         const base = getFeedBase();
-        const focus = takePendingDigest();
+        const pendingDigest = takePendingDigest();
+        const focus = pendingDigest?.keys || null;
         const initial = !startedRef.current;
         startedRef.current = true;
         let disposed = false;
+        if (pendingDigest) {
+            logToFirebase('campus_digest_open', { entry: pendingDigest.entry });
+        }
         if (initial || focus) {
             focusKeysRef.current = focus;
             loadFirstPage({ focus }).then(() => {
@@ -751,7 +770,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     }}>
                     <ScalePressable
                         style={s.loadMore}
-                        onPress={handlePendingPress}>
+                        onPress={() => handlePendingPress('top_refresh')}>
                         <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
                             {t('回到頂部並刷新')}
                         </Text>
@@ -1028,7 +1047,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                         <ScalePressable
                             accessibilityRole="button"
                             accessibilityLabel={t('↑ 有 {{count}} 則更新', { count: pendingTotal })}
-                            onPress={handlePendingPress}
+                            onPress={() => handlePendingPress('update_prompt')}
                             style={{
                                 backgroundColor: themeColor,
                                 paddingHorizontal: scale(12),
