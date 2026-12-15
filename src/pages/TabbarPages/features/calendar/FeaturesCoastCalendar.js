@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useForeground } from '../../../../utils/useForeground';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import PagerView from 'react-native-pager-view';
 import Animated, {
     Easing,
     cancelAnimation,
+    cubicBezier,
     interpolate,
     useAnimatedReaction,
     useAnimatedStyle,
@@ -59,6 +59,71 @@ const WATER_FILL = `${COAST_WAVE_EDGE} V0 H0 Z`;
 const SPAN_PILL_HEIGHT = verticalScale(13.5);
 const LANE_HEIGHT = verticalScale(16.5);
 const WEEK_ROW_HEIGHT = verticalScale(5) * 2 + scale(26) + LANE_HEIGHT;
+const WEEK_HEAD_HEIGHT = moderateScale(12) + verticalScale(2);
+const PAGER_COMMIT_RATIO = 0.22;
+const PAGER_SPRING = {
+    duration: 340,
+    dampingRatio: 0.9,
+    overshootClamping: true,
+};
+const PAGER_HEIGHT_TRANSITION = {
+    transitionProperty: 'height',
+    transitionDuration: 340,
+    transitionTimingFunction: cubicBezier(0.32, 0.72, 0, 1),
+};
+
+/** Apple UIScrollView 慣性投影：短距快甩也能切月。 */
+function project(velocity, decelerationRate = 0.997) {
+    'worklet';
+    return ((velocity / 1000) * decelerationRate) / (1 - decelerationRate);
+}
+
+function rubberband(overshoot, dimension, constant = 0.55) {
+    'worklet';
+    if (dimension <= 0) {
+        return 0;
+    }
+    return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
+}
+
+function clampPagerX(x, width, count) {
+    'worklet';
+    const minX = -Math.max(0, count - 1) * width;
+    const maxX = 0;
+    if (width <= 0) {
+        return x;
+    }
+    if (x > maxX) {
+        return maxX + rubberband(x - maxX, width);
+    }
+    if (x < minX) {
+        return minX - rubberband(minX - x, width);
+    }
+    return x;
+}
+
+function formatMonthTitle(ym, isTc) {
+    if (isTc) {
+        return `${ym.slice(0, 4)}年${parseInt(ym.slice(5, 7), 10)}月`;
+    }
+    return new Intl.DateTimeFormat('en', { timeZone: 'Asia/Macau', year: 'numeric', month: 'long' }).format(new Date(`${ym}-01T00:00:00+08:00`));
+}
+
+function settlePagerIndex(startIndex, translationX, velocityX, width, count) {
+    'worklet';
+    if (width <= 0 || count <= 1) {
+        return startIndex;
+    }
+    const projected = translationX + project(velocityX);
+    const fingerRatio = -translationX / width;
+    const projectedRatio = -projected / width;
+    let shift = Math.round(projectedRatio);
+    if (shift === 0 && Math.abs(fingerRatio) >= PAGER_COMMIT_RATIO) {
+        shift = fingerRatio > 0 ? 1 : -1;
+    }
+    shift = Math.max(-1, Math.min(1, shift));
+    return Math.max(0, Math.min(count - 1, startIndex + shift));
+}
 
 const TidalShoreline = ({ phase, shallow, beach, wetSand, foam }) => {
     const water = useAnimatedStyle(() => {
@@ -107,7 +172,7 @@ const MonthWeeks = React.memo(function MonthWeeks({
             onLayout={event => {
                 const height = event.nativeEvent.layout.height;
                 if (height > 0) {
-                    onHeight(height);
+                    onHeight?.(height);
                 }
             }}>
             {rows.map(row => (
@@ -119,6 +184,7 @@ const MonthWeeks = React.memo(function MonthWeeks({
                                 <ScalePressable
                                     key={day.dateKey}
                                     style={styles.dayColumn}
+                                    delayPressIn={80}
                                     accessibilityRole="button"
                                     accessibilityState={{ selected: day.isSelected }}
                                     accessibilityLabel={names ? `${day.dateKey} ${names}` : day.dateKey}
@@ -244,7 +310,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
     const pageIndex = Math.max(0, pageMonths.indexOf(viewYM));
     const nearbyMonths = useMemo(() => {
         const months = [];
-        [pageIndex - 1, pageIndex, pageIndex + 1].forEach(index => {
+        [pageIndex - 2, pageIndex - 1, pageIndex, pageIndex + 1, pageIndex + 2].forEach(index => {
             const ym = pageMonths[index];
             if (ym) {
                 months.push(ym);
@@ -276,13 +342,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         ? formatEventDateRange(primaryEvent.startKey, primaryEvent.endKey, isTc)
         : `${parseInt(selectedDate.slice(5, 7), 10)}/${parseInt(selectedDate.slice(8, 10), 10)}`;
     const concurrentNames = dayEvents.slice(1).map(ev => (isTc ? ev.summary_cn || ev.summary : ev.summary));
-    const headerTitle = useMemo(() => {
-        if (isTc) {
-            return `${viewYM.slice(0, 4)}年${parseInt(viewYM.slice(5, 7), 10)}月`;
-        }
-        return new Intl.DateTimeFormat('en', { timeZone: 'Asia/Macau', year: 'numeric', month: 'long' }).format(new Date(`${viewYM}-01T00:00:00+08:00`));
-    }, [isTc, viewYM]);
-
     const spanTokens = {
         exam: { bg: coastCalendar.examBg, border: coastCalendar.examBorder, text: coastCalendar.examText },
         study: { bg: coastCalendar.studyBg, border: coastCalendar.studyBorder, text: coastCalendar.studyText },
@@ -290,15 +349,17 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         day: { bg: coastCalendar.dayBg, border: coastCalendar.dayBorder, text: coastCalendar.dayText },
     };
 
-    const pagerRef = useRef(null);
     const panRef = useRef(null);
     const viewYMRef = useRef(viewYM);
     viewYMRef.current = viewYM;
     const pageMonthsRef = useRef(pageMonths);
     pageMonthsRef.current = pageMonths;
-    const fromPagerControlRef = useRef(false);
-    const suppressPageSelectedRef = useRef(false);
-    const pagerPageRef = useRef(pageIndex);
+
+    const pagerX = useSharedValue(0);
+    const pagerStartX = useSharedValue(0);
+    const pagerWidthSV = useSharedValue(0);
+    const pagerIndexSV = useSharedValue(pageIndex);
+    const pagerCountSV = useSharedValue(pageMonths.length);
 
     const [monthHeights, setMonthHeights] = useState({});
     const recordMonthHeight = useCallback((ym, height) => {
@@ -306,60 +367,101 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
             Math.abs((prev[ym] || 0) - height) < 0.5 ? prev : { ...prev, [ym]: height }
         ));
     }, []);
-    const [paging, setPaging] = useState(false);
     const pagerHeight = useMemo(() => {
-        if (paging) {
-            const measured = nearbyMonths.map(ym => monthHeights[ym]).filter(height => height > 0);
-            if (measured.length > 0) {
-                return Math.max(...measured);
-            }
-        }
         const current = monthHeights[viewYM];
         if (current > 0) {
             return current;
         }
         const weekCount = (gridsByMonth[viewYM] || []).length || 5;
-        return weekCount * WEEK_ROW_HEIGHT;
-    }, [gridsByMonth, monthHeights, nearbyMonths, paging, viewYM]);
+        return weekCount * WEEK_ROW_HEIGHT + WEEK_HEAD_HEIGHT;
+    }, [gridsByMonth, monthHeights, viewYM]);
+    const pagerHeightRef = useRef(pagerHeight);
+    pagerHeightRef.current = pagerHeight;
+    const chromeTopRef = useRef(0);
+    const chromeBottomRef = useRef(0);
 
-    useLayoutEffect(() => {
-        if (pagerPageRef.current === pageIndex) {
+    const publishMeasuredHeight = useCallback(animated => {
+        const total = chromeTopRef.current + chromeBottomRef.current + pagerHeightRef.current;
+        if (total <= 0) {
             return;
         }
-        suppressPageSelectedRef.current = true;
-        pagerPageRef.current = pageIndex;
-        pagerRef.current?.setPageWithoutAnimation(pageIndex);
-    }, [pageIndex]);
+        const current = measuredCalendarHeight.get();
+        if (Math.abs(current - total) < 0.5) {
+            return;
+        }
+        if (!animated || reducedMotionRef.current || current < 1) {
+            measuredCalendarHeight.set(total);
+            return;
+        }
+        measuredCalendarHeight.set(withSpring(total, PAGER_SPRING));
+    }, [measuredCalendarHeight]);
+
+    const recordChromeHeight = useCallback((slot, height) => {
+        if (height <= 0) {
+            return;
+        }
+        const prev = slot === 'top' ? chromeTopRef.current : chromeBottomRef.current;
+        if (Math.abs(prev - height) < 0.5) {
+            return;
+        }
+        if (slot === 'top') {
+            chromeTopRef.current = height;
+        } else {
+            chromeBottomRef.current = height;
+        }
+        publishMeasuredHeight(true);
+    }, [publishMeasuredHeight]);
+
+    useLayoutEffect(() => {
+        pagerHeightRef.current = pagerHeight;
+        publishMeasuredHeight(true);
+    }, [pagerHeight, publishMeasuredHeight]);
+
+    useEffect(() => {
+        pagerCountSV.set(pageMonths.length);
+    }, [pageMonths.length, pagerCountSV]);
+
+    useLayoutEffect(() => {
+        if (containerWidth <= 0) {
+            return;
+        }
+        pagerWidthSV.set(containerWidth);
+        pagerX.set(-pagerIndexSV.get() * containerWidth);
+    }, [containerWidth, pagerIndexSV, pagerWidthSV, pagerX]);
+
+    const movePagerToYM = useCallback((targetYM, animated) => {
+        const page = pageMonthsRef.current.indexOf(targetYM);
+        if (page < 0) {
+            return;
+        }
+        pagerIndexSV.set(page);
+        const width = pagerWidthSV.get();
+        if (width <= 0) {
+            return;
+        }
+        const targetX = -page * width;
+        if (!animated || reducedMotionRef.current) {
+            cancelAnimation(pagerX);
+            pagerX.set(targetX);
+            return;
+        }
+        pagerX.set(withSpring(targetX, PAGER_SPRING));
+    }, [pagerIndexSV, pagerWidthSV, pagerX]);
 
     const animateToMonth = useCallback(targetYM => {
         if (!targetYM || targetYM === viewYMRef.current) {
             return;
         }
-        const page = pageMonthsRef.current.indexOf(targetYM);
-        if (page >= 0 && !reducedMotionRef.current) {
-            fromPagerControlRef.current = true;
-            pagerRef.current?.setPage(page);
-            return;
-        }
+        movePagerToYM(targetYM, true);
         setViewYM(targetYM);
-    }, []);
+    }, [movePagerToYM]);
 
-    const handlePageSelected = useCallback(event => {
-        const position = event.nativeEvent.position;
-        pagerPageRef.current = position;
-        if (suppressPageSelectedRef.current) {
-            suppressPageSelectedRef.current = false;
-            return;
-        }
-        const ym = pageMonthsRef.current[position];
+    const commitPagerIndexJS = useCallback(index => {
+        const ym = pageMonthsRef.current[index];
         if (!ym || ym === viewYMRef.current) {
-            fromPagerControlRef.current = false;
             return;
         }
-        if (!fromPagerControlRef.current) {
-            trigger('selection');
-        }
-        fromPagerControlRef.current = false;
+        trigger('selection');
         setViewYM(ym);
     }, []);
 
@@ -392,11 +494,13 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
     }, [animateToMonth, maxYM, minYM]);
     const goToday = useCallback(() => {
         const target = getInitialCalendarDate(events, todayKey);
-        setViewYM(target.slice(0, 7));
+        const ym = target.slice(0, 7);
+        movePagerToYM(ym, false);
+        setViewYM(ym);
         selectedDateRef.current = target;
         setSelectedDate(target);
         trigger('tap');
-    }, [events, todayKey]);
+    }, [events, movePagerToYM, todayKey]);
     const showTodayPill = viewYM !== todayKey.slice(0, 7) || selectedDate !== todayKey;
     const springConfig = useCallback(velocity => ({
         damping: 26,
@@ -436,6 +540,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         jumpToDate(dateKey) {
             const ym = String(dateKey).slice(0, 7);
             const clampedYM = ym < minYM ? minYM : ym > maxYM ? maxYM : ym;
+            movePagerToYM(clampedYM, false);
             setViewYM(clampedYM);
             selectedDateRef.current = dateKey;
             setSelectedDate(dateKey);
@@ -453,7 +558,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         isExpanded() {
             return expandProgress.get() > 0.5;
         },
-    }), [collapse, expand, expandProgress, minYM, maxYM, onExpandedChange, springConfig]);
+    }), [collapse, expand, expandProgress, minYM, maxYM, movePagerToYM, onExpandedChange, springConfig]);
 
     useEffect(() => {
         if (containerWidth <= 0) {
@@ -492,16 +597,18 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
     const panGesture = useMemo(() => {
         let pan = Gesture.Pan()
             .withRef(panRef)
-            .activeOffsetY(expanded ? [-5, 5] : [-9999, 5])
+            .maxPointers(1)
+            .activeOffsetY(expanded ? [-10, 10] : [-9999, 5])
             .failOffsetY(expanded ? [-9999, 9999] : [-6, 9999])
-            .failOffsetX([-18, 18])
+            .failOffsetX(expanded ? [-12, 12] : [-18, 18])
             .onBegin(() => {
+                'worklet';
                 dragStartProgress.set(expandProgress.get());
             })
             .onUpdate(event => {
+                'worklet';
                 const height = Math.max(1, measuredCalendarHeight.get());
                 const raw = dragStartProgress.get() + event.translationY / height;
-                // 超出 0..1 施加柔和橡皮筋阻力，保持跟手
                 let next = raw;
                 if (raw < 0) {
                     next = raw * 0.14;
@@ -511,6 +618,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                 expandProgress.set(next);
             })
             .onEnd(event => {
+                'worklet';
                 const height = Math.max(1, measuredCalendarHeight.get());
                 const progress = expandProgress.get();
                 const velocity = event.velocityY || 0;
@@ -540,16 +648,79 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         return pan;
     }, [dragStartProgress, expandProgress, expanded, handleSnapJS, measuredCalendarHeight, reducedMotionSV, scrollGesture]);
 
-    const pagerNativeGesture = useMemo(
-        () => Gesture.Native().requireExternalGestureToFail(panRef),
-        [],
-    );
+    const pagerPanGesture = useMemo(() => {
+        let pan = Gesture.Pan()
+            .enabled(expanded && pageMonths.length > 1)
+            .maxPointers(1)
+            .activeOffsetX([-6, 6])
+            .failOffsetY([-14, 14])
+            .onBegin(() => {
+                'worklet';
+                cancelAnimation(pagerX);
+                pagerStartX.set(pagerX.get());
+            })
+            .onUpdate(event => {
+                'worklet';
+                pagerX.set(clampPagerX(
+                    pagerStartX.get() + event.translationX,
+                    pagerWidthSV.get(),
+                    pagerCountSV.get(),
+                ));
+            })
+            .onEnd(event => {
+                'worklet';
+                const width = pagerWidthSV.get();
+                const startIndex = pagerIndexSV.get();
+                const target = settlePagerIndex(
+                    startIndex,
+                    event.translationX,
+                    event.velocityX || 0,
+                    width,
+                    pagerCountSV.get(),
+                );
+                const targetX = -target * width;
+                if (reducedMotionSV.get() || width <= 0) {
+                    pagerX.set(targetX);
+                } else {
+                    pagerX.set(withSpring(targetX, {
+                        duration: 340,
+                        dampingRatio: 0.9,
+                        overshootClamping: true,
+                        velocity: event.velocityX || 0,
+                    }));
+                }
+                if (target !== startIndex) {
+                    pagerIndexSV.set(target);
+                    scheduleOnRN(commitPagerIndexJS, target);
+                }
+            })
+            .onFinalize((_event, success) => {
+                'worklet';
+                if (success) {
+                    return;
+                }
+                const width = pagerWidthSV.get();
+                const homeX = -pagerIndexSV.get() * width;
+                pagerX.set(reducedMotionSV.get() || width <= 0
+                    ? homeX
+                    : withSpring(homeX, {
+                        duration: 340,
+                        dampingRatio: 0.9,
+                        overshootClamping: true,
+                    }));
+            });
+        if (scrollGesture) {
+            pan = pan.blocksExternalGesture(scrollGesture);
+        }
+        return pan;
+    }, [commitPagerIndexJS, expanded, pageMonths.length, pagerCountSV, pagerIndexSV, pagerStartX, pagerWidthSV, pagerX, reducedMotionSV, scrollGesture]);
 
     const handleTapGesture = useMemo(() => (
         Gesture.Tap()
             .maxDistance(8)
             .requireExternalGestureToFail(panRef)
             .onEnd(() => {
+                'worklet';
                 const open = expandProgress.get() < 0.5;
                 if (reducedMotionSV.get()) {
                     expandProgress.set(open ? 1 : 0);
@@ -574,6 +745,9 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
 
     const gridContainerStyle = useAnimatedStyle(() => ({
         height: Math.max(0, expandProgress.get() * measuredCalendarHeight.get()),
+    }));
+    const pagerStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: pagerX.get() }],
     }));
     const gridInnerStyle = useAnimatedStyle(() => {
         if (reducedMotionSV.get()) {
@@ -622,15 +796,32 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                 importantForAccessibility={expanded ? 'yes' : 'no-hide-descendants'}
                 style={[styles.gridWrap, { backgroundColor: homeCoast.deep }, gridContainerStyle]}>
                 <Animated.View style={[styles.gridInnerAbs, gridInnerStyle]}>
-                    <View
-                        onLayout={event => {
-                            const h = event.nativeEvent.layout.height;
-                            if (h > 0) {
-                                measuredCalendarHeight.set(h);
-                            }
-                        }}>
-                        <View style={styles.monthHeader}>
-                            <Text style={[styles.monthTitle, { color: black.main }]}>{headerTitle}</Text>
+                    <View>
+                        <View
+                            style={styles.monthHeader}
+                            onLayout={event => recordChromeHeight('top', event.nativeEvent.layout.height)}>
+                            <View style={styles.monthTitleClip}>
+                                {containerWidth > 0 ? (
+                                    <Animated.View
+                                        style={[
+                                            styles.monthTitleStrip,
+                                            { width: containerWidth * pageMonths.length },
+                                            pagerStyle,
+                                        ]}>
+                                        {pageMonths.map(ym => (
+                                            <View key={`title-${ym}`} style={{ width: containerWidth, justifyContent: 'center' }}>
+                                                <Text numberOfLines={1} style={[styles.monthTitle, { color: black.main }]}>
+                                                    {formatMonthTitle(ym, isTc)}
+                                                </Text>
+                                            </View>
+                                        ))}
+                                    </Animated.View>
+                                ) : (
+                                    <Text numberOfLines={1} style={[styles.monthTitle, { color: black.main }]}>
+                                        {formatMonthTitle(viewYM, isTc)}
+                                    </Text>
+                                )}
+                            </View>
                             {showTodayPill ? (
                                 <ScalePressable
                                     accessibilityRole="button"
@@ -659,50 +850,62 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                                 </ScalePressable>
                             </View>
                         </View>
-                        <View style={styles.weekHead}>
-                            {[0, 1, 2, 3, 4, 5, 6].map(i => (
-                                <Text key={i} style={[styles.weekHeadLabel, { color: black.second }]}>
-                                    {getWeekLiteral(i)}
-                                </Text>
-                            ))}
-                        </View>
-                        <GestureDetector gesture={pagerNativeGesture}>
-                            <PagerView
-                                ref={pagerRef}
-                                style={[styles.monthPager, { height: pagerHeight }]}
-                                    initialPage={pageIndex}
-                                scrollEnabled={expanded && pageMonths.length > 1}
-                                overdrag
-                                offscreenPageLimit={1}
-                                onPageScrollStateChanged={event => {
-                                    setPaging(event.nativeEvent.pageScrollState !== 'idle');
-                                }}
-                                onPageSelected={handlePageSelected}>
-                                {pageMonths.map(ym => (
-                                    <View
-                                        key={ym}
-                                        collapsable={false}
-                                        accessibilityElementsHidden={ym !== viewYM}
-                                        importantForAccessibility={ym === viewYM ? 'yes' : 'no-hide-descendants'}>
-                                        {gridsByMonth[ym] ? (
-                                            <MonthWeeks
-                                                rows={gridsByMonth[ym]}
-                                                isTc={isTc}
-                                                containerWidth={containerWidth}
-                                                spanTokens={spanTokens}
-                                                themeColor={themeColor}
-                                                trueWhite={trueWhite}
-                                                black={black}
-                                                coastCalendar={coastCalendar}
-                                                onSelectDate={selectDate}
-                                                onHeight={height => recordMonthHeight(ym, height)}
-                                            />
-                                        ) : null}
-                                    </View>
-                                ))}
-                            </PagerView>
+                        <GestureDetector gesture={pagerPanGesture}>
+                            <Animated.View
+                                style={[
+                                    styles.monthPager,
+                                    { height: pagerHeight },
+                                    reducedMotion ? null : PAGER_HEIGHT_TRANSITION,
+                                ]}>
+                                {containerWidth > 0 ? (
+                                    <Animated.View
+                                        style={[
+                                            styles.monthStrip,
+                                            { width: containerWidth * pageMonths.length },
+                                            pagerStyle,
+                                        ]}>
+                                        {pageMonths.map(ym => (
+                                            <View
+                                                key={ym}
+                                                collapsable={false}
+                                                style={{ width: containerWidth }}
+                                                accessibilityElementsHidden={ym !== viewYM}
+                                                importantForAccessibility={ym === viewYM ? 'yes' : 'no-hide-descendants'}
+                                                onLayout={event => {
+                                                    const height = event.nativeEvent.layout.height;
+                                                    if (height > 0 && gridsByMonth[ym]) {
+                                                        recordMonthHeight(ym, height);
+                                                    }
+                                                }}>
+                                                <View style={styles.weekHead}>
+                                                    {[0, 1, 2, 3, 4, 5, 6].map(i => (
+                                                        <Text key={i} style={[styles.weekHeadLabel, { color: black.second }]}>
+                                                            {getWeekLiteral(i)}
+                                                        </Text>
+                                                    ))}
+                                                </View>
+                                                {gridsByMonth[ym] ? (
+                                                    <MonthWeeks
+                                                        rows={gridsByMonth[ym]}
+                                                        isTc={isTc}
+                                                        containerWidth={containerWidth}
+                                                        spanTokens={spanTokens}
+                                                        themeColor={themeColor}
+                                                        trueWhite={trueWhite}
+                                                        black={black}
+                                                        coastCalendar={coastCalendar}
+                                                        onSelectDate={selectDate}
+                                                    />
+                                                ) : null}
+                                            </View>
+                                        ))}
+                                    </Animated.View>
+                                ) : null}
+                            </Animated.View>
                         </GestureDetector>
-                        <View style={styles.legend}>
+                        <View
+                            style={styles.legend}
+                            onLayout={event => recordChromeHeight('bottom', event.nativeEvent.layout.height)}>
                             <View style={styles.legendItem}>
                                 <View style={[styles.legendSwatch, { backgroundColor: coastCalendar.examBg, borderColor: coastCalendar.examBorder }]} />
                                 <Text style={[styles.legendLabel, { color: black.second }]}>{t('期末考')}</Text>
@@ -808,7 +1011,9 @@ const styles = StyleSheet.create({
         paddingBottom: verticalScale(4),
         gap: scale(8),
     },
-    monthTitle: { ...uiStyle.defaultText, fontSize: moderateScale(14), fontWeight: '700', flex: 1 },
+    monthTitleClip: { flex: 1, overflow: 'hidden' },
+    monthTitleStrip: { flexDirection: 'row' },
+    monthTitle: { ...uiStyle.defaultText, fontSize: moderateScale(14), fontWeight: '700' },
     todayPill: {
         borderWidth: StyleSheet.hairlineWidth,
         borderRadius: scale(12),
@@ -821,7 +1026,8 @@ const styles = StyleSheet.create({
     navDisabled: { opacity: 0.35 },
     weekHead: { flexDirection: 'row', paddingBottom: verticalScale(2) },
     weekHeadLabel: { ...uiStyle.defaultText, flex: 1, textAlign: 'center', fontSize: moderateScale(10) },
-    monthPager: { width: '100%' },
+    monthPager: { width: '100%', overflow: 'hidden' },
+    monthStrip: { flexDirection: 'row', alignItems: 'flex-start' },
     weekRow: { position: 'relative' },
     dayColumns: { flexDirection: 'row' },
     dayColumn: { flex: 1, alignItems: 'stretch' },

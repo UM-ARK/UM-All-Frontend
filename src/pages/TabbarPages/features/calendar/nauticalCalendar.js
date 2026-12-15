@@ -260,7 +260,7 @@ export const shiftYearMonth = (ym, delta) => {
     return moment.parseZone(`${ym}-01`).add(delta, 'months').format('YYYY-MM');
 };
 
-/** 校曆範圍內的全部年月，供 PagerView 一次掛齊、原生橫滑切月。 */
+/** 校曆範圍內的全部年月，供橫滑切月一次掛齊。 */
 export const listYearMonths = (minYM, maxYM) => {
     if (!minYM) {
         return [];
