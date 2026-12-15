@@ -792,6 +792,7 @@ const UMEventDetail = ({ navigation, route }) => {
                 topicId,
                 topicTitle: eventTopicTitle,
                 isFirstDiscussion: !hasReplies,
+                ...(arkEventId ? { arkEventId } : null),
             });
             return;
         }
@@ -799,11 +800,15 @@ const UMEventDetail = ({ navigation, route }) => {
         if (!targetArkEventId) {
             const refreshed = await refreshMeta();
             if (refreshed?.discussion?.topic_id > 0) {
+                const refreshedArkEventId = refreshed?.id || null;
                 openHarborComposer(navigation, {
                     mode: 'reply',
                     topicId: Number(refreshed.discussion.topic_id),
                     topicTitle: eventTopicTitle,
                     isFirstDiscussion: !hasReplies,
+                    ...(refreshedArkEventId
+                        ? { arkEventId: refreshedArkEventId }
+                        : null),
                 });
                 return;
             }
