@@ -31,7 +31,7 @@ export function isArkEventId(value) {
     return normalizeObjectId(value) !== null;
 }
 
-/** 活動回覆送出前都要向後端確認話題仍在；已刪話題會在後端重建。 */
+/** 活動回覆送出前都要向後端確認話題仍在；已刪話題會開新討論，不會把舊帖救回來。 */
 export function shouldEnsureUmEventDiscussion({
     isEdit = false,
     isNewTopic = false,

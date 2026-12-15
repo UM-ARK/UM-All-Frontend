@@ -184,7 +184,7 @@ describe('umEventDiscussion', () => {
     });
 
     describe('shouldEnsureUmEventDiscussion', () => {
-        it('已有 topicId 的活動回覆仍要向後端確認話題', () => {
+        it('已有 topicId 的活動回覆仍要向後端確認話題仍在', () => {
             expect(shouldEnsureUmEventDiscussion({
                 arkEventId: ARK_ID,
             })).toBe(true);
