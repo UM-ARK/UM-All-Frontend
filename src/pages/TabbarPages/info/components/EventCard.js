@@ -230,7 +230,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         moment(finishTimeStamp).diff(moment(nowTimeStamp), 'days') <= 3 &&
         moment(finishTimeStamp).isSameOrAfter(nowTimeStamp);
 
-    if (!coverImgUrl) {
+    if (!coverImgUrl && !inFeed) {
         return null;
     }
 
@@ -241,10 +241,10 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
             style={dynamic.card}
             {...(!inFeed && { activeOpacity: 0.9 })}
             onPress={handleJumpToDetail}>
-            {coverImgUrl ? (
+            {coverImgUrl || inFeed ? (
                 <View
                     style={staticStyles.coverWrap}>
-                    <Image
+                    {coverImgUrl ? <Image
                         source={{ uri: coverImgUrl }}
                         style={[dynamic.coverImage, { opacity: isFinish ? 0.5 : 1 }]}
                         contentFit="cover"
@@ -253,7 +253,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                         placeholder={imagePlaceholder}
                         placeholderContentFit="cover"
                         transition={inFeed ? 0 : 200}
-                    />
+                    /> : null}
 
                     {/* website類型活動展示link圖標 */}
                     {!inFeed && type === 'WEBSITE' && (
@@ -276,7 +276,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                             {/* 活動標題 */}
                             <Text
                                 style={isFinish ? dynamic.disabledText : [dynamic.titleText, isRead && !hasFeedReason && { color: black.third }]}
-                                numberOfLines={inFeed ? 2 : 3}>
+                                numberOfLines={inFeed && coverImgUrl ? 2 : 3}>
                                 {title}
                             </Text>
                             {showFeedReason ? (

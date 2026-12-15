@@ -345,6 +345,7 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, foc
                         seed,
                         harbor: CAMPUS_SANDBOX || ARK_HARBOR_LOCAL ? 'local' : 1,
                         limit: FEED_LIMIT,
+                        text_events: 1,
                         ...(previous ? { previous } : {}),
                         ...(since != null ? { since } : {}),
                         ...(focus ? { focus } : {}),
@@ -993,7 +994,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     {...listProps}
                     ref={listRef}
                     masonry
-                    optimizeItemArrangement
+                    optimizeItemArrangement={false}
                     numColumns={numColumns}
                     data={listData}
                     viewabilityConfig={feedViewability}

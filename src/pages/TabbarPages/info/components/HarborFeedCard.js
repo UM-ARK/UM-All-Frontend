@@ -36,13 +36,16 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const { black, imagePlaceholder } = theme;
 
     const width = cardWidth || DEFAULT_CARD_WIDTH;
-    const coverHeight = Math.round((width * 4) / 3);
+    const coverHeight = Math.round((width * 3) / 4);
 
     const isRead = useCampusCardRead(data);
     const hasFeedReason = Boolean(getFeedReasonKey(data?.feed_reason));
     const titleColor = isRead && !hasFeedReason ? black.third : black.main;
     const title = normalizeText(data?.title);
-    const excerpt = normalizeText(data?.excerpt);
+    const rawExcerpt = normalizeText(data?.excerpt);
+    const excerpt = title && rawExcerpt.startsWith(title)
+        ? rawExcerpt.slice(title.length).trim()
+        : rawExcerpt;
     const topicId = Number(data?.topic_id) || 0;
     const author = normalizeText(data?.author);
     const likeCount = Number(data?.like_count) || 0;
@@ -57,7 +60,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     // 摘要與標題重複時不另行顯示
     const showExcerpt =
         excerpt.length > 0 &&
-        (!title || (!excerpt.startsWith(title) && !title.includes(excerpt)));
+        (!title || !title.includes(excerpt));
     const fallbackBg =
         theme.tonal[
             FALLBACK_BG_KEYS[
@@ -121,11 +124,13 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                             style={[styles.title, { color: titleColor }]}>
                             {title}
                         </Text>
-                    ) : showExcerpt ? (
+                    ) : null}
+                    {showExcerpt ? (
                         <Text
-                            numberOfLines={3}
+                            numberOfLines={hasCover ? 2 : 3}
                             style={[
                                 styles.excerpt,
+                                hasCover && { marginTop: verticalScale(3) },
                                 { color: black.third },
                             ]}>
                             {excerpt}
