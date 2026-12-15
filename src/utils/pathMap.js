@@ -14,13 +14,16 @@ export const BASE_URI = API_HOST + '/api/';
 // 開啟時本機推薦／更新／活動相關 base 改指 8019 沙盒；未開啟時行為完全不變。
 export const CAMPUS_SANDBOX =
     __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1';
+// Android 模擬器要打宿主機用 10.0.2.2；iOS 用 127.0.0.1，避開 localhost 解析到 ::1。
+export const LOCAL_LOOPBACK_HOST =
+    Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
 export const SANDBOX_BASE =
-    `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8019/api/v2`;
+    `http://${LOCAL_LOOPBACK_HOST}:8019/api/v2`;
 // 原生開發版的推薦及活動日程共用本機服務，發行版沿用原本主機。
 const localEventsBase = CAMPUS_SANDBOX
     ? SANDBOX_BASE
     : (__DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_FEED_ENV === 'local'
-        ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8018/api/v2`
+        ? `http://${LOCAL_LOOPBACK_HOST}:8018/api/v2`
         : null);
 export const LOCAL_FEED_URL = localEventsBase && localEventsBase + '/feed/recommended/';
 // 正式校園推薦頁：手機端以 EXPO_PUBLIC_CAMPUS_FEED_ENABLED=1 開啟，Web 保持舊版。
@@ -95,7 +98,7 @@ export const UM_EVENT_DISCUSSION_ENV_MISMATCH =
     ARK_HARBOR_LOCAL !== Boolean(localEventsBase);
 const harborHost = ARK_HARBOR_LOCAL ? 'localhost' : 'harbor.umall.one';
 export const ARK_HARBOR = ARK_HARBOR_LOCAL
-    ? 'http://localhost:4200'
+    ? `http://${LOCAL_LOOPBACK_HOST}:4200`
     : 'https://harbor.umall.one';
 export const ARK_HARBOR_ASSET_HOST = 'https://assert.umall.one';
 export const ARK_HARBOR_LOGIN = ARK_HARBOR + '/login';
@@ -119,20 +122,27 @@ export function ARK_HARBOR_TOPIC_POSTS(topicId) {
     return ARK_HARBOR + `/t/${encodeURIComponent(topicId)}/posts.json`;
 }
 
+const LOCAL_HARBOR_ORIGIN_RE =
+    /^(https?:\/\/)(?:localhost|127\.0\.0\.1|10\.0\.2\.2)(?=:4200|\/|$)/i;
+
 export function ARK_HARBOR_ABSOLUTE_URL(url) {
     if (!url || typeof url !== 'string') {
         return '';
     }
+    let resolved;
     if (url.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(url)) {
-        return url;
-    }
-    if (url.startsWith('//')) {
+        resolved = url;
+    } else if (url.startsWith('//')) {
         // 協定相對網址沿用 Harbor 本體的 scheme。
-        // 本機沙盒是 http://localhost:4200，硬轉 https 會讓列表配圖載入失敗。
+        // 本機沙盒是 http，硬轉 https 會讓列表配圖載入失敗。
         const scheme = ARK_HARBOR.startsWith('http://') ? 'http:' : 'https:';
-        return scheme + url;
+        resolved = scheme + url;
+    } else {
+        resolved = ARK_HARBOR + (url.startsWith('/') ? url : `/${url}`);
     }
-    return ARK_HARBOR + (url.startsWith('/') ? url : `/${url}`);
+    return ARK_HARBOR_LOCAL
+        ? resolved.replace(LOCAL_HARBOR_ORIGIN_RE, `$1${LOCAL_LOOPBACK_HOST}`)
+        : resolved;
 }
 
 export function ARK_HARBOR_UPLOAD_URL(url) {

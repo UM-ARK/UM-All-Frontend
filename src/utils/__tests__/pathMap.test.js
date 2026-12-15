@@ -45,12 +45,14 @@ describe('本機沙盒 Harbor 環境切換', () => {
     });
 
     // 重新載入 pathMap，讓模組初始化時讀到指定的 __DEV__ 與 EXPO_PUBLIC_HARBOR_ENV。
-    function loadPathMap({dev, harborEnv}) {
+    function loadPathMap({dev, harborEnv, platform = 'ios'}) {
         global.__DEV__ = dev;
         jest.resetModules();
         jest.doMock('expo/virtual/env', () => ({
             env: {EXPO_PUBLIC_HARBOR_ENV: harborEnv},
         }));
+        const {Platform} = require('react-native');
+        Platform.OS = platform;
         return require('../pathMap');
     }
 
@@ -58,29 +60,52 @@ describe('本機沙盒 Harbor 環境切換', () => {
         const pathMap = loadPathMap({dev: true, harborEnv: 'local'});
 
         expect(pathMap.ARK_HARBOR_LOCAL).toBe(true);
-        expect(pathMap.ARK_HARBOR).toBe('http://localhost:4200');
+        expect(pathMap.ARK_HARBOR).toBe('http://127.0.0.1:4200');
         expect(pathMap.ARK_HARBOR_LOGIN).toBe(
-            'http://localhost:4200/login',
+            'http://127.0.0.1:4200/login',
         );
         expect(pathMap.ARK_HARBOR_TOPIC_URL(42, 3)).toBe(
-            'http://localhost:4200/t/topic/42/3',
+            'http://127.0.0.1:4200/t/topic/42/3',
         );
         expect(pathMap.ARK_HARBOR_AVATAR('ark-user')).toBe(
-            'http://localhost:4200/user_avatar/localhost/ark-user/96/1.png',
+            'http://127.0.0.1:4200/user_avatar/localhost/ark-user/96/1.png',
         );
         expect(
             pathMap.ARK_HARBOR_ABSOLUTE_URL(
                 '//localhost:4200/uploads/default/optimized/cover.jpeg',
             ),
         ).toBe(
-            'http://localhost:4200/uploads/default/optimized/cover.jpeg',
+            'http://127.0.0.1:4200/uploads/default/optimized/cover.jpeg',
         );
         expect(
             pathMap.ARK_HARBOR_UPLOAD_URL(
                 '//localhost:4200/uploads/default/optimized/cover.jpeg',
             ),
         ).toBe(
-            'http://localhost:4200/uploads/default/optimized/cover.jpeg',
+            'http://127.0.0.1:4200/uploads/default/optimized/cover.jpeg',
+        );
+    });
+
+    it('Android 開發版本機沙盒改走模擬器宿主位址', () => {
+        const pathMap = loadPathMap({
+            dev: true,
+            harborEnv: 'local',
+            platform: 'android',
+        });
+
+        expect(pathMap.ARK_HARBOR).toBe('http://10.0.2.2:4200');
+        expect(pathMap.ARK_HARBOR_LOGIN).toBe(
+            'http://10.0.2.2:4200/login',
+        );
+        expect(pathMap.ARK_HARBOR_AVATAR('ark-user')).toBe(
+            'http://10.0.2.2:4200/user_avatar/localhost/ark-user/96/1.png',
+        );
+        expect(
+            pathMap.ARK_HARBOR_ABSOLUTE_URL(
+                '//localhost:4200/uploads/default/optimized/cover.jpeg',
+            ),
+        ).toBe(
+            'http://10.0.2.2:4200/uploads/default/optimized/cover.jpeg',
         );
     });
 
