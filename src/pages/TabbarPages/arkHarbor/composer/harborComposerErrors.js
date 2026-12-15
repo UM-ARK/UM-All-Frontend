@@ -26,6 +26,19 @@ export function getComposerErrorMessage(error, t) {
     if (error?.code === 'INVALID_HARBOR_POST_RESULT') {
         return t('Harbor 沒有返回新貼文位置，請重新載入話題確認。');
     }
+    if (
+        typeof error?.code === 'string' &&
+        (error.code === 'INVALID_ARK_EVENT_ID' ||
+            error.code === 'HARBOR_SIGN_IN_REQUIRED' ||
+            error.code === 'HARBOR_UNAUTHORIZED' ||
+            error.code === 'EVENT_NOT_FOUND' ||
+            error.code === 'DISCUSSION_CREATE_FAILED' ||
+            error.code === 'INVALID_DISCUSSION_RESULT') &&
+        typeof error?.message === 'string' &&
+        error.message.trim()
+    ) {
+        return error.message.trim();
+    }
     if (status === 401) {
         return t('Harbor 登入已失效，請重新登入。');
     }

@@ -10,6 +10,7 @@ import {
     readEventDetailText,
 } from '../utils/umEventAgenda';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
+import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import SearchHighlightText from './SearchHighlightText';
 
 import { NavigationContext } from '@react-navigation/native';
@@ -80,6 +81,8 @@ const EventAgendaRow = ({
     dimmed = false,
     language = 'tc',
     searchQuery = '',
+    arkEventId = null,
+    discussion = null,
 }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
@@ -117,9 +120,13 @@ const EventAgendaRow = ({
     const handlePress = useCallback(() => {
         trigger();
         setTimeout(() => {
-            navigation.navigate('UMEventDetail', { data: event });
+            navigateAfterDismissingModals(navigation, 'UMEventDetail', {
+                data: event,
+                ...(arkEventId ? { arkEventId } : null),
+                ...(discussion ? { discussion } : null),
+            });
         }, 50);
-    }, [event, navigation]);
+    }, [arkEventId, discussion, event, navigation]);
 
     return (
         <ScalePressable

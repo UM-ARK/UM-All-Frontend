@@ -1,16 +1,18 @@
 /**
  * 時段詳情 Sheet：可出席人數、未提交、有空成員
  */
-import React, {memo, useMemo, useRef, useEffect} from 'react';
+import React, {memo, useMemo, useRef} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
-import ActionSheet, {ScrollView} from 'react-native-actions-sheet';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
+import ActionSheet, {
+    ScrollView,
+} from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {ARK_HARBOR_AVATAR_TEMPLATE} from '../../../utils/pathMap';
@@ -58,14 +60,7 @@ const SlotDetailSheet = ({
     const {t} = useTranslation('my');
     const insets = useSafeAreaInsets();
     const sheetRef = useRef(null);
-
-    useEffect(() => {
-        if (visible) {
-            sheetRef.current?.show();
-        } else {
-            sheetRef.current?.hide();
-        }
-    }, [visible]);
+    const pendingMemberRef = useRef(null);
 
     const info = useMemo(() => {
         if (!slot) {
@@ -188,6 +183,7 @@ const SlotDetailSheet = ({
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             containerStyle={{
                 backgroundColor: theme.bg_color,
@@ -196,6 +192,13 @@ const SlotDetailSheet = ({
             }}
             onClose={() => {
                 onClose?.();
+                const pendingMember = pendingMemberRef.current;
+                pendingMemberRef.current = null;
+                if (pendingMember) {
+                    requestAnimationFrame(() => {
+                        onMemberPress?.(pendingMember);
+                    });
+                }
             }}>
             <View
                 style={[
@@ -308,9 +311,9 @@ const SlotDetailSheet = ({
                                                             }
                                                             onPress={() => {
                                                                 trigger();
-                                                                onMemberPress(
-                                                                    member.username,
-                                                                );
+                                                                pendingMemberRef.current =
+                                                                    member.username;
+                                                                sheetRef.current?.hide();
                                                             }}
                                                             style={({pressed}) => [
                                                                 styles.dayMember,
@@ -467,9 +470,9 @@ const SlotDetailSheet = ({
                                                 disabled={!canOpenProfile}
                                                 onPress={() => {
                                                     trigger();
-                                                    onMemberPress(
-                                                        member.username,
-                                                    );
+                                                    pendingMemberRef.current =
+                                                        member.username;
+                                                    sheetRef.current?.hide();
                                                 }}
                                                 style={({pressed}) => [
                                                     pressed &&

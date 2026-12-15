@@ -11,13 +11,13 @@ import {
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
-    GITHUB_DONATE,
     GITHUB_UPDATE_PLAN,
     ARK_WIKI_ABOUT_ARK,
     GITHUB_ACTIVITY,
 } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import { getLocalAppVersion } from '../../../utils/appUpdateKits';
+import { useSupportUs } from '../../../contexts/SupportUsContext';
 
 import { scale, verticalScale } from 'react-native-size-matters';
 import { Image } from 'expo-image';
@@ -53,6 +53,7 @@ const AboutPage = ({ navigation }) => {
         },
     });
     const { t, i18n } = useTranslation(['common', 'about']);
+    const { openSupportUs } = useSupportUs();
 
     return (
         <View style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center' }}>
@@ -224,11 +225,11 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                     <TouchableOpacity
                         onPress={() => {
                             trigger();
-                            openLink(GITHUB_DONATE);
+                            openSupportUs('about');
                         }}
                         style={{ marginTop: scale(5) }}
                     >
-                        <Text style={{ ...s.highlightText }}>{t('Donate', { ns: 'about' })}</Text>
+                        <Text style={{ ...s.highlightText }}>{t('支持我們', { ns: 'common' })}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={() => {

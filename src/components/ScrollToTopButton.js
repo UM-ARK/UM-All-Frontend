@@ -14,6 +14,7 @@ import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { GlassView, isLiquidGlassSupported } from '../utils/glassEffect';
+import { overlayTabBarOffset } from '../utils/tabBarLayout';
 
 /**
  * 懸浮可拖動回頂按鈕組件
@@ -46,7 +47,7 @@ const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, onScrollToT
     const snapPoints = useMemo(() => {
         const left = Math.min(scale(20) + buttonRadius, width / 2);
         const right = width - left;
-        const bottomMargin = tabBarHeight + verticalScale(16);
+        const bottomMargin = overlayTabBarOffset(tabBarHeight) + verticalScale(16);
         const bottom = Math.max(buttonRadius, height - bottomMargin - buttonRadius);
         const top = Math.min(topInset + verticalScale(16) + buttonRadius, bottom);
         const middle = Math.min(

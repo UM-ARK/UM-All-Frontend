@@ -21,7 +21,6 @@ import { WHAT_2_REG } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
-import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { getCourseSectionDisplayTitle } from '../utils/courseTitle';
 
 /** 與 LocalCourse 列表左右內距一致 */
@@ -47,18 +46,23 @@ const LocalCourseOfferingMenuCard = ({
     variant,
     highlightStatus,
     isSelected = false,
+    onMenuOpen,
+    paneWidth,
+    stayInPlace = false,
 }) => {
     const { width: windowWidth } = useWindowDimensions();
-    // Section 單卡置中：用螢幕寬扣除左右邊距
+    // 嵌入懸浮窗時用父層寬度；全頁時退回視窗寬，保持原卡片尺寸
+    const layoutWidth = paneWidth > 0 ? paneWidth : windowWidth;
+    // Section 單卡置中：用可用寬扣除左右邊距
     // Teacher 橫滑：保留下一張卡的露出空間，同時確保時段不會互相擠壓
     const teacherCardWidth =
-        (windowWidth -
+        (layoutWidth -
             TEACHER_LIST_SIDE_INSET * 2 -
             TEACHER_NEXT_CARD_PEEK) -
         TEACHER_CARD_MARGIN * 2;
     const cardWidth =
         variant === 'section'
-            ? windowWidth - scale(40)
+            ? Math.max(scale(160), layoutWidth - scale(40))
             : Math.max(TEACHER_CARD_MIN_WIDTH, teacherCardWidth);
     const { theme } = useTheme();
     const { themeColor, black, white, tonal, warning } = theme;
@@ -94,16 +98,6 @@ const LocalCourseOfferingMenuCard = ({
     const keyPrefix = variant;
     // @react-native-menu/menu：iOS 用 SF Symbol；Android 用系統 drawable 名稱
     const offeringActions = [
-        {
-            id: `${keyPrefix}-wiki`,
-            title: 'Wiki',
-            image: Platform.select({
-                ios: 'book',
-                android: 'ic_menu_agenda',
-            }),
-            imageColor: themeColor,
-            titleColor: themeColor,
-        },
         {
             id: `${keyPrefix}-harbor-discuss`,
             title: t('討論', { ns: 'catalog' }),
@@ -149,26 +143,6 @@ const LocalCourseOfferingMenuCard = ({
     const handleMenuAction = event => {
         trigger();
         switch (event.nativeEvent.event) {
-            case `${keyPrefix}-wiki`: {
-                const cc = courseRow['Course Code'];
-                const prof = courseRow['Teacher Information'];
-                let wikiQuery = cc;
-                if (prof) {
-                    wikiQuery = prof;
-                    logToFirebase('checkCourse', {
-                        courseCode: cc,
-                        profName: prof,
-                        action: 'ark-wiki',
-                    });
-                } else {
-                    logToFirebase('checkCourse', {
-                        courseCode: cc,
-                        action: 'ark-wiki',
-                    });
-                }
-                navigateToWikiSearch(navigation, wikiQuery, {autoOpenUnique: true});
-                break;
-            }
             case `${keyPrefix}-harbor-discuss`: {
                 const cc = courseRow['Course Code'];
                 logToFirebase('checkCourse', {
@@ -190,7 +164,7 @@ const LocalCourseOfferingMenuCard = ({
                         encodeURIComponent(lodash.deburr(profName));
                     logToFirebase('checkCourse', {
                         courseCode: courseCode_,
-                        profName,
+                        teacher_lookup: 1,
                         action: 'what2reg',
                     });
                     openLink(URI);
@@ -209,7 +183,7 @@ const LocalCourseOfferingMenuCard = ({
                     courseCode: courseRow['Course Code'],
                     action: 'coursesim',
                 });
-                if (navigation.canGoBack()) {
+                if (!stayInPlace && navigation.canGoBack()) {
                     navigation.goBack();
                 }
                 navigateToCourseTab(navigation, {
@@ -220,7 +194,7 @@ const LocalCourseOfferingMenuCard = ({
             }
             case `${keyPrefix}-add-coursesim`: {
                 // 加課後直接落在課表段落即為可見回饋，故不再多一層 Alert 確認
-                if (navigation.canGoBack()) {
+                if (!stayInPlace && navigation.canGoBack()) {
                     navigation.goBack();
                 }
                 navigateToCourseTab(navigation, {
@@ -242,6 +216,7 @@ const LocalCourseOfferingMenuCard = ({
             onOpenMenu={() => {
                 trigger('context');
                 cardScale.value = withSpring(0.96, COURSE_CARD_SPRING);
+                onMenuOpen?.();
             }}
             onCloseMenu={() => {
                 cardScale.value = withSpring(1, COURSE_CARD_SPRING);

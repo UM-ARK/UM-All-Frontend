@@ -21,6 +21,7 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
+import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {
     fetchHarborDirectMessagePreference,
     updateHarborDirectMessagePreference,
@@ -460,7 +461,7 @@ const HarborChatListPage = ({navigation}) => {
                         }}
                         style={styles.headerButton}>
                         <PhosphorFeatureIcon
-                            color={theme.themeColor}
+                            color={theme.black.second}
                             name="gear"
                             size={scale(22)}
                             weight="regular"
@@ -476,7 +477,7 @@ const HarborChatListPage = ({navigation}) => {
                         }}
                         style={styles.headerButton}>
                         <PhosphorFeatureIcon
-                            color={theme.themeColor}
+                            color={theme.black.second}
                             name="plus-circle"
                             size={scale(23)}
                             weight="regular"
@@ -485,7 +486,7 @@ const HarborChatListPage = ({navigation}) => {
                 </View>
             ),
         });
-    }, [findSomeone, navigation, t, theme.themeColor, theme.tonal.primary15]);
+    }, [findSomeone, navigation, t, theme.black.second]);
 
     const loadChannels = useCallback(async ({force = false, refresh = false} = {}) => {
         if (refresh) {
@@ -495,8 +496,10 @@ const HarborChatListPage = ({navigation}) => {
         }
         try {
             await refreshChatChannels({force: force || refresh});
+            logHarborOperation('chat_list_load', 'success', {stage: refresh ? 'refresh' : 'initial'});
             setError(false);
-        } catch {
+        } catch (error) {
+            logHarborOperation('chat_list_load', 'failure', {stage: refresh ? 'refresh' : 'initial', error});
             setError(true);
         } finally {
             setIsLoading(false);

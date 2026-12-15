@@ -9,11 +9,11 @@ import {
 } from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import ActionSheet from 'react-native-actions-sheet';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
+import ActionSheet from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useAppShare} from '../../../contexts/AppShareContext';
@@ -62,6 +62,7 @@ const InviteManagementSheet = ({
     const insets = useSafeAreaInsets();
     const {openShare} = useAppShare();
     const sheetRef = useRef(null);
+    const pendingShareRef = useRef(null);
     const [busy, setBusy] = useState(false);
     const [inviteUrl, setInviteUrl] = useState(null);
     const [inviteStatus, setInviteStatus] = useState(null);
@@ -70,14 +71,6 @@ const InviteManagementSheet = ({
     // 活動關閉時邀請連結即使仍 open，也無法加入
     const eventClosed = eventStatus === 'closed';
     const actionsDisabled = busy || eventClosed;
-
-    useEffect(() => {
-        if (visible) {
-            sheetRef.current?.show();
-        } else {
-            sheetRef.current?.hide();
-        }
-    }, [visible]);
 
     useEffect(() => {
         if (!visible) {
@@ -118,18 +111,19 @@ const InviteManagementSheet = ({
                 '請用瀏覽器開啟下方連結，或於組隊頁手動貼上即可加入。',
             ),
         });
-        // 先關閉邀請 Sheet，再開 AppShareSheet，避免兩個 ActionSheet 重疊
-        onClose?.();
-        requestAnimationFrame(() => {
+        // 先收起邀請 Sheet，待 Modal 真正關閉後再開 AppShareSheet，避免兩個 ActionSheet 重疊
+        pendingShareRef.current = () => {
             openShare({
                 title: eventTitle || '',
                 url,
                 message,
+                teamInviteSource: 'management_sheet',
             });
-            logToFirebase('team_schedule_invite_share', {
+            logToFirebase('team_schedule_invite_share_open', {
                 source: 'management_sheet',
             });
-        });
+        };
+        sheetRef.current?.hide();
     };
 
     const handleToggleStatus = async () => {
@@ -231,13 +225,21 @@ const InviteManagementSheet = ({
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             containerStyle={{
                 backgroundColor: theme.bg_color,
                 borderTopLeftRadius: scale(16),
                 borderTopRightRadius: scale(16),
             }}
-            onClose={() => onClose?.()}>
+            onClose={() => {
+                onClose?.();
+                const pendingShare = pendingShareRef.current;
+                pendingShareRef.current = null;
+                if (pendingShare) {
+                    requestAnimationFrame(pendingShare);
+                }
+            }}>
             <View
                 style={[
                     styles.sheet,

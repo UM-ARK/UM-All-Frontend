@@ -3,19 +3,15 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../../../../components/ThemeContext';
 import { scale, verticalScale } from 'react-native-size-matters';
+import { WIDE_CONTENT_MAX_WIDTH } from '../../../../utils/windowSizeClass';
+import { CLUB_HERO_HEIGHT, DETAIL_HERO_HEIGHT } from './DetailHeroLayout';
 
-/** 活動詳情封面高度，對齊 ImageHeaderScrollView maxHeight */
-const EVENT_COVER_HEIGHT = verticalScale(350);
-/** 組織詳情封面高度 */
-const CLUB_COVER_HEIGHT = verticalScale(300);
-const CLUB_LOGO_SIZE = scale(80);
-const CLUB_IMAGE_WIDTH = scale(66);
-const CLUB_IMAGE_HEIGHT = verticalScale(55);
-const EVENT_DETAIL_LINE_WIDTHS = ['92%', '86%', '78%', '64%'];
+const CLUB_PROFILE_LOGO_SIZE = scale(60);
 const CLUB_CONTACT_ROWS = [
     { label: '28%', value: '62%' },
     { label: '34%', value: '70%' },
 ];
+const EVENT_DETAIL_ROW_WIDTHS = ['88%', '76%'];
 
 /** 色塊佔位 */
 const SkeletonBone = ({ width, height, color, style }) => (
@@ -35,270 +31,365 @@ const SkeletonBone = ({ width, height, color, style }) => (
 /** 頂部封面佔位 */
 const SkeletonCover = ({ height, tonal }) => (
     <View
-        style={{
-            width: '100%',
-            height,
-            backgroundColor: tonal.primary15,
-        }}
+        style={[
+            styles.cover,
+            {
+                height,
+                backgroundColor: tonal.primary15,
+            },
+        ]}
     />
 );
 
-/** 詳情頁白底卡片：標題佔位 + 內容 */
-const SkeletonCard = ({ white, tonal, titleWidth = '22%', children }) => (
-    <View style={[styles.card, { backgroundColor: white }]}>
-        <View style={styles.cardTitle}>
-            <SkeletonBone
-                width={titleWidth}
-                height={verticalScale(13)}
-                color={tonal.primary15}
-            />
-        </View>
-        <View style={styles.cardBody}>{children}</View>
+/** 分組卡片標題佔位：圖標 + 標題 */
+const SkeletonSectionHeader = ({ tonal }) => (
+    <View style={styles.sectionHeader}>
+        <SkeletonBone
+            width={scale(20)}
+            height={scale(20)}
+            color={tonal.primary15}
+            style={{ marginRight: scale(8) }}
+        />
+        <SkeletonBone
+            width="26%"
+            height={verticalScale(15)}
+            color={tonal.primary15}
+        />
     </View>
 );
 
 /**
- * 活動詳情載入骨架：封面 + 活動資訊卡 + 活動詳情卡
+ * 活動詳情載入骨架：封面 + 標題卡 + 時間卡 + 主辦方卡 + 活動詳情卡
  */
 export const EventDetailSkeleton = memo(function EventDetailSkeleton() {
     const { theme } = useTheme();
-    const { bg_color, white, tonal } = theme;
+    const { bg_color, white, tonal, viewShadow } = theme;
+    const cardStyle = {
+        borderRadius: scale(18),
+        backgroundColor: white,
+        ...viewShadow,
+    };
 
     return (
         <ScrollView
-            style={{ flex: 1, backgroundColor: bg_color }}
-            contentContainerStyle={{ paddingBottom: verticalScale(100) }}
+            style={[styles.page, { backgroundColor: bg_color }]}
+            contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             scrollEnabled={false}
         >
-            <SkeletonCover height={EVENT_COVER_HEIGHT} tonal={tonal} />
+            <SkeletonCover height={DETAIL_HERO_HEIGHT} tonal={tonal} />
 
-            <SkeletonCard white={white} tonal={tonal}>
-                <SkeletonBone
-                    width="88%"
-                    height={verticalScale(18)}
-                    color={tonal.primary15}
-                    style={{ marginBottom: verticalScale(8) }}
-                />
-                <View style={styles.iconRow}>
+            <View style={styles.contentWrapper}>
+                {/* 標題卡 */}
+                <View style={[styles.card, cardStyle, styles.titleCard]}>
                     <SkeletonBone
-                        width={scale(16)}
-                        height={scale(16)}
+                        width="22%"
+                        height={verticalScale(11)}
                         color={tonal.primary15}
-                        style={{ marginRight: scale(5) }}
+                        style={{ marginBottom: verticalScale(10) }}
                     />
                     <SkeletonBone
-                        width="36%"
-                        height={verticalScale(12)}
+                        width="88%"
+                        height={verticalScale(18)}
+                        color={tonal.primary15}
+                        style={{ marginBottom: verticalScale(8) }}
+                    />
+                    <SkeletonBone
+                        width="60%"
+                        height={verticalScale(18)}
                         color={tonal.primary08}
                     />
                 </View>
-                <View style={styles.iconRow}>
-                    <SkeletonBone
-                        width={scale(16)}
-                        height={scale(16)}
-                        color={tonal.primary15}
-                        style={{ marginRight: scale(5) }}
+
+                {/* 時間卡：日期／時間兩欄 */}
+                <View style={[styles.card, cardStyle, styles.scheduleCard]}>
+                    <View style={styles.scheduleItem}>
+                        <SkeletonBone
+                            width={scale(20)}
+                            height={scale(20)}
+                            color={tonal.primary15}
+                            style={{ marginRight: scale(8) }}
+                        />
+                        <View style={styles.flexText}>
+                            <SkeletonBone
+                                width="42%"
+                                height={verticalScale(10)}
+                                color={tonal.primary08}
+                                style={{ marginBottom: verticalScale(4) }}
+                            />
+                            <SkeletonBone
+                                width="82%"
+                                height={verticalScale(13)}
+                                color={tonal.primary15}
+                            />
+                        </View>
+                    </View>
+                    <View
+                        style={[
+                            styles.scheduleDivider,
+                            { backgroundColor: theme.themeColorUltraLight },
+                        ]}
                     />
-                    <SkeletonBone
-                        width="58%"
-                        height={verticalScale(12)}
-                        color={tonal.primary08}
-                    />
+                    <View style={styles.scheduleItem}>
+                        <SkeletonBone
+                            width={scale(20)}
+                            height={scale(20)}
+                            color={tonal.primary15}
+                            style={{ marginRight: scale(8) }}
+                        />
+                        <View style={styles.flexText}>
+                            <SkeletonBone
+                                width="42%"
+                                height={verticalScale(10)}
+                                color={tonal.primary08}
+                                style={{ marginBottom: verticalScale(4) }}
+                            />
+                            <SkeletonBone
+                                width="70%"
+                                height={verticalScale(13)}
+                                color={tonal.primary15}
+                            />
+                        </View>
+                    </View>
                 </View>
-                {/* 主辦方佔位 */}
-                <View
-                    style={[
-                        styles.organizerBox,
-                        { backgroundColor: bg_color },
-                    ]}
-                >
+
+                {/* 主辦方卡 */}
+                <View style={[styles.card, cardStyle, styles.organizerCard]}>
                     <View
                         style={[
                             styles.organizerAvatar,
                             { backgroundColor: tonal.primary15 },
                         ]}
                     />
-                    <View style={{ flex: 1 }}>
+                    <View style={styles.flexText}>
                         <SkeletonBone
                             width="24%"
-                            height={verticalScale(12)}
+                            height={verticalScale(11)}
                             color={tonal.primary08}
                         />
                         <SkeletonBone
-                            width="42%"
-                            height={verticalScale(14)}
+                            width="46%"
+                            height={verticalScale(15)}
                             color={tonal.primary15}
                             style={{ marginTop: verticalScale(6) }}
                         />
                     </View>
                 </View>
-            </SkeletonCard>
 
-            <SkeletonCard white={white} tonal={tonal}>
-                {EVENT_DETAIL_LINE_WIDTHS.map((width, index) => (
-                    <SkeletonBone
-                        key={`event-detail-line-${index}`}
-                        width={width}
-                        height={verticalScale(13)}
-                        color={
-                            index === 0 ? tonal.primary15 : tonal.primary08
-                        }
-                        style={{
-                            marginTop: index === 0 ? 0 : verticalScale(10),
-                        }}
-                    />
-                ))}
-            </SkeletonCard>
+                {/* 活動詳情卡 */}
+                <View style={[styles.card, cardStyle, styles.sectionCard]}>
+                    <SkeletonSectionHeader tonal={tonal} />
+                    {EVENT_DETAIL_ROW_WIDTHS.map((width, index) => (
+                        <View
+                            key={`event-detail-row-${index}`}
+                            style={styles.infoRow}
+                        >
+                            <SkeletonBone
+                                width={scale(18)}
+                                height={scale(18)}
+                                color={tonal.primary15}
+                                style={{ marginRight: scale(10) }}
+                            />
+                            <View style={styles.flexText}>
+                                <SkeletonBone
+                                    width="20%"
+                                    height={verticalScale(11)}
+                                    color={tonal.primary08}
+                                    style={{ marginBottom: verticalScale(5) }}
+                                />
+                                <SkeletonBone
+                                    width={width}
+                                    height={verticalScale(13)}
+                                    color={tonal.primary15}
+                                />
+                            </View>
+                        </View>
+                    ))}
+                </View>
+            </View>
         </ScrollView>
     );
 });
 
 /**
- * 組織詳情載入骨架：封面 + Logo／名稱／標籤 + 照片卡 + 聯繫方式卡
+ * 組織詳情載入骨架：封面 + 檔案卡 + 簡介卡 + 聯繫方式卡
  */
 export const ClubDetailSkeleton = memo(function ClubDetailSkeleton() {
     const { theme } = useTheme();
-    const { bg_color, white, tonal } = theme;
+    const { bg_color, white, tonal, viewShadow } = theme;
+    const cardStyle = {
+        borderRadius: scale(18),
+        backgroundColor: white,
+        ...viewShadow,
+    };
 
     return (
         <ScrollView
-            style={{ flex: 1, backgroundColor: bg_color }}
-            contentContainerStyle={{ paddingBottom: verticalScale(100) }}
+            style={[styles.page, { backgroundColor: bg_color }]}
+            contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             scrollEnabled={false}
         >
-            <SkeletonCover height={CLUB_COVER_HEIGHT} tonal={tonal} />
+            <SkeletonCover height={CLUB_HERO_HEIGHT} tonal={tonal} />
 
-            {/* Logo、名稱、分類標籤 */}
-            <View style={styles.clubProfile}>
-                <View
-                    style={[
-                        styles.clubLogo,
-                        { backgroundColor: tonal.primary15 },
-                    ]}
-                />
-                <SkeletonBone
-                    width="42%"
-                    height={verticalScale(20)}
-                    color={tonal.primary15}
-                    style={{ marginTop: scale(5), alignSelf: 'center' }}
-                />
-                <SkeletonBone
-                    width="18%"
-                    height={verticalScale(15)}
-                    color={tonal.primary08}
-                    style={{ marginTop: verticalScale(6), alignSelf: 'center' }}
-                />
-            </View>
-
-            {/* 照片卡 */}
-            <SkeletonCard white={white} tonal={tonal} titleWidth="16%">
-                <View style={styles.photoRow}>
+            <View style={styles.contentWrapper}>
+                {/* 檔案卡：Logo、分類標籤、名稱 */}
+                <View style={[styles.card, cardStyle, styles.profileCard]}>
                     <View
                         style={[
-                            styles.photoThumb,
+                            styles.clubLogo,
                             { backgroundColor: tonal.primary15 },
                         ]}
                     />
-                    <View
-                        style={[
-                            styles.photoThumb,
-                            { backgroundColor: tonal.primary08 },
-                        ]}
-                    />
-                    <View
-                        style={[
-                            styles.photoThumb,
-                            { backgroundColor: tonal.primary15 },
-                        ]}
-                    />
-                </View>
-            </SkeletonCard>
-
-            {/* 聯繫方式卡 */}
-            <SkeletonCard white={white} tonal={tonal} titleWidth="28%">
-                {CLUB_CONTACT_ROWS.map((row, index) => (
-                    <View
-                        key={`club-contact-${index}`}
-                        style={[
-                            styles.contactRow,
-                            { marginTop: index === 0 ? 0 : verticalScale(8) },
-                        ]}
-                    >
+                    <View style={styles.flexText}>
                         <SkeletonBone
-                            width={row.label}
-                            height={verticalScale(13)}
-                            color={tonal.primary15}
-                            style={{ marginRight: scale(8) }}
-                        />
-                        <SkeletonBone
-                            width={row.value}
-                            height={verticalScale(12.5)}
+                            width="30%"
+                            height={verticalScale(18)}
                             color={tonal.primary08}
                         />
+                        <SkeletonBone
+                            width="64%"
+                            height={verticalScale(18)}
+                            color={tonal.primary15}
+                            style={{ marginTop: verticalScale(10) }}
+                        />
                     </View>
-                ))}
-            </SkeletonCard>
+                </View>
+
+                {/* 簡介卡 */}
+                <View style={[styles.card, cardStyle, styles.sectionCard]}>
+                    <SkeletonSectionHeader tonal={tonal} />
+                    {['92%', '86%', '64%'].map((width, index) => (
+                        <SkeletonBone
+                            key={`club-intro-line-${index}`}
+                            width={width}
+                            height={verticalScale(13)}
+                            color={index === 0 ? tonal.primary15 : tonal.primary08}
+                            style={
+                                index === 0
+                                    ? undefined
+                                    : {
+                                        marginTop: verticalScale(10),
+                                    }
+                            }
+                        />
+                    ))}
+                </View>
+
+                {/* 聯繫方式卡 */}
+                <View style={[styles.card, cardStyle, styles.sectionCard]}>
+                    <SkeletonSectionHeader tonal={tonal} />
+                    {CLUB_CONTACT_ROWS.map((row, index) => (
+                        <View
+                            key={`club-contact-${index}`}
+                            style={styles.infoRow}
+                        >
+                            <SkeletonBone
+                                width={scale(18)}
+                                height={scale(18)}
+                                color={tonal.primary15}
+                                style={{ marginRight: scale(10) }}
+                            />
+                            <View style={styles.flexText}>
+                                <SkeletonBone
+                                    width={row.label}
+                                    height={verticalScale(11)}
+                                    color={tonal.primary08}
+                                    style={{ marginBottom: verticalScale(5) }}
+                                />
+                                <SkeletonBone
+                                    width={row.value}
+                                    height={verticalScale(13)}
+                                    color={tonal.primary15}
+                                />
+                            </View>
+                        </View>
+                    ))}
+                </View>
+            </View>
         </ScrollView>
     );
 });
 
 const styles = StyleSheet.create({
+    page: {
+        flex: 1,
+    },
+    scrollContent: {
+        paddingBottom: verticalScale(100),
+    },
+    cover: {
+        width: '100%',
+    },
+    flexText: {
+        flex: 1,
+    },
+    contentWrapper: {
+        width: '100%',
+        maxWidth: WIDE_CONTENT_MAX_WIDTH,
+        alignSelf: 'center',
+        marginTop: verticalScale(-30),
+        paddingHorizontal: scale(14),
+    },
     card: {
-        borderRadius: scale(10),
-        marginHorizontal: scale(15),
-        marginBottom: verticalScale(8),
-        marginTop: scale(10),
+        overflow: 'hidden',
     },
-    cardTitle: {
-        paddingVertical: scale(10),
-        paddingHorizontal: scale(10),
+    titleCard: {
+        padding: scale(18),
     },
-    cardBody: {
-        margin: scale(10),
-        marginTop: scale(0),
+    scheduleCard: {
+        flexDirection: 'row',
+        marginTop: verticalScale(12),
+        paddingVertical: verticalScale(14),
+        paddingHorizontal: scale(14),
     },
-    iconRow: {
+    scheduleItem: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: verticalScale(5),
     },
-    organizerBox: {
+    scheduleDivider: {
+        width: StyleSheet.hairlineWidth,
+        marginHorizontal: scale(12),
+    },
+    organizerCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: verticalScale(8),
-        paddingVertical: scale(8),
-        paddingHorizontal: scale(10),
-        borderRadius: scale(8),
+        marginTop: verticalScale(12),
+        paddingHorizontal: scale(16),
+        paddingVertical: verticalScale(14),
     },
     organizerAvatar: {
-        width: scale(40),
-        height: scale(40),
-        borderRadius: scale(20),
-        marginRight: scale(10),
+        width: scale(42),
+        height: scale(42),
+        borderRadius: scale(21),
+        marginRight: scale(12),
     },
-    clubProfile: {
+    profileCard: {
+        flexDirection: 'row',
         alignItems: 'center',
-        marginTop: verticalScale(10),
+        padding: scale(18),
     },
     clubLogo: {
-        width: CLUB_LOGO_SIZE,
-        height: CLUB_LOGO_SIZE,
-        borderRadius: scale(50),
+        width: CLUB_PROFILE_LOGO_SIZE,
+        height: CLUB_PROFILE_LOGO_SIZE,
+        borderRadius: scale(30),
+        marginRight: scale(14),
     },
-    photoRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        alignItems: 'flex-start',
+    sectionCard: {
+        marginTop: verticalScale(12),
+        paddingHorizontal: scale(16),
+        paddingTop: verticalScale(16),
+        paddingBottom: verticalScale(8),
     },
-    photoThumb: {
-        width: CLUB_IMAGE_WIDTH,
-        height: CLUB_IMAGE_HEIGHT,
-        borderRadius: scale(5),
-    },
-    contactRow: {
+    sectionHeader: {
         flexDirection: 'row',
         alignItems: 'center',
+        paddingBottom: verticalScale(13),
+    },
+    infoRow: {
+        flexDirection: 'row',
+        paddingVertical: verticalScale(12),
+        paddingBottom: verticalScale(8),
     },
 });

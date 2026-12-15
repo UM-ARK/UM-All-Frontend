@@ -9,11 +9,13 @@ import {
 import {useTranslation} from 'react-i18next';
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {scale, verticalScale} from 'react-native-size-matters';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {openLink} from '../../../../utils/browser';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {ARK_HARBOR, USER_AGREE} from '../../../../utils/pathMap';
 import {trigger} from '../../../../utils/trigger';
 
@@ -22,6 +24,7 @@ const GUIDELINES_URL = `${ARK_HARBOR}/guidelines`;
 const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('my');
+    const insets = useSafeAreaInsets();
     const [agreed, setAgreed] = React.useState(false);
 
     React.useEffect(() => {
@@ -32,6 +35,10 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
 
     const handleCancel = () => {
         trigger();
+        logToFirebase('harbor_login_consent', {
+            action: 'cancel',
+            source: 'consent_modal',
+        });
         onCancel();
     };
 
@@ -40,6 +47,10 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
             return;
         }
         trigger();
+        logToFirebase('harbor_login_consent', {
+            action: 'accept',
+            source: 'consent_modal',
+        });
         onConfirm();
     };
 
@@ -69,7 +80,15 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
             transparent
             animationType="fade"
             onRequestClose={handleCancel}>
-            <View style={styles.backdrop}>
+            <View
+                style={[
+                    styles.backdrop,
+                    {
+                        paddingBottom:
+                            Math.max(insets.bottom, verticalScale(16)) +
+                            verticalScale(12),
+                    },
+                ]}>
                 <View
                     style={[
                         StyleSheet.absoluteFill,
@@ -232,7 +251,6 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'flex-end',
         padding: scale(16),
-        paddingBottom: verticalScale(28),
     },
     backdropDim: {
         opacity: 0.55,
@@ -262,7 +280,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: scale(10),
         borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(10),
+        borderRadius: scale(12),
+        borderCurve: 'continuous',
         paddingHorizontal: scale(12),
         paddingVertical: verticalScale(10),
     },
@@ -300,7 +319,8 @@ const styles = StyleSheet.create({
     secondaryButton: {
         flex: 1,
         minHeight: verticalScale(44),
-        borderRadius: scale(10),
+        borderRadius: scale(12),
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: scale(12),
@@ -313,7 +333,8 @@ const styles = StyleSheet.create({
     primaryButton: {
         flex: 1.2,
         minHeight: verticalScale(44),
-        borderRadius: scale(10),
+        borderRadius: scale(12),
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: scale(12),

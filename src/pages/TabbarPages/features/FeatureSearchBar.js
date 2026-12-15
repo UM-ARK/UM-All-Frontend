@@ -12,6 +12,7 @@ import searchFieldStyles, {
     SEARCH_FIELD_CLEAR_ICON_SIZE,
     SEARCH_FIELD_ICON_SIZE,
     SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
+    SEARCH_FIELD_MIN_HEIGHT,
     TOP_SEGMENT_SEARCH_GAP,
 } from '../../../components/searchFieldStyles';
 import { useTheme, uiStyle } from '../../../components/ThemeContext';
@@ -29,24 +30,21 @@ export default function FeatureSearchBar({
     liquidGlass = false,
 }) {
     const { theme } = useTheme();
-    const { black, featuresScreen, themeColor } = theme;
+    const { black, white, themeColor } = theme;
     const { t } = useTranslation(['features', 'common', 'home']);
     const [isFocused, setIsFocused] = useState(false);
-    const searchLabel = t('搜尋服務');
+    const searchLabel = t('搜尋服務或校曆');
 
     return (
         <View style={styles.root}>
             <SearchFieldContainer
                 liquidGlass={liquidGlass}
-                fieldStyle={[
-                    searchFieldStyles.borderedField,
-                    {
-                        backgroundColor: featuresScreen.searchBg,
-                        borderColor: isFocused
-                            ? themeColor
-                            : featuresScreen.searchBg,
-                    },
-                ]}>
+                containerStyle={liquidGlass ? undefined : styles.pillWrap}
+                fieldStyle={
+                    liquidGlass
+                        ? undefined
+                        : [styles.pillField, { backgroundColor: white }]
+                }>
                 <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={isFocused ? themeColor : black.third} />
                 <TextInput
                     ref={inputRef}
@@ -92,8 +90,8 @@ export default function FeatureSearchBar({
                         accessibilityLiveRegion="polite"
                         style={[uiStyle.defaultText, styles.status, { color: black.second }]}>
                         {matchCount > 0
-                            ? t('找到 {{total}} 項服務', { total: matchCount })
-                            : t('沒有找到相關服務', { ns: 'home' })}
+                            ? t('找到 {{total}} 項結果', { total: matchCount })
+                            : t('沒有找到相關服務或校曆')}
                     </Text>
                     <ScalePressable
                         accessibilityRole="button"
@@ -117,6 +115,14 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         marginTop: TOP_SEGMENT_SEARCH_GAP,
         paddingHorizontal: scale(12),
+    },
+    pillWrap: {
+        borderRadius: SEARCH_FIELD_MIN_HEIGHT / 2,
+    },
+    pillField: {
+        width: '100%',
+        borderRadius: SEARCH_FIELD_MIN_HEIGHT / 2,
+        paddingHorizontal: 14,
     },
     statusRow: {
         flexDirection: 'row',

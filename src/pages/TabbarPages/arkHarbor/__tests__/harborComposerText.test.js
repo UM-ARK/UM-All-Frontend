@@ -6,6 +6,17 @@ import {
 } from '../harborComposerText';
 
 describe('buildHarborComposerRaw', () => {
+    it('按正文位置替換本機圖片，已刪除的圖片不再附加到文末', () => {
+        const images = [
+            {inlineUrl: 'ark-local://1', shortUrl: 'upload://a.jpg'},
+            {inlineUrl: 'ark-local://2', shortUrl: 'upload://b.jpg'},
+        ];
+        const text = '上文\n\n![圖片](ark-local://2)\n\n下文';
+        expect(buildHarborComposerRaw(text, images)).toBe(
+            '上文\n\n![圖片](upload://b.jpg)\n\n下文',
+        );
+    });
+
     it('把圖片統一接在純文字正文末尾', () => {
         expect(
             buildHarborComposerRaw('  分享活動。  ', [

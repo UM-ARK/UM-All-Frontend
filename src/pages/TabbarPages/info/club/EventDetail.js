@@ -1,113 +1,315 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import {
-    View,
-    TouchableOpacity,
-    TouchableWithoutFeedback,
-    Dimensions,
-    StyleSheet,
-    ScrollView,
-    RefreshControl,
     Linking,
+    Platform,
+    RefreshControl,
+    StyleSheet,
+    View,
 } from 'react-native';
-
-import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
-import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
-import { useAppShare } from '../../../../contexts/AppShareContext';
-import { BASE_URI, BASE_HOST, GET, ARK_EVENT_SHARE_URL, POST, MAIL } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
-import ModalBottom from '../../../../components/ModalBottom';
-import ARKImageView from '../../../../components/ARKImageView';
-import DialogDIY from '../../../../components/DialogDIY';
-import HyperlinkText from '../../../../components/HyperlinkText';
-import { EventDetailSkeleton } from '../components/DetailPageSkeleton';
-
-import Ionicons from "@react-native-vector-icons/ionicons";
-import EvilIcons from "@react-native-vector-icons/evil-icons";
-import { ImageHeaderScrollView } from 'react-native-image-header-scroll-view';
 import { Image } from 'expo-image';
 import axios from 'axios';
 import moment from 'moment-timezone';
-import Toast from 'react-native-easy-toast';
-import { scale, verticalScale } from 'react-native-size-matters';
+import Toast from 'react-native-simple-toast';
+import { useTranslation } from 'react-i18next';
+import Animated, {
+    FadeInUp,
+    useAnimatedScrollHandler,
+    useSharedValue,
+} from 'react-native-reanimated';
+import {
+    moderateScale,
+    scale,
+    verticalScale,
+} from 'react-native-size-matters';
 
-const { width: PAGE_WIDTH } = Dimensions.get('window');
-const { height: PAGE_HEIGHT } = Dimensions.get('window');
-const CLUB_IMAGE_WIDTH = PAGE_WIDTH * 0.19;
-const CLUB_IMAGE_HEIGHT = PAGE_HEIGHT * 0.076;
+import Text from '../../../../components/AppText';
+import ARKImageView from '../../../../components/ARKImageView';
+import DialogDIY from '../../../../components/DialogDIY';
+import ScalePressable from '../../../../components/ScalePressable';
+import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { useAppShare } from '../../../../contexts/AppShareContext';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
+import { recordCampusRead } from '../../../../utils/campusSubscription';
+import {
+    ARK_EVENT_SHARE_URL,
+    BASE_URI,
+    CAMPUS_SANDBOX,
+    GET,
+    LOCAL_FEED_URL,
+    MAIL,
+} from '../../../../utils/pathMap';
+import { trigger } from '../../../../utils/trigger';
+import { WIDE_CONTENT_MAX_WIDTH } from '../../../../utils/windowSizeClass';
+import {
+    DETAIL_HERO_HEIGHT,
+    DetailHeroSection,
+    DetailInfoRow,
+    DetailReportButton,
+    DetailSectionCard,
+    DetailSurfaceCard,
+    resolveDetailMediaUrl,
+    useImmersiveHeroChrome,
+} from '../components/DetailHeroLayout';
+import { EventDetailSkeleton } from '../components/DetailPageSkeleton';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
-const EventDetail = (props) => {
+const PHOTO_GAP = scale(8);
+const PHOTO_COLUMNS = 3;
+
+const createStyles = theme => {
+    const {
+        black,
+        themeColor,
+        tonal,
+        trueWhite,
+    } = theme;
+
+    return StyleSheet.create({
+        page: {
+            flex: 1,
+            backgroundColor: theme.bg_color,
+        },
+        contentWrapper: {
+            width: '100%',
+            maxWidth: WIDE_CONTENT_MAX_WIDTH,
+            alignSelf: 'center',
+            marginTop: verticalScale(-30),
+            paddingHorizontal: scale(14),
+        },
+        titleCard: {
+            padding: scale(18),
+        },
+        titleTopRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: verticalScale(10),
+            gap: scale(8),
+        },
+        eyebrow: {
+            ...uiStyle.defaultText,
+            color: themeColor,
+            fontSize: moderateScale(11),
+            fontWeight: '700',
+            letterSpacing: scale(0.4),
+        },
+        statusPill: {
+            paddingHorizontal: scale(9),
+            paddingVertical: verticalScale(3),
+            borderRadius: scale(10),
+        },
+        statusPillText: {
+            ...uiStyle.defaultText,
+            fontSize: moderateScale(11),
+            fontWeight: '700',
+        },
+        title: {
+            ...uiStyle.defaultText,
+            color: black.main,
+            fontSize: moderateScale(22),
+            fontWeight: '700',
+            lineHeight: moderateScale(29),
+        },
+        scheduleCard: {
+            flexDirection: 'row',
+            marginTop: verticalScale(12),
+            paddingVertical: verticalScale(14),
+            paddingHorizontal: scale(14),
+        },
+        scheduleItem: {
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+        scheduleDivider: {
+            width: StyleSheet.hairlineWidth,
+            marginHorizontal: scale(12),
+            backgroundColor: theme.themeColorUltraLight,
+        },
+        scheduleIcon: {
+            width: scale(28),
+            marginRight: scale(8),
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        scheduleText: {
+            flex: 1,
+            minWidth: 0,
+        },
+        scheduleLabel: {
+            ...uiStyle.defaultText,
+            marginBottom: verticalScale(2),
+            color: black.third,
+            fontSize: moderateScale(10),
+            fontWeight: '600',
+        },
+        scheduleValue: {
+            ...uiStyle.defaultText,
+            color: black.main,
+            fontSize: moderateScale(13),
+            fontWeight: '700',
+            lineHeight: moderateScale(17),
+        },
+        organizerCard: {
+            marginTop: verticalScale(12),
+        },
+        organizerPressable: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: scale(16),
+            paddingVertical: verticalScale(14),
+        },
+        organizerAvatar: {
+            width: scale(42),
+            height: scale(42),
+            borderRadius: scale(21),
+            backgroundColor: trueWhite,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: theme.themeColorUltraLight,
+            marginRight: scale(12),
+        },
+        organizerInfo: {
+            flex: 1,
+            minWidth: 0,
+        },
+        organizerLabel: {
+            ...uiStyle.defaultText,
+            color: black.third,
+            fontSize: moderateScale(11),
+            fontWeight: '600',
+            marginBottom: verticalScale(2),
+        },
+        organizerName: {
+            ...uiStyle.defaultText,
+            color: black.main,
+            fontSize: moderateScale(15),
+            fontWeight: '700',
+            lineHeight: moderateScale(20),
+        },
+        photoGrid: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: PHOTO_GAP,
+            paddingBottom: verticalScale(16),
+        },
+        photoTile: {
+            aspectRatio: 4 / 3,
+            borderRadius: scale(10),
+            overflow: 'hidden',
+            backgroundColor: tonal.primary08,
+        },
+        photoTileFallback: {
+            flexBasis: '31%',
+        },
+        photoImage: {
+            width: '100%',
+            height: '100%',
+        },
+        errorCard: {
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: scale(24),
+            backgroundColor: theme.bg_color,
+        },
+        errorText: {
+            ...uiStyle.defaultText,
+            color: black.second,
+            fontSize: moderateScale(14),
+            textAlign: 'center',
+            marginTop: verticalScale(10),
+            marginBottom: verticalScale(14),
+        },
+        retryButton: {
+            paddingHorizontal: scale(18),
+            paddingVertical: verticalScale(9),
+            borderRadius: scale(12),
+            backgroundColor: tonal.primary15,
+        },
+        retryButtonText: {
+            ...uiStyle.defaultText,
+            color: themeColor,
+            fontSize: moderateScale(14),
+            fontWeight: '700',
+        },
+        bottomSpacer: {
+            height: verticalScale(40),
+        },
+    });
+};
+
+const formatScheduleValues = (startTimeStamp, finishTimeStamp) => {
+    const start = startTimeStamp ? moment(startTimeStamp) : null;
+    const end = finishTimeStamp ? moment(finishTimeStamp) : null;
+    const hasStart = Boolean(start && start.isValid());
+    const hasEnd = Boolean(end && end.isValid());
+
+    if (!hasStart && !hasEnd) {
+        return { dateText: '—', timeText: '—' };
+    }
+    if (hasStart && !hasEnd) {
+        return {
+            dateText: start.format('YYYY.MM.DD'),
+            timeText: start.format('HH:mm'),
+        };
+    }
+    if (!hasStart && hasEnd) {
+        return {
+            dateText: end.format('YYYY.MM.DD'),
+            timeText: end.format('HH:mm'),
+        };
+    }
+
+    const sameDay = start.isSame(end, 'day');
+    const sameYear = start.year() === end.year();
+    const isCurrentYear = start.year() === moment().year();
+    const dateText = sameDay
+        ? start.format('YYYY.MM.DD')
+        : sameYear
+            ? (isCurrentYear
+                ? `${start.format('MM.DD')} – ${end.format('MM.DD')}`
+                : `${start.format('YY.MM.DD')} – ${end.format('MM.DD')}`)
+            : `${start.format('YY.MM.DD')} – ${end.format('YY.MM.DD')}`;
+    const timeText = `${start.format('HH:mm')} – ${end.format('HH:mm')}`;
+
+    return { dateText, timeText };
+};
+
+const EventDetail = ({ navigation, route }) => {
     const { theme } = useTheme();
     const { openShare } = useAppShare();
-    const { bg_color, white, black, themeColor, secondThemeColor, viewShadow, success, warning, trueWhite, imagePlaceholder } = theme;
+    const { t } = useTranslation('common');
+    const reducedMotion = useAppReducedMotion();
+    const styles = useMemo(() => createStyles(theme), [theme]);
 
-    // 統一化卡片樣式（與 ClubDetail 保持一致）
-    const styles = StyleSheet.create({
-        cardContainer: {
-            backgroundColor: white,
-            borderRadius: scale(10),
-            marginHorizontal: scale(15),
-            marginBottom: verticalScale(8),
-            marginTop: scale(10),
-        },
-        cardTitleContainer: {
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingVertical: scale(10),
-            paddingHorizontal: scale(10),
-        },
-        cardTitleText: {
-            ...uiStyle.defaultText,
-            fontSize: verticalScale(13),
-            color: themeColor,
-            fontWeight: 'bold',
-        },
-        followButton: {
-            marginTop: scale(5),
-            position: 'absolute',
-            right: scale(12),
-            bottom: scale(12),
-            padding: scale(10),
-            borderRadius: scale(12),
-        },
-    });
-
-    // 合併狀態管理
-    const [state, setState] = useState({
-        isLoading: true,
-        isLogin: false,
-        isClub: false,
-        isFollow: false,
-        eventData: undefined,
-        clubData: undefined,
-        imageUrls: '',
-        showDialog: false,
-        reportChoice: false,
-        toastColor: themeColor,
-        showUpInfo: false,
-        isShowModal: false,
-        coverImgUrl: '',
-        title: '',
-        introduction: '',
-        startTimeStamp: null,
-        finishTimeStamp: null,
-        type: '',
-        relateImgUrl: [],
-        location: '',
-    });
-
-    const updateState = (newState) => {
-        setState(prev => ({ ...prev, ...newState }));
-    };
-
-    // ref
+    const scrollY = useSharedValue(0);
     const imageScrollViewer = useRef(null);
-    const toast = useRef(null);
-    const eventId = props.route.params?.eventId ??
-        props.route.params?.data?._id;
-    const eventTitle = state.title || props.route.params?.data?.title || '';
+
+    const [eventData, setEventData] = useState(undefined);
+    const [clubData, setClubData] = useState(undefined);
+    const [viewerImages, setViewerImages] = useState('');
+    const [isLoading, setIsLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [loadError, setLoadError] = useState(false);
+    const [reportChoice, setReportChoice] = useState(false);
+    const [photoGridWidth, setPhotoGridWidth] = useState(0);
+
+    const routeEventData = route.params?.data;
+    const eventId = route.params?.eventId ?? routeEventData?._id;
+    const eventTitle = eventData?.title || routeEventData?.title || '';
+    const loadedEventId = eventData?._id;
+
+    useEffect(() => {
+        if (loadedEventId === eventId) {
+            recordCampusRead('ark', loadedEventId);
+        }
+    }, [eventId, loadedEventId]);
 
     const shareEvent = useCallback(() => {
         const url = ARK_EVENT_SHARE_URL(eventId);
@@ -117,487 +319,489 @@ const EventDetail = (props) => {
         });
     }, [eventId, eventTitle, openShare]);
 
-    useLayoutEffect(() => {
-        if (!eventId || !eventTitle) {return;}
-        props.navigation.setOptions(
-            getDeepLinkShareHeaderOptions({
-                accessibilityLabel: '分享',
-                onPress: shareEvent,
-                themeColor,
-            }),
-        );
-    }, [eventId, eventTitle, props.navigation, shareEvent, themeColor]);
+    const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
+        canShare: Boolean(eventId && eventTitle),
+        heroHeight: DETAIL_HERO_HEIGHT,
+        navigation,
+        onShare: shareEvent,
+        scrollY,
+        shareAccessibilityLabel: t('分享'),
+    });
 
-    // 按社團id獲取社團資訊，頭像
-    const getClubData = useCallback(async (club_num) => {
+    const getClubData = useCallback(async clubNum => {
+        if (clubNum == null || clubNum === '') {
+            return undefined;
+        }
         try {
-            const res = await axios.get(BASE_URI + GET.CLUB_INFO_NUM + club_num);
-            let json = res.data;
-            if (json.message === 'success') {
-                let clubData = json.content;
-                clubData.logo_url = BASE_HOST + clubData.logo_url;
-                return clubData;
+            const res = await axios.get(BASE_URI + GET.CLUB_INFO_NUM + clubNum);
+            const json = res.data;
+            if (json.message === 'success' && json.content) {
+                return {
+                    ...json.content,
+                    logo_url: resolveDetailMediaUrl(json.content.logo_url),
+                };
             }
         } catch (err) {
             console.log('err', err);
         }
+        return undefined;
     }, []);
 
-    // 按eventID獲取活動資訊，包含是否已follow
-    const getEventData = useCallback(async (eventID) => {
-        let URL = BASE_URI + GET.EVENT_INFO_EVENT_ID;
-        try {
-            const res = await axios.get(URL + eventID);
-            let json = res.data;
-            if (json.message === 'success') {
-                let eventData = json.content;
-                eventData.cover_image_url = BASE_HOST + eventData.cover_image_url;
-                if (eventData.relate_image_url && eventData.relate_image_url.length > 0) {
-                    let addHostArr = eventData.relate_image_url.map((itm) => BASE_HOST + itm);
-                    eventData.relate_image_url = addHostArr;
+    const getEventData = useCallback(async (targetId, { refreshing = false } = {}) => {
+        if (!targetId) {
+            setIsLoading(false);
+            setIsRefreshing(false);
+            setLoadError(true);
+            return;
+        }
+        if (CAMPUS_SANDBOX) {
+            setClubData(undefined);
+            let card = routeEventData;
+            if (!card) {
+                try {
+                    const response = await axios.get(LOCAL_FEED_URL, {
+                        params: { focus: targetId, harbor: 'local', limit: 1 },
+                        timeout: 15000,
+                    });
+                    card = response.data?.content?.find(item => item._id === targetId);
+                } catch {
+                    card = null;
                 }
-                const clubData = await getClubData(eventData.created_by);
-                updateState({
-                    coverImgUrl: eventData.cover_image_url,
-                    title: eventData.title,
-                    introduction: eventData.introduction,
-                    startTimeStamp: eventData.startdatetime,
-                    finishTimeStamp: eventData.enddatetime,
-                    type: eventData.type,
-                    imageUrls: eventData.cover_image_url,
-                    relateImgUrl: eventData.relate_image_url && eventData.relate_image_url.length > 0 ? eventData.relate_image_url : [],
-                    location: eventData.location,
-                    clubData,
-                    eventData,
-                    isFollow: eventData.isFollow,
-                    isLoading: false,
+            }
+            if (card?._id === targetId) {
+                const coverUrl = resolveDetailMediaUrl(card.cover_image_url);
+                setEventData({
+                    ...card,
+                    cover_image_url: coverUrl,
+                    relate_image_url: Array.isArray(card.relate_image_url)
+                        ? card.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
+                        : [],
                 });
+                setViewerImages(coverUrl);
+                setLoadError(false);
+            } else {
+                setLoadError(true);
+            }
+            setIsLoading(false);
+            setIsRefreshing(false);
+            return;
+        }
+
+        if (refreshing) {
+            setIsRefreshing(true);
+        } else {
+            setIsLoading(true);
+        }
+        setLoadError(false);
+
+        try {
+            const res = await axios.get(BASE_URI + GET.EVENT_INFO_EVENT_ID + targetId);
+            const json = res.data;
+            if (json.message === 'success' && json.content) {
+                const raw = json.content;
+                const normalizedEvent = {
+                    ...raw,
+                    cover_image_url: resolveDetailMediaUrl(raw.cover_image_url),
+                    relate_image_url: Array.isArray(raw.relate_image_url)
+                        ? raw.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
+                        : [],
+                };
+                const fetchedClub = await getClubData(raw.created_by);
+                setEventData(normalizedEvent);
+                setClubData(fetchedClub);
+                setViewerImages(normalizedEvent.cover_image_url);
+                setLoadError(false);
+            } else {
+                throw new Error(json.message || 'Load failed');
             }
         } catch (err) {
             console.log('err', err);
+            if (refreshing) {
+                trigger('error');
+                Toast.show(t('活動資料載入失敗，請檢查網絡後再試'));
+            } else {
+                setLoadError(true);
+            }
+        } finally {
+            setIsLoading(false);
+            setIsRefreshing(false);
         }
-    }, [getClubData]);
+    }, [getClubData, routeEventData, t]);
 
-    // 監聽 route.params 變化
     useEffect(() => {
         if (eventId) {
             getEventData(eventId);
+        } else {
+            setIsLoading(false);
+            setLoadError(true);
         }
     }, [eventId, getEventData]);
 
-    // 打開/關閉底部Modal
-    const tiggerModalBottom = () => {
-        updateState({ isShowModal: !state.isShowModal });
-    };
+    const handleRefresh = useCallback(() => {
+        if (!eventId) { return; }
+        getEventData(eventId, { refreshing: true });
+    }, [eventId, getEventData]);
 
-    // 點擊Follow按鈕響應事件
-    const handleFollow = () => {
-        if (!state.isLogin) {
-            updateState({ showDialog: true });
-        } else {
-            if (!state.isFollow) {
-                postAddFollow(state.eventData._id);
-            } else {
-                postDelFollow(state.eventData._id);
-            }
-        }
+    const scrollHandler = useAnimatedScrollHandler({
+        onScroll: event => {
+            scrollY.value = event.contentOffset.y;
+        },
+    });
+
+    const coverImgUrl = eventData?.cover_image_url || '';
+    const relateImgUrl = useMemo(
+        () => (Array.isArray(eventData?.relate_image_url) ? eventData.relate_image_url : []),
+        [eventData?.relate_image_url],
+    );
+
+    const handleOpenCover = useCallback(() => {
+        if (!coverImgUrl) { return; }
         trigger();
-    };
+        setViewerImages(coverImgUrl);
+        imageScrollViewer.current?.handleOpenImage(0);
+    }, [coverImgUrl]);
 
-    const postAddFollow = async (eventID) => {
-        let URL = BASE_URI + POST.ADD_FOLLOW_EVENT;
-        let data = new FormData();
-        data.append('activity_id', eventID);
-        try {
-            const res = await axios.post(URL, data, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
-            let json = res.data;
-            if (json.message === 'success') {
-                // 關注成功
-                updateState({ toastColor: success, isFollow: true });
-                toast.current?.show('感謝 Follow ！❥(^_-)\\n有最新動態會提醒您！', 2000);
-            } else if (json.code === '400') {
-                // 已經關注
-                updateState({ toastColor: warning });
-                toast.current?.show('您已經關注過了~', 2000);
-            }
-        } catch (err) {
-            console.log('err', err);
-            alert('錯誤', err.message);
+    const handleOpenRelatedPhoto = useCallback(index => {
+        if (!relateImgUrl.length) { return; }
+        trigger();
+        setViewerImages(relateImgUrl);
+        imageScrollViewer.current?.handleOpenImage(index);
+    }, [relateImgUrl]);
+
+    const statusBadge = useMemo(() => {
+        if (!eventData?.startdatetime || !eventData?.enddatetime) {
+            return null;
         }
-    };
-
-    const postDelFollow = async (eventID) => {
-        let URL = BASE_URI + POST.DEL_FOLLOW_EVENT;
-        let data = new FormData();
-        data.append('activity_id', eventID);
-        try {
-            const res = await axios.post(URL, data, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
-            let json = res.data;
-            if (json.message === 'success') {
-                // del follow成功
-                updateState({ toastColor: themeColor, isFollow: false });
-                toast.current?.show('有緣再見！o(╥﹏╥)o', 2000);
-            }
-        } catch (err) {
-            console.log('err', err);
-            alert('錯誤', err.message);
+        const startMs = moment(eventData.startdatetime).valueOf();
+        const endMs = moment(eventData.enddatetime).valueOf();
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+            return null;
         }
-    };
+        const now = Date.now();
+        if (now < startMs) {
+            return {
+                text: t('即將開始'),
+                bg: theme.tonal.primary15,
+                color: theme.themeColor,
+            };
+        }
+        if (now > endMs) {
+            return {
+                text: t('已結束'),
+                bg: theme.tonal.primary08,
+                color: theme.black.third,
+            };
+        }
+        return {
+            text: t('進行中'),
+            bg: theme.tonal.secondary15,
+            color: theme.secondThemeColor,
+        };
+    }, [
+        eventData?.enddatetime,
+        eventData?.startdatetime,
+        t,
+        theme.black.third,
+        theme.secondThemeColor,
+        theme.themeColor,
+        theme.tonal.primary08,
+        theme.tonal.primary15,
+        theme.tonal.secondary15,
+    ]);
 
-    // 下拉刷新組件
-    const renderRefreshCompo = () => (
-        <RefreshControl
-            colors={[themeColor]}
-            tintColor={themeColor}
-            refreshing={state.isLoading}
-            progressViewOffset={scale(220)}
-            onRefresh={onRefresh}
-        />
+    const { dateText, timeText } = useMemo(
+        () => formatScheduleValues(eventData?.startdatetime, eventData?.enddatetime),
+        [eventData?.enddatetime, eventData?.startdatetime],
     );
 
-    const onRefresh = () => {
-        updateState({ isLoading: true });
-        getEventData(state.eventData._id);
-    };
+    const detailRows = useMemo(() => {
+        if (!eventData) { return []; }
+        const rows = [];
+        if (eventData.location) {
+            rows.push({
+                key: 'location',
+                icon: 'map-pin',
+                label: t('地點'),
+                value: eventData.location,
+                hyperlink: true,
+            });
+        }
+        if (!clubData && eventData.club_name) {
+            rows.push({
+                key: 'organiser',
+                icon: 'building',
+                label: t('主辦方'),
+                value: eventData.club_name,
+                hyperlink: false,
+            });
+        }
+        if (eventData.introduction) {
+            rows.push({
+                key: 'introduction',
+                icon: 'file-text',
+                label: t('詳情'),
+                value: eventData.introduction,
+                hyperlink: true,
+                expanded: true,
+            });
+        }
+        return rows;
+    }, [clubData, eventData, t]);
 
-    // 統一的卡片標題渲染方法（與 ClubDetail 一致）
-    const renderCardTitle = (title) => (
-        <View style={styles.cardTitleContainer}>
-            <Text style={styles.cardTitleText}>{title}</Text>
-        </View>
+    const photoTileWidth = photoGridWidth > 0
+        ? Math.floor((photoGridWidth - PHOTO_GAP * (PHOTO_COLUMNS - 1)) / PHOTO_COLUMNS)
+        : undefined;
+
+    const enterAnimation = delay => (
+        reducedMotion ? undefined : FadeInUp.delay(delay).duration(350)
     );
 
-    // 活動基本信息組件
-    const renderEventBasicInfo = () => (
-        <View style={styles.cardContainer}>
-            {renderCardTitle('活動資訊')}
-            <View style={{ margin: scale(10), marginTop: scale(0) }}>
-                {/* 活動標題 */}
-                <Text style={{
-                    ...uiStyle.defaultText,
-                    color: black.main,
-                    fontSize: verticalScale(18),
-                    fontWeight: 'bold',
-                    marginBottom: verticalScale(8),
-                }}>
-                    {state.title}
+    if (isLoading && !eventData) {
+        return <EventDetailSkeleton />;
+    }
+
+    if (loadError && !eventData) {
+        return (
+            <View style={styles.errorCard}>
+                <PhosphorFeatureIcon
+                    color={theme.black.third}
+                    name="cloud-slash"
+                    size={scale(36)}
+                />
+                <Text style={styles.errorText}>
+                    {eventId
+                        ? t('活動資料載入失敗，請檢查網絡後再試')
+                        : t('無效的活動連結')}
                 </Text>
-
-                {/* 活動地點 */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: verticalScale(5) }}>
-                    <Ionicons name="location-outline" size={scale(16)} color={themeColor} style={{ marginRight: scale(5) }} />
-                    <Text style={{
-                        ...uiStyle.defaultText,
-                        color: black.third,
-                    }}>
-                        {state.location}
-                    </Text>
-                </View>
-
-                {/* 活動時間 */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: verticalScale(5) }}>
-                    <Ionicons name="calendar-outline" size={scale(16)} color={themeColor} style={{ marginRight: scale(5) }} />
-                    <Text style={{
-                        ...uiStyle.defaultText,
-                        color: black.third,
-                    }}>
-                        {moment(state.startTimeStamp).format('YYYY/MM/DD, HH:mm')} - {moment(state.finishTimeStamp).format('YYYY/MM/DD, HH:mm')}
-                    </Text>
-                </View>
-
-                {/* 舉辦方信息 */}
-                {state.clubData && (
-                    <TouchableWithoutFeedback
+                {eventId ? (
+                    <ScalePressable
+                        accessibilityRole="button"
                         onPress={() => {
                             trigger();
-                            props.navigation.navigate('ClubDetail', { data: state.clubData });
+                            getEventData(eventId);
                         }}
-                    >
-                        <View style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            marginTop: verticalScale(8),
-                            paddingVertical: scale(8),
-                            paddingHorizontal: scale(10),
-                            backgroundColor: theme.bg_color,
-                            borderRadius: scale(8),
-                        }}>
-                            <Image
-                                source={state.clubData.logo_url}
-                                style={{
-                                    width: scale(40),
-                                    height: scale(40),
-                                    borderRadius: scale(20),
-                                    backgroundColor: trueWhite,
-                                    marginRight: scale(10),
-                                }}
-                                contentFit="contain"
-                                placeholder={imagePlaceholder}
-                                placeholderContentFit="contain"
-                                transition={200}
-                            />
-                            <View>
-                                <Text style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.second,
-                                    fontSize: verticalScale(12),
-                                }}>
-                                    主辦方
-                                </Text>
-                                <Text style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.main,
-                                    fontSize: verticalScale(14),
-                                    fontWeight: '500',
-                                }}>
-                                    {state.clubData.name}
-                                </Text>
-                            </View>
-                        </View>
-                    </TouchableWithoutFeedback>
-                )}
-            </View>
-        </View>
-    );
-
-    // 重構活動詳情展示
-    const renderEventIntroduction = () => {
-        if (!state.eventData?.introduction) {return null;}
-
-        return (
-            <View style={styles.cardContainer}>
-                {renderCardTitle('活動詳情')}
-                <View style={{ margin: scale(10), marginTop: scale(0) }}>
-                    <HyperlinkText linkStyle={{ color: themeColor }} navigation={props.navigation}>
-                        <Text style={{
-                            ...uiStyle.defaultText,
-                            color: black.second,
-                            fontSize: verticalScale(13),
-                            lineHeight: verticalScale(20),
-                        }} selectable>
-                            {state.eventData.introduction}
-                        </Text>
-                    </HyperlinkText>
-                </View>
+                        style={styles.retryButton}>
+                        <Text style={styles.retryButtonText}>{t('重試')}</Text>
+                    </ScalePressable>
+                ) : null}
             </View>
         );
-    };
-
-    // 重構相關照片展示
-    const renderRelatedPhotos = () => {
-        if (!state.relateImgUrl?.length) {return null;}
-
-        return (
-            <View style={styles.cardContainer}>
-                {renderCardTitle('相關照片')}
-                <View style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    margin: scale(10),
-                    marginTop: scale(0),
-                }}>
-                    {state.relateImgUrl.map((item, index) => (
-                        <TouchableOpacity
-                            key={index}
-                            style={{
-                                width: CLUB_IMAGE_WIDTH,
-                                height: CLUB_IMAGE_HEIGHT,
-                                borderRadius: scale(5),
-                                overflow: 'hidden',
-                                margin: scale(5),
-                                ...viewShadow,
-                            }}
-                            activeOpacity={0.8}
-                            onPress={() => {
-                                updateState({ imageUrls: state.relateImgUrl });
-                                imageScrollViewer.current.handleOpenImage(index);
-                            }}
-                        >
-                            <Image
-                                source={item}
-                                style={{
-                                    backgroundColor: trueWhite,
-                                    width: '100%',
-                                    height: '100%',
-                                }}
-                                contentFit="cover"
-                                placeholder={imagePlaceholder}
-                                placeholderContentFit="cover"
-                                transition={200}
-                            />
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            </View>
-        );
-    };
-
-    // 重構編輯按鈕（管理員可見）
-    // 社團管理功能已移除
-    const renderEditButton = () => null;
-
-    // 重構 renderMainContent 方法
-    const renderMainContent = () => {
-        return (
-            <View style={{ backgroundColor: bg_color }}>
-                {renderEventBasicInfo()}
-
-                {renderEditButton()}
-
-                {renderEventIntroduction()}
-
-                {renderRelatedPhotos()}
-
-                {/* 舉報活動 */}
-                <TouchableOpacity
-                    style={{
-                        alignSelf: 'center',
-                        marginTop: scale(20),
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                    activeOpacity={0.8}
-                    onPress={() => updateState({ reportChoice: true })}
-                >
-                    <EvilIcons name="exclamation" size={scale(20)} color={black.third} />
-                    <Text style={{
-                        ...uiStyle.defaultText,
-                        color: black.third,
-                        fontSize: verticalScale(13),
-                    }}>
-                        向管理員舉報該活動
-                    </Text>
-                </TouchableOpacity>
-
-                {/* 底部留白 */}
-                <View style={{ height: verticalScale(100), backgroundColor: bg_color }} />
-            </View>
-        );
-    };
-
-    // 渲染Header前景，返回按鈕
-    const renderForeground = () => {
-        return (
-            <TouchableOpacity
-                style={{ flex: 1, position: 'relative' }}
-                onPress={() => {
-                    trigger();
-                    updateState({ imageUrls: state.coverImgUrl });
-                    imageScrollViewer.current?.handleOpenImage(0);
-                }}
-                activeOpacity={1}
-            >
-            </TouchableOpacity>
-        );
-    };
-
-    // Follow 按鈕
-    const renderFollowButton = () => {
-        return (
-            <ScalePressable
-                style={{
-                    ...styles.followButton,
-                    backgroundColor: state.isFollow ? black.third : themeColor,
-                }}
-                onPress={handleFollow}
-            >
-                <Text style={{ ...uiStyle.defaultText, color: white }}>{state.isFollow ? 'Del Follow' : 'Follow'}</Text>
-            </ScalePressable>
-        );
-    };
+    }
 
     return (
-        <View style={{ flex: 1 }}>
-            {/* Modal展示需要的信息 */}
-            {state.isShowModal && (
-                <ModalBottom cancel={tiggerModalBottom}>
-                    <View style={{ padding: scale(20), height: PAGE_HEIGHT * 0.7 }}>
-                        <Text style={{ ...uiStyle.defaultText, color: black.third, fontSize: verticalScale(13) }}>詳情</Text>
-                        <ScrollView style={{ marginTop: scale(5) }}>
-                            <HyperlinkText
-                                linkStyle={{ color: themeColor }}
-                                navigation={props.navigation}
-                                beforeJump={tiggerModalBottom}
-                            >
-                                <Text style={{ ...uiStyle.defaultText, color: black.main, fontSize: verticalScale(16) }} selectable>
-                                    {state.introduction}
-                                </Text>
-                            </HyperlinkText>
-                        </ScrollView>
-                    </View>
-                </ModalBottom>
-            )}
+        <View style={styles.page}>
+            <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages} />
 
-            {/* 彈出層展示圖片查看器 */}
-            <ARKImageView ref={imageScrollViewer} imageUrls={state.imageUrls} />
-
-            {/* Dialog提示登錄 */}
             <DialogDIY
-                showDialog={state.showDialog}
-                text={'登錄後能Follow活動和接收最新消息，現在去登錄嗎？'}
-                handleConfirm={() => {
-                    updateState({ showDialog: false });
-                    props.navigation.navigate('MeTabbar');
-                }}
-                handleCancel={() => updateState({ showDialog: false })}
-            />
-            <DialogDIY
-                showDialog={state.reportChoice}
-                text={'請在郵件中說明需舉報活動的標題，和舉報的原因。'}
+                showDialog={reportChoice}
+                text={t('請在郵件中說明需舉報活動的標題，和舉報的原因。')}
                 handleConfirm={() => {
                     Linking.openURL('mailto:' + MAIL);
-                    updateState({ reportChoice: false });
+                    setReportChoice(false);
                 }}
-                handleCancel={() => updateState({ reportChoice: false })}
+                handleCancel={() => setReportChoice(false)}
             />
 
-            {/* Tost */}
-            <Toast
-                ref={toast}
-                position="top"
-                positionValue={PAGE_HEIGHT * 0.1}
-                textStyle={{ color: white }}
-                style={{
-                    backgroundColor: state.toastColor,
-                    borderRadius: scale(10),
-                }}
-            />
+            <Animated.ScrollView
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                contentInsetAdjustmentBehavior={
+                    Platform.OS === 'web' ? 'automatic' : 'never'
+                }
+                onScroll={scrollHandler}
+                scrollEventThrottle={16}
+                showsVerticalScrollIndicator={false}
+                alwaysBounceHorizontal={false}
+                refreshControl={
+                    <RefreshControl
+                        colors={[theme.themeColor]}
+                        progressViewOffset={androidRefreshOffset}
+                        tintColor={theme.themeColor}
+                        refreshing={isRefreshing}
+                        onRefresh={handleRefresh}
+                    />
+                }>
+                <DetailHeroSection
+                    accessibilityLabel={t('查看活動海報大圖')}
+                    imageUrl={coverImgUrl}
+                    onImagePress={handleOpenCover}
+                    reducedMotion={reducedMotion}
+                    scrollY={scrollY}
+                    topFadeHeight={topFadeHeight}
+                />
 
-            {/* 有資料顯示詳情；首屏載入中改為骨架屏 */}
-            {state.eventData ? (
-                <ImageHeaderScrollView
-                    maxOverlayOpacity={0.6}
-                    minOverlayOpacity={0.3}
-                    fadeOutForeground
-                    minHeight={verticalScale(150)}
-                    maxHeight={verticalScale(350)}
-                    renderForeground={renderForeground}
-                    renderHeader={() => (
-                        <Image
-                            source={state.coverImgUrl.replace('http:', 'https:')}
-                            style={{ backgroundColor: trueWhite, width: '100%', height: '100%' }}
-                            contentFit="cover"
-                            placeholder={imagePlaceholder}
-                            placeholderContentFit="cover"
-                            transition={300}
-                        />
-                    )}
-                    showsVerticalScrollIndicator={false}
-                    refreshControl={renderRefreshCompo()}
-                    alwaysBounceHorizontal={false}
-                    scrollViewBackgroundColor={bg_color}
-                >
-                    {renderMainContent()}
-                    <View style={{ height: verticalScale(50) }} />
-                </ImageHeaderScrollView>
-            ) : (
-                <EventDetailSkeleton />
-            )}
+                <View style={styles.contentWrapper}>
+                    <Animated.View entering={enterAnimation(80)}>
+                        <DetailSurfaceCard style={styles.titleCard}>
+                            <View style={styles.titleTopRow}>
+                                <Text style={styles.eyebrow}>
+                                    {t('ARK 活動')}
+                                </Text>
+                                {statusBadge ? (
+                                    <View
+                                        style={[
+                                            styles.statusPill,
+                                            { backgroundColor: statusBadge.bg },
+                                        ]}>
+                                        <Text
+                                            style={[
+                                                styles.statusPillText,
+                                                { color: statusBadge.color },
+                                            ]}>
+                                            {statusBadge.text}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                            </View>
+                            <Text selectable style={styles.title}>
+                                {eventData.title}
+                            </Text>
+                        </DetailSurfaceCard>
+                    </Animated.View>
+
+                    <Animated.View entering={enterAnimation(140)}>
+                        <DetailSurfaceCard style={styles.scheduleCard}>
+                            <View style={styles.scheduleItem}>
+                                <View style={styles.scheduleIcon}>
+                                    <PhosphorFeatureIcon
+                                        color={theme.themeColor}
+                                        name="calendar"
+                                        size={scale(20)}
+                                    />
+                                </View>
+                                <View style={styles.scheduleText}>
+                                    <Text style={styles.scheduleLabel}>
+                                        {t('日期')}
+                                    </Text>
+                                    <Text style={styles.scheduleValue}>
+                                        {dateText}
+                                    </Text>
+                                </View>
+                            </View>
+                            <View style={styles.scheduleDivider} />
+                            <View style={styles.scheduleItem}>
+                                <View style={styles.scheduleIcon}>
+                                    <PhosphorFeatureIcon
+                                        color={theme.themeColor}
+                                        name="clock"
+                                        size={scale(20)}
+                                    />
+                                </View>
+                                <View style={styles.scheduleText}>
+                                    <Text style={styles.scheduleLabel}>
+                                        {t('時間')}
+                                    </Text>
+                                    <Text style={styles.scheduleValue}>
+                                        {timeText}
+                                    </Text>
+                                </View>
+                            </View>
+                        </DetailSurfaceCard>
+                    </Animated.View>
+
+                    {clubData ? (
+                        <Animated.View entering={enterAnimation(180)}>
+                            <DetailSurfaceCard style={styles.organizerCard}>
+                                <ScalePressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`${t('主辦方')} ${clubData.name}`}
+                                    onPress={() => {
+                                        trigger();
+                                        navigation.navigate('ClubDetail', { data: clubData });
+                                    }}
+                                    style={styles.organizerPressable}>
+                                    <Image
+                                        source={clubData.logo_url}
+                                        style={styles.organizerAvatar}
+                                        contentFit="contain"
+                                        placeholder={theme.imagePlaceholder}
+                                        placeholderContentFit="contain"
+                                        transition={200}
+                                    />
+                                    <View style={styles.organizerInfo}>
+                                        <Text style={styles.organizerLabel}>
+                                            {t('主辦方')}
+                                        </Text>
+                                        <Text
+                                            numberOfLines={1}
+                                            style={styles.organizerName}>
+                                            {clubData.name}
+                                        </Text>
+                                    </View>
+                                    <PhosphorFeatureIcon
+                                        color={theme.black.third}
+                                        name="caret-right"
+                                        size={scale(18)}
+                                        weight="regular"
+                                    />
+                                </ScalePressable>
+                            </DetailSurfaceCard>
+                        </Animated.View>
+                    ) : null}
+
+                    {detailRows.length > 0 ? (
+                        <DetailSectionCard
+                            delay={220}
+                            icon="list"
+                            reducedMotion={reducedMotion}
+                            title={t('活動詳情')}>
+                            {detailRows.map((row, index) => (
+                                <DetailInfoRow
+                                    expanded={row.expanded}
+                                    hyperlink={row.hyperlink}
+                                    icon={row.icon}
+                                    isLast={index === detailRows.length - 1}
+                                    key={row.key}
+                                    label={row.label}
+                                    navigation={navigation}
+                                    value={row.value}
+                                />
+                            ))}
+                        </DetailSectionCard>
+                    ) : null}
+
+                    {relateImgUrl.length > 0 ? (
+                        <DetailSectionCard
+                            delay={280}
+                            icon="images"
+                            reducedMotion={reducedMotion}
+                            title={t('相關照片')}>
+                            <View
+                                onLayout={e => setPhotoGridWidth(e.nativeEvent.layout.width)}
+                                style={styles.photoGrid}>
+                                {relateImgUrl.map((item, index) => (
+                                    <ScalePressable
+                                        key={`${item}-${index}`}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t('相關照片')} ${index + 1}`}
+                                        onPress={() => handleOpenRelatedPhoto(index)}
+                                        style={[
+                                            styles.photoTile,
+                                            photoTileWidth
+                                                ? { width: photoTileWidth }
+                                                : styles.photoTileFallback,
+                                        ]}>
+                                        <Image
+                                            source={item}
+                                            style={styles.photoImage}
+                                            contentFit="cover"
+                                            placeholder={theme.imagePlaceholder}
+                                            placeholderContentFit="cover"
+                                            transition={200}
+                                        />
+                                    </ScalePressable>
+                                ))}
+                            </View>
+                        </DetailSectionCard>
+                    ) : null}
+
+                    <DetailReportButton
+                        label={t('向管理員舉報該活動')}
+                        onPress={() => setReportChoice(true)}
+                    />
+
+                    <View style={styles.bottomSpacer} />
+                </View>
+            </Animated.ScrollView>
         </View>
     );
 };

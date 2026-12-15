@@ -339,10 +339,10 @@ function DraggableFrequentTile({
                         accessibilityRole="button"
                         style={styles.fullWidth}
                         activeOpacity={0.7}
-                        onPressIn={() => {
-                            trigger();
+                        onPress={() => {
+                            trigger('tap');
+                            onPressItem(item);
                         }}
-                        onPress={() => onPressItem(item)}
                         onLongPress={() => onLongPressItem(item)}>
                         {tileBody}
                     </TouchableScale>

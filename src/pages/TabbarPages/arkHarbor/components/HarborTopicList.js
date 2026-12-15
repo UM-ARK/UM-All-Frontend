@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    AppState,
     RefreshControl,
     StyleSheet,
     View,
@@ -16,6 +17,7 @@ import Toast from 'react-native-toast-message';
 import Text from '../../../../components/AppText';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
 import { fetchHarborTopicList } from '../../../../utils/harbor/harborApi';
 import {
     fetchHarborQueryCache,
@@ -128,6 +130,8 @@ const HarborTopicList = ({
     const { status, login, sessionGeneration } = useHarborSession();
     const isScreenFocused = useIsFocused();
     const isVisible = isActive && isScreenFocused;
+    const isVisibleRef = useRef(isVisible);
+    isVisibleRef.current = isVisible;
     const controllerRef = useRef(null);
     const requestGenerationRef = useRef(0);
     const firstPageLoadingRef = useRef(false);
@@ -307,8 +311,14 @@ const HarborTopicList = ({
                 setLoadMoreError(null);
                 clearRateLimit();
                 onCapabilities?.(result.capabilities);
+                if (isVisibleRef.current) {
+                    logHarborOperation('topic_list_load', 'success', { stage: errorScope });
+                }
             } catch (error) {
                 if (!controller.signal.aborted) {
+                    if (isVisibleRef.current) {
+                        logHarborOperation('topic_list_load', 'failure', { stage: errorScope, error });
+                    }
                     console.warn('Harbor topic list request failed', {
                         code: error?.code,
                         status: error?.response?.status,
@@ -483,7 +493,7 @@ const HarborTopicList = ({
     ]);
 
     useEffect(() => {
-        if (!rateLimit?.until) {
+        if (!rateLimit?.until || !isVisible) {
             return undefined;
         }
 
@@ -495,10 +505,35 @@ const HarborTopicList = ({
                 setRateLimit(null);
             }
         };
-        updateClock();
-        const timer = setInterval(updateClock, 1000);
-        return () => clearInterval(timer);
-    }, [rateLimit?.until]);
+        let timer = null;
+        const startClock = () => {
+            if (timer) {
+                return;
+            }
+            updateClock();
+            timer = setInterval(updateClock, 1000);
+        };
+        const stopClock = () => {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        };
+        if (AppState.currentState === 'active') {
+            startClock();
+        }
+        const subscription = AppState.addEventListener('change', nextState => {
+            if (nextState === 'active') {
+                startClock();
+            } else {
+                stopClock();
+            }
+        });
+        return () => {
+            stopClock();
+            subscription.remove();
+        };
+    }, [isVisible, rateLimit?.until]);
 
     const loadMore = useCallback(
         async ({ manual = false } = {}) => {
@@ -573,12 +608,18 @@ const HarborTopicList = ({
                 );
                 clearRateLimit();
                 onCapabilities?.(result.capabilities);
+                if (isVisibleRef.current) {
+                    logHarborOperation('topic_list_load', 'success', { stage: 'more' });
+                }
             } catch (error) {
                 if (
                     requestGeneration !== requestGenerationRef.current ||
                     requestedCacheKey !== activeCacheKeyRef.current
                 ) {
                     return;
+                }
+                if (isVisibleRef.current) {
+                    logHarborOperation('topic_list_load', 'failure', { stage: 'more', error });
                 }
                 const nextError = { error, scope: 'more' };
                 loadMoreErrorRef.current = nextError;

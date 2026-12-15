@@ -304,8 +304,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             return;
         }
         detailViewLoggedRef.current = true;
-        logToFirebase('screen_view', {
-            screen_name: 'TeamScheduleDetail',
+        logToFirebase('team_schedule_detail_view', {
             role: membership?.role || 'unknown',
             event_status: event.status || 'unknown',
             entry_method: inviteBootRef.current ? 'invite' : 'direct',
@@ -969,8 +968,9 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             title: event?.title || '',
             url,
             message,
+            teamInviteSource: 'detail_header',
         });
-        logToFirebase('team_schedule_invite_share', {
+        logToFirebase('team_schedule_invite_share_open', {
             source: 'detail_header',
         });
     }, [event?.title, eventClosed, eventId, inviteLink, openShare, t]);
@@ -1119,9 +1119,9 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             headerTitle: isInvitePending
                 ? t('組隊邀請')
                 : event?.title || t('組隊詳情'),
-            // iOS：原生 UIBarButtonItem + UIMenu，液態玻璃才是標準圓形
+            // 液態玻璃 iOS：原生 UIBarButtonItem + UIMenu 才是標準圓形；其餘平台用 JS 選單按鈕
             headerRight:
-                hasMenu && Platform.OS !== 'ios'
+                hasMenu && !isLiquidGlassSupported
                     ? () => (
                           <MenuView
                               key={`team-menu-${event?.status}-${isFavorite}`}
@@ -1138,14 +1138,14 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                   <Ionicons
                                       name="ellipsis-horizontal"
                                       size={scale(20)}
-                                      color={theme.themeColor}
+                                      color={theme.black.main}
                                   />
                               </Pressable>
                           </MenuView>
                       )
                     : undefined,
             unstable_headerRightItems:
-                hasMenu && Platform.OS === 'ios'
+                hasMenu && isLiquidGlassSupported
                     ? () => [
                           {
                               type: 'menu',
@@ -1155,7 +1155,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                   type: 'sfSymbol',
                                   name: 'ellipsis',
                               },
-                              tintColor: theme.themeColor,
+                              tintColor: theme.black.main,
                               menu: {
                                   items: menuActions.map(action => ({
                                       type: 'action',
@@ -1187,7 +1187,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         navigation,
         runMenuAction,
         t,
-        theme.themeColor,
+        theme.black.main,
     ]);
 
     // 液態玻璃透明導覽列需手動避開 header；底部加上 Home Indicator
@@ -1289,6 +1289,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                 ]}>
                 <ScrollView
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
                     refreshControl={
                         <RefreshControl
@@ -1332,6 +1333,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                 ]}>
                 <ScrollView
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
                     refreshControl={
                         <RefreshControl
@@ -1362,6 +1364,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                 ]}>
                 <ScrollView
+                    contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
                     refreshControl={
                         <RefreshControl
@@ -1442,9 +1445,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
             <ScrollView
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
-                }
+                contentInsetAdjustmentBehavior="never"
                 contentContainerStyle={contentPad}
                 scrollEnabled={!isPainting}
                 refreshControl={

@@ -11,7 +11,7 @@ import * as Clipboard from 'expo-clipboard';
 import {FlashList} from '@shopify/flash-list';
 import {Image} from 'expo-image';
 import Ionicons from '@react-native-vector-icons/ionicons';
-import ActionSheet from 'react-native-actions-sheet';
+import ActionSheet from './ControlledActionSheet';
 import Toast from 'react-native-simple-toast';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
@@ -24,10 +24,25 @@ import {
     getSystemAppSharePayload,
 } from '../utils/appShare';
 import {sendHarborChatMessage} from '../utils/harbor/harborApi';
+import {logToFirebase} from '../utils/firebaseAnalytics';
 import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import {uiStyle, useTheme} from './ThemeContext';
+
+const getShareEventParams = sharePayload => {
+    const contentType =
+        sharePayload?.contentType ||
+        (sharePayload?.teamInviteSource ? 'team_schedule_invite' : 'other');
+    return {
+        content_type: contentType,
+        source:
+            sharePayload?.teamInviteSource ||
+            sharePayload?.source ||
+            contentType ||
+            'other',
+    };
+};
 
 const AppShareAvatar = ({channel, selected, onPress}) => {
     const {theme} = useTheme();
@@ -108,6 +123,7 @@ const AppShareSheet = ({visible, payload, onClose}) => {
     const insets = useSafeAreaInsets();
     const sheetRef = useRef(null);
     const pendingCloseActionRef = useRef(null);
+    const shareSheetOpenPayloadRef = useRef(null);
     const {status, chatChannels, refreshChatChannels} = useHarborSession();
     const [selectedChannelId, setSelectedChannelId] = useState(null);
     const [isLoadingChats, setIsLoadingChats] = useState(false);
@@ -122,24 +138,44 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         () => recentChannels.find(channel => channel.id === selectedChannelId),
         [recentChannels, selectedChannelId],
     );
+    // 只用來判斷「開啟時是否已有最近聊天」，避免頻道列表更新時重跑整個開啟流程
+    const recentChannelsLengthRef = useRef(recentChannels.length);
+    recentChannelsLengthRef.current = recentChannels.length;
 
     useEffect(() => {
         if (!visible) {
-            sheetRef.current?.hide();
             return;
         }
         setSelectedChannelId(null);
         setChatLoadFailed(false);
         setIsSending(false);
-        sheetRef.current?.show();
         if (status !== 'signedIn') {
             return;
         }
-        setIsLoadingChats(recentChannels.length === 0);
+        setIsLoadingChats(recentChannelsLengthRef.current === 0);
         refreshChatChannels({force: false})
             .catch(() => setChatLoadFailed(true))
             .finally(() => setIsLoadingChats(false));
-    }, [recentChannels.length, refreshChatChannels, status, visible]);
+    }, [refreshChatChannels, status, visible]);
+
+    useEffect(() => {
+        if (!visible) {
+            shareSheetOpenPayloadRef.current = null;
+            return;
+        }
+        if (shareSheetOpenPayloadRef.current === payload) {
+            return;
+        }
+        shareSheetOpenPayloadRef.current = payload;
+        logToFirebase('share_sheet_open', {
+            content_type: payload?.contentType || 'other',
+            source:
+                payload?.teamInviteSource ||
+                payload?.source ||
+                payload?.contentType ||
+                'other',
+        });
+    }, [payload, visible]);
 
     const hideSheet = useCallback(afterClose => {
         pendingCloseActionRef.current =
@@ -156,19 +192,81 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         hideSheet(() => {
             Share.share(
                 getSystemAppSharePayload(sharePayload, Platform.OS),
-            ).catch(() => Toast.show(t('分享失敗，請稍後再試')));
+            ).then(result => {
+                // Android 沒有可靠的 dismissedAction，取消也會回 sharedAction
+                if (Platform.OS !== 'ios') {
+                    logToFirebase('share', {
+                        method: 'system',
+                        ...getShareEventParams(sharePayload),
+                        outcome: 'attempted',
+                    });
+                    return;
+                }
+                if (result?.action === Share.sharedAction) {
+                    logToFirebase('share', {
+                        method: 'system',
+                        ...getShareEventParams(sharePayload),
+                        outcome: 'success',
+                    });
+                } else if (result?.action === Share.dismissedAction) {
+                    logToFirebase('share', {
+                        method: 'system',
+                        ...getShareEventParams(sharePayload),
+                        outcome: 'cancel',
+                    });
+                }
+            }).catch(() => {
+                logToFirebase('share', {
+                    method: 'system',
+                    ...getShareEventParams(sharePayload),
+                    outcome: 'failure',
+                });
+                Toast.show(t('分享失敗，請稍後再試'));
+            });
+            if (sharePayload.teamInviteSource) {
+                logToFirebase('team_schedule_invite_system_share_open', {
+                    source: sharePayload.teamInviteSource,
+                });
+            }
         });
     }, [hideSheet, payload, t]);
 
-    const handleCopyLink = useCallback(() => {
+    const handleCopyLink = useCallback(async () => {
         if (!payload?.url) {
             return;
         }
         trigger();
-        Clipboard.setStringAsync(payload.url);
-        Toast.show(t('已複製連結'));
-        hideSheet();
-    }, [hideSheet, payload?.url, t]);
+        try {
+            if (!await Clipboard.setStringAsync(payload.url)) {
+                logToFirebase('share', {
+                    method: 'copy_link',
+                    ...getShareEventParams(payload),
+                    outcome: 'failure',
+                });
+                Toast.show(t('分享失敗，請稍後再試'));
+                return;
+            }
+            if (payload.teamInviteSource) {
+                logToFirebase('team_schedule_invite_link_copy', {
+                    source: payload.teamInviteSource,
+                });
+            }
+            logToFirebase('share', {
+                method: 'copy_link',
+                ...getShareEventParams(payload),
+                outcome: 'success',
+            });
+            Toast.show(t('已複製連結'));
+            hideSheet();
+        } catch {
+            logToFirebase('share', {
+                method: 'copy_link',
+                ...getShareEventParams(payload),
+                outcome: 'failure',
+            });
+            Toast.show(t('分享失敗，請稍後再試'));
+        }
+    }, [hideSheet, payload, t]);
 
     const handleSend = useCallback(async () => {
         const message = getHarborAppShareMessage(payload);
@@ -179,9 +277,19 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         setIsSending(true);
         try {
             await sendHarborChatMessage(selectedChannel.id, message);
+            logToFirebase('share', {
+                method: 'harbor_chat',
+                ...getShareEventParams(payload),
+                outcome: 'success',
+            });
             Toast.show(t('已傳送給 {{name}}', {name: selectedChannel.title}));
             hideSheet();
         } catch {
+            logToFirebase('share', {
+                method: 'harbor_chat',
+                ...getShareEventParams(payload),
+                outcome: 'failure',
+            });
             Toast.show(t('傳送失敗，請稍後再試'));
         } finally {
             setIsSending(false);
@@ -191,6 +299,7 @@ const AppShareSheet = ({visible, payload, onClose}) => {
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             onClose={() => {
                 onClose?.();

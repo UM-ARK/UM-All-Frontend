@@ -29,6 +29,7 @@ import {
     resetHarborQueryCache,
     setHarborQueryNamespaceLimit,
 } from './harborQueryCache';
+import { normalizeHarborWikiMeta } from './harborWiki';
 
 const REQUEST_TIMEOUT = 15000;
 const TOPIC_POST_BATCH_SIZE = 20;
@@ -93,6 +94,7 @@ const HARBOR_NOTIFICATION_TYPES = Object.freeze({
     801: 'following_created_topic',
     802: 'following_replied',
     900: 'circles_activity',
+    1010: 'review',
 });
 
 const USER_ACTION_FILTERS = {
@@ -498,6 +500,17 @@ function normalizeCategory(category) {
             category.custom_fields && typeof category.custom_fields === 'object'
                 ? category.custom_fields
                 : {},
+        // Doc Categories 的目錄結構與目錄話題，保留給百科目錄導覽。
+        docCategoryIndex: Array.isArray(category.doc_category_index)
+            ? category.doc_category_index
+            : null,
+        docCategoryIndexTopicId: toNumberOrNull(
+            category.doc_category_index_topic_id ??
+            category.doc_index_topic_id ??
+            category.custom_fields?.doc_category_index_topic_id ??
+            category.custom_fields?.doc_category_index_topic ??
+            category.custom_fields?.doc_index_topic_id,
+        ),
     };
 }
 
@@ -728,6 +741,7 @@ function normalizeTopicSummary(topic, context) {
         liked: Boolean(topic?.liked),
         createdAt: topic?.created_at || '',
         lastPostedAt: topic?.last_posted_at || '',
+        arkWikiMeta: normalizeHarborWikiMeta(topic?.ark_wiki_meta),
         activityAt:
             topic?.bumped_at ||
             topic?.last_posted_at ||
@@ -1809,6 +1823,7 @@ export async function fetchHarborSearch({
                 params: {
                     term: normalizedUserQuery,
                     include_blurbs: true,
+                    skip_search_log: true,
                 },
                 signal,
             });
@@ -1841,6 +1856,18 @@ export async function fetchHarborSearch({
         normalizedPage,
         additionalUsers,
     );
+}
+
+export async function trackHarborSearchTopicClick(searchLogId, topicId) {
+    if (!Number.isSafeInteger(searchLogId) || searchLogId <= 0 ||
+        !Number.isSafeInteger(topicId) || topicId <= 0) {
+        return;
+    }
+    await harborApi.post('/search/click.json', {
+        search_log_id: searchLogId,
+        search_result_type: 'topic',
+        search_result_id: topicId,
+    });
 }
 
 export function readCachedHarborCategories() {
@@ -2963,6 +2990,17 @@ export async function fetchHarborNestedPostChildren(
     return response.data;
 }
 
+export async function fetchHarborWikiRevision(postId, revision, signal) {
+    const {data} = await harborApi.get(
+        `/posts/${encodeURIComponent(postId)}/revisions/${encodeURIComponent(revision)}.json`,
+        {signal},
+    );
+    if (Number(data?.post_id) !== Number(postId) || !data?.current_revision) {
+        throw new Error('Invalid Harbor revision');
+    }
+    return data;
+}
+
 export async function fetchHarborTopicPosts(
     topicId,
     postIds,
@@ -3352,6 +3390,25 @@ export async function fetchHarborPostForEdit(postId, { signal } = {}) {
             : null,
         canDelete: Boolean(post.can_delete),
         canEdit: Boolean(post.can_edit),
+        wiki: Boolean(post.wiki),
+        canWiki: Boolean(post.can_wiki),
+        version: Number.isInteger(Number(post.version))
+            ? Number(post.version)
+            : null,
+        updatedAt: post.updated_at || null,
+        canEditAnonymously: Boolean(
+            post.ark_wiki_can_edit_anonymously,
+        ),
+        yours: Boolean(post.yours),
+        canEditTopic: Boolean(
+            post.can_edit_topic ??
+            post.topic?.details?.can_edit ??
+            post.details?.can_edit ??
+            (post.wiki && !post.yours ? false : post.can_edit),
+        ),
+        isEncyclopedia: Boolean(
+            post.ark_wiki_meta || post.ark_wiki_contributors,
+        ),
         ...(typeof post.cooked === 'string'
             ? {cooked: post.cooked, imageUrls}
             : {}),
@@ -3367,8 +3424,12 @@ export async function updateHarborPost(
         title,
         originalTitle,
         categoryId,
+        originalCategoryId,
         tags,
         originalTags,
+        editReason,
+        version,
+        rawOnly,
         signal,
     } = {},
 ) {
@@ -3380,13 +3441,20 @@ export async function updateHarborPost(
             'original post raw',
         ),
     };
+    if (typeof editReason === 'string' && editReason.trim()) {
+        post.edit_reason = editReason.trim();
+    }
+    const normalizedVersion = Number(version);
+    if (Number.isInteger(normalizedVersion) && normalizedVersion > 0) {
+        post.version = normalizedVersion;
+    }
     const hasTopicMetadata =
         title != null || categoryId != null || tags != null;
 
     let normalizedTopicId = null;
     let topic = null;
 
-    if (hasTopicMetadata) {
+    if (hasTopicMetadata && rawOnly !== true) {
         normalizedTopicId = normalizeHarborMutationId(
             topicId,
             'topic id',
@@ -3416,6 +3484,38 @@ export async function updateHarborPost(
                 originalTags,
                 'original topic tags',
             );
+        }
+
+        // Encyclopedic wiki 修訂或正文-only 編輯：metadata 未變動時跳過第二個 PUT。
+        const titleChanged =
+            title != null &&
+            originalTitle != null &&
+            String(title) !== String(originalTitle);
+        const categoryChanged =
+            categoryId != null &&
+            originalCategoryId != null &&
+            Number(categoryId) !== Number(originalCategoryId);
+        const normalizeTagNames = value =>
+            (Array.isArray(value) ? value : [])
+                .map(tag => String(tag?.name || tag || '').trim())
+                .filter(Boolean)
+                .sort()
+                .join('\n');
+        const tagsChanged =
+            tags != null &&
+            originalTags != null &&
+            normalizeTagNames(tags) !== normalizeTagNames(originalTags);
+        const metadataProvidedWithoutBaseline =
+            (title != null && originalTitle == null) ||
+            (categoryId != null && originalCategoryId == null) ||
+            (tags != null && originalTags == null);
+        if (
+            !titleChanged &&
+            !categoryChanged &&
+            !tagsChanged &&
+            !metadataProvidedWithoutBaseline
+        ) {
+            topic = null;
         }
     } else {
         if (topicId != null) {
@@ -3455,6 +3555,29 @@ export async function updateHarborPost(
         }
     }
 
+    return response.data;
+}
+
+export async function submitHarborAnonymousWikiRevision(
+    postId,
+    { raw, version, baseUpdatedAt, signal } = {},
+) {
+    const id = normalizeHarborMutationId(postId, 'post id');
+    const payload = {
+        raw: normalizeHarborComposerText(raw, 'post raw'),
+    };
+    const normalizedVersion = Number(version);
+    if (Number.isInteger(normalizedVersion) && normalizedVersion > 0) {
+        payload.version = normalizedVersion;
+    }
+    if (baseUpdatedAt != null) {
+        payload.base_updated_at = baseUpdatedAt;
+    }
+    const response = await harborApi.post(
+        `/ark-wiki/posts/${id}/anonymous-revisions.json`,
+        payload,
+        { signal },
+    );
     return response.data;
 }
 

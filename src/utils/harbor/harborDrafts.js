@@ -198,7 +198,7 @@ export const getHarborDraftAccountId = user => {
     return username ? `username:${username}` : null;
 };
 
-export const getHarborComposerDraftKey = ({mode, topicId} = {}) => {
+export const getHarborComposerDraftKey = ({mode, topicId, postId, arkEventId} = {}) => {
     if (mode === 'newTopic') {
         return 'new_topic';
     }
@@ -208,7 +208,21 @@ export const getHarborComposerDraftKey = ({mode, topicId} = {}) => {
         Number.isInteger(normalizedTopicId) &&
         normalizedTopicId > 0
     ) {
+        // 同一話題的回覆草稿與編輯草稿必須分 key，避免互相覆蓋。
+        if (mode === 'edit') {
+            const normalizedPostId = Number(postId);
+            if (
+                Number.isInteger(normalizedPostId) &&
+                normalizedPostId > 0
+            ) {
+                const editKey = `edit_${normalizedTopicId}_${normalizedPostId}`;
+                return editKey.length <= 40 ? editKey : '';
+            }
+        }
         return `topic_${normalizedTopicId}`;
+    }
+    if (mode === 'reply' && typeof arkEventId === 'string' && /^[0-9a-f]{24}$/i.test(arkEventId)) {
+        return `event_${arkEventId.toLowerCase()}`;
     }
     return '';
 };
@@ -239,7 +253,7 @@ export const getLocalHarborDraft = async (accountId, draftKey) => {
     return drafts.find(draft => draft.draftKey === draftKey) || null;
 };
 
-export const saveLocalHarborDraft = (accountId, draft) => {
+export const saveLocalHarborDraft = (accountId, draft, onCreated) => {
     if (!accountId) {
         return Promise.resolve(null);
     }
@@ -273,6 +287,9 @@ export const saveLocalHarborDraft = (accountId, draft) => {
             ),
         };
         await writeStore(store);
+        if (!existingDraft) {
+            onCreated?.();
+        }
         return nextDraft;
     });
 };

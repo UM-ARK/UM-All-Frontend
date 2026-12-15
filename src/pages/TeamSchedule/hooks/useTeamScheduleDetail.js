@@ -456,15 +456,16 @@ export function useTeamScheduleDetail({
 
     // App 回前景：focused + stale → 刷 summary（必要時 detail）
     useEffect(() => {
+        if (!isFocused || phase !== 'ready' || !harborSignedIn) {
+            return undefined;
+        }
+        appStateRef.current = AppState.currentState;
         const subscription = AppState.addEventListener('change', nextState => {
             const wasBackground =
                 appStateRef.current === 'background' ||
                 appStateRef.current === 'inactive';
             appStateRef.current = nextState;
             if (nextState !== 'active' || !wasBackground) {
-                return;
-            }
-            if (!isFocused || phase !== 'ready' || !harborSignedIn) {
                 return;
             }
             const stale =
@@ -480,7 +481,7 @@ export function useTeamScheduleDetail({
 
     // Focus 且過期時刷新
     useEffect(() => {
-        if (!isFocused || phase !== 'ready' || !harborSignedIn) {
+        if (!isFocused || AppState.currentState !== 'active' || phase !== 'ready' || !harborSignedIn) {
             return;
         }
         const stale =

@@ -1,0 +1,28 @@
+# UI 設計與寬屏響應式規範
+
+## 一、配色、文字與圖標
+
+- **禁止硬編碼色值**（`#fff`、`rgba(...)` 等）：所有顏色一律取自 `useTheme()`（鍵名以 `src/components/ThemeContext.js` 為準）。
+- **Tonal 淺色層級優先**：日常按鈕／容器用 `theme.tonal` 淺色調底配原色前景，僅最高優先 CTA 與選中態用實色 `themeColor`（搭 `trueWhite` 文字），減少高飽和視覺疲勞。
+- **陰影與圓角**：卡片圓角常用 `scale(12)`–`scale(16)`；跨平台陰影一律用 `theme.viewShadow`，取代舊版手寫 `shadowColor`／`elevation`。
+- **文字基線與縮放**：文字套用 `uiStyle.defaultText`；尺寸用 `react-native-size-matters`（`scale`／`verticalScale`／`moderateScale`），但 `scale()` 絕不可用於寬屏佈局判斷。
+- **Phosphor 圖標權重**：功能／語義圖標預設 `weight="duotone"`（搭 `theme.featureIconTones`）；列表箭頭、折疊指示器等純指示圖標強制 `weight="regular"`，避免 `duotone` 畫成實心三角。
+
+## 二、按壓、動效與液態玻璃
+
+- **按壓回饋**：一般按鈕、列表列、側欄用 `ScalePressable`（自訂縮放用 `TouchableScale`）；**禁止按下時鋪淺藍底或切換主題底色**（持續選取／展開／未讀態除外）。第三方元件需要中性按壓底色時用 `theme.pressOverlay`。
+- **減少動態效果**：自訂 Reanimated 動畫或過渡須讀取 `useAppReducedMotion()`（`src/contexts/ReducedMotionContext.js`）做簡化退化。
+- **底部 ActionSheet 生命週期與 Modal 切換**：一律透過 `ControlledActionSheet`（`src/components/ControlledActionSheet.js`）使用 `react-native-actions-sheet`（由狀態機防止在 `closed`/`closing` 時重複呼叫 `hide()` 觸發 ~700ms 動畫／`onDismiss` 鎖並吞掉下一次 `show()`）；從 Sheet 內跳轉頁面、開 `AppShareSheet`／`WebBrowser`／系統分享前，必須先 `hide()` 並於 `onClose` 後才執行後續切換，禁止在 `ActionSheet` 仍呈現在畫面上時直接 `navigate()` 或僅等一幀 `requestAnimationFrame` 搶開第二個原生 Modal。
+- **液態玻璃克制原則**：僅用於每頁 **2–4 個關鍵懸浮點**（導覽列、底部 Tabbar、懸浮 FAB、圖片檢視器疊加鈕），**不可用於列表卡片內、小 Badge、輸入框或整頁背景**。`isLiquidGlassSupported === false` 時必須手動提供實色／半透明背景（`theme.white`／`theme.glass`）與 `theme.viewShadow`。
+
+## 三、觸覺回饋語意（`trigger()`）
+
+- 所有可互動元件應有觸覺回饋；語意分類詳見 `src/utils/trigger.js`。
+- 一般點擊用 `trigger()`（`tap`）；分段控制／篩選單次變更用 `selection`；滑桿／連續刻度用 `tick`（避免逐幀觸發）；選單開啟用 `context`；二態切換用 `toggleOn`/`toggleOff`。
+- **`success`／`warning`／`error` 僅於結果確定後觸發**，不可在按鈕按下瞬間誤用。破壞性操作本身不是 `error`：確認鈕用 `tap`，刪除成功後用 `success`，失敗才用 `error`。
+
+## 四、寬屏響應式佈局與 `.web.js` 邊界
+
+- **唯一尺寸來源**：一律使用 `useWindowSizeClass()`（`src/utils/windowSizeClass.js`：`compact < 600`、`medium 600–839`、`expanded 840–1199`、`large ≥ 1200` 及 `TOP_TAB_STRIP_MAX_WIDTH`、`WIDE_CONTENT_MAX_WIDTH`），禁止自寫 `width > 900` 或頂層 `Dimensions.get`。
+- **分殼不分內容**：同一組子元件只寫一次，`isExpanded` 決定裝進左右分欄或單欄殼子；左欄固定手機寬度（360）讓內容元件無須感知寬屏；網格／多欄量測自身容器 `onLayout` 而非從窗口寬度扣減左欄。多欄分類卡複用 `src/utils/balanceColumns.js`。
+- **`.web.js` 嚴格邊界**：一般頁面與業務元件**不分叉 `.web.js`**；僅當平台 API 或純原生元件完全不支援 Web（如路由殼子 `Nav.web.js`、`Tabbar.web.js`、`src/web-stubs/`、使用 `@expo/ui/community/menu` 的 `SettingPage.web.js`）才可分叉。

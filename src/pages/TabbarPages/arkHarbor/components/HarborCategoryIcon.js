@@ -5,18 +5,12 @@ import {Image} from 'expo-image';
 import {scale} from 'react-native-size-matters';
 
 import {useTheme} from '../../../../components/ThemeContext';
+import {resolveHarborCategoryFallbackIcon} from '../../../../utils/harbor/harborCategories';
 import {
     ARK_HARBOR_ABSOLUTE_URL,
     ARK_HARBOR_EMOJI_URL,
 } from '../../../../utils/pathMap';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-
-// 舊 Material 後備名稱對應到 Phosphor，相容既有呼叫端
-const FALLBACK_ICON_MAP = {
-    folder: 'folder',
-    'folder-outline': 'folder',
-    'folder-multiple-outline': 'folders',
-};
 
 function resolveCategoryImageUrl(category) {
     if (!category || typeof category !== 'object') {
@@ -48,8 +42,10 @@ const HarborCategoryIcon = memo(({
         [category],
     );
     const iconColor = color || theme.themeColor;
-    const phosphorName =
-        FALLBACK_ICON_MAP[fallbackIcon] || fallbackIcon || 'folder';
+    const phosphorName = resolveHarborCategoryFallbackIcon(
+        category,
+        fallbackIcon,
+    );
 
     if (imageUrl) {
         return (

@@ -20,6 +20,7 @@ import {
 } from '@react-navigation/native';
 import { Dialog } from '@rneui/themed';
 import { useTranslation } from 'react-i18next';
+import Toast from 'react-native-simple-toast';
 
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../components/ScalePressable';
@@ -43,6 +44,8 @@ import CourseMoreMenu from './components/CourseMoreMenu';
 import CourseTabBar from './components/CourseTabBar';
 import CoursePaneHeader from './components/CoursePaneHeader';
 import SplitPaneDivider from './components/SplitPaneDivider';
+import LocalCourseInspector from './components/LocalCourseInspector';
+import { LocalCourseInspectorProvider } from './context/LocalCourseInspectorContext';
 import {
     TimetableTabBadge,
     TimetableTabBadgeView,
@@ -75,8 +78,10 @@ const CourseNativeSegmentTitle = ({
             <TimetableTabBadgeView
                 conflictCount={conflictCount}
                 planCount={planCount}
+                anchored
             />
         )}
+        badgeStyle={nativeHeaderStyles.timetableBadgeAnchor}
     />
 );
 
@@ -105,7 +110,7 @@ const CourseTabContent = () => {
     const route = useRoute();
     // 達到 large（≥ 1200）才分屏：搵課自己在 ≥ 840 已會左右分欄，再窄就是三欄擠在一起
     const { isLarge } = useWindowSizeClass();
-    const useNativeHeader = Platform.OS === 'ios' && !isLarge;
+    const useNativeHeader = isLiquidGlassSupported && !isLarge;
     const useNativeLiquidGlassHeader =
         useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
@@ -130,8 +135,11 @@ const CourseTabContent = () => {
         initCourseData,
         refreshCourseData,
         planList,
+        planSlots,
         conflictCount,
         clearPlan,
+        planRolloverNotice,
+        dismissPlanRolloverNotice,
     } = useCoursePlan();
 
     const [isUpdating, setIsUpdating] = useState(false);
@@ -154,6 +162,24 @@ const CourseTabContent = () => {
             refreshCourseData();
         }
     }, [isFocused, refreshCourseData]);
+
+    useEffect(() => {
+        if (!planRolloverNotice) {
+            return;
+        }
+        const year = Number(planRolloverNotice.year);
+        const academicYear = Number.isInteger(year)
+            ? `${String(year).slice(-2)}/${String(year + 1).slice(-2)}`
+            : '';
+        Toast.show(
+            t('已將舊學期排課保存至歷史課表', {
+                ns: 'timetable',
+                academicYear,
+                sem: planRolloverNotice.sem,
+            }),
+        );
+        dismissPlanRolloverNotice();
+    }, [dismissPlanRolloverNotice, planRolloverNotice, t]);
 
     // 還原上次的頂欄段落（冷啟動後點選課 Tab 仍回到同一段）
     useEffect(() => {
@@ -283,7 +309,7 @@ const CourseTabContent = () => {
     const activeSegmentIndex =
         activeSegment === COURSE_TIMETABLE_SEGMENT ? 1 : 0;
     const segmentValues = useMemo(() => [t('搵課'), t('課表')], [t]);
-    const planCount = planList.length;
+    const planCount = planSlots.length > 0 ? planList.length : 0;
     const segmentOptions = useMemo(
         () => [
             { key: COURSE_SEARCH_SEGMENT, label: t('搵課') },
@@ -520,6 +546,7 @@ const CourseTabContent = () => {
                 overlayStyle={{ backgroundColor: bg_color }}>
                 <Dialog.Loading />
             </Dialog>
+            <LocalCourseInspector />
         </View>
     );
 };
@@ -532,6 +559,12 @@ const nativeHeaderStyles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    // 2 項原生分段每格 scale(68)。「課表」約 2 字寬，文字右緣距膠囊右約 scale(16–20)。
+    // 錨在文字右上，讓小紅點壓在「課表」右上角，而不是整顆膠囊外側。
+    timetableBadgeAnchor: {
+        top: scale(6),
+        right: scale(16),
+    },
 });
 
 /**
@@ -541,7 +574,9 @@ const nativeHeaderStyles = StyleSheet.create({
 export default function CourseTab() {
     return (
         <CoursePlanProvider>
-            <CourseTabContent />
+            <LocalCourseInspectorProvider>
+                <CourseTabContent />
+            </LocalCourseInspectorProvider>
         </CoursePlanProvider>
     );
 }

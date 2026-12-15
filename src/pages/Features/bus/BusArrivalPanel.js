@@ -17,6 +17,7 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle} from '../../../components/ThemeContext';
 import {trigger} from '../../../utils/trigger';
+import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {
     BUS_STOPS,
     getBusStop,
@@ -39,13 +40,15 @@ const BUS_PANEL_EXPANDED = 520;
 const BUS_PANEL_BOTTOM_PAD = 10;
 // Android 部分機型 insets.bottom 為 0 但仍有手勢條，需保底
 const BUS_PANEL_ANDROID_MIN_SAFE_BOTTOM = 24;
+// iOS 主頁鍵機型 insets.bottom 為 0，需提供最低安全內距
+const BUS_PANEL_MIN_SAFE_BOTTOM = 16;
 
 const getBusPanelBottomInset = (safeBottom = 0) => (
     BUS_PANEL_BOTTOM_PAD + Math.max(
         safeBottom || 0,
         Platform.OS === 'android'
             ? verticalScale(BUS_PANEL_ANDROID_MIN_SAFE_BOTTOM)
-            : 0,
+            : verticalScale(BUS_PANEL_MIN_SAFE_BOTTOM),
     )
 );
 
@@ -123,6 +126,7 @@ const BusArrivalPanel = ({
     translate,
 }) => {
     const insets = useSafeAreaInsets();
+    const [headerHeight, setHeaderHeight] = useState(BUS_PANEL_HANDLE_HEIGHT);
     const [summaryHeight, setSummaryHeight] = useState(0);
     const [hintHeight, setHintHeight] = useState(0);
     const scrollRef = useRef(null);
@@ -516,7 +520,7 @@ const BusArrivalPanel = ({
         Boolean(selectedStopInfo),
         Boolean(summaryEtaPresentation?.secondary),
     );
-    const collapsedContentHeight = BUS_PANEL_HANDLE_HEIGHT + summaryHeight + (selectedStopInfo ? 0 : hintHeight);
+    const collapsedContentHeight = headerHeight + summaryHeight + (selectedStopInfo ? 0 : hintHeight);
     const collapsedHeight = Math.min(
         Math.max(defaultCollapsedHeight, collapsedContentHeight) + bottomInset,
         expandedHeight * 0.8,
@@ -552,6 +556,11 @@ const BusArrivalPanel = ({
         trigger();
         onToggleExpanded();
     }, [collapsedHeight, expanded, expandedHeight, onToggleExpanded, panelHeight]);
+
+    const toggleFromHeader = useCallback(() => {
+        trigger();
+        onToggleExpanded();
+    }, [expanded, onToggleExpanded]);
 
     const panGesture = useMemo(() => Gesture.Pan()
         .activeOffsetY([-8, 8])
@@ -616,39 +625,24 @@ const BusArrivalPanel = ({
     return (
         <Animated.View style={[styles.container, animatedContainerStyle]}>
             <GestureDetector gesture={panGesture}>
-                <Animated.View>
+                <Animated.View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
                     <ScalePressable
                         accessibilityRole="button"
                         accessibilityLabel={expanded ? translate('收起到站資訊') : translate('展開到站資訊')}
                         accessibilityState={{expanded}}
                         hitSlop={8}
-                        onPressIn={() => {
-                            trigger();
-                        }}
-                        onPress={onToggleExpanded}
+                        unstable_pressDelay={100}
+                        onPress={toggleFromHeader}
                         style={styles.handleHit}>
                         <View style={styles.handle} />
                     </ScalePressable>
-                </Animated.View>
-            </GestureDetector>
-
-            <ScrollView
-                ref={scrollRef}
-                style={styles.scroll}
-                automaticallyAdjustContentInsets={false}
-                contentInsetAdjustmentBehavior="never"
-                bounces={false}
-                showsVerticalScrollIndicator={false}>
-                <View onLayout={event => setSummaryHeight(event.nativeEvent.layout.height)}>
                     <View style={styles.headingButton}>
                         <ScalePressable
                             accessibilityRole="button"
                             accessibilityLabel={expanded ? translate('收起到站資訊') : translate('展開到站資訊')}
                             accessibilityState={{expanded}}
-                            onPressIn={() => {
-                                trigger();
-                            }}
-                            onPress={onToggleExpanded}
+                            unstable_pressDelay={100}
+                            onPress={toggleFromHeader}
                             style={styles.headingContent}>
                             <View style={styles.statusRow}>
                                 <PhosphorFeatureIcon
@@ -677,10 +671,11 @@ const BusArrivalPanel = ({
                                 <ScalePressable
                                     accessibilityRole="button"
                                     accessibilityLabel={translate('查看車站圖片')}
-                                    onPressIn={() => {
+                                    unstable_pressDelay={100}
+                                    onPress={() => {
                                         trigger();
+                                        onViewStop();
                                     }}
-                                    onPress={onViewStop}
                                     style={styles.headingAction}>
                                     <PhosphorFeatureIcon
                                         name="image"
@@ -692,10 +687,12 @@ const BusArrivalPanel = ({
                             <ScalePressable
                                 accessibilityRole="button"
                                 accessibilityLabel={translate('校園地圖')}
-                                onPressIn={() => {
+                                unstable_pressDelay={100}
+                                onPress={() => {
                                     trigger();
+                                    logToFirebase('bus_interaction', {action: 'open_map'});
+                                    onOpenMap();
                                 }}
-                                onPress={onOpenMap}
                                 style={styles.headingAction}>
                                 <PhosphorFeatureIcon
                                     name="map"
@@ -707,10 +704,11 @@ const BusArrivalPanel = ({
                                 accessibilityRole="button"
                                 accessibilityLabel={translate('更新巴士資料')}
                                 disabled={refreshing}
-                                onPressIn={() => {
+                                unstable_pressDelay={100}
+                                onPress={() => {
                                     trigger();
+                                    onRefresh();
                                 }}
-                                onPress={onRefresh}
                                 style={styles.headingAction}>
                                 <PhosphorFeatureIcon
                                     name={refreshing ? 'hourglass-medium' : 'arrow-clockwise'}
@@ -722,10 +720,8 @@ const BusArrivalPanel = ({
                                 accessibilityRole="button"
                                 accessibilityLabel={expanded ? translate('收起到站資訊') : translate('展開到站資訊')}
                                 accessibilityState={{expanded}}
-                                onPressIn={() => {
-                                    trigger();
-                                }}
-                                onPress={onToggleExpanded}
+                                unstable_pressDelay={100}
+                                onPress={toggleFromHeader}
                                 style={styles.headingAction}>
                                 <PhosphorFeatureIcon
                                     name={expanded ? 'caret-down' : 'caret-up'}
@@ -736,6 +732,17 @@ const BusArrivalPanel = ({
                             </ScalePressable>
                         </View>
                     </View>
+                </Animated.View>
+            </GestureDetector>
+
+            <ScrollView
+                ref={scrollRef}
+                style={styles.scroll}
+                automaticallyAdjustContentInsets={false}
+                contentInsetAdjustmentBehavior="never"
+                bounces={false}
+                showsVerticalScrollIndicator={false}>
+                <View onLayout={event => setSummaryHeight(event.nativeEvent.layout.height)}>
                     {selectedStopInfo ? (
                         <View style={styles.departureRow}>
                             <PhosphorFeatureIcon name="map-pin" color={successForeground} size={14} />
@@ -833,7 +840,10 @@ const BusArrivalPanel = ({
                             onPressIn={() => {
                                 trigger();
                             }}
-                            onPress={onOpenStats}
+                            onPress={() => {
+                                logToFirebase('bus_interaction', {action: 'stats_open'});
+                                onOpenStats();
+                            }}
                             style={styles.statsButton}>
                             <PhosphorFeatureIcon name="chart-line-up" color={featureIconTones.blue.foreground} size={20} />
                             <View style={styles.statsButtonContent}>

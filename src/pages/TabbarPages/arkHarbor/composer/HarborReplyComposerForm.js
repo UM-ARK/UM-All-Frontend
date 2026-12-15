@@ -35,16 +35,27 @@ export const HarborReplyComposerState = ({
 
     return (
         <View style={styles.page}>
-            <Pressable
-                accessibilityLabel={t('取消')}
-                accessibilityRole="button"
-                onPress={onClose}
-                style={[
-                    StyleSheet.absoluteFill,
-                    styles.backdrop,
-                    {backgroundColor: theme.trueBlack},
-                ]}
-            />
+            {onClose ? (
+                <Pressable
+                    accessibilityLabel={t('取消')}
+                    accessibilityRole="button"
+                    onPress={onClose}
+                    style={[
+                        StyleSheet.absoluteFill,
+                        styles.backdrop,
+                        {backgroundColor: theme.trueBlack},
+                    ]}
+                />
+            ) : (
+                <View
+                    pointerEvents="none"
+                    style={[
+                        StyleSheet.absoluteFill,
+                        styles.backdrop,
+                        {backgroundColor: theme.trueBlack},
+                    ]}
+                />
+            )}
             <View
                 style={[
                     styles.stateSheet,
@@ -119,6 +130,7 @@ const HarborReplyComposerForm = ({
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
+    const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
     const {
         maximumPostLength,
@@ -148,7 +160,9 @@ const HarborReplyComposerForm = ({
     ).trim();
     const replyTarget = replyToUsername
         ? `${t('回覆')} @${replyToUsername}`
-        : t('回覆這個話題');
+        : route.params?.isFirstDiscussion
+            ? t('說點什麼，發起討論…')
+            : t('回覆這個話題');
     const sendDisabled = isSubmitDisabled || !isPostLengthValid;
 
     const addImages = useCallback(async () => {
@@ -172,7 +186,13 @@ const HarborReplyComposerForm = ({
                 <View
                     style={[
                         styles.sheet,
-                        {backgroundColor: theme.white},
+                        {
+                            backgroundColor: theme.white,
+                            paddingBottom: Math.max(
+                                insets.bottom,
+                                verticalScale(8),
+                            ),
+                        },
                     ]}>
                     <TextInput
                         ref={inputRef}
@@ -424,7 +444,7 @@ const styles = StyleSheet.create({
     sheet: {
         borderTopLeftRadius: REPLY_SHEET_RADIUS,
         borderTopRightRadius: REPLY_SHEET_RADIUS,
-        paddingBottom: verticalScale(4),
+        paddingBottom: verticalScale(8),
         paddingHorizontal: REPLY_SHEET_PADDING,
         paddingTop: REPLY_SHEET_PADDING,
     },

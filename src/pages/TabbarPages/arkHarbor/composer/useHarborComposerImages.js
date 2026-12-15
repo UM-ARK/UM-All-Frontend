@@ -22,7 +22,7 @@ import {
     MAX_IMAGES_PER_POST,
 } from './harborComposerImages';
 
-export function useHarborComposerImages({composerSettings, isEdit, t}) {
+export function useHarborComposerImages({composerSettings, isEdit, raw, t}) {
     const uploadControllersRef = useRef(new Map());
     const uploadBatchRef = useRef(null);
     const imagesRef = useRef([]);
@@ -44,8 +44,10 @@ export function useHarborComposerImages({composerSettings, isEdit, t}) {
             image.status === 'pending' ||
             image.status === 'uploading',
     );
-    const hasReachedImageLimit =
-        images.length >= MAX_IMAGES_PER_POST;
+    const activeImageCount = images.filter(image =>
+        !image.inlineUrl || raw.includes(image.inlineUrl + ')'),
+    ).length;
+    const hasReachedImageLimit = activeImageCount >= MAX_IMAGES_PER_POST;
 
     useEffect(() => {
         const uploadControllers = uploadControllersRef.current;
@@ -202,7 +204,7 @@ export function useHarborComposerImages({composerSettings, isEdit, t}) {
         return uploadBatchRef.current;
     }, [maximumConcurrentUploads, updateImages, uploadImage]);
 
-    const handleAddImages = useCallback(async () => {
+    const handleAddImages = useCallback(async (options) => {
         trigger();
         Keyboard.dismiss();
 
@@ -230,7 +232,7 @@ export function useHarborComposerImages({composerSettings, isEdit, t}) {
             }
 
             const selectionLimit =
-                MAX_IMAGES_PER_POST - images.length;
+                MAX_IMAGES_PER_POST - activeImageCount;
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
                 allowsEditing: false,
@@ -274,6 +276,7 @@ export function useHarborComposerImages({composerSettings, isEdit, t}) {
                     }
                     nextImages.push({
                         id: imageId,
+                        inlineUrl: options?.inline === true ? `ark-local://${imageId}` : undefined,
                         ...compressedImage,
                         isNew: Boolean(isEdit),
                         progress: 0,
@@ -310,6 +313,7 @@ export function useHarborComposerImages({composerSettings, isEdit, t}) {
             }
 
             updateImages(current => [...current, ...nextImages]);
+            return nextImages;
         } catch {
             Toast.show(t('無法開啟相片圖庫，請稍後再試。'));
         } finally {
@@ -318,7 +322,7 @@ export function useHarborComposerImages({composerSettings, isEdit, t}) {
     }, [
         composerSettings,
         hasReachedImageLimit,
-        images.length,
+        activeImageCount,
         isEdit,
         t,
         updateImages,

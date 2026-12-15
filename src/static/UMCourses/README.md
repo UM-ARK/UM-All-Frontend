@@ -1,8 +1,8 @@
 # 文件說明
 - `preenrollCatalog.json`：隨 APP 打包的 Pre-enrollment v2 catalog
-- `adddropCatalog.json`：隨 APP 打包的 Add Drop v2 catalog，保留完整 Section／Day／Time
-- `courseCatalogs.js`：統一匯出兩份 bundled catalog
-- `legacyCourseVersion.json`：舊版 metadata 備份；新流程不讀取
+- `adddropCatalog.json`：隨 APP 打包的本科 Add Drop v2 catalog，保留完整 Section／Day／Time
+- `adddropCatalogPG.json`：隨 APP 打包的研究生 Add Drop v2 catalog
+- `courseCatalogs.js`：統一匯出上述 bundled catalogs
 
 
 # 流程設計

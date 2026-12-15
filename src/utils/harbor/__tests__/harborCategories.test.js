@@ -1,6 +1,7 @@
 import {
     buildHarborCategoryRows,
     getHarborCategoryKey,
+    resolveHarborCategoryFallbackIcon,
 } from '../harborCategories';
 
 const categories = [
@@ -74,5 +75,23 @@ describe('Harbor 分類樹', () => {
     it('以分類 id 或 slug 產生穩定 key', () => {
         expect(getHarborCategoryKey({id: 5, slug: 'job'})).toBe('5');
         expect(getHarborCategoryKey({slug: 'job'})).toBe('slug:job');
+    });
+
+    it('活動討論與百科用分類 slug 決定後備 icon，其餘沿用呼叫端後備', () => {
+        expect(
+            resolveHarborCategoryFallbackIcon({slug: 'um-events'}, 'folder'),
+        ).toBe('calendar');
+        expect(
+            resolveHarborCategoryFallbackIcon(
+                {slug: 'ark-encyclopedia'},
+                'folder',
+            ),
+        ).toBe('book-open');
+        expect(
+            resolveHarborCategoryFallbackIcon({slug: 'lounge'}, 'folder-outline'),
+        ).toBe('folder');
+        expect(resolveHarborCategoryFallbackIcon(null, 'folders')).toBe(
+            'folders',
+        );
     });
 });

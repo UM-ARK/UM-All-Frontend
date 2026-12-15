@@ -60,6 +60,7 @@ import searchFieldStyles, {
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../../utils/browser';
+import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { UM_ISW } from '../../../../../utils/pathMap';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
@@ -87,6 +88,7 @@ import {
     getCourseInfoMenuActions,
     handleCourseInfoMenuAction,
 } from '../../utils/courseInfoMenu';
+import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { COURSE_SEARCH_SEGMENT } from '../../../../../utils/courseNavigation';
 import {
@@ -198,6 +200,7 @@ function TimetableCourseMenuCard({
  * @param {boolean} [isSplitPane] 是否與搵課左右分屏：搵課就在左欄，FAB 不再提供「切到搵課」
  */
 function CourseSim({ route, navigation, isSplitPane = false }) {
+    const inspector = useLocalCourseInspector();
     // 課程資料與排課狀態一律來自 CoursePlanProvider，本段落不再自行持有
     const {
         catalogMetadata,
@@ -217,6 +220,37 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         conflictSlotKeys,
         importFromISW,
     } = useCoursePlan();
+
+    const academicYear = catalogMetadata?.active?.academicYear;
+    const semester = catalogMetadata?.active?.sem;
+    const logAddedCourseSections = useCallback((courseCode, nextSlots, source) => {
+        const selectedSections = new Set(planList
+            .filter(item => item['Course Code'] === courseCode)
+            .map(item => item.Section));
+        for (const slot of nextSlots) {
+            const section = slot.Section;
+            if (slot['Course Code'] !== courseCode || !section || selectedSections.has(section)) {
+                continue;
+            }
+            selectedSections.add(section);
+            logToFirebase('course_timetable_add', {
+                course_code: courseCode,
+                programme_level: programmeLevel,
+                ...(academicYear ? { academic_year: academicYear } : {}),
+                ...(semester ? { semester: String(semester) } : {}),
+                // 保留 001 等班別代碼的前導零，避免 GA4 當成數字。
+                section_code: `Section ${section}`,
+                section_count: 1,
+                source,
+            });
+        }
+    }, [academicYear, planList, programmeLevel, semester]);
+
+    const addCourseToTimetable = useCallback((courseRow, source) => {
+        const nextSlots = addCourse(courseRow);
+        logAddedCourseSections(courseRow['Course Code'], nextSlots, source);
+        return nextSlots;
+    }, [addCourse, logAddedCourseSections]);
 
     // 首次 lazy 掛載若已帶 check，必須用初始 index 打開 sheet。
     // snapToIndex 在 layout 未完成時會被 gorhom 直接忽略。
@@ -375,12 +409,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         scrollY.setValue(event.nativeEvent.contentOffset.y);
     }, [scrollY]);
     const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    // Android：JS Bottom Tab 與內容分欄，場景底邊已在 Tab Bar 上方，勿再扣 tabBarHeight
-    // iOS：原生 Tab 多為半透明疊層，內容延伸至螢幕底，需扣 tabBarHeight 才不會被擋住
-    const floatingBottom =
-        Platform.OS === 'android'
-            ? verticalScale(10)
-            : tabBarHeight + verticalScale(10);
+    // iOS 原生 Tab 疊在場景上（含非液態玻璃）；Android JS Tab 已把內容推到 Tab 上方
+    const floatingBottom = overlayTabBarOffset(tabBarHeight) + verticalScale(10);
 
     const s = StyleSheet.create({
         firstUseText: {
@@ -607,7 +637,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         measuredOverviewMaxHeight ??
         windowHeight -
         (courseSimTopInset || insets.top) -
-        tabBarHeight -
+        overlayTabBarOffset(tabBarHeight) -
         OVERVIEW_RESERVED_HEIGHT,
     );
     // 預扣貼底擴展墊：最後一節矮卡可向下伸展，且總高仍落入可視區（無需翻頁）
@@ -648,10 +678,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         overviewHeight,
     ]);
 
-    useEffect(() => {
-        logToFirebase('openPage', { page: 'courseSim' });
-    }, []);
-
     // 頁面是否聚焦監聽
     useFocusEffect(
         useCallback(() => {
@@ -659,7 +685,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             if (route.params?.add) {
                 const { add } = route.params;
                 trigger();
-                playCourseChange(() => addCourse(add));
+                playCourseChange(() => addCourseToTimetable(add, 'navigation'));
                 // 執行任務後，重置參數
                 navigation.setParams({ add: undefined });
             }
@@ -688,7 +714,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             }
 
             return undefined;
-        }, [route, navigation, addCourse, playCourseChange]),
+        }, [route, navigation, addCourseToTimetable, playCourseChange]),
     );
 
     const collapseCourseSearch = () => {
@@ -915,6 +941,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     actionId,
                     course,
                     navigation,
+                    inspector,
                 })) {
                     return;
                 }
@@ -2146,6 +2173,7 @@ E11-0000
                             actionId,
                             course: courseInfo,
                             navigation,
+                            inspector,
                         })) {
                             return;
                         }
@@ -2373,7 +2401,9 @@ E11-0000
                     renderItem={renderReplacementItem}
                     renderScrollComponent={replacementListScrollable}
                     contentContainerStyle={{
-                        paddingBottom: tabBarHeight + verticalScale(30),
+                        paddingBottom:
+                            Math.max(insets.bottom, verticalScale(16)) +
+                            verticalScale(24),
                     }}
                     ListEmptyComponent={
                         <View
@@ -2474,7 +2504,9 @@ E11-0000
 
                 <BottomSheetScrollView
                     contentContainerStyle={{
-                        paddingBottom: tabBarHeight + verticalScale(50),
+                        paddingBottom:
+                            Math.max(insets.bottom, verticalScale(16)) +
+                            verticalScale(24),
                     }}>
                     {/* 篩選條件（星期與時間） */}
                     {renderDayFilter()}
@@ -2604,10 +2636,12 @@ E11-0000
                                         ]}
                                         onPress={() => {
                                             trigger();
-                                            showAddedCourses(() => addAllSections(
-                                                i['Course Code'],
-                                                sectionObj,
-                                            ));
+                                            showAddedCourses(() => {
+                                                const courseCode = i['Course Code'];
+                                                const nextSlots = addAllSections(courseCode, sectionObj);
+                                                logAddedCourseSections(courseCode, nextSlots, 'timetable_add_all');
+                                                return nextSlots;
+                                            });
                                             setSearchText(i['Course Code']);
                                             verScroll.current?.scrollTo({
                                                 y: 0,
@@ -2693,7 +2727,7 @@ E11-0000
                                                         ]}
                                                         onPress={() => {
                                                             trigger();
-                                                            showAddedCourses(() => addCourse(courseInfo));
+                                                            showAddedCourses(() => addCourseToTimetable(courseInfo, 'timetable_search'));
                                                         }}>
                                                         {courseInfo[
                                                             'Course Code'
@@ -3103,7 +3137,7 @@ E11-0000
                 onScroll={handleTopScroll}
                 contentContainerStyle={{
                     paddingTop: courseSimTopInset,
-                    // 預留底部分段切換器；Android 場景底已在 Tab 上方，勿再扣 tabBarHeight
+                    // 預留底部分段切換器；iOS 原生 Tab 疊層已計入 floatingBottom
                     paddingBottom: floatingBottom + verticalScale(50),
                 }}>
                 {/* 渲染課表或首次使用提示 */}

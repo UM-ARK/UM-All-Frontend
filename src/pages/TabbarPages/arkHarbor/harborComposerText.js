@@ -28,8 +28,15 @@ export function getHarborComposerResult(result) {
 }
 
 export function buildHarborComposerRaw(text, images = []) {
+    let body = String(text || '').trim();
     const imageMarkdown = images
         .map(image => {
+            if (image?.inlineUrl) {
+                if (image.shortUrl && image.shortUrl !== image.inlineUrl) {
+                    body = body.split(image.inlineUrl + ')').join(image.shortUrl + ')');
+                }
+                return '';
+            }
             if (typeof image?.markdown === 'string' && image.markdown.trim()) {
                 return image.markdown.trim();
             }
@@ -40,7 +47,7 @@ export function buildHarborComposerRaw(text, images = []) {
         .filter(Boolean)
         .join('\n\n');
 
-    return [String(text || '').trim(), imageMarkdown]
+    return [body, imageMarkdown]
         .filter(Boolean)
         .join('\n\n');
 }

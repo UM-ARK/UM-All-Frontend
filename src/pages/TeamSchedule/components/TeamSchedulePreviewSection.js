@@ -58,10 +58,6 @@ const TeamSchedulePreviewSection = forwardRef(
 
         useImperativeHandle(ref, () => handleApi, [handleApi]);
 
-        useEffect(() => {
-            logToFirebase('team_schedule_feature_view', {});
-        }, []);
-
         // 供「我的」頁下拉更新掛接（與 forwardRef 並存）
         useEffect(() => {
             if (refreshHandle && typeof refreshHandle === 'object') {
@@ -87,6 +83,7 @@ const TeamSchedulePreviewSection = forwardRef(
 
         const openList = useCallback(() => {
             trigger();
+            logToFirebase('team_schedule_feature_view', {entry: 'list'});
             navigation.navigate('TeamScheduleList');
         }, [navigation]);
 
@@ -100,12 +97,14 @@ const TeamSchedulePreviewSection = forwardRef(
             trigger();
             // 讓觸覺回饋先送出，避免同步掛載重型週視圖拖慢震動時機
             requestAnimationFrame(() => {
+                logToFirebase('team_schedule_feature_view', {entry: 'create'});
                 navigation.navigate('TeamScheduleCreate');
             });
         }, [navigation]);
 
         const openJoin = useCallback(() => {
             trigger();
+            logToFirebase('team_schedule_feature_view', {entry: 'join'});
             setJoinSheetVisible(true);
         }, []);
 
@@ -123,6 +122,7 @@ const TeamSchedulePreviewSection = forwardRef(
                 if (!eventId) {
                     return;
                 }
+                logToFirebase('team_schedule_feature_view', {entry: 'detail'});
                 navigation.navigate('TeamScheduleDetail', {eventId});
             },
             [navigation],

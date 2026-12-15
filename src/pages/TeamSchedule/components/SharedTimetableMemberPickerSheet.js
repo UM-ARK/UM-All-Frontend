@@ -9,12 +9,12 @@ import {
 import {FlashList} from '@shopify/flash-list';
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
-import ActionSheet from 'react-native-actions-sheet';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
+import ActionSheet from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
 import searchFieldStyles, {
@@ -43,10 +43,7 @@ const SharedTimetableMemberPickerSheet = ({
     const [query, setQuery] = useState('');
 
     useEffect(() => {
-        if (visible) {
-            sheetRef.current?.show();
-        } else {
-            sheetRef.current?.hide();
+        if (!visible) {
             setQuery('');
         }
     }, [visible]);
@@ -62,6 +59,7 @@ const SharedTimetableMemberPickerSheet = ({
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             keyboardHandlerEnabled
             containerStyle={{

@@ -109,7 +109,6 @@ const WikiArticlePage = ({route, navigation}) => {
 
     useEffect(() => {
         loadArticle();
-        logToFirebase('openPage', {page: 'WikiArticle', title});
         return () => requestControllerRef.current?.abort();
     }, [loadArticle, title]);
 
@@ -150,6 +149,7 @@ const WikiArticlePage = ({route, navigation}) => {
 
     const handleShare = () => {
         trigger();
+        logToFirebase('wiki_article_action', {action: 'share'});
         openShare({title: article.title || title, url: articleUrl});
     };
 
@@ -162,12 +162,15 @@ const WikiArticlePage = ({route, navigation}) => {
         trigger();
         switch (event.nativeEvent.event) {
             case 'edit':
+                logToFirebase('wiki_article_action', {action: 'edit'});
                 openLink(`${ARK_WIKI}/index.php?title=${encodeURIComponent(article.title)}&action=edit`);
                 break;
             case 'history':
+                logToFirebase('wiki_article_action', {action: 'history'});
                 openLink(`${ARK_WIKI}/index.php?title=${encodeURIComponent(article.title)}&action=history`);
                 break;
             case 'browser':
+                logToFirebase('wiki_article_action', {action: 'open_browser'});
                 openLink(articleUrl);
                 break;
             default:

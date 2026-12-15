@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
+import { useIsFocused } from '@react-navigation/native';
+import { useForeground } from '../../../../utils/useForeground';
 import { HeaderBackButton, useHeaderHeight } from '@react-navigation/elements';
 import { MenuView } from '@react-native-menu/menu';
 import { Image } from 'expo-image';
@@ -19,6 +21,7 @@ import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-
 import PagerView from 'react-native-pager-view';
 import Animated, {
     Easing,
+    cancelAnimation,
     interpolate,
     useAnimatedStyle,
     useSharedValue,
@@ -33,6 +36,7 @@ import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useSchedulingSession } from '../../../../contexts/SchedulingSessionContext';
 import HarborAvatarPickerModal from '../components/HarborAvatarPickerModal';
@@ -56,6 +60,7 @@ import {
     readHarborProfileQuery,
 } from '../../../../utils/harbor/harborPageQueries';
 import { openLink } from '../../../../utils/browser';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { ARK_HARBOR } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 
@@ -98,9 +103,15 @@ const HARBOR_CHAT_START_ERROR_COPY = {
 // 頭像右上角 UMer 角標：45° 傾斜並輕微浮動
 const UmerAvatarBadge = ({ label }) => {
     const { theme } = useTheme();
+    const reducedMotion = useAppReducedMotion();
     const pulse = useSharedValue(0);
+    const active = useForeground(useIsFocused() && !reducedMotion);
 
     React.useEffect(() => {
+        if (!active) {
+            pulse.value = 0;
+            return undefined;
+        }
         pulse.value = withRepeat(
             withSequence(
                 withTiming(1, {
@@ -115,7 +126,10 @@ const UmerAvatarBadge = ({ label }) => {
             -1,
             false,
         );
-    }, [pulse]);
+        return () => {
+            cancelAnimation(pulse);
+        };
+    }, [active, pulse]);
 
     const animatedStyle = useAnimatedStyle(() => {
         const wobble = interpolate(pulse.value, [0, 1], [-3, 3]);
@@ -225,6 +239,7 @@ const ProfileTabPager = ({ pagerRef, activePage, onPageSelected, children }) => 
 };
 
 const HarborProfilePage = ({ navigation, route }) => {
+    const isFocused = useIsFocused();
     const { theme } = useTheme();
     const reducedMotion = useAppReducedMotion();
     const {syncIdentity} = useSchedulingSession();
@@ -355,11 +370,13 @@ const HarborProfilePage = ({ navigation, route }) => {
         fetchHarborProfileQuery(requestedUsername)
             .then(nextUser => {
                 if (isActive) {
+                    logHarborOperation('profile_load', 'success');
                     setViewedUser(nextUser);
                 }
             })
             .catch(error => {
                 if (isActive && error?.name !== 'CanceledError') {
+                    logHarborOperation('profile_load', cachedProfile ? 'partial_success' : 'failure', { error });
                     setProfileError(!cachedProfile);
                 }
             })
@@ -505,7 +522,7 @@ const HarborProfilePage = ({ navigation, route }) => {
     };
 
     React.useEffect(() => {
-        if (Platform.OS !== 'android' || !isEditing) {
+        if (!isFocused || Platform.OS !== 'android' || !isEditing) {
             return undefined;
         }
         const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -513,7 +530,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             return true;
         });
         return () => sub.remove();
-    }, [isEditing]);
+    }, [isEditing, isFocused]);
     const canEditWorkStatus = Boolean(
         profile.canEdit &&
         workStatusField?.editable &&
@@ -729,8 +746,16 @@ const HarborProfilePage = ({ navigation, route }) => {
             invalidateHarborProfileQuery(username);
             await refresh();
             setMode('preview');
+            logToFirebase('harbor_profile_action', {
+                action: 'edit_save',
+                outcome: 'success',
+            });
             Alert.alert(t('已儲存'), t('Harbor 個人資料已更新。'));
         } catch (error) {
+            logToFirebase('harbor_profile_action', {
+                action: 'edit_save',
+                outcome: 'failure',
+            });
             showOperationError();
         } finally {
             setIsSaving(false);
@@ -763,7 +788,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                   )
                 : undefined,
             headerRight:
-                showHeaderAction && Platform.OS !== 'ios'
+                showHeaderAction && !isLiquidGlassSupported
                     ? () => (
                           <ScalePressable
                               accessibilityRole="button"
@@ -783,7 +808,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                           ? canSave
                                               ? theme.themeColor
                                               : theme.disabled
-                                          : theme.tonal.primary15,
+                                          : theme.pressOverlay,
                                   },
                               ]}>
                               <Text
@@ -792,7 +817,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                       {
                                           color: isEditing
                                               ? theme.trueWhite
-                                              : theme.accentForeground,
+                                              : theme.black.main,
                                       },
                                   ]}>
                                   {isEditing
@@ -805,7 +830,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                       )
                     : undefined,
             unstable_headerRightItems:
-                showHeaderAction && Platform.OS === 'ios'
+                showHeaderAction && isLiquidGlassSupported
                     ? () =>
                           isEditing
                               ? [
@@ -837,7 +862,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                             type: 'sfSymbol',
                                             name: 'pencil',
                                         },
-                                        tintColor: theme.themeColor,
+                                        tintColor: theme.black.main,
                                         onPress: () => {
                                             trigger();
                                             setMode('edit');
@@ -855,10 +880,10 @@ const HarborProfilePage = ({ navigation, route }) => {
         navigation,
         profileError,
         t,
-        theme.accentForeground,
+        theme.black.main,
         theme.disabled,
+        theme.pressOverlay,
         theme.themeColor,
-        theme.tonal.primary15,
         theme.trueWhite,
     ]);
 
@@ -881,6 +906,10 @@ const HarborProfilePage = ({ navigation, route }) => {
             }
             syncIdentity().catch(() => null);
             setIsUsernameEditorVisible(false);
+            logToFirebase('harbor_profile_action', {
+                action: 'username_update',
+                outcome: 'success',
+            });
             Alert.alert(
                 t('使用者名稱已更新'),
                 t('你在 Harbor 的使用者名稱已改為 @{{username}}。', {
@@ -888,6 +917,10 @@ const HarborProfilePage = ({ navigation, route }) => {
                 }),
             );
         } catch (error) {
+            logToFirebase('harbor_profile_action', {
+                action: 'username_update',
+                outcome: 'failure',
+            });
             Alert.alert(
                 t('無法修改使用者名稱'),
                 getHarborUsernameErrorMessage(error) ||
@@ -991,8 +1024,16 @@ const HarborProfilePage = ({ navigation, route }) => {
             syncIdentity().catch(() => null);
             invalidateHarborProfileQuery(username);
             await refresh();
+            logToFirebase('harbor_profile_action', {
+                action: 'avatar_update',
+                outcome: 'success',
+            });
             handleCloseAvatarPicker();
         } catch (error) {
+            logToFirebase('harbor_profile_action', {
+                action: 'avatar_update',
+                outcome: 'failure',
+            });
             Alert.alert(
                 t('Harbor 操作失敗'),
                 t('無法更新 Harbor 頭像，請稍後再試。'),
@@ -1017,6 +1058,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         if (!username || isOpeningChat) {
             return;
         }
+        logToFirebase('harbor_profile_action', { action: 'chat_start' });
         trigger();
         const knownReason = getHarborChatStartFailureReason(null, user);
         if (knownReason === 'self') {

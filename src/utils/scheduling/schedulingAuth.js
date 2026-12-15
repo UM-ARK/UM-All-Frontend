@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import axios from 'axios';
 
 import { loadHarborCredentials } from '../harbor/harborAuthStorage';
-import { SCHEDULING_BASE_URI } from '../pathMap';
+import { ARK_HARBOR_LOCAL, SCHEDULING_BASE_URI } from '../pathMap';
 import {
     clearSchedulingSessionStorage,
     clearPendingSchedulingLogout,
@@ -241,7 +241,8 @@ async function hydrateSchedulingSessionFromStorage() {
 }
 
 async function getHarborCredentialsOrThrow() {
-    const credentials = await loadHarborCredentials();
+    // 排課換票只接受正式 Harbor 的憑證。
+    const credentials = ARK_HARBOR_LOCAL ? null : await loadHarborCredentials();
     if (!credentials?.userApiKey || !credentials?.clientId) {
         throw createSchedulingError({
             code: 'authentication_required',

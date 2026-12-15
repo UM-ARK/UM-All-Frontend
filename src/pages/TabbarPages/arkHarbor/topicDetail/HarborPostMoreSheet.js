@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 
-import ActionSheet, { ScrollView } from 'react-native-actions-sheet';
+import ActionSheet, { ScrollView } from '../../../../components/ControlledActionSheet';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -32,14 +32,6 @@ const HarborPostMoreSheet = ({ menu, onClose }) => {
         action => !PRIMARY_ACTION_IDS.has(action.id),
     );
 
-    useEffect(() => {
-        if (menu) {
-            sheetRef.current?.show();
-        } else {
-            sheetRef.current?.hide();
-        }
-    }, [menu]);
-
     const selectAction = action => {
         if (action.attributes?.disabled) {
             return;
@@ -52,6 +44,7 @@ const HarborPostMoreSheet = ({ menu, onClose }) => {
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={Boolean(menu)}
             gestureEnabled
             onClose={() => {
                 onClose();

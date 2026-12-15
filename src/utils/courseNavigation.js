@@ -1,5 +1,6 @@
 // 選課 Tab 的導覽入口。全站只認這一個 helper，路由名調整時不必再掃各處呼叫點。
 import { Platform } from 'react-native';
+import { isLiquidGlassSupported } from './glassEffect';
 
 /** 底部 Tab 中選課頁的路由名 */
 export const COURSE_TAB_ROUTE = 'CourseTab';
@@ -62,7 +63,8 @@ export const navigateToCourseTab = (navigation, options = {}) => {
 
     navigation.navigate('Tabbar', {
         screen: COURSE_TAB_ROUTE,
-        params: Platform.OS === 'ios'
+        // 僅液態玻璃 iOS 掛載內層 CourseNativeStack；非液態玻璃 iOS 直接掛載 CourseTab
+        params: Platform.OS === 'ios' && isLiquidGlassSupported
             ? {
                 screen: COURSE_HOME_ROUTE,
                 params: topTabTarget,

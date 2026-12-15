@@ -9,7 +9,6 @@ import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../../utils/browser';
 import { trigger } from '../../../../../../utils/trigger';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
-import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { getCourseDisplayTitle } from '../utils/courseTitle';
 import { splitCourseCode } from '../utils/courseCode';
 import { getSearchMatchRanges } from '../utils/search';
@@ -32,6 +31,8 @@ import Animated, {
 import lodash from 'lodash';
 import { t } from 'i18next';
 import { PROGRAMME_LEVELS } from '../../../../../../utils/courseProgramme';
+import { openLocalCourse } from '../../../utils/courseInfoMenu';
+import { useLocalCourseInspector } from '../../../context/LocalCourseInspectorContext';
 
 /** 與 TouchableScale 預設相近的彈簧參數 */
 const COURSE_CARD_SPRING = {
@@ -55,6 +56,7 @@ const CourseCard = memo(
     ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', isHistoricalPeriod = false, cardWidth, cardHeight, onMeasureHeight, sectionStatuses, shakeNonce }) => {
         // const { item, mode, prof_info, courseMode = 'ad' } = props;
         const navigation = useContext(NavigationContext);
+        const inspector = useLocalCourseInspector();
         const { theme } = useTheme();
         const { themeColor, black, secondThemeColor, white } = theme;
         const reducedMotion = useAppReducedMotion();
@@ -159,16 +161,6 @@ const CourseCard = memo(
         // @react-native-menu/menu：iOS 用 SF Symbol；Android 用系統 drawable 名稱
         const courseActions = [
             {
-                id: 'ark-wiki',
-                title: 'Wiki',
-                image: Platform.select({
-                    ios: 'book',
-                    android: 'ic_menu_agenda',
-                }),
-                imageColor: themeColor,
-                titleColor: themeColor,
-            },
-            {
                 id: 'harbor-discuss',
                 title: t('討論', { ns: 'catalog' }),
                 image: Platform.select({
@@ -231,24 +223,6 @@ const CourseCard = memo(
         const handleMenuAction = event => {
             trigger();
             switch (event.nativeEvent.event) {
-                case 'ark-wiki': {
-                    let wikiQuery = courseCode;
-                    if (prof_info) {
-                        wikiQuery = prof_info.name;
-                        logToFirebase('checkCourse', {
-                            courseCode: courseCode,
-                            profName: prof_info.name,
-                            action: 'ark-wiki',
-                        });
-                    } else {
-                        logToFirebase('checkCourse', {
-                            courseCode: courseCode,
-                            action: 'ark-wiki',
-                        });
-                    }
-                    navigateToWikiSearch(navigation, wikiQuery, {autoOpenUnique: true});
-                    break;
-                }
                 case 'harbor-discuss': {
                     logToFirebase('checkCourse', {
                         courseCode: courseCode,
@@ -267,7 +241,7 @@ const CourseCard = memo(
                             encodeURIComponent(lodash.deburr(prof_info.name));
                         logToFirebase('checkCourse', {
                             courseCode: courseCode,
-                            profName: prof_info.name,
+                            teacher_lookup: 1,
                             action: 'what2reg',
                         });
                         openLink(URI);
@@ -284,7 +258,7 @@ const CourseCard = memo(
                 case 'official': {
                     const URI = getOfficialCourseSearchUrl(courseCode, isPostgraduate);
                     logToFirebase('checkCourse', {
-                        courseCode: 'Official ' + courseCode,
+                        courseCode: courseCode,
                         action: 'official',
                     });
                     openLink(URI);
@@ -306,10 +280,14 @@ const CourseCard = memo(
                         courseCode: courseCode,
                         action: 'section',
                     });
-                    navigation.navigate('LocalCourse', {
-                        courseCode,
-                        programmeLevel,
-                        ...(sectionStatuses ? {sectionStatuses} : {}),
+                    openLocalCourse({
+                        navigation,
+                        inspector,
+                        params: {
+                            courseCode,
+                            programmeLevel,
+                            ...(sectionStatuses ? {sectionStatuses} : {}),
+                        },
                     });
                     break;
                 }

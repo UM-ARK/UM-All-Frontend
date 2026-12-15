@@ -15,6 +15,7 @@ import {
     saveHarborTopicTimings,
 } from '../../../../utils/harbor/harborApi';
 import { publishHarborTopicUpdate } from '../../../../utils/harbor/harborTopicUpdates';
+import { recordCampusRead } from '../../../../utils/campusSubscription';
 import {
     isCanceledRequest,
     mergeTopicWindow,
@@ -168,6 +169,9 @@ const useHarborTopicReading = ({
                 latestVisiblePostRef.current,
                 maxVisiblePostRef.current,
             );
+        if (lastPostNumber > 0 && latestTopic && Number(latestTopic.id) === Number(topicId)) {
+            recordCampusRead('harbor', topicId, lastPostNumber);
+        }
         if (
             lastPostNumber > 0 &&
             sessionStatusRef.current === 'signedIn'

@@ -1,10 +1,11 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { scale } from 'react-native-size-matters';
 
 import { trigger } from '../utils/trigger';
+import { isLiquidGlassSupported } from '../utils/glassEffect';
 
 const DeepLinkShareButton = ({ accessibilityLabel, onPress, themeColor }) => (
     <Pressable
@@ -29,7 +30,7 @@ export const getDeepLinkShareHeaderOptions = ({
     themeColor,
 }) => ({
     headerRight:
-        Platform.OS === 'ios'
+        isLiquidGlassSupported
             ? undefined
             : () => (
                 <DeepLinkShareButton
@@ -39,7 +40,7 @@ export const getDeepLinkShareHeaderOptions = ({
                 />
             ),
     unstable_headerRightItems:
-        Platform.OS === 'ios'
+        isLiquidGlassSupported
             ? () => [
                 {
                     type: 'button',

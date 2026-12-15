@@ -6,6 +6,7 @@ import {
     View,
 } from 'react-native';
 
+import Ionicons from '@react-native-vector-icons/ionicons';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 import { FlashList } from '@shopify/flash-list';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
@@ -16,7 +17,9 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
+import TouchableScale from '../../../components/TouchableScale';
 import searchFieldStyles, {
+    SEARCH_FIELD_CLEAR_ICON_SIZE,
     SEARCH_FIELD_ICON_SIZE,
     SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
 } from '../../../components/searchFieldStyles';
@@ -27,6 +30,30 @@ import { ARK_WIKI_SEARCH } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import { fetchWikiFullSearch, fetchWikiPrefixSearch } from '../../../utils/wikiApi';
 
+const getQueryLengthBucket = value => {
+    const length = String(value || '').trim().length;
+    if (length <= 2) {
+        return '1-2';
+    }
+    if (length <= 5) {
+        return '3-5';
+    }
+    return '6+';
+};
+
+const getResultCountBucket = count => {
+    if (count <= 0) {
+        return '0';
+    }
+    if (count <= 3) {
+        return '1-3';
+    }
+    if (count <= 10) {
+        return '4-10';
+    }
+    return '11+';
+};
+
 const WikiSearchPage = ({route, navigation}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('wiki');
@@ -34,6 +61,7 @@ const WikiSearchPage = ({route, navigation}) => {
     const inputRef = useRef(null);
     const autoOpenHandledRef = useRef(false);
     const searchRequestIdRef = useRef(0);
+    const lastResultsLoggedQueryRef = useRef('');
     const initialQuery = typeof route.params?.query === 'string' ? route.params.query : '';
     const [query, setQuery] = useState(initialQuery);
     const [results, setResults] = useState([]);
@@ -43,12 +71,15 @@ const WikiSearchPage = ({route, navigation}) => {
 
     useEffect(() => {
         navigation.setOptions({headerTitle: t('搜尋 ARK Wiki')});
-        logToFirebase('openPage', {page: 'WikiSearch'});
     }, [navigation, t]);
 
-    const openArticle = useCallback(item => {
+    const openArticle = useCallback((item, index) => {
         trigger();
         Keyboard.dismiss();
+        logToFirebase('wiki_search_result_click', {
+            surface: 'arkwiki',
+            index_bucket: index === 0 ? '0' : index < 4 ? '1-3' : '4+',
+        });
         navigation.navigate('WikiArticle', {title: item.title});
     }, [navigation]);
 
@@ -72,6 +103,15 @@ const WikiSearchPage = ({route, navigation}) => {
                 }
                 setResults(nextResults);
                 setHasSearched(true);
+                if (lastResultsLoggedQueryRef.current !== value) {
+                    lastResultsLoggedQueryRef.current = value;
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'results',
+                        result_count_bucket: getResultCountBucket(nextResults.length),
+                        zero_results: nextResults.length === 0 ? 1 : 0,
+                    });
+                }
                 if (
                     route.params?.autoOpenUnique &&
                     value === initialQuery.trim() &&
@@ -79,11 +119,22 @@ const WikiSearchPage = ({route, navigation}) => {
                     nextResults.length === 1
                 ) {
                     autoOpenHandledRef.current = true;
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'auto_open',
+                        result_count_bucket: '1',
+                        zero_results: 0,
+                    });
                     navigation.replace('WikiArticle', {title: nextResults[0].title});
                 }
             } catch (searchError) {
                 if (searchError?.name !== 'AbortError') {
                     setError(true);
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'error',
+                        query_length_bucket: getQueryLengthBucket(value),
+                    });
                 }
             } finally {
                 setIsLoading(false);
@@ -103,6 +154,11 @@ const WikiSearchPage = ({route, navigation}) => {
         },
     ], [headerHeight, theme.bg_color]);
 
+    const handleClearQuery = useCallback(() => {
+        trigger();
+        setQuery('');
+    }, []);
+
     const submitSearch = async () => {
         const value = query.trim();
         if (!value) {
@@ -111,6 +167,11 @@ const WikiSearchPage = ({route, navigation}) => {
         }
         trigger();
         Keyboard.dismiss();
+        logToFirebase('wiki_search', {
+            surface: 'arkwiki',
+            source: 'submit',
+            query_length_bucket: getQueryLengthBucket(value),
+        });
         const requestId = ++searchRequestIdRef.current;
         setIsLoading(true);
         setError(false);
@@ -119,9 +180,23 @@ const WikiSearchPage = ({route, navigation}) => {
             const nextResults = await fetchWikiFullSearch(value);
             if (requestId === searchRequestIdRef.current) {
                 setResults(nextResults);
+                if (lastResultsLoggedQueryRef.current !== value) {
+                    lastResultsLoggedQueryRef.current = value;
+                    logToFirebase('wiki_search', {
+                        surface: 'arkwiki',
+                        source: 'results',
+                        result_count_bucket: getResultCountBucket(nextResults.length),
+                        zero_results: nextResults.length === 0 ? 1 : 0,
+                    });
+                }
             }
         } catch (_error) {
             setError(true);
+            logToFirebase('wiki_search', {
+                surface: 'arkwiki',
+                source: 'error',
+                query_length_bucket: getQueryLengthBucket(value),
+            });
         } finally {
             if (requestId === searchRequestIdRef.current) {
                 setIsLoading(false);
@@ -129,9 +204,9 @@ const WikiSearchPage = ({route, navigation}) => {
         }
     };
 
-    const renderResult = ({item}) => (
+    const renderResult = ({item, index}) => (
         <ScalePressable
-            onPress={() => openArticle(item)}
+            onPress={() => openArticle(item, index)}
             style={[
                 styles.result,
                 {
@@ -178,6 +253,11 @@ const WikiSearchPage = ({route, navigation}) => {
                 <ScalePressable
                     onPress={() => {
                         trigger();
+                        logToFirebase('wiki_search', {
+                            surface: 'arkwiki',
+                            source: 'web_fallback',
+                            query_length_bucket: getQueryLengthBucket(query),
+                        });
                         openLink(ARK_WIKI_SEARCH + encodeURIComponent(query.trim()));
                     }}
                     style={[
@@ -205,11 +285,25 @@ const WikiSearchPage = ({route, navigation}) => {
                     placeholderTextColor={theme.black.third}
                     returnKeyType="search"
                     autoCorrect={false}
-                    clearButtonMode="while-editing"
+                    clearButtonMode="never"
                     maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
                     style={[searchFieldStyles.text, searchFieldStyles.input, {color: theme.black.main}]}
                 />
                 {isLoading ? <ActivityIndicator size="small" color={theme.themeColor} /> : null}
+                {query.length > 0 ? (
+                    <TouchableScale
+                        accessibilityLabel={t('清除搜尋內容')}
+                        accessibilityRole="button"
+                        hitSlop={scale(8)}
+                        onPress={handleClearQuery}
+                        style={searchFieldStyles.clearButton}>
+                        <Ionicons
+                            name="close-circle"
+                            size={SEARCH_FIELD_CLEAR_ICON_SIZE}
+                            color={theme.black.third}
+                        />
+                    </TouchableScale>
+                ) : null}
             </View>
             <FlashList
                 data={results}

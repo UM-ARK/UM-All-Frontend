@@ -7,8 +7,11 @@ import {
 } from 'react';
 import {Alert, AppState} from 'react-native';
 
+import {usePreventRemove} from '@react-navigation/native';
 import Toast from 'react-native-simple-toast';
 
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     deleteHarborComposerDraft,
     getHarborComposerDraftKey,
@@ -21,11 +24,8 @@ import {
 } from '../../../../utils/harbor/harborDrafts';
 import {deleteHarborDraftImageFiles} from '../../../../utils/harbor/harborDraftImages';
 import {trigger} from '../../../../utils/trigger';
-import {
-    buildHarborComposerRaw,
-    canUseHarborComposerImageGrid,
-    splitHarborComposerRaw,
-} from '../harborComposerText';
+import {buildHarborComposerRaw} from '../harborComposerText';
+import {prepareHarborEditBody} from './harborProEditorUtils';
 
 const AUTOSAVE_DELAY = 1200;
 
@@ -62,6 +62,7 @@ const getRestoredTags = (draftTags, availableTags) => {
 const getDraftImages = images =>
     images.map(image => ({
         id: image.id,
+        inlineUrl: image.inlineUrl,
         localUri: image.localUri,
         remoteUrl: image.remoteUrl,
         fileName: image.fileName,
@@ -79,6 +80,7 @@ export function useHarborDraft({
     categoryId,
     editMetadata,
     images,
+    initialEditImages,
     isComposerLoading,
     isEditingBlocked,
     isEditingFirstPost,
@@ -108,15 +110,20 @@ export function useHarborDraft({
         getHarborComposerDraftKey({
             mode,
             topicId: route.params?.topicId,
+            arkEventId: route.params?.arkEventId,
+            postId: route.params?.postId,
         });
     const loadControllerRef = useRef(null);
     const draftRef = useRef(null);
     const savedSignatureRef = useRef('');
+    const restoredDraftLoggedRef = useRef(null);
+    const draftSaveFailedRef = useRef(false);
     const autosaveTimerRef = useRef(null);
+    const [autosaveRetry, setAutosaveRetry] = useState(0);
     const draftGenerationRef = useRef(0);
     const completedRef = useRef(false);
     const leavingRef = useRef(false);
-    const allowNextRemovalRef = useRef(false);
+    const [restoredSignature, setRestoredSignature] = useState(null);
     const isTopicDetailEdit =
         mode === 'edit' && route.params?.fromTopicDetail === true;
     const [isDraftLoading, setIsDraftLoading] = useState(
@@ -137,9 +144,10 @@ export function useHarborDraft({
         editMetadata.categoryId ??
         editMetadata.category_id ??
         route.params?.categoryId;
-    const originalCategoryId = originalCategoryValue == null
-        ? null
-        : Number(originalCategoryValue);
+    const originalCategoryId = Number.isInteger(Number(originalCategoryValue)) &&
+        Number(originalCategoryValue) > 0
+        ? Number(originalCategoryValue)
+        : null;
     const selectedCategoryId = categoryId == null
         ? null
         : Number(categoryId);
@@ -158,10 +166,25 @@ export function useHarborDraft({
         .filter(Boolean)
         .sort()
         .join('\n');
-    const hasDraftContent = isEditingBlocked
+    const isReady = sessionStatus === 'signedIn' &&
+        !isEditingBlocked && !isComposerLoading && !isDraftLoading;
+    // 比較時沿用編輯器的拆圖及換行規則，提交及衝突判定仍保留伺服器原文。
+    const initialBody = useMemo(() => {
+        if (mode !== 'edit') {
+            return '';
+        }
+        const body = prepareHarborEditBody(
+            String(editMetadata.raw ?? originalText ?? ''),
+            editMetadata,
+            route.params,
+        );
+        return buildHarborComposerRaw(body.text, body.images);
+    }, [editMetadata, mode, originalText, route.params]);
+    const hasDraftContent = !isReady
         ? false
         : mode === 'edit'
-        ? composedRaw.trim() !== String(originalText || '').trim() ||
+        ? composedRaw.trim() !== initialBody ||
+            images.some(image => !image.shortUrl && !image.inlineUrl) ||
             (isEditingFirstPost &&
                 (title.trim() !== String(originalTitle).trim() ||
                     selectedCategoryId !== originalCategoryId ||
@@ -181,10 +204,11 @@ export function useHarborDraft({
             appText: raw,
             appImages:
                 supportsImages || mode === 'edit'
-                    ? getDraftImages(images)
+                    ? getDraftImages(images.filter(image => !image.inlineUrl || raw.includes(image.inlineUrl)))
                     : [],
             appImageEditMode: mode === 'edit' ? 'grid' : undefined,
             appContext: {
+                arkEventId: route.params?.arkEventId,
                 topicId: Number(route.params?.topicId) || null,
                 topicTitle: route.params?.topicTitle || '',
                 postNumber: Number(route.params?.postNumber) || null,
@@ -252,14 +276,26 @@ export function useHarborDraft({
         title,
     ]);
 
+    const editSignature = mode === 'edit' && hasRestoredDraft && hasDraftContent
+        ? JSON.stringify(buildDraftRecord().data)
+        : null;
+    useEffect(() => {
+        if (isReady && hasRestoredDraft && mode === 'edit' && restoredSignature === null) {
+            const signature = editSignature || '';
+            savedSignatureRef.current = signature;
+            setRestoredSignature(signature);
+        }
+    }, [editSignature, hasRestoredDraft, isReady, mode, restoredSignature]);
+
     const saveCurrentDraft = useCallback(async () => {
         if (
             completedRef.current ||
-            !accountId ||
-            !draftKey ||
             !hasDraftContent
         ) {
-            return draftRef.current;
+            return null;
+        }
+        if (!accountId || !draftKey) {
+            throw new Error('Missing Harbor draft identity');
         }
         const record = buildDraftRecord();
         const signature = JSON.stringify(record.data);
@@ -269,22 +305,34 @@ export function useHarborDraft({
         ) {
             return draftRef.current;
         }
-        const localDraft = await saveLocalHarborDraft(
-            accountId,
-            record,
-        );
-        draftRef.current = localDraft;
-        draftGenerationRef.current += 1;
-        savedSignatureRef.current = signature;
-        return localDraft;
+        try {
+            const localDraft = await saveLocalHarborDraft(accountId, record, () => {
+                logToFirebase('harbor_draft', {action: 'first_save', mode});
+            });
+            draftSaveFailedRef.current = false;
+            draftRef.current = localDraft;
+            draftGenerationRef.current += 1;
+            savedSignatureRef.current = signature;
+            return localDraft;
+        } catch (error) {
+            if (!draftSaveFailedRef.current) {
+                draftSaveFailedRef.current = true;
+                logHarborOperation('draft_save', 'failure', {mode, error, stage: 'local_storage'});
+            }
+            throw error;
+        }
     }, [
         accountId,
         buildDraftRecord,
         draftKey,
         hasDraftContent,
+        mode,
     ]);
 
     const discardCurrentDraft = useCallback(async () => {
+        if (accountId && draftKey) {
+            await deleteHarborComposerDraft(accountId, draftKey);
+        }
         draftGenerationRef.current += 1;
         savedSignatureRef.current = '';
         const imagesToDelete = [
@@ -300,9 +348,6 @@ export function useHarborDraft({
             createdAt: Date.now(),
             syncStatus: 'local',
         };
-        if (accountId && draftKey) {
-            await deleteHarborComposerDraft(accountId, draftKey);
-        }
         deleteHarborDraftImageFiles(imagesToDelete);
     }, [accountId, draftKey, images, mode, supportsImages]);
 
@@ -326,6 +371,8 @@ export function useHarborDraft({
         const controller = new AbortController();
         loadControllerRef.current = controller;
         setIsDraftLoading(true);
+        setRestoredSignature(null);
+        setHasRestoredDraft(false);
 
         loadHarborComposerDraft(accountId, draftKey)
             .then(draft => {
@@ -344,40 +391,47 @@ export function useHarborDraft({
                         typeof data.appText === 'string'
                             ? data.appText
                             : String(data.reply || '');
-                    const fullDraftText =
-                        mode === 'edit' &&
-                        data.appImageEditMode === 'grid'
-                            ? buildHarborComposerRaw(
-                                draftText,
-                                data.appImages,
-                            )
+                    const draftImages = Array.isArray(data.appImages)
+                        ? data.appImages
+                        : [];
+                    if (mode === 'edit' && !draftImages.some(image => image.inlineUrl)) {
+                        // 舊草稿可能把正文已有的圖片同時記成文末附件。
+                        const attachments = draftImages.filter(image =>
+                            image.shortUrl && !draftText.includes(image.shortUrl),
+                        );
+                        const fullText = data.appImageEditMode === 'grid' && attachments.length
+                            ? buildHarborComposerRaw(draftText, attachments)
                             : draftText;
-                    if (mode === 'edit') {
-                        const canUseImageGrid =
-                            canUseHarborComposerImageGrid(fullDraftText);
-                        setRequiresWebImageEditing(!canUseImageGrid);
-                        if (canUseImageGrid) {
-                            const splitDraft = splitHarborComposerRaw(
-                                fullDraftText,
-                                {existingImages: data.appImages},
-                            );
-                            const pendingImages = (
-                                Array.isArray(data.appImages)
-                                    ? data.appImages
-                                    : []
-                            ).filter(image => !image?.shortUrl);
-                            setRaw(splitDraft.text);
-                            restoreDraftImages([
-                                ...splitDraft.images,
-                                ...pendingImages,
-                            ]);
-                        } else {
-                            setRaw(fullDraftText);
-                            restoreDraftImages(data.appImages);
-                        }
+                        const body = prepareHarborEditBody(
+                            fullText,
+                            editMetadata,
+                            route.params,
+                            {existingImages: [...initialEditImages, ...draftImages]},
+                        );
+                        setRequiresWebImageEditing(body.inline);
+                        setRaw(body.text);
+                        restoreDraftImages([
+                            ...body.images,
+                            ...draftImages.filter(image => !image.shortUrl),
+                        ]);
                     } else {
+                        if (mode === 'edit') {
+                            setRequiresWebImageEditing(true);
+                        }
                         setRaw(draftText);
-                        restoreDraftImages(data.appImages);
+                        restoreDraftImages(mode === 'edit'
+                            ? [
+                                ...draftImages.map(image =>
+                                    !image.inlineUrl && image.shortUrl && draftText.includes(image.shortUrl)
+                                        ? {...image, inlineUrl: image.shortUrl}
+                                        : image,
+                                ),
+                                ...initialEditImages.filter(image =>
+                                    image.inlineUrl && draftText.includes(image.inlineUrl) &&
+                                    !draftImages.some(item => item.inlineUrl === image.inlineUrl || item.shortUrl === image.inlineUrl),
+                                ),
+                            ]
+                            : draftImages);
                     }
                     if (
                         (mode === 'newTopic' || isEditingFirstPost) &&
@@ -428,6 +482,10 @@ export function useHarborDraft({
                         );
                     }
                     setHasRestoredDraft(true);
+                    if (restoredDraftLoggedRef.current !== draftKey) {
+                        restoredDraftLoggedRef.current = draftKey;
+                        logToFirebase('harbor_draft', {action: 'resume', mode});
+                    }
                 };
                 if (
                     isTopicDetailEdit &&
@@ -488,8 +546,9 @@ export function useHarborDraft({
                 }
                 restoreDraft();
             })
-            .catch(() => {
+            .catch(error => {
                 if (!controller.signal.aborted) {
+                    logHarborOperation('draft_load', 'failure', {mode, error, stage: 'restore'});
                     Toast.show(t('草稿載入失敗，請稍後再試。'));
                 }
             })
@@ -505,6 +564,9 @@ export function useHarborDraft({
         accountId,
         categories,
         draftKey,
+        editMetadata,
+        initialEditImages,
+        route.params,
         isComposerLoading,
         isEditingBlocked,
         isEditingFirstPost,
@@ -529,8 +591,7 @@ export function useHarborDraft({
     useEffect(() => {
         clearTimeout(autosaveTimerRef.current);
         if (
-            isComposerLoading ||
-            isDraftLoading ||
+            !isReady ||
             completedRef.current
         ) {
             return;
@@ -552,12 +613,12 @@ export function useHarborDraft({
             clearTimeout(autosaveTimerRef.current);
         };
     }, [
+        autosaveRetry,
         categoryId,
         discardCurrentDraft,
         hasDraftContent,
         images,
-        isComposerLoading,
-        isDraftLoading,
+        isReady,
         raw,
         saveCurrentDraft,
         selectedTags,
@@ -581,93 +642,92 @@ export function useHarborDraft({
         return () => subscription.remove();
     }, [hasDraftContent, saveCurrentDraft]);
 
-    useEffect(() => {
-        const unsubscribe = navigation.addListener(
-            'beforeRemove',
-            event => {
-                if (
-                    allowNextRemovalRef.current ||
-                    completedRef.current
-                ) {
-                    return;
-                }
-                if (!hasDraftContent) {
-                    if (!draftRef.current?.data) {
-                        return;
-                    }
-                    event.preventDefault();
-                    discardCurrentDraft()
-                        .then(() => {
-                            allowNextRemovalRef.current = true;
-                            navigation.dispatch(event.data.action);
-                        })
-                        .catch(() => {
-                            Toast.show(
-                                t('草稿保存失敗，請稍後再試。'),
-                            );
-                        });
-                    return;
-                }
-                event.preventDefault();
-                if (leavingRef.current) {
+    // 原生返回按鈕及側滑都要在頁面移除前攔截。
+    usePreventRemove(
+        isReady && (hasDraftContent || Boolean(draftRef.current?.data)),
+        ({data}) => {
+            const unchangedRestoredEdit = editSignature != null &&
+                editSignature === restoredSignature &&
+                savedSignatureRef.current === restoredSignature;
+            if (completedRef.current || unchangedRestoredEdit) {
+                navigation.dispatch(data.action);
+                return;
+            }
+            if (leavingRef.current) {
+                return;
+            }
+            if (!hasDraftContent) {
+                if (!draftRef.current?.data) {
+                    navigation.dispatch(data.action);
                     return;
                 }
                 leavingRef.current = true;
                 clearTimeout(autosaveTimerRef.current);
-                const saveAndLeave = () => saveCurrentDraft()
+                discardCurrentDraft()
                     .then(() => {
-                        Toast.show(t('草稿已自動保存。'));
-                        allowNextRemovalRef.current = true;
-                        navigation.dispatch(event.data.action);
+                        navigation.dispatch(data.action);
                     })
                     .catch(() => {
                         leavingRef.current = false;
+                        setAutosaveRetry(count => count + 1);
                         Toast.show(
                             t('草稿保存失敗，請稍後再試。'),
                         );
                     });
-                if (isTopicDetailEdit) {
-                    Alert.alert(
-                        t('尚未上傳修改'),
-                        t('修改將保存為 App 草稿。若帖子之後在 Web 端更新，下次進入編輯時可能需要覆蓋 App 草稿並以 Web 版本為準。建議即時上傳修改。'),
-                        [
-                            {
-                                text: t('繼續編輯'),
-                                style: 'cancel',
-                                onPress: () => {
-                                    trigger();
-                                    leavingRef.current = false;
-                                },
-                            },
-                            {
-                                text: t('保存草稿並退出'),
-                                onPress: () => {
-                                    trigger();
-                                    saveAndLeave();
-                                },
-                            },
-                        ],
+                return;
+            }
+            leavingRef.current = true;
+            const saveAndLeave = () => {
+                clearTimeout(autosaveTimerRef.current);
+                return saveCurrentDraft()
+                    .then(saved => {
+                        if (!saved?.data) {
+                            throw new Error('Harbor draft not saved');
+                        }
+                        Toast.show(t('草稿已自動保存。'));
+                        navigation.dispatch(data.action);
+                    })
+                    .catch(() => {
+                        leavingRef.current = false;
+                        setAutosaveRetry(count => count + 1);
+                        Toast.show(
+                            t('草稿保存失敗，請稍後再試。'),
+                        );
+                    });
+            };
+            if (isTopicDetailEdit) {
+                Alert.alert(
+                    t('尚未上傳修改'),
+                    t('修改將保存為 App 草稿。若帖子之後在 Web 端更新，下次進入編輯時可能需要覆蓋 App 草稿並以 Web 版本為準。建議即時上傳修改。'),
+                    [
                         {
-                            cancelable: true,
-                            onDismiss: () => {
+                            text: t('繼續編輯'),
+                            style: 'cancel',
+                            onPress: () => {
+                                trigger();
                                 leavingRef.current = false;
                             },
                         },
-                    );
-                    return;
-                }
-                saveAndLeave();
-            },
-        );
-        return unsubscribe;
-    }, [
-        discardCurrentDraft,
-        hasDraftContent,
-        isTopicDetailEdit,
-        navigation,
-        saveCurrentDraft,
-        t,
-    ]);
+                        {
+                            text: t('保存草稿並退出'),
+                            onPress: () => {
+                                trigger();
+                                saveAndLeave();
+                            },
+                        },
+                    ],
+                    {
+                        cancelable: true,
+                        onDismiss: () => {
+                            leavingRef.current = false;
+                        },
+                    },
+                );
+                return;
+            }
+            saveAndLeave();
+        },
+    );
 
     const clearDraftAfterPublish = useCallback(async () => {
         completedRef.current = true;
@@ -680,7 +740,6 @@ export function useHarborDraft({
         clearTimeout(autosaveTimerRef.current);
         try {
             await discardCurrentDraft();
-            allowNextRemovalRef.current = true;
             navigation.goBack();
         } catch (error) {
             completedRef.current = false;

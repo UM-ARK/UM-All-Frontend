@@ -224,9 +224,7 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                         paddingTop: headerHeight + verticalScale(8),
                     },
                 ]}
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? undefined : 'automatic'
-                }>
+                contentInsetAdjustmentBehavior="never">
                 <Text style={[styles.label, {color: theme.black.second}]}>
                     {t('活動名稱')}
                 </Text>

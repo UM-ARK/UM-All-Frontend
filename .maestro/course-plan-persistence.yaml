@@ -1,0 +1,29 @@
+appId: one.umall
+name: 搵課加入班別後重開仍保留課表
+env:
+  COURSE_CODE: ACCT3006
+  COURSE_RESULT: 'ACCT 3006,.*'
+  COURSE_SECTION: '001'
+---
+- launchApp
+- tapOn: 選課
+- tapOn: 搵課
+- tapOn: 試試ECE or Electrical or 電氣
+- inputText: ${COURSE_CODE}
+- tapOn: ${COURSE_RESULT}
+- tapOn: Section
+- assertVisible: 目前模擬課表尚未選擇此課程的 Section
+- tapOn: 'Section ${COURSE_SECTION},.*'
+- tapOn: 添加至模擬課表
+- assertVisible: 概覽
+- tapOn: 概覽
+- assertVisible: '${COURSE_CODE}-${COURSE_SECTION}'
+- stopApp
+- launchApp
+- tapOn: 選課
+- tapOn: 課表
+- assertVisible: '${COURSE_CODE}-${COURSE_SECTION}'
+- tapOn: '${COURSE_CODE}-${COURSE_SECTION}'
+- tapOn: '刪除 ${COURSE_CODE}-${COURSE_SECTION}'
+- tapOn: Drop
+- assertNotVisible: '${COURSE_CODE}-${COURSE_SECTION}'

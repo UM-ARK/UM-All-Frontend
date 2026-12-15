@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Platform,
+    AppState,
     StyleSheet,
     View,
 } from 'react-native';
@@ -29,8 +29,10 @@ import TextInput from '../../../components/AppTextInput';
 import HyperlinkText from '../../../components/HyperlinkText';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
+import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
 import {
+    fetchHarborChatChannels,
     fetchHarborChatMessages,
     markHarborChatChannelRead,
     sendHarborChatMessage,
@@ -390,7 +392,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const draftEditedRef = useRef(false);
     const draftSaveTimerRef = useRef(null);
     const channelId = Number(route.params?.channelId);
-    const isGroup = Boolean(route.params?.isGroup);
+    const isGroup = route.params?.isGroup ?? true;
     const initialTargetMessageId = Number(route.params?.messageId) || null;
     const initialCacheKey = getHarborChatMessagesCacheKey(
         user?.username,
@@ -416,6 +418,26 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const [isSending, setIsSending] = useState(false);
     const [error, setError] = useState(false);
     const username = user?.username || '';
+    // 鎖屏通知只帶編號，對話名稱及成員由目前帳號載入。
+    useEffect(() => {
+        if (!username || !channelId || route.params?.isGroup != null) {
+            return;
+        }
+        const controller = new AbortController();
+        fetchHarborChatChannels({signal: controller.signal}).then(result => {
+            const channel = result.items.find(item => item.id === channelId);
+            if (channel && !controller.signal.aborted) {
+                navigation.setParams({
+                    channelTitle: channel.title,
+                    channelUsers: channel.users,
+                    isGroup: channel.isGroup,
+                });
+            }
+        }).catch(() => {
+            // 補充資料暫不可用時仍可讀取訊息，沿用通用標題。
+        });
+        return () => controller.abort();
+    }, [channelId, navigation, route.params?.isGroup, username]);
     const draftAccountId = getHarborDraftAccountId(user);
     const cacheIdentityRef = useRef(`${username}:${channelId}`);
     const peerUsername = useMemo(
@@ -534,18 +556,18 @@ const HarborChatChannelPage = ({navigation, route}) => {
         const canOpenPeerProfile = Boolean(peerUsername);
         navigation.setOptions({
             headerTitle: route.params?.channelTitle || t('Chat'),
-            // iOS：原生 UIBarButtonItem，液態玻璃下才是標準圓形
+            // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
             headerRight: canOpenPeerProfile
-                ? Platform.OS === 'ios'
+                ? isLiquidGlassSupported
                     ? undefined
                     : createHarborChatProfileButton({
                           accessibilityLabel: t('查看個人檔案'),
                           onPress: openPeerProfile,
-                          themeColor: theme.themeColor,
+                          themeColor: theme.black.main,
                       })
                 : undefined,
             unstable_headerRightItems:
-                canOpenPeerProfile && Platform.OS === 'ios'
+                canOpenPeerProfile && isLiquidGlassSupported
                     ? () => [
                           {
                               type: 'button',
@@ -555,7 +577,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                                   type: 'sfSymbol',
                                   name: 'person.crop.circle',
                               },
-                              tintColor: theme.themeColor,
+                              tintColor: theme.black.main,
                               onPress: () => {
                                   trigger();
                                   openPeerProfile();
@@ -570,7 +592,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
         peerUsername,
         route.params?.channelTitle,
         t,
-        theme.themeColor,
+        theme.black.main,
     ]);
 
     useEffect(() => {
@@ -660,8 +682,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 });
                 setCanLoadMorePast(result.canLoadMorePast);
                 setError(false);
-            } catch {
                 if (!poll) {
+                    logHarborOperation('chat_messages_load', 'success', {stage: 'latest'});
+                }
+            } catch (error) {
+                if (!poll) {
+                    logHarborOperation('chat_messages_load', 'failure', {stage: 'latest', error});
                     setError(true);
                 }
             } finally {
@@ -676,12 +702,38 @@ const HarborChatChannelPage = ({navigation, route}) => {
 
     useFocusEffect(
         useCallback(() => {
+            let poller = null;
+            const startPoller = () => {
+                if (poller) {
+                    return;
+                }
+                poller = setInterval(
+                    () => loadLatest({poll: true}),
+                    CHAT_POLL_INTERVAL_MS,
+                );
+            };
+            const stopPoller = () => {
+                if (poller) {
+                    clearInterval(poller);
+                    poller = null;
+                }
+            };
             loadLatest();
-            const poller = setInterval(
-                () => loadLatest({poll: true}),
-                CHAT_POLL_INTERVAL_MS,
-            );
-            return () => clearInterval(poller);
+            if (AppState.currentState === 'active') {
+                startPoller();
+            }
+            const subscription = AppState.addEventListener('change', nextState => {
+                if (nextState === 'active') {
+                    loadLatest({poll: true});
+                    startPoller();
+                } else {
+                    stopPoller();
+                }
+            });
+            return () => {
+                stopPoller();
+                subscription.remove();
+            };
         }, [loadLatest]),
     );
 
@@ -704,7 +756,9 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 ...current,
                 canLoadMorePast: result.canLoadMorePast,
             }));
-        } catch {
+            logHarborOperation('chat_messages_load', 'success', {stage: 'older'});
+        } catch (error) {
+            logHarborOperation('chat_messages_load', 'failure', {stage: 'older', error});
             Alert.alert(
                 t('無法載入較早訊息'),
                 t('請檢查網絡後再試。'),
@@ -724,6 +778,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
         setIsSending(true);
         try {
             const messageId = await sendHarborChatMessage(channelId, content);
+            logHarborOperation('chat_send', 'success');
             draftRef.current = '';
             setDraft('');
             flushDraft('');
@@ -754,7 +809,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
             }
             await loadLatest();
             requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}));
-        } catch {
+        } catch (error) {
+            logHarborOperation('chat_send', 'failure', {error});
             Alert.alert(
                 t('訊息傳送失敗'),
                 t('訊息仍保留在輸入框，請稍後再試。'),
@@ -800,26 +856,28 @@ const HarborChatChannelPage = ({navigation, route}) => {
         KeyboardController.dismiss();
     }, []);
 
-    useEffect(() => {
-        const willShow = KeyboardEvents.addListener('keyboardWillShow', () => {
-            followKeyboardRef.current = isNearEndRef.current;
-            isKeyboardAnimatingRef.current = true;
-        });
-        const didShow = KeyboardEvents.addListener('keyboardDidShow', () => {
-            if (followKeyboardRef.current) {
-                scrollToLatest(true);
-            }
-            isKeyboardAnimatingRef.current = false;
-        });
-        const didHide = KeyboardEvents.addListener('keyboardDidHide', () => {
-            isKeyboardAnimatingRef.current = false;
-        });
-        return () => {
-            willShow.remove();
-            didShow.remove();
-            didHide.remove();
-        };
-    }, [scrollToLatest]);
+    useFocusEffect(
+        useCallback(() => {
+            const willShow = KeyboardEvents.addListener('keyboardWillShow', () => {
+                followKeyboardRef.current = isNearEndRef.current;
+                isKeyboardAnimatingRef.current = true;
+            });
+            const didShow = KeyboardEvents.addListener('keyboardDidShow', () => {
+                if (followKeyboardRef.current) {
+                    scrollToLatest(true);
+                }
+                isKeyboardAnimatingRef.current = false;
+            });
+            const didHide = KeyboardEvents.addListener('keyboardDidHide', () => {
+                isKeyboardAnimatingRef.current = false;
+            });
+            return () => {
+                willShow.remove();
+                didShow.remove();
+                didHide.remove();
+            };
+        }, [scrollToLatest]),
+    );
 
     const contentContainerStyle = useMemo(
         () => ({

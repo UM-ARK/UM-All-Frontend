@@ -14,7 +14,7 @@ import * as Notifications from 'expo-notifications';
 import {useHarborSession} from './HarborSessionContext';
 import i18n from '../i18n/i18n';
 import {loadHarborCredentials} from '../utils/harbor/harborAuthStorage';
-import {HARBOR_PUSH_URL} from '../utils/pathMap';
+import {ARK_HARBOR_LOCAL, HARBOR_PUSH_URL} from '../utils/pathMap';
 import {
     deleteCurrentHarborPushBinding,
     patchCurrentPushEndpointLocale,
@@ -26,6 +26,8 @@ import {
     logPushEvent,
 } from '../utils/pushLogger';
 import {getNotificationResponseId} from '../utils/pushNavigation';
+import {isCampusDigestEnabled} from '../utils/campusDigest';
+import {useCampusSandboxNotification} from '../utils/campusSandboxNotification';
 import {
     canAutomaticallyRetryHarborDisable,
     canAutomaticallyRetryPushRegistration,
@@ -81,16 +83,22 @@ function arePermissionStatesEqual(current, next) {
 
 Notifications.setNotificationHandler({
     handleNotification: async notification => {
-        const isHarbor =
-            notification?.request?.content?.data?.source === 'harbor';
+        const data = notification?.request?.content?.data;
+        const isHarbor = data?.source === 'harbor';
+        const isCampusDigest =
+            isCampusDigestEnabled() &&
+            data?.source === 'activity' &&
+            data?.type === 'campus_digest';
+        const isCampusEvent = data?.source === 'activity' && data.type === 'campus_event';
+        const isVisible = isHarbor || isCampusDigest || isCampusEvent;
         return {
             shouldPlaySound:
-                isHarbor && foregroundPermission?.allowsSound === true,
+                isVisible && foregroundPermission?.allowsSound === true,
             shouldSetBadge: false,
             shouldShowBanner:
-                isHarbor && foregroundPermission?.usable === true,
+                isVisible && foregroundPermission?.usable === true,
             shouldShowList:
-                isHarbor && foregroundPermission?.usable === true,
+                isVisible && foregroundPermission?.usable === true,
         };
     },
 });
@@ -141,8 +149,10 @@ function nextDisableRetryState(current, error) {
 }
 
 export const PushRegistrationProvider = ({children}) => {
+    // 沙盒聯測本機通知橋接：只在 CAMPUS_SANDBOX 開啟時輪詢，正式流程不受影響。
+    useCampusSandboxNotification();
     const {
-        status: harborSessionStatus,
+        status: sessionStatus,
         authorizationPhase,
         sessionFromLogin,
         user,
@@ -150,6 +160,7 @@ export const PushRegistrationProvider = ({children}) => {
         refreshInboxUnreadCount,
         refreshChatUnreadCount,
     } = useHarborSession();
+    const harborSessionStatus = ARK_HARBOR_LOCAL ? 'signedOut' : sessionStatus;
     const [permission, setPermission] = useState(null);
     const [registration, setRegistration] = useState(
         DEFAULT_PUSH_REGISTRATION_STATE,
@@ -989,9 +1000,19 @@ export const PushRegistrationProvider = ({children}) => {
     useEffect(() => {
         const receivedSubscription =
             Notifications.addNotificationReceivedListener(notification => {
+                const data = notification?.request?.content?.data;
                 if (
-                    notification?.request?.content?.data?.source !== 'harbor'
+                    data?.source === 'activity' &&
+                    (data.type === 'campus_event' ||
+                        (isCampusDigestEnabled() && data.type === 'campus_digest'))
                 ) {
+                    logPushEvent(
+                        'notification.received',
+                        getSafeNotificationLogDetails(notification),
+                    );
+                    return;
+                }
+                if (data?.source !== 'harbor') {
                     return;
                 }
                 logPushEvent(

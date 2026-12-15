@@ -11,6 +11,7 @@ import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { trigger } from '../../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../../utils/windowSizeClass';
 import CourseMoreMenu from './CourseMoreMenu';
+import { TimetableTabBadge } from './TimetableTabLabel';
 
 /**
  * 選課頁頂欄：置中的分段切換器（搵課／課表）與右側 ⋯ 選單。
@@ -47,16 +48,7 @@ const CourseTabBar = ({
         [descriptors, state.routes],
     );
 
-    const timetableBadge = useMemo(() => {
-        if (!isLiquidGlassSupported) {
-            return null;
-        }
-        const timetableRoute = state.routes[1];
-        if (!timetableRoute) {
-            return null;
-        }
-        return descriptors[timetableRoute.key]?.options?.tabBarBadge?.() ?? null;
-    }, [descriptors, state.routes]);
+    const showTimetableBadge = isLiquidGlassSupported && state.routes[1];
 
     const handleNativeChange = event => {
         const index = event.nativeEvent.selectedSegmentIndex;
@@ -108,9 +100,9 @@ const CourseTabBar = ({
                                 appearance={isLight ? 'light' : 'dark'}
                                 style={styles.segmentControl}
                             />
-                            {timetableBadge ? (
+                            {showTimetableBadge ? (
                                 <View pointerEvents="none" style={styles.badgeAnchor}>
-                                    {timetableBadge}
+                                    <TimetableTabBadge anchored />
                                 </View>
                             ) : null}
                         </View>
@@ -175,8 +167,8 @@ const styles = StyleSheet.create({
     },
     badgeAnchor: {
         position: 'absolute',
-        top: scale(2),
-        right: scale(18),
+        top: scale(6),
+        right: scale(26),
     },
     menu: {
         position: 'absolute',

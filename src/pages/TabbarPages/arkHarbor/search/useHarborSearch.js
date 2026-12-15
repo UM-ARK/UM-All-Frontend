@@ -10,12 +10,14 @@ import {Keyboard} from 'react-native';
 import lodash from 'lodash';
 
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     fetchHarborCategories,
     fetchHarborSearch,
     fetchHarborTags,
     readCachedHarborCategories,
     readCachedHarborTags,
+    trackHarborSearchTopicClick,
 } from '../../../../utils/harbor/harborApi';
 import {
     fetchHarborQueryCache,
@@ -29,12 +31,15 @@ import {
     clearHarborSearchHistory,
     countHarborSearchContentItems,
     getAlternateHarborSearchQueries,
+    getHarborEncyclopediaCategoryId,
     getHarborSearchAfterDate,
     getHarborSearchHistory,
     HARBOR_SEARCH_FALLBACK_THRESHOLD,
+    isHarborEncyclopediaSearchItem,
     mergeHarborSearchItems,
     removeHarborSearchHistory,
 } from '../../../../utils/harbor/harborSearch';
+import {HARBOR_ENCYCLOPEDIA_SLUG} from '../../../../utils/harbor/harborWiki';
 
 /** 輸入停下後才打 API；期間先用本地結果即時篩選 */
 const LIVE_SEARCH_DEBOUNCE_MS = 700;
@@ -42,6 +47,31 @@ const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
 const SEARCH_CACHE_STALE_MS = 10 * 60 * 1000;
 
 setHarborQueryNamespaceLimit('search', 30);
+
+const linkSearchLog = result => result.items.map(item => ({
+    ...item,
+    searchLogId: item.topicId ? result.searchLogId : null,
+}));
+
+const getHarborResultCountBucket = count =>
+    count <= 0 ? '0' : count <= 3 ? '1-3' : count <= 10 ? '4-10' : '11+';
+
+const logSearchResults = (search, resultTab) => {
+    if (search.logged) {
+        return;
+    }
+    search.logged = true;
+    const resultCount = search.counts?.[resultTab] || 0;
+    logToFirebase('harbor_search', {
+        ...search.params,
+        result_tab: resultTab,
+        result_count_bucket: getHarborResultCountBucket(resultCount),
+        zero_results: resultCount === 0 ? 1 : 0,
+        topic_count_bucket: getHarborResultCountBucket(search.counts?.topics || 0),
+        wiki_count_bucket: getHarborResultCountBucket(search.counts?.wiki || 0),
+        user_count_bucket: getHarborResultCountBucket(search.counts?.users || 0),
+    });
+};
 
 const fetchSearchWithFallback = async ({
     searchQuery,
@@ -69,14 +99,14 @@ const fetchSearchWithFallback = async ({
                 page,
                 signal,
             });
-            let result = originalResult;
+            let result = {...originalResult, items: linkSearchLog(originalResult)};
 
             if (
                 alternateSearchQueries.length > 0 &&
                 countHarborSearchContentItems(originalResult.items) <
                     HARBOR_SEARCH_FALLBACK_THRESHOLD
             ) {
-                let mergedItems = originalResult.items;
+                let mergedItems = result.items;
                 let hasMore = originalResult.hasMore;
 
                 for (const alternateSearchQuery of alternateSearchQueries) {
@@ -104,7 +134,7 @@ const fetchSearchWithFallback = async ({
 
                     mergedItems = mergeHarborSearchItems(
                         mergedItems,
-                        alternateResult.items,
+                        linkSearchLog(alternateResult),
                     );
                     hasMore = hasMore || alternateResult.hasMore;
                 }
@@ -133,6 +163,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     const controllerRef = useRef(null);
     const requestGenerationRef = useRef(0);
     const activeSearchRef = useRef(null);
+    const displayedSearchRef = useRef(null);
     const loadingMoreRef = useRef(false);
     const runSearchRef = useRef(null);
     const debouncedLiveSearchRef = useRef(null);
@@ -149,6 +180,14 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         () => cachedCategories?.items || [],
     );
     const [tags, setTags] = useState(() => cachedTags?.items || []);
+    // 百科分頁鎖定此分類作 Discourse 查詢，不覆寫話題分頁的手動分類
+    const encyclopediaCategory = useMemo(
+        () =>
+            categories.find(
+                category => category?.slug === HARBOR_ENCYCLOPEDIA_SLUG,
+            ) || null,
+        [categories],
+    );
     const [category, setCategory] = useState(null);
     const [tag, setTag] = useState(null);
     const [author, setAuthor] = useState('');
@@ -192,6 +231,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             if (tagResult.status === 'fulfilled') {
                 setTags(tagResult.value.items);
             }
+            const filterFailure = [categoryResult, tagResult].find(result => result.status === 'rejected');
+            logHarborOperation('search_filters_load', filterFailure ? 'failure' : 'success', {
+                error: filterFailure?.reason,
+            });
             setFilterOptionsError(
                 categoryResult.status === 'rejected' ||
                     tagResult.status === 'rejected',
@@ -206,6 +249,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         controllerRef.current?.abort();
         controllerRef.current = null;
         loadingMoreRef.current = false;
+        displayedSearchRef.current = null;
         setHasSearched(false);
         setCommittedQuery('');
         setItems([]);
@@ -222,11 +266,13 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             queryOverride,
             authorOverride,
             orderOverride,
+            resultTabOverride,
             page = 0,
             append = false,
             // 防抖即時搜尋：不收鍵盤、不清空現有結果、不寫入歷史
             silent = false,
             skipHistory = false,
+            source = silent ? 'live' : 'submit',
         } = {}) => {
             const normalizedQuery = (
                 queryOverride === undefined ? query : queryOverride
@@ -235,6 +281,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                 authorOverride === undefined ? author : authorOverride;
             const normalizedOrder =
                 orderOverride === undefined ? order : orderOverride;
+            const normalizedResultTab =
+                resultTabOverride === undefined
+                    ? resultTab
+                    : resultTabOverride;
             if (
                 normalizedQuery &&
                 !canRunHarborKeywordSearch(normalizedQuery)
@@ -251,6 +301,8 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     author: normalizedAuthor,
                     after: getHarborSearchAfterDate(timeRange),
                     order: normalizedOrder,
+                    resultTab: normalizedResultTab,
+                    encyclopediaCategory,
                 });
             const alternateUserQueries = append
                 ? activeSearchRef.current?.alternateUserQueries
@@ -265,6 +317,8 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                         author: normalizedAuthor,
                         after: getHarborSearchAfterDate(timeRange),
                         order: normalizedOrder,
+                        resultTab: normalizedResultTab,
+                        encyclopediaCategory,
                       }),
                   );
             const userQuery = append
@@ -324,20 +378,24 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                 if (historyQuery && !skipHistory) {
                     addHarborSearchHistory(historyQuery).then(setHistory);
                 }
-                logToFirebase('harbor_search', {
-                    hasCategory: Boolean(category),
-                    hasTag: Boolean(tag),
-                    hasAuthor: Boolean(normalizedAuthor),
-                    timeRange,
-                    order: normalizedOrder,
-                    resultTab,
-                    silent,
-                });
             }
 
             const requestGeneration = ++requestGenerationRef.current;
             const controller = new AbortController();
             controllerRef.current = controller;
+            const stage = append ? 'more' : source;
+            const searchAnalytics = {
+                logged: false,
+                params: {
+                    hasCategory: category ? 1 : 0,
+                    hasTag: tag ? 1 : 0,
+                    hasAuthor: normalizedAuthor ? 1 : 0,
+                    timeRange,
+                    order: normalizedOrder,
+                    silent: silent ? 1 : 0,
+                    source,
+                },
+            };
 
             try {
                 const {cachedResult, request} =
@@ -363,6 +421,22 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     }
                     if (!append) {
                         setCommittedQuery(userQuery);
+                        const userCount = result.items.filter(item => item.kind === 'user').length;
+                        const encyclopediaCategoryId = getHarborEncyclopediaCategoryId(categories);
+                        const wikiCount = result.items.filter(
+                            item => item.kind !== 'user' &&
+                                isHarborEncyclopediaSearchItem(item, encyclopediaCategoryId),
+                        ).length;
+                        searchAnalytics.counts = {
+                            topics: result.items.length - userCount - wikiCount,
+                            users: userCount,
+                            wiki: wikiCount,
+                        };
+                        searchAnalytics.encyclopediaCategoryId = encyclopediaCategoryId;
+                        displayedSearchRef.current = searchAnalytics;
+                        if (!silent) {
+                            logSearchResults(searchAnalytics, normalizedResultTab);
+                        }
                     }
                     setItems(currentItems => {
                         if (!append) {
@@ -381,9 +455,12 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     return;
                 }
                 const result = await request;
-                applyResult(result);
+                if (applyResult(result)) {
+                    logHarborOperation('search_load', 'success', {stage});
+                }
             } catch (requestError) {
-                if (!controller.signal.aborted) {
+                if (!controller.signal.aborted && requestGeneration === requestGenerationRef.current) {
+                    logHarborOperation('search_load', 'failure', {stage, error: requestError});
                     if (append) {
                         setLoadMoreError(requestError);
                     } else {
@@ -401,7 +478,9 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         },
         [
             author,
+            categories,
             category,
+            encyclopediaCategory,
             onSearchStart,
             order,
             query,
@@ -411,6 +490,39 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         ],
     );
     runSearchRef.current = runSearch;
+
+    const trackResultOpen = useCallback(item => {
+        const search = displayedSearchRef.current;
+        if (search) {
+            const isEncyclopedia =
+                item.kind !== 'user' &&
+                isHarborEncyclopediaSearchItem(
+                    item,
+                    search.encyclopediaCategoryId,
+                );
+            const resultType =
+                item.kind === 'user'
+                    ? 'user'
+                    : isEncyclopedia
+                        ? 'wiki'
+                        : 'topic';
+            const normalizedTab =
+                resultType === 'user'
+                    ? 'users'
+                    : resultType === 'wiki'
+                        ? 'wiki'
+                        : 'topics';
+            logSearchResults(search, normalizedTab);
+            logToFirebase('harbor_search_result_click', {
+                source: search.params.source,
+                result_type: resultType,
+                result_tab: normalizedTab,
+            });
+        }
+        if (item.topicId) {
+            trackHarborSearchTopicClick(item.searchLogId, item.topicId).catch(() => {});
+        }
+    }, []);
 
     const debouncedLiveSearch = useMemo(
         () =>
@@ -453,7 +565,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             }
             debouncedLiveSearch.cancel();
             if (hasSearched && activeSearchRef.current) {
-                runSearch({orderOverride: nextOrder});
+                runSearch({orderOverride: nextOrder, source: 'sort'});
                 return;
             }
             setOrder(nextOrder);
@@ -461,9 +573,30 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         [debouncedLiveSearch, hasSearched, order, runSearch],
     );
 
-    const selectResultTab = useCallback(nextTab => {
-        setResultTab(nextTab);
-    }, []);
+    const selectResultTab = useCallback(
+        nextTab => {
+            if (nextTab === resultTab) {
+                return;
+            }
+            logToFirebase('harbor_search_tab', {
+                result_tab: nextTab,
+                has_searched: hasSearched ? 1 : 0,
+            });
+            setResultTab(nextTab);
+            // 話題／百科分頁查詢範圍不同：已有搜尋結果時切換即重查
+            if (
+                hasSearched &&
+                activeSearchRef.current &&
+                (nextTab === 'wiki' || resultTab === 'wiki')
+            ) {
+                runSearchRef.current?.({
+                    resultTabOverride: nextTab,
+                    source: 'tab',
+                });
+            }
+        },
+        [hasSearched, resultTab],
+    );
 
     const handleLoadMore = useCallback(() => {
         if (
@@ -489,6 +622,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     ]);
 
     const resetFilters = useCallback(() => {
+        logToFirebase('harbor_search_filter', { action: 'reset' });
         debouncedLiveSearch.cancel();
         invalidateSearchResults();
         setCategory(null);
@@ -499,6 +633,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     }, [debouncedLiveSearch, invalidateSearchResults]);
 
     const clearHistory = useCallback(async () => {
+        logToFirebase('harbor_search_history', { action: 'clear' });
         setHistory(await clearHarborSearchHistory());
     }, []);
 
@@ -572,6 +707,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             setOrder,
             selectOrder,
             selectResultTab,
+            trackResultOpen,
             runSearch: runSearchAction,
             invalidateSearchResults,
             resetFilters,

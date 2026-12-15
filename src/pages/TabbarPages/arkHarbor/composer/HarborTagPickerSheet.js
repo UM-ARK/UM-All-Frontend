@@ -151,10 +151,8 @@ const HarborTagPickerSheet = React.forwardRef(
                             searchFieldStyles.field,
                             styles.searchRow,
                             {
-                                // 對齊 HarborSearchPanel／iOS UISearchBar 常見底色（ThemeContext 無對應語義 token）
-                                backgroundColor: theme.isLight
-                                    ? '#E5E5EA'
-                                    : '#3A3A3C',
+                                // 深色模式下底片為 theme.white，使用 settingSegment.track 維持輸入框層次對比
+                                backgroundColor: theme.settingSegment.track,
                             },
                         ]}>
                         <PhosphorFeatureIcon

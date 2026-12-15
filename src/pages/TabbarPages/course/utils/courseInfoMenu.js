@@ -5,7 +5,18 @@ import lodash from 'lodash';
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {OFFICIAL_COURSE_SEARCH, WHAT_2_REG} from '../../../../utils/pathMap';
-import {navigateToWikiSearch} from '../../../../utils/wikiNavigation';
+import {normalizeLocalCourseParams} from '../context/LocalCourseInspectorContext';
+
+/** 網頁有懸浮窗時開 inspector，其餘平台維持 stack 全頁。 */
+export function openLocalCourse({navigation, params, inspector}) {
+    const nextParams = normalizeLocalCourseParams(params);
+    if (Platform.OS === 'web' && typeof inspector?.open === 'function') {
+        inspector.open(nextParams);
+        return true;
+    }
+    navigation.navigate('LocalCourse', nextParams);
+    return true;
+}
 
 /** 建立課程卡片共用的查詢選項。 */
 export function getCourseInfoMenuActions({
@@ -15,16 +26,6 @@ export function getCourseInfoMenuActions({
     includeSection = true,
 }) {
     return [
-        {
-            id: 'wiki',
-            title: 'Wiki',
-            image: Platform.select({
-                ios: 'book',
-                android: 'ic_menu_agenda',
-            }),
-            imageColor: themeColor,
-            titleColor: themeColor,
-        },
         {
             id: 'harbor-discuss',
             title: t('討論', {ns: 'catalog'}),
@@ -73,29 +74,16 @@ export function getCourseInfoMenuActions({
 }
 
 /** 處理課程卡片共用的查詢選項。 */
-export function handleCourseInfoMenuAction({actionId, course, navigation}) {
+export function handleCourseInfoMenuAction({
+    actionId,
+    course,
+    navigation,
+    inspector,
+}) {
     const courseCode = course['Course Code'];
     const profName = course['Teacher Information'];
 
     switch (actionId) {
-        case 'wiki': {
-            let wikiQuery = courseCode;
-            if (profName) {
-                wikiQuery = profName;
-                logToFirebase('checkCourse', {
-                    courseCode,
-                    profName,
-                    action: 'ark-wiki',
-                });
-            } else {
-                logToFirebase('checkCourse', {
-                    courseCode,
-                    action: 'ark-wiki',
-                });
-            }
-            navigateToWikiSearch(navigation, wikiQuery, {autoOpenUnique: true});
-            return true;
-        }
         case 'harbor-discuss':
             logToFirebase('checkCourse', {
                 courseCode,
@@ -110,6 +98,11 @@ export function handleCourseInfoMenuAction({actionId, course, navigation}) {
                 encodeURIComponent(courseCode) +
                 '/' +
                 encodeURIComponent(lodash.deburr(profName || ''));
+            logToFirebase('checkCourse', {
+                courseCode,
+                action: 'what2reg',
+                ...(profName ? {teacher_lookup: 1} : {}),
+            });
             openLink(URI);
             return true;
         }
@@ -117,8 +110,11 @@ export function handleCourseInfoMenuAction({actionId, course, navigation}) {
             openLink(OFFICIAL_COURSE_SEARCH + courseCode);
             return true;
         case 'section':
-            navigation.navigate('LocalCourse', courseCode);
-            return true;
+            return openLocalCourse({
+                navigation,
+                inspector,
+                params: {courseCode},
+            });
         default:
             return false;
     }

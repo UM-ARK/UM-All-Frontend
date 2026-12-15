@@ -277,9 +277,84 @@ const styles = StyleSheet.create({
     firstPostPlainTagRow: {
         marginTop: verticalScale(4),
     },
+    wikiTagRow: {
+        marginTop: 0,
+        marginBottom: verticalScale(2),
+    },
+    // 百科目錄返回列：細分隔線與下方條目標題保持輕量區隔
+    wikiIndexPanel: {
+        marginBottom: verticalScale(6),
+    },
+    wikiIndexRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingBottom: verticalScale(6),
+    },
+    wikiIndexLink: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 0,
+    },
+    wikiIndexLinkText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        fontWeight: '500',
+        marginLeft: scale(2),
+    },
+    wikiIndexSectionLink: {
+        flexShrink: 1,
+        minWidth: 0,
+    },
+    wikiIndexSectionText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        marginLeft: scale(5),
+        flexShrink: 1,
+    },
+    wikiIndexTrail: {
+        flex: 1,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginLeft: scale(5),
+    },
+    wikiIndexSeparatorText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        flexShrink: 0,
+    },
+    wikiIndexCurrentText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        fontWeight: '600',
+        flex: 1,
+        minWidth: 0,
+    },
+    wikiIndexDivider: {
+        height: StyleSheet.hairlineWidth,
+    },
+    wikiHeaderMeta: {
+        ...uiStyle.defaultText,
+        fontSize: scale(11),
+        marginTop: verticalScale(4),
+    },
     firstPostMetaRow: {
         marginTop: verticalScale(6),
         marginBottom: 0,
+    },
+    firstPostMoreButton: {
+        width: scale(32),
+        height: scale(32),
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
+    headerMoreButton: {
+        width: scale(36),
+        height: scale(36),
+        borderRadius: scale(18),
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     plainTagRow: {
         flexDirection: 'row',
@@ -927,6 +1002,25 @@ const styles = StyleSheet.create({
     },
     listFooter: {
         height: verticalScale(12),
+    },
+    // 關聯校園活動橫幅：tonal 淺底，緊貼帖子列表頂部
+    eventBannerWrap: {
+        paddingHorizontal: scale(16),
+        paddingBottom: verticalScale(8),
+    },
+    eventBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: scale(12),
+        paddingHorizontal: scale(12),
+        paddingVertical: verticalScale(10),
+        columnGap: scale(6),
+    },
+    eventBannerText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(13),
+        fontWeight: '600',
     },
     newRepliesButton: {
         position: 'absolute',

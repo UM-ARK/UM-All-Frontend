@@ -5,15 +5,19 @@ jest.mock('../../storageKits', () => ({
 
 import {
     addHarborSearchHistory,
+    buildGroupedHarborSearchItems,
     buildHarborSearchQuery,
     canRunHarborKeywordSearch,
     clearHarborSearchHistory,
     countHarborSearchContentItems,
     filterHarborSearchItems,
     getAlternateHarborSearchQueries,
+    getHarborEncyclopediaCategoryId,
     getHarborSearchAfterDate,
     getHarborSearchHistory,
+    isHarborEncyclopediaSearchItem,
     mergeHarborSearchItems,
+    partitionHarborSearchTopicItems,
     removeHarborSearchHistory,
     sanitizeHarborSearchHistory,
 } from '../harborSearch';
@@ -193,5 +197,185 @@ describe('Harbor 搜尋工具', () => {
             filterHarborSearchItems(items, 'eve').map(item => item.id),
         ).toEqual(['1', '3']);
         expect(filterHarborSearchItems(items, '')).toEqual(items);
+    });
+
+    it('百科分頁鎖定百科分類並忽略話題分頁的手動分類', () => {
+        expect(
+            buildHarborSearchQuery({
+                query: '課程',
+                category: {slug: 'career'},
+                resultTab: 'wiki',
+            }),
+        ).toBe('課程 #ark-encyclopedia');
+        expect(
+            buildHarborSearchQuery({
+                query: '課程',
+                encyclopediaCategory: {slug: 'ark-encyclopedia'},
+                resultTab: 'wiki',
+            }),
+        ).toBe('課程 #ark-encyclopedia');
+    });
+
+    it('非百科分頁不受百科鎖定影響', () => {
+        expect(
+            buildHarborSearchQuery({
+                query: '課程',
+                category: {slug: 'career'},
+                resultTab: 'topics',
+            }),
+        ).toBe('課程 category:career');
+        expect(
+            buildHarborSearchQuery({query: '課程', category: {slug: 'career'}}),
+        ).toBe('課程 category:career');
+    });
+
+    it('從分類列表找出方舟百科分類 ID', () => {
+        expect(
+            getHarborEncyclopediaCategoryId([
+                {id: 9, slug: 'general'},
+                {id: 7, slug: 'ark-encyclopedia'},
+            ]),
+        ).toBe(7);
+        expect(
+            getHarborEncyclopediaCategoryId([{id: 9, slug: 'general'}]),
+        ).toBe(null);
+        expect(getHarborEncyclopediaCategoryId(null)).toBe(null);
+    });
+
+    it('以 slug、meta 或分類 ID 識別百科搜尋結果', () => {
+        const bySlug = {
+            id: 'w1',
+            kind: 'topic',
+            topic: {id: 1, category: {id: 7, slug: 'ark-encyclopedia'}},
+        };
+        const byCategorySlug = {
+            id: 'w2',
+            kind: 'post',
+            topic: {id: 2, category_slug: 'ark-encyclopedia'},
+        };
+        const byMeta = {
+            id: 'w3',
+            kind: 'topic',
+            topic: {
+                id: 3,
+                ark_wiki_meta: {
+                    updated_at: '2026-01-01T00:00:00Z',
+                    last_editor_username: 'qq_yyy',
+                },
+            },
+        };
+        const byIdFallback = {
+            id: 'w4',
+            kind: 'topic',
+            topic: {id: 4, category: {id: 7}},
+        };
+        const discussion = {
+            id: 'd1',
+            kind: 'topic',
+            topic: {id: 5, category: {id: 9, slug: 'general'}},
+        };
+        const userItem = {
+            id: 'u1',
+            kind: 'user',
+            user: {id: 3, username: 'qq_yyy'},
+        };
+
+        expect(isHarborEncyclopediaSearchItem(bySlug)).toBe(true);
+        expect(isHarborEncyclopediaSearchItem(byCategorySlug)).toBe(true);
+        expect(isHarborEncyclopediaSearchItem(byMeta)).toBe(true);
+        expect(isHarborEncyclopediaSearchItem(byIdFallback, 7)).toBe(true);
+        expect(isHarborEncyclopediaSearchItem(byIdFallback, 9)).toBe(false);
+        expect(isHarborEncyclopediaSearchItem(byIdFallback)).toBe(false);
+        expect(isHarborEncyclopediaSearchItem(discussion, 7)).toBe(false);
+        expect(isHarborEncyclopediaSearchItem(userItem, 7)).toBe(false);
+    });
+
+    it('將搜尋結果分成百科與討論兩組（略過用戶）', () => {
+        const wikiItem = {
+            id: 'w1',
+            kind: 'topic',
+            topic: {id: 1, category: {id: 7, slug: 'ark-encyclopedia'}},
+        };
+        const discussionItem = {
+            id: 'd1',
+            kind: 'post',
+            topic: {id: 2, category: {id: 9, slug: 'general'}},
+        };
+        const userItem = {id: 'u1', kind: 'user', user: {id: 3}};
+
+        expect(
+            partitionHarborSearchTopicItems(
+                [discussionItem, userItem, wikiItem],
+                {encyclopediaCategoryId: 7},
+            ),
+        ).toEqual({
+            wikiItems: [wikiItem],
+            discussionItems: [discussionItem],
+        });
+        expect(
+            partitionHarborSearchTopicItems([wikiItem], {
+                categories: [{id: 7, slug: 'ark-encyclopedia'}],
+            }).wikiItems,
+        ).toEqual([wikiItem]);
+        expect(
+            partitionHarborSearchTopicItems(null).discussionItems,
+        ).toEqual([]);
+    });
+
+    it('話題分頁百科置頂分段，百科分頁只保留百科結果', () => {
+        const wikiItem = {
+            id: 'w1',
+            kind: 'topic',
+            topic: {id: 1, category: {id: 7, slug: 'ark-encyclopedia'}},
+        };
+        const discussionItem = {
+            id: 'd1',
+            kind: 'post',
+            topic: {id: 2, category: {id: 9, slug: 'general'}},
+        };
+
+        expect(
+            buildGroupedHarborSearchItems([discussionItem, wikiItem], {
+                encyclopediaCategoryId: 7,
+                resultTab: 'topics',
+            }),
+        ).toEqual([
+            {
+                id: 'search-group-wiki',
+                kind: 'groupHeader',
+                group: 'wiki',
+                label: '方舟百科',
+                count: 1,
+            },
+            wikiItem,
+            {
+                id: 'search-group-discussion',
+                kind: 'groupHeader',
+                group: 'discussion',
+                label: '討論',
+                count: 1,
+            },
+            discussionItem,
+        ]);
+        // 只有一組有結果時不加分段標題
+        expect(
+            buildGroupedHarborSearchItems([wikiItem], {
+                encyclopediaCategoryId: 7,
+                resultTab: 'topics',
+            }),
+        ).toEqual([wikiItem]);
+        expect(
+            buildGroupedHarborSearchItems([discussionItem], {
+                encyclopediaCategoryId: 7,
+                resultTab: 'topics',
+            }),
+        ).toEqual([discussionItem]);
+        // 百科分頁只保留百科結果（不再分段）
+        expect(
+            buildGroupedHarborSearchItems([discussionItem, wikiItem], {
+                encyclopediaCategoryId: 7,
+                resultTab: 'wiki',
+            }),
+        ).toEqual([wikiItem]);
     });
 });

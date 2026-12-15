@@ -93,6 +93,97 @@ describe('parseImportData', () => {
             {'Course Code': 'PORT2013', Section: '004'},
         ]);
     });
+
+    it('解析 ISW Class Timetable 週課表，同一節多次出現只保留一次', () => {
+        const classTimetable = `withdrawn from the course.
+Class Timetable (2nd Semester of Academic Year 2026/2027)
+TimeDay	Mon	Tue	Wed	Thur	Fri	Sat	Sun
+8:30	08:30-09:45 CSCI2005(001)
+E22-G010
+(Lecture)	08:30-09:45 CSCI3023(001)
+E11-1018
+(Lecture)	-	08:30-09:45 CSCI2005(001)
+E22-G010
+(Lecture)	08:30-09:45 CSCI3023(001)
+E11-1018
+(Lecture)	-	-
+9:00	-	-	-
+9:30	-	-	-
+10:00	-	-	10:00-12:45 CSCI3000(001)
+E12-G005
+(Lecture)	10:00-11:15 CSCI2006(001)
+E3-4032
+(Lab/Tutorial)	10:00-11:15 CSCI3000(001)
+E12-G005
+(Lab/Tutorial)	-	-
+10:30	-	-	-	-
+11:00	-	-	-	-
+11:30	-	-	-	-	-	-
+12:00	-	-	-	-	-	-
+12:30	-	-	-	-	-	-
+13:00	-	13:00-14:15 GEST1006(001)
+E4-1051
+(Lecture)	-	-	13:00-14:15 GEST1006(001)
+E4-1051
+(Lecture)	-	-
+13:30	-	-	-	-	-
+14:00	-	-	-	-	-
+14:30	-	14:30-15:45 CSCI2006(001)
+E11-1025
+(Lecture)	-	-	14:30-15:45 CSCI2006(001)
+E11-1025
+(Lecture)	-	-
+15:00	-	-	-	-	-
+15:30	-	-	-	-	-
+16:00	16:00-17:15 GEGA1000(004)
+E4-1061
+(Lecture)	16:00-17:15 CSCI2005(001)
+E4-1051
+(Lab/Tutorial)	-	16:00-17:15 GEGA1000(004)
+E4-1061
+(Lecture)	-	-	-
+16:30	-	-	-	-
+17:00	-	-	-	-
+17:30	17:30-18:45 CSCI2002(001)
+E6-1102C
+(Lecture)	-	17:30-18:45 CSCI2002(001)
+E6-1102C
+(Lab/Tutorial)	17:30-18:45 CSCI2002(001)
+E6-1102C
+(Lecture)	-	-	-
+18:00	-	-	-	-
+18:30	-	-	-	-
+`;
+        expect(parseImportData(classTimetable)).toEqual([
+            {'Course Code': 'CSCI2005', Section: '001'},
+            {'Course Code': 'CSCI3023', Section: '001'},
+            {'Course Code': 'CSCI3000', Section: '001'},
+            {'Course Code': 'CSCI2006', Section: '001'},
+            {'Course Code': 'GEST1006', Section: '001'},
+            {'Course Code': 'GEGA1000', Section: '004'},
+            {'Course Code': 'CSCI2002', Section: '001'},
+        ]);
+    });
+
+    it('有 Class Timetable 標題時忽略標題前方的退選課號', () => {
+        const paste = `
+You have withdrawn from the course CISC9999(001).
+Class Timetable (1st Semester of Academic Year 2026/2027)
+TimeDay	Mon
+8:30	08:30-09:45 CSCI2005(001)
+E22-G010
+(Lecture)
+`;
+        expect(parseImportData(paste)).toEqual([
+            {'Course Code': 'CSCI2005', Section: '001'},
+        ]);
+    });
+
+    it('課號與 Section 之間有多個空白仍可解析', () => {
+        expect(parseImportData('CSCI2005  (001)')).toEqual([
+            {'Course Code': 'CSCI2005', Section: '001'},
+        ]);
+    });
 });
 
 describe('buildImportText', () => {

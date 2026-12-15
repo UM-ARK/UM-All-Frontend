@@ -145,6 +145,28 @@ const getColorDiy = (isLight) => {
             beach: mixHex(isLight ? trueWhite : trueBlack, sandValue, isLight ? 0.16 : 0.13),
             wetSand: mixHex(isLight ? trueWhite : trueBlack, sandValue, isLight ? 0.31 : 0.24),
         },
+        coastCalendar: {
+            examBg: mixHex(isLight ? trueWhite : trueBlack, featurePinkValue, isLight ? 0.22 : 0.34),
+            examBorder: rgba(featurePinkValue, isLight ? 0.65 : 0.62),
+            examText: isLight ? '#981B35' : '#FFC2CD',
+            studyBg: mixHex(isLight ? trueWhite : trueBlack, sandValue, isLight ? 0.28 : 0.32),
+            studyBorder: rgba(sandValue, isLight ? 0.72 : 0.62),
+            studyText: isLight ? '#6E4500' : '#FFE8BA',
+            recessBg: mixHex(isLight ? trueWhite : trueBlack, featureGreenValue, isLight ? 0.22 : 0.32),
+            recessBorder: rgba(featureGreenValue, isLight ? 0.65 : 0.58),
+            recessText: isLight ? '#0D6835' : '#A7F3D0',
+            dayBg: mixHex(isLight ? trueWhite : trueBlack, featureTealValue, isLight ? 0.22 : 0.32),
+            dayBorder: rgba(featureTealValue, isLight ? 0.65 : 0.58),
+            dayText: isLight ? '#0B5E5B' : '#99F6E4',
+            beacon: featurePinkValue,
+            buoy: featureTealValue,
+            searchBg: rgba(whiteColor, isLight ? 0.78 : 0.76),
+            searchBorder: isLight ? rgba(trueWhite, 0.92) : rgba(trueWhite, 0.15),
+            pillBg: rgba(whiteColor, isLight ? 0.66 : 0.74),
+            pillBorder: isLight ? rgba(trueWhite, 0.8) : rgba(trueWhite, 0.14),
+            grabber: rgba(isLight ? '#195985' : '#83C7F7', 0.32),
+            dateBadgeBg: rgba(themeColorValue, 0.12),
+        },
         // 綠色，用在Toast上
         success: successValue,
         successForeground: isLight ? '#114D30' : '#78DBAB',
@@ -205,7 +227,7 @@ const getColorDiy = (isLight) => {
         },
 
         // Harbor頁面配色
-        harbor_bg_color: isLight ? '#fbfdff' : '#111111',
+        harbor_bg_color: isLight ? '#fbfbfb' : '#111111',
         harborSearch: {
             background: isLight ? '#EDF0F2' : whiteColor,
             foreground: isLight ? '#666666' : '#A8A8AC',

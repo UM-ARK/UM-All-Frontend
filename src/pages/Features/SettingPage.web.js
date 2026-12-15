@@ -10,6 +10,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../components/AppText';
 import { useTheme, uiStyle } from '../../components/ThemeContext';
 import { useProgrammeLevel } from '../../contexts/ProgrammeLevelContext';
+import { useSupportUs } from '../../contexts/SupportUsContext';
 import { PROGRAMME_LEVELS } from '../../utils/courseProgramme';
 import { openLink } from '../../utils/browser';
 import {
@@ -18,7 +19,6 @@ import {
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
-    GITHUB_DONATE,
     GITHUB_UPDATE_PLAN,
     ARK_WIKI_ABOUT_ARK,
     GITHUB_ACTIVITY,
@@ -44,6 +44,7 @@ const SettingPage = () => {
     const { t, i18n } = useTranslation(['setting', 'common']);
     const { programmeLevel, setProgrammeLevel } = useProgrammeLevel();
     const { isCompact } = useWindowSizeClass();
+    const { openSupportUs } = useSupportUs();
 
     /**
      * 清除瀏覽器中保存的 ARK ALL 數據後重新載入頁面。
@@ -241,10 +242,10 @@ const SettingPage = () => {
                     />
                     <SettingItem
                         grouped
-                        icon="heart"
+                        icon="hand-heart"
                         iconColor={featureIconTones.pink.foreground}
-                        title={t('setting:Donate')}
-                        onPress={() => openLink(GITHUB_DONATE)}
+                        title={t('支持我們', { ns: 'common' })}
+                        onPress={() => openSupportUs('setting')}
                     />
                     <SettingItem
                         grouped

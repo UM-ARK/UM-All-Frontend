@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useContext } from 'react';
 import { View, ScrollView, FlatList, Alert, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { useHeaderHeight } from '@react-navigation/elements';
+import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from 'i18next';
 
@@ -19,8 +19,8 @@ import {
     WHAT_2_REG,
 } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
-import { navigateToWikiSearch } from '../../../../../../utils/wikiNavigation';
 import { trigger } from '../../../../../../utils/trigger';
+import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
 import {
     getCourseCatalog,
@@ -149,10 +149,12 @@ const LocalCourseSkeletonSection = ({ themeColor, white, tonal, isFirst }) => (
 );
 
 /** 本地課程頁載入骨架：標題、Group By、班別列表 */
-const LocalCourseSkeleton = ({ bg_color, white, tonal, themeColor, insets }) => (
+const LocalCourseSkeleton = ({ bg_color, white, tonal, themeColor, insets, topInset }) => (
     <ScrollView
         style={{ flex: 1, backgroundColor: bg_color }}
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
+            paddingTop: topInset,
             paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
             paddingBottom: insets.bottom + scale(16),
         }}
@@ -265,13 +267,16 @@ const LocalCourse = (props) => {
         viewShadow,
     } = theme;
     const insets = useSafeAreaInsets();
-    const headerHeight = useHeaderHeight();
-    const overlayHeaderHeight = isLiquidGlassSupported ? headerHeight : 0;
+    const headerHeight = useContext(HeaderHeightContext) ?? 0;
+    const { navigation, embedded = false, onClose } = props;
+    const overlayHeaderHeight = embedded || !isLiquidGlassSupported
+        ? 0
+        : headerHeight;
     const { programmeLevel: preferredProgrammeLevel } = useProgrammeLevel();
-
-    const { navigation } = props;
+    const [paneWidth, setPaneWidth] = useState(0);
     const scrollViewRef = useRef(null);
     const hasScrolledToFocusRef = useRef(false);
+    const courseViewLoggedRef = useRef(false);
 
     // 狀態管理
     const routeParams = props.route.params;
@@ -316,6 +321,33 @@ const LocalCourse = (props) => {
     const [courseInfo, setCourseInfo] = useState(null);
     const [preenrollCourseInfo, setPreenrollCourseInfo] = useState(null);
     const [selectedSections, setSelectedSections] = useState([]);
+
+    const logSectionView = useCallback((section, source) => {
+        if (!section || !relateSectionObj?.[section]?.length) {
+            return;
+        }
+        const { academicYear, sem } = localAdddropCatalog || {};
+        logToFirebase('course_section_view', {
+            course_code: courseCode,
+            programme_level: selectedProgrammeLevel,
+            ...(academicYear ? { academic_year: academicYear } : {}),
+            ...(sem ? { semester: String(sem) } : {}),
+            section_code: `Section ${section}`,
+            source,
+        });
+    }, [courseCode, localAdddropCatalog, relateSectionObj, selectedProgrammeLevel]);
+
+    useEffect(() => {
+        if (courseViewLoggedRef.current || (!courseInfo && !preenrollCourseInfo)) {
+            return;
+        }
+        courseViewLoggedRef.current = true;
+        logToFirebase('course_detail_view', {
+            course_code: courseCode,
+            programme_level: selectedProgrammeLevel,
+            catalog_source: preenrollCourseInfo ? 'preenroll' : 'add_drop',
+        });
+    }, [courseCode, courseInfo, preenrollCourseInfo, selectedProgrammeLevel]);
 
     useFocusEffect(
         useCallback(() => {
@@ -366,16 +398,16 @@ const LocalCourse = (props) => {
     }, [courseCode, openShare]);
 
     useLayoutEffect(() => {
-        if (!courseCode) {return;}
+        if (embedded || !courseCode) {return;}
         navigation.setOptions({
             headerTitle: courseCode,
             ...getDeepLinkShareHeaderOptions({
                 accessibilityLabel: t('分享'),
                 onPress: shareCourse,
-                themeColor,
+                themeColor: black.main,
             }),
         });
-    }, [courseCode, navigation, shareCourse, themeColor]);
+    }, [black.main, courseCode, embedded, navigation, shareCourse]);
 
     useEffect(() => {
         const init = async () => {
@@ -450,7 +482,9 @@ const LocalCourse = (props) => {
             }
             let URL = ARK_WIKI_SEARCH + encodeURIComponent(courseCode);
             setIsLoading(true);
-            if (navigation.canGoBack()) {
+            if (embedded) {
+                onClose?.();
+            } else if (navigation.canGoBack()) {
                 navigation.goBack();
             }
             openLink(URL);
@@ -464,7 +498,7 @@ const LocalCourse = (props) => {
             setCourseInfo(relateList[0]);
             setIsLoading(false);
         }
-    }, [relateList, matchedPreenrollCourse, isLoading, courseCode, navigation]);
+    }, [relateList, matchedPreenrollCourse, isLoading, courseCode, embedded, navigation, onClose]);
 
     // ClubPage 風格區塊標題（左側主題色豎條 + 粗體標題）
     const renderClubStyleSectionHeader = (title, isFirstSection) => (
@@ -519,6 +553,7 @@ const LocalCourse = (props) => {
                                             return;
                                         }
                                         hasScrolledToFocusRef.current = true;
+                                        logSectionView(itm, 'focused_section');
                                         const targetY = nativeEvent.layout.y - overlayHeaderHeight - verticalScale(12);
                                         // 班別已靠近頁首時，保留捲動容器原有的安全區偏移。
                                         if (targetY <= 0) {
@@ -538,6 +573,9 @@ const LocalCourse = (props) => {
                                     navigation={navigation}
                                     slots={slots}
                                     variant="section"
+                                    paneWidth={paneWidth}
+                                    stayInPlace={embedded}
+                                    onMenuOpen={() => logSectionView(itm, 'section_menu')}
                                     highlightStatus={
                                         sectionStatuses[itm] ||
                                         (isFocusedSection ? 'mentioned' : undefined)
@@ -587,6 +625,9 @@ const LocalCourse = (props) => {
                                             navigation={navigation}
                                             slots={slots}
                                             variant="teacher"
+                                            paneWidth={paneWidth}
+                                            stayInPlace={embedded}
+                                            onMenuOpen={() => logSectionView(itm, 'teacher_menu')}
                                             highlightStatus={
                                                 sectionStatuses[itm] ||
                                                 (focusSection === itm
@@ -615,8 +656,19 @@ const LocalCourse = (props) => {
         { key: 'teacher', label: t('教師', { ns: 'catalog' }) },
     ]), []);
 
+    const contentBottomInset = embedded
+        ? scale(16)
+        : insets.bottom + scale(16);
+
     return (
-        <View style={{ flex: 1, backgroundColor: bg_color }}>
+        <View
+            style={{ flex: 1, backgroundColor: bg_color }}
+            onLayout={({ nativeEvent }) => {
+                const nextWidth = nativeEvent.layout.width;
+                if (nextWidth !== paneWidth) {
+                    setPaneWidth(nextWidth);
+                }
+            }}>
             {isLoading ? (
                 <LocalCourseSkeleton
                     bg_color={bg_color}
@@ -624,14 +676,16 @@ const LocalCourse = (props) => {
                     tonal={tonal}
                     themeColor={themeColor}
                     insets={insets}
+                    topInset={overlayHeaderHeight}
                 />
             ) : preenrollCourseInfo ? (
                 <ScrollView
                     contentContainerStyle={{
+                        paddingTop: overlayHeaderHeight,
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
-                        paddingBottom: insets.bottom + scale(24),
+                        paddingBottom: embedded ? scale(24) : insets.bottom + scale(24),
                     }}
-                    contentInsetAdjustmentBehavior="automatic">
+                    contentInsetAdjustmentBehavior="never">
                     <View style={{ alignItems: 'center', paddingTop: scale(4) }}>
                         <Text style={{ ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600', color: black.main, textAlign: 'center' }}>
                             {getCourseDisplayTitle(courseCode, preenrollCourseInfo['Course Title'])}
@@ -742,38 +796,6 @@ const LocalCourse = (props) => {
                         <ScalePressable
                             onPress={() => {
                                 trigger();
-                                if (Platform.OS === 'web') {
-                                    openLink(ARK_WIKI_SEARCH + encodeURIComponent(courseCode));
-                                } else {
-                                    navigateToWikiSearch(navigation, courseCode, { autoOpenUnique: true });
-                                }
-                            }}
-                            style={{
-                                flexGrow: 1,
-                                minWidth: '45%',
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: scale(6),
-                                backgroundColor: tonal.primary15,
-                                borderRadius: scale(12),
-                                paddingVertical: scale(10),
-                                paddingHorizontal: scale(12),
-                            }}>
-                            <PhosphorFeatureIcon
-                                name="book-open"
-                                size={scale(16)}
-                                color={themeColor}
-                                weight="duotone"
-                            />
-                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600', color: themeColor }}>
-                                ARK Wiki
-                            </Text>
-                        </ScalePressable>
-
-                        <ScalePressable
-                            onPress={() => {
-                                trigger();
                                 openLink(`${WHAT_2_REG}/course/${encodeURIComponent(courseCode)}`);
                             }}
                             style={{
@@ -862,11 +884,12 @@ const LocalCourse = (props) => {
                 <ScrollView
                     ref={scrollViewRef}
                     contentContainerStyle={{
+                        paddingTop: overlayHeaderHeight,
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
                         // 避開 Android 系統導航列 / iOS Home Indicator
-                        paddingBottom: insets.bottom + scale(16),
+                        paddingBottom: contentBottomInset,
                     }}
-                    contentInsetAdjustmentBehavior="automatic">
+                    contentInsetAdjustmentBehavior="never">
                     {/* 課程基礎信息 */}
                     {courseInfo ? (
                         <View style={{ alignItems: 'center', paddingTop: scale(4) }}>

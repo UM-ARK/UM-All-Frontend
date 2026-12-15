@@ -11,38 +11,54 @@ import React, {
 import {
     View,
     StyleSheet,
-    FlatList,
-    Pressable,
     ActivityIndicator,
     useWindowDimensions,
 } from 'react-native';
-// TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
-// import { useNavigation } from '@react-navigation/native';
-// import { Image } from 'expo-image';
+import { AnimatedFlashList } from '@shopify/flash-list';
+import { useNavigation } from '@react-navigation/native';
 
 import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import {
     BASE_URI,
     BASE_HOST,
+    LOCAL_FEED_URL,
+    CAMPUS_FEED_URL,
+    CAMPUS_SANDBOX,
     GET,
-    // ARK_HARBOR_LATEST,
-    // ARK_HARBOR_AVATAR,
+    ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
+import { feedHistory, isCampusCardRead } from '../../../../utils/campusSubscription';
+import useFeedImpressions, { feedViewability } from './useFeedImpressions';
+import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
-// import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import HarborFeedCard from '../components/HarborFeedCard';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 
 import axios from 'axios';
 import Toast from 'react-native-simple-toast';
 import moment from 'moment-timezone';
+import { useTranslation } from 'react-i18next';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { scale, verticalScale } from 'react-native-size-matters';
-import { LinearGradient } from 'expo-linear-gradient';
 // import TouchableScale from '../../../../components/TouchableScale';
 // import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import lodash from 'lodash';
 
 const PAGE_SIZE = 10;
+// 本地推薦頁固定批次（後端固定批次，前端只傳 limit=8 取首頁）
+const FEED_LIMIT = 8;
+const FEED_GAP = scale(5);
+// 推薦更新輪詢：前景聚焦每 120 秒檢查一次，保留位置、不重排直至點擊。
+const FEED_POLL_INTERVAL = 120000;
+// 正式推薦優先，本地相容；Web 兩者皆為空，走舊版。
+const getFeedBase = () => CAMPUS_FEED_URL || LOCAL_FEED_URL;
+const getFeedUpdatesUrl = base => base.replace(/recommended\/$/, 'updates/');
+const getItemType = item => {
+    if (item.type === 'HARBOR_TOPIC') {return item.image_url ? 'photo' : 'text';}
+    return item.um_event ? 'campus' : 'club';
+};
 const REQUEST_TIMEOUT = 8000;
 const RETRY_DELAY = 600;
 const MIN_LOADING_DURATION = 500;
@@ -54,16 +70,19 @@ const SKELETON_COLUMN_VARIANTS = [
         { kind: 'event', imageRatio: 1, titleWidth: '88%' },
         // { kind: 'harbor', excerptHeight: verticalScale(72) },
         { kind: 'event', imageRatio: 0.78, titleWidth: '72%' },
+        { kind: 'event', imageRatio: 0.92, titleWidth: '76%' },
     ],
     [
         // { kind: 'harbor', excerptHeight: verticalScale(56) },
         { kind: 'event', imageRatio: 1, titleWidth: '84%' },
         { kind: 'event', imageRatio: 0.9, titleWidth: '64%' },
+        { kind: 'event', imageRatio: 0.82, titleWidth: '90%' },
     ],
     [
         { kind: 'event', imageRatio: 0.86, titleWidth: '80%' },
         // { kind: 'harbor', excerptHeight: verticalScale(84) },
         { kind: 'event', imageRatio: 1, titleWidth: '70%' },
+        { kind: 'event', imageRatio: 0.94, titleWidth: '68%' },
     ],
 ];
 
@@ -77,7 +96,6 @@ const EventSkeletonCard = ({ cardWidth, imageRatio, titleWidth }) => {
             style={{
                 backgroundColor: white,
                 borderRadius: SKELETON_BORDER_RADIUS,
-                margin: scale(5),
                 width: cardWidth,
                 overflow: 'hidden',
             }}>
@@ -222,7 +240,7 @@ const requestWithRetry = async (request, signal, retries = 1) => {
         try {
             return await request();
         } catch (error) {
-            if (isCanceledRequest(error, signal)) {
+            if (isCanceledRequest(error, signal) || error.response?.status === 410) {
                 throw error;
             }
 
@@ -254,11 +272,34 @@ const getEventKey = item => {
     return item?._id || item?.id || `${item?.title}-${item?.startdatetime}`;
 };
 
-const orderEventList = eventList => {
-    const uniqueEvents = lodash.uniqBy(
-        eventList.filter(Boolean).map(normalizeEvent),
-        getEventKey,
-    );
+const orderEventList = (eventList, seen, previous = [], prioritiseUnread = true) => {
+    // 只檢查新一頁，避免每次續頁都重新處理整份回顧。
+    const added = [];
+    for (const item of eventList) {
+        if (!item) {continue;}
+        const key = getEventKey(item);
+        if (seen.has(key)) {continue;}
+        seen.add(key);
+        added.push(normalizeEvent(item));
+    }
+    // 只在收取新一批卡片時調整同類位置，保留推送置頂、社團名額和目前捲動位置。
+    if (getFeedBase() && prioritiseUnread && !added.some(item => item.feed_signal)) {
+        const slots = new Map();
+        added.forEach((item, index) => {
+            const kind = item.feed_category || item.type;
+            if (!slots.has(kind)) {slots.set(kind, []);}
+            slots.get(kind).push(index);
+        });
+        slots.forEach(indices => {
+            const items = indices.map(index => added[index]);
+            items.sort((a, b) => Number(isCampusCardRead(a)) - Number(isCampusCardRead(b)));
+            indices.forEach((index, i) => {added[index] = items[i];});
+        });
+    }
+    const uniqueEvents = previous.concat(added);
+    if (getFeedBase()) {
+        return uniqueEvents;
+    }
     const now = moment();
     const activeEvents = [];
     const finishedEvents = [];
@@ -274,55 +315,48 @@ const orderEventList = eventList => {
     return activeEvents.concat(finishedEvents);
 };
 
-const interleaveColumn = (events, harborTopics, harborFirst) => {
-    // TODO: Harbor Card 暫時關閉，僅保留 ARK 活動
-    // const result = [];
-    // const itemCount = Math.max(events.length, harborTopics.length);
-    //
-    // for (let index = 0; index < itemCount; index++) {
-    //     if (harborFirst && harborTopics[index]) {
-    //         result.push(harborTopics[index]);
-    //     }
-    //     if (events[index]) {
-    //         result.push(events[index]);
-    //     }
-    //     if (!harborFirst && harborTopics[index]) {
-    //         result.push(harborTopics[index]);
-    //     }
-    // }
-    //
-    // return result;
-    void harborTopics;
-    void harborFirst;
-    return events;
-};
+const keyExtractor = item => String(getEventKey(item));
 
-const buildColumns = (eventList, harborList, numColumns) => {
-    const eventColumns = Array.from({ length: numColumns }, () => []);
-    // TODO: Harbor Card 暫時關閉
-    // const harborColumns = Array.from({ length: numColumns }, () => []);
-    void harborList;
-
-    eventList.forEach((item, index) => {
-        eventColumns[index % numColumns].push(item);
-    });
-    // harborList.forEach((item, index) => {
-    //     harborColumns[index % numColumns].push(item);
-    // });
-
-    return eventColumns.map((events, index) => {
-        // return interleaveColumn(events, harborColumns[index], index % 2 === 0);
-        return interleaveColumn(events, [], index % 2 === 0);
-    });
-};
-
-const fetchEventPage = async (page, signal) => {
+// LOCAL_FEED_URL（本地推薦頁）協議：
+// 首頁傳 seed=Date.now()、limit=8、harbor=local（沙盒）或 1（公開站）；下一頁只傳 cursor=上次 json.next_cursor；
+// 首批以 POST 正文傳入曝光及已讀記錄。舊服務只支援 GET，沿用 previous。
+// 回包：json.message=success，content 陣列，has_more 布林，另帶 next_cursor / session_id。
+// 正式推薦（CAMPUS_FEED_URL）首批回包另帶整數 revision；同級 updates/?since=數字 回 {total, revision}；
+// 點擊浮動刷新帶 since=原 revision、可選 focus=keys；Web 保持舊版，走 else 分支。
+// 原線上 API（num_of_item + page）維持兼容，走 else 分支。
+const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, focus }) => {
+    const feedBase = getFeedBase();
+    const useFeed = Boolean(feedBase);
+    const history = useFeed && cursor == null ? await feedHistory() : null;
+    const requestPage = async config => {
+        if (history) {
+            try {
+                return await axios.post(feedBase, history, { ...config, withCredentials: false });
+            } catch (error) {
+                if (error.response?.status !== 405) {throw error;}
+            }
+        }
+        return axios.get(feedBase || BASE_URI + GET.EVENT_INFO_ALL, config);
+    };
     const response = await requestWithRetry(
-        () => axios.get(BASE_URI + GET.EVENT_INFO_ALL, {
-            params: {
-                num_of_item: PAGE_SIZE,
-                page,
-            },
+        () => requestPage({
+            params: useFeed
+                ? (cursor != null
+                    // 下一頁只傳 cursor，後端固定批次
+                    ? { cursor }
+                    : {
+                        seed,
+                        harbor: CAMPUS_SANDBOX || ARK_HARBOR_LOCAL ? 'local' : 1,
+                        limit: FEED_LIMIT,
+                        text_events: 1,
+                        ...(previous ? { previous } : {}),
+                        ...(since != null ? { since } : {}),
+                        ...(focus ? { focus } : {}),
+                    })
+                : {
+                    num_of_item: PAGE_SIZE,
+                    page,
+                },
             signal,
             timeout: REQUEST_TIMEOUT,
         }),
@@ -330,18 +364,40 @@ const fetchEventPage = async (page, signal) => {
     );
     const json = response.data;
 
+    if (useFeed && (!Array.isArray(json?.content) || !json.session_id ||
+        typeof json.has_more !== 'boolean' || (json.has_more && !json.next_cursor))) {
+        throw new Error('Invalid recommendation batch');
+    }
     if (json?.message === 'success') {
         const items = Array.isArray(json.content) ? json.content : [];
+        const revision = Number.isInteger(json?.revision) ? json.revision : null;
         return {
             items,
-            hasMore: items.length >= PAGE_SIZE,
+            recommendedCount: json.recommended_count,
+            hasMore: useFeed ? json.has_more === true : items.length >= PAGE_SIZE,
+            nextCursor: useFeed ? (json.next_cursor ?? null) : null,
+            sessionId: useFeed ? (json.session_id ?? null) : null,
+            revision,
         };
     }
     if (String(json?.code) === '2') {
-        return { items: [], hasMore: false };
+        return { items: [], hasMore: false, nextCursor: null, sessionId: null, revision: null };
     }
 
     throw new Error('Invalid event response');
+};
+
+// 同級 updates 檢查：GET <feedBase>updates/?since=數字，回 {total, revision}；只記數，不重排。
+const fetchFeedUpdates = async ({ base, since, signal }) => {
+    const response = await axios.get(getFeedUpdatesUrl(base), {
+        params: { since },
+        signal,
+        timeout: REQUEST_TIMEOUT,
+    });
+    const json = response.data;
+    const total = typeof json?.total === 'number' ? json.total : 0;
+    const revision = Number.isInteger(json?.revision) ? json.revision : null;
+    return { total, revision };
 };
 
 // TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
@@ -367,18 +423,38 @@ const fetchEventPage = async (page, signal) => {
 //     );
 // };
 
-const EventPage = forwardRef((props, ref) => {
-    // TODO: Harbor Card 暫時關閉
-    // const navigation = useNavigation();
+const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPadding, bottomPadding, ...listProps }, ref) => {
+    const navigation = useNavigation();
     const { theme } = useTheme();
-    const { black, white, themeColor, viewShadow, bg_color, homeCoast } = theme;
-    const s = StyleSheet.create({
+    const { t, i18n } = useTranslation('common');
+    const reducedMotion = useAppReducedMotion();
+    const { black, white, themeColor, viewShadow, bg_color } = theme;
+    const s = useMemo(() => StyleSheet.create({
+        container: {
+            flex: 1,
+            width: '100%',
+            backgroundColor: bg_color,
+            alignItems: 'center',
+        },
+        cell: {
+            alignItems: 'center',
+            paddingBottom: FEED_GAP,
+        },
         waterFlowContainer: {
             flexDirection: 'row',
             width: '100%',
+            columnGap: FEED_GAP,
+            paddingVertical: FEED_GAP,
             alignItems: 'flex-start',
             // 以內容寬度置中，避免 flex:1 把多餘空白擠到兩欄中間
             justifyContent: 'center',
+        },
+        archiveTitle: {
+            ...uiStyle.defaultText,
+            color: black.third,
+            textAlign: 'center',
+            fontSize: scale(13),
+            marginVertical: scale(10),
         },
         loadMore: {
             alignItems: 'center',
@@ -390,45 +466,42 @@ const EventPage = forwardRef((props, ref) => {
             marginBottom: scale(5),
             ...viewShadow,
         },
-    });
+    }), [bg_color, black.third, themeColor, viewShadow]);
 
     const [eventRawList, setEventRawList] = useState([]);
-    // TODO: Harbor Card 暫時關閉
-    // const [harborData, setHarborData] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [loadMoreError, setLoadMoreError] = useState(false);
     const [noMoreData, setNoMoreData] = useState(true);
-    const [numColumns, setNumColumns] = useState(2);
-    const [cardWidth, setCardWidth] = useState(scale(160));
     const [containerWidth, setContainerWidth] = useState(0);
     const windowLayout = useWindowDimensions();
     const pageRef = useRef(1);
+    // 下一頁沿用游標，刷新時傳回上一批的識別碼。
+    const cursorRef = useRef(null);
+    const sessionIdRef = useRef(null);
+    // 正式／本地推薦共用 revision：首批整數；updates/?since 輪詢只記數，不重排直至點擊。
+    const revisionRef = useRef(null);
+    const updatesControllerRef = useRef(null);
+    const focusKeysRef = useRef(null);
+    const [pendingTotal, setPendingTotal] = useState(0);
+    // 舊卡快照：刷新成功前不替換，成功後按 ID 比較新增幾項（不誤稱為新發佈）
+    const eventListRef = useRef([]);
+    const seenRef = useRef(new Set());
     const requestGenerationRef = useRef(0);
     const firstPageControllerRef = useRef(null);
     const loadMoreControllerRef = useRef(null);
     const loadingMoreRef = useRef(false);
 
-    const columnsData = useMemo(
-        // TODO: Harbor Card 暫時關閉，僅用空陣列佔位
-        // () => buildColumns(eventRawList, harborData, numColumns),
-        // [eventRawList, harborData, numColumns],
-        () => buildColumns(eventRawList, [], numColumns),
-        [eventRawList, numColumns],
-    );
+    const numColumns = windowLayout.width > windowLayout.height ? 3 : 2;
+    // 每個欄位左右各留半個間距，列表外側再補半個間距。
+    const listWidth = Math.min((containerWidth || windowLayout.width) - FEED_GAP, (scale(220) + FEED_GAP) * numColumns);
+    const cardWidth = listWidth / numColumns - FEED_GAP;
+    const listData = useMemo(() => eventRawList, [eventRawList]);
+    const onViewableItemsChanged = useFeedImpressions(active && Boolean(getFeedBase()), listData, sessionIdRef.current);
+    const header = useMemo(() => <View>{children}</View>, [children]);
 
-    // 監聽螢幕尺寸，依據橫豎屏調整瀑布列數與卡片寬度
-    useEffect(() => {
-        const isLandscape = windowLayout.width > windowLayout.height;
-        const targetColumns = isLandscape ? 3 : 2; // 橫屏擴充三列，豎屏維持兩列
-        const gap = scale(10); // 欄間距，留白避免擁擠
-        const safeWidth = Math.max(containerWidth || windowLayout.width, 320);
-        const computedWidth = (safeWidth - gap * (targetColumns + 1)) / targetColumns;
-        setNumColumns(targetColumns);
-        // 卡片寬度加上上下限，避免極端螢幕尺寸過窄/過寬
-        setCardWidth(Math.min(Math.max(computedWidth, scale(140)), scale(220)));
-    }, [containerWidth, windowLayout.height, windowLayout.width]);
-
-    const loadFirstPage = useCallback(async () => {
+    const loadFirstPage = useCallback(async (options) => {
+        updatesControllerRef.current?.abort();
         const requestGeneration = ++requestGenerationRef.current;
         firstPageControllerRef.current?.abort();
         loadMoreControllerRef.current?.abort();
@@ -438,16 +511,16 @@ const EventPage = forwardRef((props, ref) => {
         loadingMoreRef.current = false;
         setIsLoadingMore(false);
         setIsLoading(true);
+        // 首頁 seed 每次刷新重取；previous 帶上批 session_id 令服務端優先未見內容
+        const seed = Date.now();
+        const previous = sessionIdRef.current;
+        // 點擊浮動刷新帶 since=原 revision、可選 focus=keys；冷啟動 focus 來自 takePendingDigest。
+        const since = options?.since ?? undefined;
+        const focus = options?.focus ?? focusKeysRef.current ?? undefined;
 
         try {
-            // TODO: Harbor Card 暫時關閉，僅請求 ARK 活動
-            // const [eventResult, harborResult] = await Promise.allSettled([
-            //     fetchEventPage(1, controller.signal),
-            //     fetchHarborTopics(controller.signal),
-            //     wait(MIN_LOADING_DURATION),
-            // ]);
             const [eventResult] = await Promise.allSettled([
-                fetchEventPage(1, controller.signal),
+                fetchEventPage({ page: 1, seed, previous, signal: controller.signal, since, focus }),
                 wait(MIN_LOADING_DURATION),
             ]);
 
@@ -459,24 +532,32 @@ const EventPage = forwardRef((props, ref) => {
             }
 
             if (eventResult.status === 'fulfilled') {
+                if (options?.manual && eventResult.value.recommendedCount === 0 &&
+                    eventListRef.current.length && sessionIdRef.current && !options.expired) {
+                    Toast.show(t('暫時沒有新推薦'));
+                    return;
+                }
+                const seen = new Set();
+                const ordered = orderEventList(eventResult.value.items, seen, [], !focus && since == null);
+                seenRef.current = seen;
                 pageRef.current = 1;
-                setEventRawList(orderEventList(eventResult.value.items));
+                cursorRef.current = eventResult.value.nextCursor;
+                if (eventResult.value.sessionId) {
+                    sessionIdRef.current = eventResult.value.sessionId;
+                }
+                if (Number.isInteger(eventResult.value.revision)) {
+                    revisionRef.current = eventResult.value.revision;
+                }
+                // 刷新成功才清掉浮動提示；成功前保留舊卡與位置。
+                focusKeysRef.current = null;
+                setPendingTotal(0);
+                eventListRef.current = ordered;
+                setEventRawList(ordered);
                 setNoMoreData(!eventResult.value.hasMore);
+                setLoadMoreError(false);
             }
-            // if (harborResult.status === 'fulfilled') {
-            //     setHarborData(harborResult.value);
-            // }
-
-            // const failedCount = [eventResult, harborResult]
-            //     .filter(result => result.status === 'rejected')
-            //     .length;
-            // if (failedCount === 2) {
-            //     Toast.show('活動資料載入失敗，請檢查網絡後再試');
-            // } else if (failedCount === 1) {
-            //     Toast.show('部分活動資料載入失敗，請稍後下拉刷新');
-            // }
             if (eventResult.status === 'rejected') {
-                Toast.show('活動資料載入失敗，請檢查網絡後再試');
+                Toast.show(t('活動資料載入失敗，請檢查網絡後再試', { ns: 'common' }));
             }
         } finally {
             if (requestGeneration === requestGenerationRef.current) {
@@ -484,22 +565,32 @@ const EventPage = forwardRef((props, ref) => {
                 firstPageControllerRef.current = null;
             }
         }
-    }, []);
+    }, [t]);
 
     const loadMoreData = useCallback(async () => {
-        if (isLoading || noMoreData || loadingMoreRef.current) {
+        if (isLoading || firstPageControllerRef.current || noMoreData || loadingMoreRef.current) {
             return;
         }
 
         loadingMoreRef.current = true;
         setIsLoadingMore(true);
+        setLoadMoreError(false);
         const requestGeneration = requestGenerationRef.current;
         const nextPage = pageRef.current + 1;
+        // 下一頁只傳 cursor（後端固定批次）；線上舊 API 才用 page
+        const feedBase = getFeedBase();
+        const cursor = feedBase ? cursorRef.current : null;
+        if (feedBase && cursor == null) {
+            loadingMoreRef.current = false;
+            setIsLoadingMore(false);
+            setNoMoreData(true);
+            return;
+        }
         const controller = new AbortController();
         loadMoreControllerRef.current = controller;
 
         try {
-            const result = await fetchEventPage(nextPage, controller.signal);
+            const result = await fetchEventPage({ page: nextPage, cursor, signal: controller.signal });
             if (
                 controller.signal.aborted ||
                 requestGeneration !== requestGenerationRef.current
@@ -507,14 +598,32 @@ const EventPage = forwardRef((props, ref) => {
                 return;
             }
 
-            pageRef.current = nextPage;
-            setEventRawList(previous => {
-                return orderEventList(previous.concat(result.items));
-            });
-            setNoMoreData(!result.hasMore);
+            if (feedBase) {
+                cursorRef.current = result.nextCursor;
+                if (result.sessionId) {
+                    sessionIdRef.current = result.sessionId;
+                }
+                if (Number.isInteger(result.revision)) {
+                    revisionRef.current = result.revision;
+                }
+            } else {
+                pageRef.current = nextPage;
+            }
+            const merged = orderEventList(result.items, seenRef.current, eventListRef.current);
+            eventListRef.current = merged;
+            setEventRawList(merged);
+            const reachedEnd = !result.hasMore || (feedBase && result.nextCursor == null);
+            setNoMoreData(reachedEnd);
         } catch (error) {
-            if (!isCanceledRequest(error, controller.signal)) {
-                Toast.show('更多活動載入失敗，請稍後再試');
+            if (!isCanceledRequest(error, controller.signal) && requestGeneration === requestGenerationRef.current) {
+                if (feedBase && error.response?.status === 410) {
+                    setLoadMoreError('expired');
+                    Toast.show(t('推薦已過期，輕觸重新整理'));
+                    return;
+                }
+                // 保留舊卡，底部轉為重試入口，輕觸即可重試
+                setLoadMoreError(true);
+                Toast.show(t('更多活動載入失敗，輕觸重試'));
             }
         } finally {
             if (requestGeneration === requestGenerationRef.current) {
@@ -523,48 +632,154 @@ const EventPage = forwardRef((props, ref) => {
                 loadMoreControllerRef.current = null;
             }
         }
-    }, [isLoading, noMoreData]);
+    }, [isLoading, noMoreData, t]);
 
     const onRefresh = useCallback(async () => {
         trigger();
-        await loadFirstPage();
-    }, [loadFirstPage]);
+        logToFirebase('campus_feed_refresh', {
+            trigger: loadMoreError === 'expired' ? 'expired' : 'pull',
+        });
+        focusKeysRef.current = null;
+        await loadFirstPage({ manual: true, expired: loadMoreError === 'expired' });
+    }, [loadFirstPage, loadMoreError]);
 
-    // TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
-    // const handleHarborTopicPress = useCallback(item => {
-    //     trigger();
-    //     logToFirebase('clickHarbor', {
-    //         title: item.title,
-    //         mode: 'app',
-    //     });
-    //
-    //     // TODO: 日後在此擴充其他 Harbor Card 類型的 App 內跳轉邏輯。
-    //     navigation.navigate('HarborTopicDetail', {
-    //         topicId: item.id,
-    //         topicTitle: item.unicode_title || item.title,
-    //     });
-    // }, [navigation]);
+    const scrollToTop = useCallback(() => {
+        listRef?.current?.scrollToOffset?.({ offset: 0, animated: !reducedMotion });
+    }, [listRef, reducedMotion]);
 
-    useImperativeHandle(ref, () => ({
-        getNoMoreData: () => noMoreData,
-        loadMoreData,
-        onRefresh,
-    }), [loadMoreData, noMoreData, onRefresh]);
+    // 點擊浮動 ↑ 刷新：帶 since=原 revision、可選 focus=keys，刷新回頂。
+    const handlePendingPress = useCallback(async (triggerSource = 'update_prompt') => {
+        const pendingBucket = pendingTotal <= 0
+            ? '0'
+            : pendingTotal === 1
+                ? '1'
+                : pendingTotal <= 5
+                    ? '2-5'
+                    : '6+';
+        logToFirebase('campus_feed_update_prompt_click', {
+            trigger: triggerSource,
+            pending_count_bucket: pendingBucket,
+        });
+        const since = Number.isInteger(revisionRef.current) ? revisionRef.current : undefined;
+        const focus = focusKeysRef.current || undefined;
+        trigger();
+        await loadFirstPage(since != null || focus ? { since, focus } : undefined);
+        scrollToTop();
+    }, [loadFirstPage, scrollToTop, pendingTotal]);
 
-    // 首次載入 ARK 活動（Harbor 已暫時關閉）
+    const handleHarborTopicPress = useCallback(item => {
+        if (!item?.topic_id) {return;}
+        trigger();
+        logToFirebase('funcUse', { funcName: 'home_harbor_topic' });
+        logToFirebase('clickEvent', { content_type: 'harbor_topic', source: 'info_feed' });
+        // 帖卡一律站內開啟詳情，不跳外部瀏覽器
+        navigation.navigate('HarborTopicDetail', {
+            topicId: item.topic_id,
+            topicTitle: item.title,
+        });
+    }, [navigation]);
+
+    useImperativeHandle(ref, () => ({ onRefresh }), [onRefresh]);
+
+    const handleEndReached = useCallback(() => {
+        // 失敗後只接受手動重試。
+        if (!loadMoreError && listData.length > 0) {
+            loadMoreData();
+        }
+    }, [listData.length, loadMoreData, loadMoreError]);
+
+    const startedRef = useRef(false);
+    useEffect(() => () => {
+        startedRef.current = false;
+        requestGenerationRef.current += 1;
+        firstPageControllerRef.current?.abort();
+        loadMoreControllerRef.current?.abort();
+    }, []);
+
+    // 更新輪詢本體：回傳 {total, revision} 或 null。
+    const checkForUpdatesNow = useCallback(async () => {
+        const base = getFeedBase();
+        const since = revisionRef.current;
+        if (!base || !Number.isInteger(since) || firstPageControllerRef.current) {
+            return null;
+        }
+        if (updatesControllerRef.current) {
+            return null;
+        }
+        const controller = new AbortController();
+        updatesControllerRef.current = controller;
+        try {
+            const { total, revision } = await fetchFeedUpdates({ base, since, signal: controller.signal });
+            if (!controller.signal.aborted && revisionRef.current === since) {
+                setPendingTotal(total);
+            }
+            return { total, revision };
+        } catch {
+            // 背景更新失敗時保留原有提示，下次輪詢再試。
+            return null;
+        } finally {
+            if (updatesControllerRef.current === controller) {
+                updatesControllerRef.current = null;
+            }
+        }
+    }, []);
+
+    // 只在推薦頁可見時取走摘要。失焦時保留列表與捲動位置。
     useEffect(() => {
-        loadFirstPage();
+        if (!active) {return undefined;}
+        const base = getFeedBase();
+        const pendingDigest = takePendingDigest();
+        const focus = pendingDigest?.keys || null;
+        const initial = !startedRef.current;
+        startedRef.current = true;
+        let disposed = false;
+        if (pendingDigest) {
+            logToFirebase('campus_digest_open', { entry: pendingDigest.entry });
+        }
+        if (initial || focus) {
+            focusKeysRef.current = focus;
+            loadFirstPage({ focus }).then(() => {
+                if (focus && !disposed) {scrollToTop();}
+            });
+        }
+        if (!base) {return undefined;}
 
-        return () => {
-            requestGenerationRef.current += 1;
-            firstPageControllerRef.current?.abort();
-            loadMoreControllerRef.current?.abort();
+        const checkForUpdates = async () => {
+            if (disposed) {return;}
+            await checkForUpdatesNow();
         };
-    }, [loadFirstPage]);
+        if (!initial && !focus) {checkForUpdates();}
+        const timer = setInterval(checkForUpdates, FEED_POLL_INTERVAL);
+        return () => {
+            disposed = true;
+            clearInterval(timer);
+            updatesControllerRef.current?.abort();
+            updatesControllerRef.current = null;
+        };
+    }, [active, digestVersion, loadFirstPage, scrollToTop, checkForUpdatesNow]);
 
     const renderLoadMoreView = () => {
-        if (eventRawList.length === 0) {
+        if (eventRawList.length === 0 && !sessionIdRef.current) {
             return null;
+        }
+        const feedBase = getFeedBase();
+        // 看完本輪仍可手動刷新，沒有新內容時不顯示更新數字。
+        if (noMoreData && feedBase && !isLoadingMore && !loadMoreError) {
+            return (
+                <View
+                    style={{
+                        justifyContent: 'center', alignItems: 'center',
+                        marginTop: scale(10), marginBottom: scale(20),
+                    }}>
+                    <ScalePressable
+                        style={s.loadMore}
+                        onPress={() => handlePendingPress('top_refresh')}>
+                        <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
+                            {t('回到頂部並刷新')}
+                        </Text>
+                    </ScalePressable>
+                </View>
+            );
         }
 
         return (
@@ -575,6 +790,21 @@ const EventPage = forwardRef((props, ref) => {
                 }}>
                 {isLoadingMore ? (
                     <ActivityIndicator size="small" color={themeColor} />
+                ) : loadMoreError ? (
+                    <ScalePressable
+                        style={s.loadMore}
+                        onPress={() => {
+                            if (loadMoreError === 'expired') {
+                                onRefresh();
+                                return;
+                            }
+                            trigger();
+                            loadMoreData();
+                        }}>
+                        <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
+                            {loadMoreError === 'expired' ? t('推薦已過期，輕觸重新整理') : t('更多活動載入失敗，輕觸重試')}
+                        </Text>
+                    </ScalePressable>
                 ) : noMoreData ? (
                     <View style={{ alignItems: 'center' }}>
                         <Text style={{ ...uiStyle.defaultText, color: black.third, textAlign: 'center', fontSize: scale(12) }}>
@@ -583,58 +813,32 @@ const EventPage = forwardRef((props, ref) => {
                         <Text style={{ ...uiStyle.defaultText, color: black.third, fontSize: scale(12) }}>[]~(￣▽￣)~*</Text>
                     </View>
                 ) : (
-                    <Pressable
-                        style={({ pressed }) => [s.loadMore, pressed && { opacity: 0.8 }]}
-                        onPress={loadMoreData}>
+                    <ScalePressable
+                        style={s.loadMore}
+                        onPress={() => {
+                            trigger();
+                            loadMoreData();
+                        }}>
                         <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
-                            Load More
+                            {t('載入更多活動')}
                         </Text>
-                    </Pressable>
+                    </ScalePressable>
                 )}
             </View>
         );
     };
 
-    const renderOneList = (dataList) => {
-        return (<View>
-            <FlatList
-                data={dataList}
-                renderItem={({ item }) => {
-                    // TODO: Harbor Card 暫時關閉
-                    // if (item.type === 'harbor') {
-                    //     if (item.pinned === false) {
-                    //         return renderHarborMessage(item);
-                    //     }
-                    // } else {
-                    //     return <EventCard data={item} cardWidth={cardWidth} />;
-                    // }
-                    return <EventCard data={item} cardWidth={cardWidth} />;
-                }}
-                scrollEnabled={false}
-                keyExtractor={(item, index) => {
-                    // const prefix = item.type === 'harbor' ? 'harbor' : 'event';
-                    // return `${prefix}-${item.id || item._id || index}-${index}`;
-                    return `event-${item.id || item._id || index}-${index}`;
-                }}
-            />
-        </View>);
-    };
-
-    // 渲染主要內容
-    const renderPage = () => {
-        const columnsToRender = columnsData.length > 0 ? columnsData : Array.from({ length: numColumns }, () => []);
+    const renderItem = useCallback(({ item }) => {
         return (
-            <View style={s.waterFlowContainer}>
-                {columnsToRender.map((col, idx) => (
-                    <View key={`water-col-${idx}`} style={{ alignItems: 'center' }}>
-                        {col.length > 0 ? (
-                            renderOneList(col)
-                        ) : null}
-                    </View>
-                ))}
+            <View style={s.cell}>
+                {item.type === 'HARBOR_TOPIC' ? (
+                    <HarborFeedCard data={item} cardWidth={cardWidth} onPress={handleHarborTopicPress} />
+                ) : (
+                    <EventCard data={item} cardWidth={cardWidth} inFeed />
+                )}
             </View>
         );
-    };
+    }, [cardWidth, handleHarborTopicPress, s]);
 
     // 首頁載入骨架：僅 ARK 活動卡（Harbor 骨架已暫時關閉）
     const renderSkeletonPage = () => (
@@ -646,7 +850,7 @@ const EventPage = forwardRef((props, ref) => {
                 return (
                     <View
                         key={`skeleton-col-${columnIndex}`}
-                        style={{ alignItems: 'center' }}>
+                        style={{ alignItems: 'center', rowGap: FEED_GAP }}>
                         {variants.map((item, itemIndex) =>
                             // item.kind === 'harbor' ? (
                             //     <HarborSkeletonCard
@@ -806,30 +1010,61 @@ const EventPage = forwardRef((props, ref) => {
     return (
         <View
             onLayout={({ nativeEvent }) => setContainerWidth(nativeEvent.layout.width)}
-            style={{ ...props.style, width: '100%', backgroundColor: bg_color }}>
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-                <LinearGradient
-                    colors={[homeCoast.beach, homeCoast.beach, bg_color]}
-                    locations={[0, 0.15, 1]}
-                    style={{ height: cardWidth + scale(5) }}
+            style={s.container}>
+            <View style={{ flex: 1, width: listWidth }}>
+                <AnimatedFlashList
+                    {...listProps}
+                    ref={listRef}
+                    masonry
+                    optimizeItemArrangement={false}
+                    numColumns={numColumns}
+                    data={listData}
+                    viewabilityConfig={feedViewability}
+                    onViewableItemsChanged={onViewableItemsChanged}
+                    extraData={`${cardWidth}:${bg_color}:${i18n.resolvedLanguage || i18n.language}`}
+                    keyExtractor={keyExtractor}
+                    getItemType={getItemType}
+                    renderItem={renderItem}
+                    maintainVisibleContentPosition={{ disabled: true }}
+                    contentContainerStyle={{ paddingTop: topPadding + FEED_GAP, paddingBottom: bottomPadding }}
+                    drawDistance={500}
+                    onEndReached={handleEndReached}
+                    onEndReachedThreshold={0.6}
+                    ListHeaderComponent={header}
+                    ListEmptyComponent={isLoading ? renderSkeletonPage() : eventRawList.length === 0 ? (
+                        <Text style={s.archiveTitle}>{sessionIdRef.current ? t('暫時沒有新推薦') : '活動資料暫時無法載入，請下拉刷新'}</Text>
+                    ) : null}
+                    ListFooterComponent={renderLoadMoreView()}
                 />
+                {pendingTotal > 0 ? (
+                    <View
+                        pointerEvents="box-none"
+                        style={{
+                            position: 'absolute',
+                            top: topPadding + scale(8),
+                            left: 0,
+                            right: 0,
+                            alignItems: 'center',
+                            zIndex: 10,
+                        }}>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('↑ 有 {{count}} 則更新', { count: pendingTotal })}
+                            onPress={() => handlePendingPress('update_prompt')}
+                            style={{
+                                backgroundColor: themeColor,
+                                paddingHorizontal: scale(12),
+                                paddingVertical: scale(8),
+                                borderRadius: scale(18),
+                                ...viewShadow,
+                            }}>
+                            <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(13) }}>
+                                {t('↑ 有 {{count}} 則更新', { count: pendingTotal })}
+                            </Text>
+                        </ScalePressable>
+                    </View>
+                ) : null}
             </View>
-            {columnsData.some(col => col.length > 0) ? (
-                <View>
-                    {renderPage()}
-                    {renderLoadMoreView()}
-                </View>
-            ) : isLoading ? (
-                renderSkeletonPage()
-            ) : (
-                <Text style={{
-                    ...uiStyle.defaultText,
-                    color: black.third,
-                    marginVertical: verticalScale(20),
-                }}>
-                    活動資料暫時無法載入，請下拉刷新
-                </Text>
-            )}
         </View>
     );
 });

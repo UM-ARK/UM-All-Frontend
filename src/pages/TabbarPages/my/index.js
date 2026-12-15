@@ -25,12 +25,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../../../components/AppText';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import { useSupportUs } from '../../../contexts/SupportUsContext';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { trigger } from '../../../utils/trigger';
 import TeamSchedulePreviewSection from '../../TeamSchedule/components/TeamSchedulePreviewSection';
 import HarborGuestState from './components/HarborGuestState';
 import HarborPageHeader from './components/HarborPageHeader';
 import HarborProfileOverview from './components/HarborProfileOverview';
 import HarborRestoringState from './components/HarborRestoringState';
+import SupportUsSection from './components/SupportUsSection';
 
 const PROFILE_BACKDROP_SOURCE = require('../../../static/img/ark_brand_waves.png');
 const PAGE_GUTTER = scale(16);
@@ -56,6 +59,7 @@ const MyScreen = ({ navigation }) => {
         refreshChatUnreadCount,
         refreshReviewCount,
     } = useHarborSession();
+    const { openSupportUs } = useSupportUs();
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
     const contentWidth = Math.min(
@@ -253,7 +257,9 @@ const MyScreen = ({ navigation }) => {
                     styles.scrollContent,
                     {
                         paddingTop: contentTopInset,
-                        paddingBottom: insets.bottom + verticalScale(92),
+                        paddingBottom: isLiquidGlassSupported
+                            ? insets.bottom + verticalScale(92)
+                            : verticalScale(24),
                     },
                 ]}
                 refreshControl={
@@ -298,6 +304,13 @@ const MyScreen = ({ navigation }) => {
                             onBrowse={handleBrowseForum}
                         />
                     )}
+                    {status !== 'restoring' ? (
+                        <SupportUsSection
+                            outlined={!isSignedIn && theme.isLight}
+                            style={styles.supportUsSection}
+                            onPress={() => openSupportUs('my')}
+                        />
+                    ) : null}
                 </View>
             </Reanimated.ScrollView>
         </View>
@@ -339,6 +352,9 @@ const styles = StyleSheet.create({
         ...uiStyle.defaultText,
         fontSize: scale(12),
         lineHeight: verticalScale(18),
+    },
+    supportUsSection: {
+        marginTop: verticalScale(16),
     },
 });
 

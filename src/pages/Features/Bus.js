@@ -1,8 +1,9 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect} from 'react';
-import {AppState, Image, Platform, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
+import {Image, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
 import {isLiquidGlassSupported} from '../../utils/glassEffect';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {useIsFocused} from '@react-navigation/native';
+import {useForeground} from '../../utils/useForeground';
 import {useTranslation} from 'react-i18next';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -140,7 +141,6 @@ const BusScreen = ({navigation}) => {
         black,
         featuresScreen,
         successForeground,
-        themeColor,
         warning,
     } = theme;
     const s = useMemo(() => StyleSheet.create({
@@ -186,7 +186,7 @@ const BusScreen = ({navigation}) => {
     const [collapsedPanelHeight, setCollapsedPanelHeight] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
+    const isAppActive = useForeground(isFocused);
     const [now, setNow] = useState(Date.now());
     const imageViewerRef = useRef(null);
     const controllerRef = useRef(null);
@@ -208,19 +208,27 @@ const BusScreen = ({navigation}) => {
 
     const busUrl = i18n.resolvedLanguage === 'en' ? UM_BUS_LOOP_EN : UM_BUS_LOOP_ZH;
 
-    // 右上角：官方網站 / 服務說明（iOS 走原生 UIBarButtonItem，保留液態玻璃）
+    // 右上角：官方網站 / 服務說明（液態玻璃 iOS 走原生 UIBarButtonItem，保留液態玻璃）
     const openBusOfficialPage = useCallback(() => {
+        logToFirebase('funcUse', {
+            funcName: 'bus_official_web',
+            source: 'bus',
+        });
         openLink(busUrl);
     }, [busUrl]);
 
     const openBusServiceInfo = useCallback(() => {
+        logToFirebase('funcUse', {
+            funcName: 'bus_service_info',
+            source: 'bus',
+        });
         openLink(UM_BUS_LOOP_SERVICE);
     }, []);
 
     useLayoutEffect(() => {
         navigation.setOptions({
             headerRight:
-                Platform.OS === 'ios'
+                isLiquidGlassSupported
                     ? undefined
                     : () => (
                         <View style={staticStyles.headerRightRow}>
@@ -235,7 +243,7 @@ const BusScreen = ({navigation}) => {
                                 <MaterialCommunityIcons
                                     name="earth"
                                     size={scale(20)}
-                                    color={themeColor}
+                                    color={black.main}
                                 />
                             </ScalePressable>
                             <ScalePressable
@@ -249,13 +257,13 @@ const BusScreen = ({navigation}) => {
                                 <MaterialCommunityIcons
                                     name="information-outline"
                                     size={scale(20)}
-                                    color={themeColor}
+                                    color={black.main}
                                 />
                             </ScalePressable>
                         </View>
                     ),
             unstable_headerRightItems:
-                Platform.OS === 'ios'
+                isLiquidGlassSupported
                     ? () => [
                         {
                             type: 'button',
@@ -265,7 +273,7 @@ const BusScreen = ({navigation}) => {
                                 type: 'sfSymbol',
                                 name: 'info.circle',
                             },
-                            tintColor: themeColor,
+                            tintColor: black.main,
                             onPress: () => {
                                 trigger();
                                 openBusServiceInfo();
@@ -279,7 +287,7 @@ const BusScreen = ({navigation}) => {
                                 type: 'sfSymbol',
                                 name: 'globe',
                             },
-                            tintColor: themeColor,
+                            tintColor: black.main,
                             onPress: () => {
                                 trigger();
                                 openBusOfficialPage();
@@ -288,7 +296,7 @@ const BusScreen = ({navigation}) => {
                     ]
                     : undefined,
         });
-    }, [navigation, openBusOfficialPage, openBusServiceInfo, t, themeColor]);
+    }, [navigation, openBusOfficialPage, openBusServiceInfo, t, black.main]);
 
     // 將 stopImgArr 轉換為 ARKImageView 可用的格式
     const processedStopImages = useMemo(() => {
@@ -306,7 +314,6 @@ const BusScreen = ({navigation}) => {
     }, [snapshot]);
 
     useEffect(() => {
-        logToFirebase('openPage', {page: 'bus'});
         getLocalStorage(BUS_SELECTED_STOP_KEY).then(value => {
             if (typeof value === 'string') {
                 setSelectedStop(value);
@@ -445,13 +452,6 @@ const BusScreen = ({navigation}) => {
     }, [busUrl, t]);
 
     useEffect(() => {
-        const subscription = AppState.addEventListener('change', nextState => {
-            setIsAppActive(nextState === 'active');
-        });
-        return () => subscription.remove();
-    }, []);
-
-    useEffect(() => {
         if (!isFocused || !isAppActive) {
             return undefined;
         }
@@ -490,6 +490,10 @@ const BusScreen = ({navigation}) => {
     const handleRefresh = () => {
         fetchBusInfo({manual: true});
     };
+
+    const handlePanelRefresh = useCallback(() => {
+        fetchBusInfo({manual: true});
+    }, [fetchBusInfo]);
 
     const handleSelectStop = useCallback(code => {
         setSelectedStop(code);
@@ -618,9 +622,15 @@ const BusScreen = ({navigation}) => {
                         maxHeight={panelMaxHeight}
                         now={now}
                         onCollapsedHeightChange={setCollapsedPanelHeight}
-                        onOpenMap={() => openLink({URL: UM_MAP, mode: 'fullScreen'})}
+                        onOpenMap={() => {
+                            logToFirebase('funcUse', {
+                                funcName: 'bus_campus_map',
+                                source: 'bus',
+                            });
+                            openLink({URL: UM_MAP, mode: 'fullScreen'});
+                        }}
                         onOpenStats={() => setStatsVisible(true)}
-                        onRefresh={handleRefresh}
+                        onRefresh={handlePanelRefresh}
                         onSelectStop={handleSelectStop}
                         onSelectVehicle={setSelectedVehiclePlate}
                         onToggleExpanded={() => setPanelExpanded(value => !value)}

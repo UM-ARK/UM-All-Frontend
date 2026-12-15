@@ -2,6 +2,28 @@ export function getHarborCategoryKey(category) {
     return String(category.id ?? `slug:${category.slug}`);
 }
 
+const FALLBACK_ICON_MAP = {
+    folder: 'folder',
+    'folder-outline': 'folder',
+    'folder-multiple-outline': 'folders',
+};
+
+const SLUG_FALLBACK_ICONS = {
+    'ark-encyclopedia': 'book-open',
+    'um-events': 'calendar',
+};
+
+export function resolveHarborCategoryFallbackIcon(category, fallbackIcon) {
+    const slugIcon = SLUG_FALLBACK_ICONS[category?.slug];
+    return (
+        FALLBACK_ICON_MAP[slugIcon] ||
+        slugIcon ||
+        FALLBACK_ICON_MAP[fallbackIcon] ||
+        fallbackIcon ||
+        'folder'
+    );
+}
+
 export function buildHarborCategoryRows(
     categories,
     collapsedCategoryIds = new Set(),

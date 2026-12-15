@@ -4,13 +4,16 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { HeaderBackButton } from '@react-navigation/elements';
 
 import ScalePressable from '../components/ScalePressable';
+import ImmersiveHeaderBackButton from '../components/ImmersiveHeaderBackButton';
 import { trigger } from '../utils/trigger';
+import { getImmersiveHeroScreenOptions } from './nativeStackOptions';
 
 import ClubDetail from '../pages/TabbarPages/info/club/ClubDetail';
 import EventDetail from '../pages/TabbarPages/info/club/EventDetail';
 import NewsDetail from '../pages/TabbarPages/info/news/NewsDetail';
 import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
 import AllEvents from '../pages/TabbarPages/info/club/AllEvents';
+import ArkEvents from '../pages/TabbarPages/info/ArkEvents';
 import SearchScreen from '../pages/TabbarPages/info/home/search/SearchScreen';
 import HarborTopicDetail from '../pages/TabbarPages/arkHarbor/HarborTopicDetail';
 import {
@@ -72,6 +75,18 @@ const ModalIosBackButton = ({ navigation, headerBackProps }) => (
     />
 );
 
+const getImmersiveHeroRouteOptions = (navigation, theme) => ({
+    ...getImmersiveHeroScreenOptions({ theme }),
+    // iOS 沿用原生 Regular 液態玻璃返回鈕；僅 Android 用深色圓鈕兼顧深淺海報
+    ...(Platform.OS === 'android'
+        ? {
+            headerLeft: () => (
+                <ImmersiveHeaderBackButton navigation={navigation} />
+            ),
+        }
+        : {}),
+});
+
 /**
  * 全站共用的二級頁路由註冊：
  * 統一掛載於外層 Root Stack（src/Nav.js），供全站各 Tab、深度鏈接、推播與 Quick Actions 共用。
@@ -119,8 +134,8 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 options={{ headerTitle: t('澳大部門') }}
             />
             <Stack.Screen name="NewsDetail" component={NewsDetail} />
-            <Stack.Screen name="UMEventDetail" component={UMEventDetail} />
             <Stack.Screen name="AllEvents" component={AllEvents} />
+            <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
         </Stack.Group>
 
         {/* 標準左右推入堆疊頁：iOS 一律沿用原生返回鈕（含 Liquid Glass 膠囊） */}
@@ -134,13 +149,28 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={Bus}
                 options={{ headerTitle: t('校園巴士') }}
             />
-            {/* 圖片大標題頁：強制 light 讓狀態列圖示在深色封面圖上可見 */}
+            {/* 圖片大標題頁：沉浸式透明導覽列，海報延伸進狀態列（對齊 UMEventDetail） */}
             <Stack.Screen
                 name="ClubDetail"
                 component={ClubDetail}
-                options={{ statusBarStyle: 'light' }}
+                options={({ navigation }) =>
+                    getImmersiveHeroRouteOptions(navigation, theme)
+                }
             />
-            <Stack.Screen name="EventDetail" component={EventDetail} />
+            <Stack.Screen
+                name="EventDetail"
+                component={EventDetail}
+                options={({ navigation }) =>
+                    getImmersiveHeroRouteOptions(navigation, theme)
+                }
+            />
+            <Stack.Screen
+                name="UMEventDetail"
+                component={UMEventDetail}
+                options={({ navigation }) =>
+                    getImmersiveHeroRouteOptions(navigation, theme)
+                }
+            />
             <Stack.Screen
                 name="HarborTopicDetail"
                 component={HarborTopicDetail}

@@ -137,7 +137,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
     }, [navigation, t]);
 
     useEffect(() => {
-        logToFirebase('screen_view', {screen_name: 'TeamScheduleCreate'});
         // 延遲一拍掛載重型週視圖，避免阻塞導航推入動畫與觸覺回饋
         const timer = setTimeout(() => {
             setGridReady(true);
@@ -415,9 +414,7 @@ const TeamScheduleCreatePage = ({navigation}) => {
                         paddingTop: headerHeight + verticalScale(8),
                     },
                 ]}
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? undefined : 'automatic'
-                }>
+                contentInsetAdjustmentBehavior="never">
                 <View style={styles.sectionHeaderRow}>
                     <PhosphorFeatureIcon
                         name="note"

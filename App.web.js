@@ -1,7 +1,9 @@
 // Web / 桌面版入口：Metro 在 web 平台自動優先選用 .web.js，手機端仍走 App.js
-// 只保留四個功能區需要的 Provider，去掉 Firebase、推送註冊等純原生初始化
+// 只保留四個功能區需要的 Provider；Firebase Analytics 走 JS SDK 替身，去掉推送等純原生初始化
 import React, { useState, useEffect } from 'react';
 import { Appearance, StyleSheet, View } from 'react-native';
+import { getApp } from '@react-native-firebase/app';
+import { getAnalytics, setUserProperty } from '@react-native-firebase/analytics';
 
 // 本地引用
 import Nav from './src/Nav';
@@ -16,6 +18,8 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
+import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
+import { SupportUsProvider } from './src/contexts/SupportUsContext';
 import { ProgrammeLevelProvider } from './src/contexts/ProgrammeLevelContext';
 import { ReducedMotionProvider } from './src/contexts/ReducedMotionContext';
 import HarborAuthorizationLoadingOverlay from './src/components/HarborAuthorizationLoadingOverlay';
@@ -58,8 +62,17 @@ const App = () => {
         loadSavedTheme();
     }, []);
 
-    // 初始化：只做課程目錄檢查，web 端不上報 Firebase
+    // 初始化：課程目錄檢查，並啟用與 App 同一套 GA4 的 Web Analytics（client=web）
     useEffect(() => {
+        try {
+            const analyticsInstance = getAnalytics(getApp());
+            if (analyticsInstance) {
+                setUserProperty(analyticsInstance, 'client', 'web');
+            }
+        } catch (_error) {
+            // Analytics 失敗不可阻塞主要操作
+        }
+
         refreshActiveCourseCatalogs().catch(error => {
             console.error('課程資料檢查失敗:', error);
         });
@@ -147,7 +160,11 @@ const App = () => {
                                 <SchedulingSessionProvider>
                                     <View style={styles.appContainer}>
                                         <ReducedMotionProvider>
-                                            <Nav />
+                                            <AppUpdateProvider>
+                                                <SupportUsProvider>
+                                                    <Nav />
+                                                </SupportUsProvider>
+                                            </AppUpdateProvider>
                                             <HarborAuthorizationLoadingOverlay />
                                         </ReducedMotionProvider>
                                     </View>

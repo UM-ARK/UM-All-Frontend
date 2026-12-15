@@ -3,13 +3,22 @@ import {
     useRef,
     useState,
 } from 'react';
+import {Alert} from 'react-native';
 
 import Toast from 'react-native-simple-toast';
 
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     createHarborPost,
+    submitHarborAnonymousWikiRevision,
     updateHarborPost,
 } from '../../../../utils/harbor/harborApi';
+import {loadHarborCredentials} from '../../../../utils/harbor/harborAuthStorage';
+import {
+    ensureUmEventDiscussion,
+    publishUmEventReply,
+    shouldEnsureUmEventDiscussion,
+} from '../../../../utils/umEventDiscussion';
 import {publishHarborTopicUpdate} from '../../../../utils/harbor/harborTopicUpdates';
 import {trigger} from '../../../../utils/trigger';
 import {
@@ -20,10 +29,13 @@ import {getComposerErrorMessage} from './harborComposerErrors';
 
 export function useHarborComposerSubmit({
     areSelectedTagsAllowed,
+    baseUpdatedAt,
     categoryId,
     editMetadata,
+    editReason,
     hasUnreadyImages,
     images,
+    isAnonymousEdit,
     isEdit,
     isEditingFirstPost,
     isNewTopic,
@@ -36,13 +48,17 @@ export function useHarborComposerSubmit({
     minimumPostLength,
     minimumTagCount,
     minimumTitleLength,
+    mode,
     onLogin,
     onPending,
     onPublished,
+    onReloadLatest,
     onSuccess,
     originalText,
+    postVersion,
     publishRestriction,
     raw,
+    rawOnly,
     requiresCategory,
     route,
     selectedTags,
@@ -56,6 +72,12 @@ export function useHarborComposerSubmit({
     const submittingRef = useRef(false);
     const [submitError, setSubmitError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const context = isEdit
+        ? 'edit'
+        : isReply
+            ? (route.params?.arkEventId ? 'um_event' : 'topic_reply')
+            : 'new_topic';
+    const isFirstDiscussion = Boolean(route.params?.isFirstDiscussion);
     const composedRaw = supportsImages
         ? buildHarborComposerRaw(raw, images)
         : raw;
@@ -188,6 +210,7 @@ export function useHarborComposerSubmit({
 
         const validationError = validateForm({beforeUpload: true});
         if (validationError) {
+            logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation', context, isFirstDiscussion});
             setSubmitError(validationError);
             Toast.show(validationError);
             return;
@@ -197,10 +220,14 @@ export function useHarborComposerSubmit({
         setIsSubmitting(true);
         setSubmitError('');
 
+        let stage = 'image_upload';
+        let submitted = false;
         try {
             const submissionImages =
                 supportsImages && hasUnreadyImages
-                    ? await uploadImages()
+                    ? (await uploadImages(images)).filter(item =>
+                        images.some(image => image.id === item.id),
+                    )
                     : images;
             const stillUnready =
                 supportsImages &&
@@ -208,6 +235,7 @@ export function useHarborComposerSubmit({
                     image => image.status !== 'uploaded',
                 );
             if (stillUnready) {
+                logHarborOperation('composer_submit', 'failure', {mode, stage, context, isFirstDiscussion});
                 const uploadError = t(
                     '部分圖片上傳失敗，請重試或移除後再發布。',
                 );
@@ -218,41 +246,89 @@ export function useHarborComposerSubmit({
             const submissionRaw = supportsImages
                 ? buildHarborComposerRaw(raw, submissionImages)
                 : raw;
+            if (submissionRaw.includes('ark-local://')) {
+                const message = t('圖片檔案已遺失，請重新選擇。');
+                setSubmitError(message);
+                Toast.show(message);
+                return;
+            }
             const finalValidationError = validateForm({
                 contentRaw: submissionRaw,
                 unreadyImages: false,
             });
             if (finalValidationError) {
+                logHarborOperation('composer_submit', 'blocked', {mode, stage: 'validation', context, isFirstDiscussion});
                 setSubmitError(finalValidationError);
                 Toast.show(finalValidationError);
                 return;
             }
+            stage = 'submit';
+            // 活動討論：送出時向後端確認話題仍在。已刪／過期 ID 會重建，
+            // 不能只信路由上的 topicId（詳情頁可能仍拿著已刪話題）。
+            const routeTopicId = Number(route.params?.topicId);
+            const lazyArkEventId = shouldEnsureUmEventDiscussion({
+                isEdit,
+                isNewTopic,
+                arkEventId: route.params?.arkEventId,
+            })
+                ? route.params.arkEventId
+                : null;
+            let ensuredTopicId = null;
+            if (lazyArkEventId) {
+                stage = 'ensure_discussion';
+                const credentials = await loadHarborCredentials().catch(
+                    () => null,
+                );
+                const ensured = await ensureUmEventDiscussion({
+                    arkEventId: lazyArkEventId,
+                    userApiKey: credentials?.userApiKey,
+                    clientId: credentials?.clientId,
+                });
+                ensuredTopicId = Number(ensured?.discussion?.topic_id);
+            }
+            stage = 'submit';
             const result = isEdit
-                ? await updateHarborPost(route.params?.postId, {
-                    raw: submissionRaw,
-                    originalText,
-                    topicId: Number(
-                        editMetadata.topicId ??
-                        editMetadata.topic_id ??
-                        route.params?.topicId,
-                    ),
-                    originalTitle:
-                        editMetadata.originalTitle ||
-                        editMetadata.original_title ||
-                        editMetadata.title ||
-                        route.params?.topicTitle,
-                    ...(isEditingFirstPost
-                        ? {
-                            title: title.trim(),
-                            categoryId,
-                            tags: selectedTags,
-                            originalTags:
-                                editMetadata.tags ||
-                                route.params?.tags ||
-                                [],
-                        }
-                        : {}),
-                })
+                ? isAnonymousEdit
+                    ? await submitHarborAnonymousWikiRevision(
+                        route.params?.postId,
+                        {
+                            raw: submissionRaw,
+                            version: postVersion,
+                            baseUpdatedAt,
+                        },
+                    )
+                    : await updateHarborPost(route.params?.postId, {
+                        raw: submissionRaw,
+                        originalText,
+                        topicId: Number(
+                            editMetadata.topicId ??
+                            editMetadata.topic_id ??
+                            route.params?.topicId,
+                        ),
+                        originalTitle:
+                            editMetadata.originalTitle ||
+                            editMetadata.original_title ||
+                            editMetadata.title ||
+                            route.params?.topicTitle,
+                        ...(isEditingFirstPost
+                            ? {
+                                title: title.trim(),
+                                categoryId,
+                                originalCategoryId:
+                                    editMetadata.categoryId ??
+                                    editMetadata.category_id ??
+                                    route.params?.categoryId,
+                                tags: selectedTags,
+                                originalTags:
+                                    editMetadata.tags ||
+                                    route.params?.tags ||
+                                    [],
+                            }
+                            : {}),
+                        editReason,
+                        version: postVersion,
+                        rawOnly,
+                    })
                 : await createHarborPost({
                     raw: submissionRaw,
                     ...(isNewTopic
@@ -262,7 +338,7 @@ export function useHarborComposerSubmit({
                             tags: selectedTags,
                         }
                         : {
-                            topicId: Number(route.params?.topicId),
+                            topicId: ensuredTopicId || routeTopicId,
                             ...(route.params?.replyToPostNumber
                                 ? {
                                     replyToPostNumber: Number(
@@ -273,7 +349,14 @@ export function useHarborComposerSubmit({
                         }),
                 });
             const composerResult = getHarborComposerResult(result);
-            if (composerResult.pending) {
+            const anonymousPending =
+                isAnonymousEdit &&
+                (result?.pending_review === true ||
+                    result?.pending === true ||
+                    result?.data?.pending_review === true);
+            if (composerResult.pending || anonymousPending) {
+                submitted = true;
+                logHarborOperation('composer_submit', 'pending_review', {mode, stage, context, isFirstDiscussion});
                 await onPublished();
                 trigger('success');
                 Toast.show(
@@ -284,6 +367,7 @@ export function useHarborComposerSubmit({
             }
             const resultTopicId =
                 composerResult.topicId ??
+                ensuredTopicId ??
                 Number(
                     editMetadata.topicId ??
                     editMetadata.topic_id ??
@@ -309,6 +393,17 @@ export function useHarborComposerSubmit({
                 throw resultError;
             }
 
+            submitted = true;
+            logHarborOperation('composer_submit', 'success', {mode, stage, context, isFirstDiscussion});
+            if (isReply) {
+                const data = result?.data || result;
+                publishUmEventReply({
+                    arkEventId: lazyArkEventId,
+                    topicId: resultTopicId,
+                    postNumber: resultPostNumber,
+                    post: data?.post || data,
+                });
+            }
             publishHarborTopicUpdate(resultTopicId, {
                 invalidateActivity: true,
                 invalidateDetail: true,
@@ -326,7 +421,31 @@ export function useHarborComposerSubmit({
             );
             onSuccess(resultTopicId, resultPostNumber);
         } catch (error) {
+            if (error?.response?.status === 409) {
+                logHarborOperation('composer_submit', 'conflict', {mode, stage, error, context, isFirstDiscussion});
+                trigger('error');
+                Alert.alert(
+                    t('貼文已在其他地方更新'),
+                    t('重新載入最新版本後再修改，可避免覆蓋他人內容。'),
+                    [
+                        {
+                            text: t('留在此頁'),
+                            style: 'cancel',
+                            onPress: trigger,
+                        },
+                        {
+                            text: t('重新載入最新版'),
+                            onPress: () => {
+                                trigger();
+                                onReloadLatest?.();
+                            },
+                        },
+                    ],
+                );
+                return;
+            }
             if (error?.harborPostUpdated) {
+                logHarborOperation('composer_submit', 'partial_success', {mode, stage, error, context, isFirstDiscussion});
                 const partialResult = getHarborComposerResult(
                     error.harborUpdatedPost,
                 );
@@ -358,6 +477,13 @@ export function useHarborComposerSubmit({
                 onSuccess(resultTopicId, resultPostNumber);
                 return;
             }
+            logHarborOperation(submitted ? 'composer_finalize' : 'composer_submit', 'failure', {
+                mode,
+                stage: submitted ? 'after_submit' : stage,
+                error,
+                context,
+                isFirstDiscussion,
+            });
             const message = getComposerErrorMessage(error, t);
             trigger('error');
             setSubmitError(message);
@@ -367,20 +493,29 @@ export function useHarborComposerSubmit({
             setIsSubmitting(false);
         }
     }, [
+        baseUpdatedAt,
         categoryId,
+        context,
         editMetadata,
+        editReason,
         hasUnreadyImages,
         images,
+        isAnonymousEdit,
         isEdit,
         isEditingFirstPost,
+        isFirstDiscussion,
         isNewTopic,
         isReply,
+        mode,
         onLogin,
         onPending,
         onPublished,
+        onReloadLatest,
         onSuccess,
         originalText,
+        postVersion,
         raw,
+        rawOnly,
         route.params,
         selectedTags,
         sessionStatus,

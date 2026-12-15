@@ -87,7 +87,7 @@
 
 ## 🚀 快速開始與開發環境
 
-開發規範、架構說明與 AI 協作指引請參閱 [`AGENTS.md`](./AGENTS.md)；常見報錯與排雷請見 [除錯手冊](./README/debugging_doc.md)。
+開發規範、架構說明與 AI 協作指引請參閱 [`AGENTS.md`](./AGENTS.md)；常見報錯與排雷請見 [除錯手冊](./README/debugging_doc.md)；發版與更新說明格式請見 [Release Notes 撰寫指南](./README/release_notes_guide.md)。
 
 ### 前置環境
 
@@ -121,6 +121,28 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 3. **版控與安全**：`.env`、`.env.local` 已列於 `.gitignore`，**切勿將真實 Token 提交到 Git**（舊版 `umAPIToken.json` 已不再讀取）。
 4. **EAS 雲端建置**：雲端不會自動帶上本機 `.env`，請於 [Expo Environment variables](https://docs.expo.dev/eas/environment-variables/) 為對應 profile 設定同名變數 `EXPO_PUBLIC_UM_API_TOKEN`。
 5. **取得方式**：依澳門大學 Open Data 官方流程申請；開源貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
+
+#### 真機連接本機 Harbor 和活動後端
+
+在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。保留本機 Harbor（4200）和活動後端（8018）運行，在前端目錄用 `pnpm start:lan` 取代 `pnpm start`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。要用 8019 沙盒，先啟動該後端，再用 `pnpm start:lan:sandbox`。
+
+指令自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和所選活動服務的局域網入口。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:lan` 指定本機地址，此覆寫亦適用於模擬器。
+
+局域網入口使用 HTTP，同網絡的其他裝置也可能存取，請只用本機測試帳號，避免在校園或公共 Wi-Fi 開啟。按 Ctrl+C 會關閉 Metro 和局域網入口，保留原有本機服務。一般 `pnpm start` 不會開放這些入口。
+
+#### Harbor 本機測試
+
+預設連接正式站 `https://harbor.umall.one`。使用本機 Harbor 時，在專案根目錄的 `.env.local` 加入以下設定，不用修改原始碼。
+
+```dotenv
+EXPO_PUBLIC_HARBOR_ENV=local
+```
+
+測試澳大活動評論時，同時設定 `EXPO_PUBLIC_FEED_ENV=local`，使用日常活動後端（8018）。如有開啟正式推薦流，先設 `EXPO_PUBLIC_CAMPUS_FEED_ENABLED=0`。切回正式站時移除兩個 local 設定並還原推薦流設定。每次切換後重啟 Metro 並重新載入 App。
+
+1. 啟動本機 Harbor（`http://localhost:4200`），讓站台接受 `one.umall://auth/discourse` 回調及 read、write 授權。活動後端須配置本機建立話題的 system 金鑰，切勿放到 App 或 Expo 環境變數。
+2. 在 iOS 模擬器用 ARK ALL 開發版開啟澳大活動，點「發起首則討論」，用本機普通帳號登入及授權。App 自動完成密鑰交換，本機與正式站分開保存憑證。本機不申請推送權限或使用 Harbor 憑證換取正式排課登入。
+3. 送出時後端才建立或取回活動話題。首帖是系統活動資料，你的評論由 App 以登入帳號直接發到本機 Harbor。已有討論的活動可點「去回覆」。活動和 Harbor 環境不同時會阻止發評論。
 
 #### 📋 Firebase 配置文件說明
 
@@ -231,12 +253,26 @@ npx expo prebuild --clean --platform android # 僅生成 Android
 | 操作 | 指令 | 說明 |
 | --- | --- | --- |
 | 啟動 Metro | `pnpm start` | 清快取啟動開發伺服器（`--reset-cache`） |
+| 啟動沙盒 Metro | `pnpm run start:sandbox` | 校園動態沙盒模式（連本機 8019，毋須改 `.env.local`；並行可加 `-- --port 8082`） |
 | 運行 iOS（選擇裝置） | `pnpm ios` / `pnpm iosTrue` | 互動選擇模擬器或已連線真機 |
 | 運行指定 iOS 模擬器 | `pnpm iosNew` / `pnpm iosBig` | iPhone 17 Pro / iPad Pro 13-inch (M5) |
 | 運行 Android | `pnpm android` | 先於 Android Studio 啟動模擬器或連接真機 |
 | 運行 Web | `npx expo start --web` | 啟動 Web 版，Metro 自動代理 `/api/*` |
 | 程式碼檢查 | `pnpm lint` | 執行 ESLint |
 | 單元測試 | `pnpm test` | 若遇 Watchman 權限錯誤請加 `-- --watchman=false` |
+
+#### 校園動態沙盒模式
+
+日常畫面開發用 `pnpm start`（配合 `.env.local` 的 `EXPO_PUBLIC_FEED_ENV=local` 連本機 8018）。需要測試推薦頁更新提示、手機摘要推送、已讀去重或前景暫緩時才用沙盒，兩套互不影響：
+
+| 項目 | 日常本機開發 | 校園動態沙盒 |
+| --- | --- | --- |
+| 前端啟動 | `pnpm start` | `pnpm run start:sandbox` |
+| 後端啟動（UM-All-Backend 根目錄） | `sh api/um_events/local.sh runserver 127.0.0.1:8018 --noreload` | `sh api/um_events/sandbox.sh`（不帶參數預設 `serve`，啟動時印出控制檯網址） |
+| MongoDB 庫 | `ark_events_local` | `ark_campus_sandbox` |
+| 用途 | 改畫面、推薦流排版、活動詳情與討論區，資料乾淨真實 | 隨時造假資料與模擬推送，附 HTML 控制檯 `http://127.0.0.1:8019/api/v2/sandbox/console/` |
+
+沙盒操作指令與驗證流程見 UM-All-Backend 的 `deploy/push/campus-digest.md`。
 
 ---
 
@@ -426,12 +462,9 @@ for u in /webAPP /webAPP/ /webAPP/course/CISC1001 /webAPP/favicon.ico; do curl -
 
 ## ⛵ 維護與貢獻指南
 
-- **開發與程式碼規範**：請先閱讀 [`AGENTS.md`](./AGENTS.md)，細節按領域分置於 [`.cursor/rules/`](./.cursor/rules/)：
-  - 設計系統、主題配色、按壓與**觸覺回饋 11 種語意標準**：[`.cursor/rules/design-system.mdc`](./.cursor/rules/design-system.mdc)
-  - 寬屏（iPad／Web）響應式佈局：[`.cursor/rules/responsive-layout.mdc`](./.cursor/rules/responsive-layout.mdc)
-  - 架構與導覽：[`.cursor/rules/architecture-navigation.mdc`](./.cursor/rules/architecture-navigation.mdc)
-  - 資料儲存與 API：[`.cursor/rules/data-storage-api.mdc`](./.cursor/rules/data-storage-api.mdc)
-  - 多語言翻譯策略：[`.cursor/rules/i18n-patterns.mdc`](./.cursor/rules/i18n-patterns.mdc)
+- **開發與程式碼規範**：請先閱讀 [`AGENTS.md`](./AGENTS.md)，再按需要查閱以下規範。
+  - [UI 設計、按壓與觸覺回饋、寬屏響應式佈局](./.agents/rules/ui-layout-design.md)
+  - [多語言翻譯、API、錯誤回饋、Firebase 埋點與課程目錄快取](./.agents/rules/domain-conventions.md)
 - **常規維護 SOP**（詳細步驟見 [`.agents/skills/`](./.agents/skills/)）：
   1. **澳大校曆更新**：從 `https://reg.um.edu.mo/university-almanac/?lang=zh-hant` 取得 `.ics` 並轉為 `src/static/UMCalendar/UMCalendar.js`（鍵名維持小寫駝峰並補齊 `summary_cn` 繁體翻譯），同時檢查 `CalendarConst.js`。
   2. **澳大課程目錄更新**：採用 v2 catalog 架構（`preenrollCatalog.json`、`adddropCatalog.json`、`adddropCatalogPG.json`），詳見 [`src/static/UMCourses/README.md`](./src/static/UMCourses/README.md)。

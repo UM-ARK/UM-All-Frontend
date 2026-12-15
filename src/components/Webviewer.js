@@ -164,6 +164,7 @@ class WebViewer extends Component {
                                         style={{ ...s.iconContainer }}
                                         onPress={() => {
                                             trigger();
+                                            this.tiggerModalBottom();
                                             Linking.openURL(url);
                                         }}>
                                         <Ionicons

@@ -17,6 +17,12 @@ import {
     ARK_HARBOR_AVATAR_TEMPLATE,
 } from '../../../../utils/pathMap';
 import { isHarborTopicUnseen } from '../../../../utils/harbor/harborTopicUpdates';
+import {isHarborSystemUsername} from '../../../../utils/harbor/harborUsers';
+import {
+    formatHarborWikiTime,
+    getHarborWikiUpdatedAt,
+    isHarborEncyclopediaTopic,
+} from '../../../../utils/harbor/harborWiki';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from './HarborCategoryIcon';
@@ -102,9 +108,10 @@ const HarborTopicCard = ({
     onCategoryPress,
     isPressAllowed,
     isRowLayout = false,
+    preserveAuthorIdentity = false,
 }) => {
     const { theme } = useTheme();
-    const { t } = useTranslation('harbor');
+    const { t, i18n } = useTranslation('harbor');
     const { width: windowWidth, height: windowHeight } = useWindowDimensions();
     const author = topic.author || {};
     const authorId = resolveUserId(author, t('Harbor 會員'));
@@ -122,6 +129,20 @@ const HarborTopicCard = ({
     // null：尚未得知比例，先用豎圖尺寸佔位
     const [isLandscape, setIsLandscape] = useState(null);
     const category = topic.category?.name ? topic.category : null;
+    const isWikiEntry =
+        isHarborEncyclopediaTopic(topic) && !preserveAuthorIdentity;
+    const hideAuthor =
+        isWikiEntry || isHarborSystemUsername(author.username);
+    const wikiUpdatedAt = isWikiEntry
+        ? getHarborWikiUpdatedAt(topic)
+        : null;
+    const wikiUpdatedTime = formatHarborWikiTime(
+        wikiUpdatedAt,
+        i18n.language,
+    );
+    const wikiUpdatedLabel = wikiUpdatedTime
+        ? t('{{time}} 更新', { time: wikiUpdatedTime })
+        : '';
     const statuses = Object.keys(STATUS_CONFIG).filter(status => {
         if (status === 'pinned') {
             return topic.pinned || topic.pinnedGlobally;
@@ -187,6 +208,61 @@ const HarborTopicCard = ({
                 },
             ]}>
             <View style={styles.authorRow}>
+                {hideAuthor ? (
+                    <View style={styles.wikiAuthorText}>
+                        {category ? (
+                            <ScalePressable
+                                accessibilityRole="button"
+                                onPress={event =>
+                                    stopAndRun(
+                                        event,
+                                        () => onCategoryPress(category),
+                                        isPressAllowed,
+                                    )
+                                }
+                                style={styles.categoryChip}>
+                                <HarborCategoryIcon
+                                    category={category}
+                                    color={theme.themeColor}
+                                    fallbackIcon={
+                                        isWikiEntry ? 'book-open' : 'folder'
+                                    }
+                                    size={scale(12)}
+                                />
+                                <Text
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.categoryText,
+                                        { color: theme.themeColor },
+                                    ]}>
+                                    {category.name}
+                                </Text>
+                            </ScalePressable>
+                        ) : null}
+                        {wikiUpdatedLabel ? (
+                            <>
+                                {category ? (
+                                    <Text
+                                        style={[
+                                            styles.metaSeparator,
+                                            { color: theme.black.third },
+                                        ]}>
+                                        ·
+                                    </Text>
+                                ) : null}
+                                <Text
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.wikiUpdatedText,
+                                        { color: theme.black.third },
+                                    ]}>
+                                    {wikiUpdatedLabel}
+                                </Text>
+                            </>
+                        ) : null}
+                    </View>
+                ) : (
+                    <>
                 <ScalePressable
                     accessibilityRole="link"
                     accessibilityLabel={authorId}
@@ -264,6 +340,8 @@ const HarborTopicCard = ({
                         </>
                     ) : null}
                 </View>
+                    </>
+                )}
                 {isNewReply ? (
                     <View
                         style={[
@@ -409,6 +487,17 @@ const styles = StyleSheet.create({
         marginLeft: scale(6),
         flexDirection: 'row',
         alignItems: 'center',
+    },
+    wikiAuthorText: {
+        flex: 1,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    wikiUpdatedText: {
+        ...uiStyle.defaultText,
+        flexShrink: 1,
+        fontSize: scale(11),
     },
     authorName: {
         ...uiStyle.defaultText,

@@ -93,6 +93,7 @@ const HarborSearchPanel = forwardRef(
             resetFilters,
         } = actions;
         const isTopicsTab = resultTab === 'topics';
+        const isWikiTab = resultTab === 'wiki';
 
         const searchInputOuterAnimated = useAnimatedStyle(() => ({
             marginRight: withTiming(
@@ -156,22 +157,19 @@ const HarborSearchPanel = forwardRef(
 
         const handleSelectResultTab = useCallback(
             nextTab => {
-                trigger();
+                trigger('selection');
                 collapseSearchFocus();
-                if (nextTab === 'users') {
-                    setFiltersExpanded(false);
-                    selectResultTab('users');
-                    return;
-                }
-                // 已在話題分頁：再點一次才展開／收合篩選；從用戶切過來時不展開
-                if (isTopicsTab) {
-                    setFiltersExpanded(current => !current);
+                if (nextTab === resultTab) {
+                    // 已在話題分頁：再點一次才展開／收合篩選
+                    if (nextTab === 'topics') {
+                        setFiltersExpanded(current => !current);
+                    }
                     return;
                 }
                 setFiltersExpanded(false);
-                selectResultTab('topics');
+                selectResultTab(nextTab);
             },
-            [collapseSearchFocus, isTopicsTab, selectResultTab],
+            [collapseSearchFocus, resultTab, selectResultTab],
         );
 
         const handleToggleFilters = useCallback(() => {
@@ -206,10 +204,8 @@ const HarborSearchPanel = forwardRef(
                                 searchFieldStyles.field,
                                 styles.searchInputContainer,
                                 {
-                                    // 對齊 ClubSearchBar／iOS UISearchBar 常見底色（ThemeContext 無對應語義 token）
-                                    backgroundColor: theme.isLight
-                                        ? '#E5E5EA'
-                                        : '#3A3A3C',
+                                    // 對齊 Harbor 搜尋列底色 token
+                                    backgroundColor: theme.harborSearch.background,
                                 },
                             ]}>
                             <PhosphorFeatureIcon
@@ -295,7 +291,7 @@ const HarborSearchPanel = forwardRef(
                     </Animated.View>
                 </View>
 
-                {/* 第一層：話題｜用戶 */}
+                {/* 第一層：話題｜百科｜用戶 */}
                 <View style={styles.resultTabRow}>
                     <View style={styles.resultTab}>
                         <Pressable
@@ -374,22 +370,48 @@ const HarborSearchPanel = forwardRef(
                     </View>
                     <Pressable
                         accessibilityRole="tab"
-                        accessibilityState={{ selected: !isTopicsTab }}
+                        accessibilityState={{ selected: isWikiTab }}
+                        onPress={() => handleSelectResultTab('wiki')}
+                        style={styles.resultTab}>
+                        <Text
+                            style={[
+                                styles.resultTabText,
+                                {
+                                    color: isWikiTab
+                                        ? theme.black.main
+                                        : theme.black.third,
+                                    fontWeight: isWikiTab ? '700' : '500',
+                                },
+                            ]}>
+                            {t('百科')}
+                        </Text>
+                        {isWikiTab ? (
+                            <View
+                                style={[
+                                    styles.resultTabUnderline,
+                                    { backgroundColor: theme.themeColor },
+                                ]}
+                            />
+                        ) : null}
+                    </Pressable>
+                    <Pressable
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: !isTopicsTab && !isWikiTab }}
                         onPress={() => handleSelectResultTab('users')}
                         style={styles.resultTab}>
                         <Text
                             style={[
                                 styles.resultTabText,
                                 {
-                                    color: !isTopicsTab
+                                    color: !isTopicsTab && !isWikiTab
                                         ? theme.black.main
                                         : theme.black.third,
-                                    fontWeight: !isTopicsTab ? '700' : '500',
+                                    fontWeight: !isTopicsTab && !isWikiTab ? '700' : '500',
                                 },
                             ]}>
                             {t('用戶')}
                         </Text>
-                        {!isTopicsTab ? (
+                        {!isTopicsTab && !isWikiTab ? (
                             <View
                                 style={[
                                     styles.resultTabUnderline,
@@ -400,8 +422,8 @@ const HarborSearchPanel = forwardRef(
                     </Pressable>
                 </View>
 
-                {/* 第二層：排序（僅話題分頁） */}
-                {isTopicsTab ? (
+                {/* 第二層：排序（話題與百科分頁） */}
+                {isTopicsTab || isWikiTab ? (
                     <View style={styles.orderRow}>
                         {ORDER_OPTIONS.map(option => (
                             <SearchFilterChip

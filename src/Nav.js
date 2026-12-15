@@ -1,8 +1,9 @@
 // 專門存放路由，其他頁面可使用this.props.navigation.navigate("對應下方創建棧的路由名")進行跳轉
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import {
     NavigationContainer,
+    StackActions,
     useNavigationContainerRef,
     DefaultTheme,
     DarkTheme,
@@ -15,19 +16,37 @@ import { useTranslation } from 'react-i18next';
 // 本地頁面，首字母需大寫
 import Tabbar from './Tabbar';
 import { getNativeStackScreenOptions } from './navigation/nativeStackOptions';
+import { dismissModalsAndRun, navigateAfterDismissingModals } from './navigation/modalNavigation';
 import { renderSharedStackScreens } from './navigation/sharedScreens';
 import { useTheme } from './components/ThemeContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
+import { useCampusPresence } from './utils/campusSubscription';
 import { usePushRegistration } from './contexts/PushRegistrationContext';
 import { useAppReducedMotion } from './contexts/ReducedMotionContext';
 import { APP_LINKING } from './utils/appLinks';
+import { createNavigationScreenTracker } from './utils/navigationAnalytics';
 import { logPushEvent } from './utils/pushLogger';
-import { getHarborPushNavigationTarget } from './utils/pushNavigation';
+import { getCampusPushNavigationTarget, getHarborPushNavigationTarget } from './utils/pushNavigation';
+import { isCampusDigestEnabled, setPendingCampusDigest } from './utils/campusDigest';
+import { useWindowSizeClass } from './utils/windowSizeClass';
 
 const Stack = createNativeStackNavigator();
 
+function openPushTarget(navigation, target) {
+    const { routeName, params } = target;
+    dismissModalsAndRun(navigation, () => {
+        if (params && navigation.getCurrentRoute()?.name === routeName) {
+            // 連續點開同類通知時，讓新詳情頁獨立載入，避免沿用上一則的狀態。
+            navigation.dispatch(StackActions.push(routeName, params));
+        } else {
+            navigation.navigate(routeName, params);
+        }
+    }, { targetRouteName: routeName, targetParams: params });
+}
+
 const Nav = () => {
     const { theme } = useTheme();
+    const { isLarge } = useWindowSizeClass();
     const reducedMotion = useAppReducedMotion();
     const { t } = useTranslation(['common', 'features', 'event', 'home', 'my']);
     const {
@@ -38,11 +57,16 @@ const Nav = () => {
         status: harborStatus,
         user: harborUser,
     } = useHarborSession();
+    useCampusPresence(harborStatus, harborUser?.id);
     const {
         consumePendingNotificationResponse,
         pendingNotificationResponse,
     } = usePushRegistration();
     const navigationRef = useNavigationContainerRef();
+    const screenTrackerRef = useRef(null);
+    if (!screenTrackerRef.current) {
+        screenTrackerRef.current = createNavigationScreenTracker();
+    }
     // 冷啟動：首 render 就暫存 initial，避免 onReady 早於 useEffect 而漏導航
     const pendingQuickActionRef = useRef(QuickActions.initial ?? null);
     const handledLoginIntentRef = useRef(null);
@@ -63,6 +87,25 @@ const Nav = () => {
         };
     }, [theme]);
 
+    // 深層連結：若目前有 Modal 頁，先退掉 Modal 再處理 APP_LINKING
+    const linking = useMemo(() => ({
+        ...APP_LINKING,
+        subscribe(listener) {
+            const subscription = Linking.addEventListener('url', ({ url }) => {
+                if (
+                    navigationRef.isReady() &&
+                    typeof url === 'string' &&
+                    APP_LINKING.prefixes.some(prefix => url.startsWith(prefix))
+                ) {
+                    dismissModalsAndRun(navigationRef, () => listener(url));
+                    return;
+                }
+                listener(url);
+            });
+            return () => subscription.remove();
+        },
+    }), [navigationRef]);
+
     const handleQuickAction = useCallback(
         action => {
             if (!action) {
@@ -76,10 +119,10 @@ const Nav = () => {
 
             switch (action.id) {
                 case 'bus':
-                    navigationRef.navigate('Bus');
+                    navigateAfterDismissingModals(navigationRef, 'Bus');
                     break;
                 case 'search':
-                    navigationRef.navigate('Search');
+                    navigateAfterDismissingModals(navigationRef, 'Search');
                     break;
                 default:
                     break;
@@ -112,7 +155,8 @@ const Nav = () => {
         }
         handledLoginIntentRef.current = intentId;
         requestAnimationFrame(() => {
-            navigationRef.navigate(
+            navigateAfterDismissingModals(
+                navigationRef,
                 pendingLoginIntent.routeName,
                 pendingLoginIntent.params,
             );
@@ -121,17 +165,63 @@ const Nav = () => {
     }, [consumeLoginIntent, navigationRef, pendingLoginIntent]);
 
     const flushPendingNotificationResponse = useCallback(() => {
+        if (!pendingNotificationResponse || !navigationRef.isReady()) {
+            return;
+        }
+
+        const data = pendingNotificationResponse.notification?.request?.content
+            ?.data;
+        if (data?.source === 'activity' && data.type === 'campus_event') {
+            const target = getCampusPushNavigationTarget(data);
+            consumePendingNotificationResponse();
+            logPushEvent('notification.response.handled', {
+                result: target?.kind || 'invalid_campus_event',
+            });
+            if (!target) {
+                Alert.alert(t('暫時無法開啟此通知的內容。'));
+                return;
+            }
+            requestAnimationFrame(() => {
+                openPushTarget(navigationRef, target);
+            });
+            return;
+        }
+        // 舊版摘要仍開啟推薦分頁。
         if (
-            !pendingNotificationResponse ||
-            !navigationRef.isReady() ||
+            isCampusDigestEnabled() &&
+            data?.source === 'activity' &&
+            data?.type === 'campus_digest' &&
+            typeof data?.keys === 'string' &&
+            data.keys.trim()
+        ) {
+            const keys = setPendingCampusDigest(data.keys, 'push');
+            if (!keys) {
+                consumePendingNotificationResponse();
+                return;
+            }
+            logPushEvent('notification.response.handled', {
+                result: 'campus_digest',
+            });
+            requestAnimationFrame(() => {
+                navigateAfterDismissingModals(navigationRef, 'Tabbar', {screen: 'NewsTabbar'});
+                consumePendingNotificationResponse();
+            });
+            return;
+        }
+
+        if (data?.source !== 'harbor') {
+            consumePendingNotificationResponse();
+            logPushEvent('notification.response.handled', {result: 'unsupported_source'});
+            return;
+        }
+
+        if (
             harborStatus === 'restoring' ||
             harborStatus === 'authorizing'
         ) {
             return;
         }
 
-        const data = pendingNotificationResponse.notification?.request?.content
-            ?.data;
         const notificationHarborUserId = Number(data?.harborUserId);
         const currentHarborUserId = Number(harborUser?.id);
         const hasNotificationHarborUserId =
@@ -161,12 +251,14 @@ const Nav = () => {
                         : 'sign_in_required',
             });
             requestAnimationFrame(() => {
-                navigationRef.navigate('Tabbar', {screen: 'MyTabbar'});
-                Alert.alert(
-                    t('需要 Harbor 登入'),
-                    t('請登入接收此通知的 Harbor 帳號。'),
-                    [{text: t('確定'), onPress: () => trigger()}],
-                );
+                dismissModalsAndRun(navigationRef, () => {
+                    navigationRef.navigate('Tabbar', {screen: 'MyTabbar'});
+                    Alert.alert(
+                        t('需要 Harbor 登入'),
+                        t('請登入接收此通知的 Harbor 帳號。'),
+                        [{text: t('確定'), onPress: () => trigger()}],
+                    );
+                });
                 consumePendingNotificationResponse();
             });
             return;
@@ -193,7 +285,7 @@ const Nav = () => {
             refreshChatUnreadCount(),
         ]);
         requestAnimationFrame(() => {
-            navigationRef.navigate(target.routeName, target.params);
+            openPushTarget(navigationRef, target);
             consumePendingNotificationResponse();
         });
     }, [
@@ -207,7 +299,17 @@ const Nav = () => {
         t,
     ]);
 
+    const trackCurrentRoute = useCallback(() => {
+        if (!navigationRef.isReady()) {
+            return;
+        }
+        screenTrackerRef.current.trackRoute(navigationRef.getCurrentRoute(), {
+            isLarge,
+        });
+    }, [isLarge, navigationRef]);
+
     const handleNavigationReady = useCallback(() => {
+        trackCurrentRoute();
         flushPendingQuickAction();
         flushPendingLoginIntent();
         flushPendingNotificationResponse();
@@ -215,6 +317,7 @@ const Nav = () => {
         flushPendingLoginIntent,
         flushPendingNotificationResponse,
         flushPendingQuickAction,
+        trackCurrentRoute,
     ]);
 
     useEffect(() => {
@@ -264,12 +367,18 @@ const Nav = () => {
         flushPendingNotificationResponse();
     }, [flushPendingNotificationResponse]);
 
+    // 窗口寬度切換（如 iPad 分屏）時重新檢查當前路由是否需要上報
+    useEffect(() => {
+        trackCurrentRoute();
+    }, [trackCurrentRoute]);
+
     return (
         <NavigationContainer
             ref={navigationRef}
             theme={navigationTheme}
-            linking={APP_LINKING}
-            onReady={handleNavigationReady}>
+            linking={linking}
+            onReady={handleNavigationReady}
+            onStateChange={trackCurrentRoute}>
             <Stack.Navigator
                 initialRouteName="Tabbar"
                 screenOptions={getNativeStackScreenOptions({

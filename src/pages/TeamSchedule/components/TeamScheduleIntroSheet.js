@@ -1,16 +1,16 @@
 /**
  * 組隊約時間功能介紹 Sheet：向首次使用者說明約時間、共享課表與使用情境
  */
-import React, {memo, useEffect, useRef} from 'react';
+import React, {memo, useRef} from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
 import Ionicons from '@react-native-vector-icons/ionicons';
-import ActionSheet from 'react-native-actions-sheet';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
+import ActionSheet from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {trigger} from '../../../utils/trigger';
@@ -21,17 +21,10 @@ const TeamScheduleIntroSheet = ({visible, onClose}) => {
     const insets = useSafeAreaInsets();
     const sheetRef = useRef(null);
 
-    useEffect(() => {
-        if (visible) {
-            sheetRef.current?.show();
-        } else {
-            sheetRef.current?.hide();
-        }
-    }, [visible]);
-
     return (
         <ActionSheet
             ref={sheetRef}
+            visible={visible}
             gestureEnabled
             containerStyle={{
                 backgroundColor: theme.bg_color,

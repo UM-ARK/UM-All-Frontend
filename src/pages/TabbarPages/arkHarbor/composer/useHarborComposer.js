@@ -21,14 +21,12 @@ import {
     isHarborRateLimited,
 } from '../../../../utils/harbor/harborRateLimit';
 import {getComposerErrorMessage} from './harborComposerErrors';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {
     COMPOSER_MODES,
     getEditPost,
 } from './harborComposerModels';
-import {
-    canUseHarborComposerImageGrid,
-    splitHarborComposerRaw,
-} from '../harborComposerText';
+import {prepareHarborEditBody} from './harborProEditorUtils';
 
 export function useHarborComposer({route, t}) {
     const {
@@ -112,6 +110,7 @@ export function useHarborComposer({route, t}) {
         loadControllerRef.current = controller;
         setLoadError('');
         setPublishRestriction('');
+        const stage = forceRefresh ? 'retry' : 'initial';
         if (
             forceRefresh ||
             isEdit ||
@@ -154,6 +153,7 @@ export function useHarborComposer({route, t}) {
                     );
                     return defaultCategory?.id ?? null;
                 });
+                logHarborOperation('composer_load', 'success', {mode, stage});
                 return;
             }
 
@@ -165,7 +165,7 @@ export function useHarborComposer({route, t}) {
                     fetchCachedHarborComposerSettings({
                         forceRefresh,
                     }),
-                    route.params?.fromDraftBox
+                    route.params?.fromDraftBox && route.params?.topicId
                         ? fetchHarborTopic(
                             route.params?.topicId,
                             {signal: controller.signal},
@@ -194,6 +194,7 @@ export function useHarborComposer({route, t}) {
                         t('你目前沒有權限回覆這個話題。'),
                     );
                 }
+                logHarborOperation('composer_load', 'success', {mode, stage});
                 return;
             }
 
@@ -207,6 +208,7 @@ export function useHarborComposer({route, t}) {
                 }
                 const post = getEditPost(result);
                 if (!post.canEdit) {
+                    logHarborOperation('composer_load', 'blocked', {mode, stage: 'permission'});
                     setLoadError(
                         t('你目前沒有權限編輯這篇貼文。'),
                     );
@@ -233,16 +235,14 @@ export function useHarborComposer({route, t}) {
                 )
                     ? route.params.editImageUrls
                     : [];
-                const splitPost = splitHarborComposerRaw(postRaw, {
+                const splitPost = prepareHarborEditBody(postRaw, post, route.params, {
                     previewUrls:
                         routeImageUrls.length > 0
                             ? routeImageUrls
                             : post.imageUrls || [],
                 });
-                const canUseImageGrid =
-                    canUseHarborComposerImageGrid(postRaw);
-                setRequiresWebImageEditing(!canUseImageGrid);
-                setRaw(canUseImageGrid ? splitPost.text : postRaw);
+                setRequiresWebImageEditing(splitPost.inline);
+                setRaw(splitPost.text);
                 setInitialEditImages(splitPost.images);
                 setOriginalText(
                     String(post.originalText ?? post.original_text ?? postRaw),
@@ -301,9 +301,11 @@ export function useHarborComposer({route, t}) {
                     setSelectedTags(normalizedPostTags);
                 }
                 setEditMetadata(post);
+                logHarborOperation('composer_load', 'success', {mode, stage});
             }
         } catch (error) {
             if (!controller.signal.aborted) {
+                logHarborOperation('composer_load', 'failure', {mode, stage, error});
                 if (isHarborRateLimited(error)) {
                     clearTimeout(retryTimerRef.current);
                     setIsRetryBlocked(true);
@@ -326,10 +328,13 @@ export function useHarborComposer({route, t}) {
         isEdit,
         isNewTopic,
         isReply,
+        mode,
         route.params?.postId,
         route.params?.fromDraftBox,
         route.params?.categoryId,
         route.params?.editImageUrls,
+        route.params?.isEncyclopediaFirstPost,
+        route.params?.isWikiPost,
         route.params?.topicId,
         route.params?.tags,
         route.params?.topicTitle,

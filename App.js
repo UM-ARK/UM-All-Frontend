@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Dimensions, Alert, Appearance, StyleSheet, View } from 'react-native';
+import { Dimensions, Alert, Appearance, Platform, StyleSheet, View } from 'react-native';
 
 // 本地引用
 import Nav from './src/Nav';
@@ -19,6 +19,8 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
+import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
+import { SupportUsProvider } from './src/contexts/SupportUsContext';
 import { ProgrammeLevelProvider } from './src/contexts/ProgrammeLevelContext';
 import { PushRegistrationProvider } from './src/contexts/PushRegistrationContext';
 import { ReducedMotionProvider } from './src/contexts/ReducedMotionContext';
@@ -95,6 +97,7 @@ const App = () => {
                 const modelName = getPreciseDeviceName();
                 const analyticsInstance = getAnalytics(getApp());
                 await setUserProperty(analyticsInstance, 'device_market_name', modelName);
+                await setUserProperty(analyticsInstance, 'client', Platform.OS);
             }
         };
 
@@ -185,7 +188,11 @@ const App = () => {
                                     <PushRegistrationProvider>
                                         <View style={styles.appContainer}>
                                             <ReducedMotionProvider>
-                                                <Nav />
+                                                <AppUpdateProvider>
+                                                    <SupportUsProvider>
+                                                        <Nav />
+                                                    </SupportUsProvider>
+                                                </AppUpdateProvider>
                                                 <HarborAuthorizationLoadingOverlay />
                                             </ReducedMotionProvider>
                                         </View>

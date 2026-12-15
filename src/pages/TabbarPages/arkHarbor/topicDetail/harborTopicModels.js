@@ -658,13 +658,142 @@ const updateNestedPostTree = (posts, postId, updater) => {
 };
 
 
+const buildHarborPostMoreActions = ({
+    post,
+    topic,
+    isFirstPost = Number(post?.post_number) === 1,
+    canReply = false,
+    canShowFlag = false,
+    pendingNotification = false,
+    pendingDelete = false,
+    pendingBookmark = false,
+    pendingFlag = false,
+    t,
+}) => {
+    if (!post) {
+        return [];
+    }
+    const actions = [
+        {
+            id: 'copyContent',
+            title: isFirstPost ? t('複製帖子') : t('複製'),
+            icon: 'copy',
+        },
+    ];
+    if (isFirstPost) {
+        actions.push({
+            id: 'openOriginal',
+            title: t('查看 Web 原文'),
+            icon: 'globe',
+        });
+        actions.push({
+            id: 'notifications',
+            title: t('通知設定'),
+            icon: 'bell',
+            attributes: {
+                disabled: Boolean(pendingNotification),
+            },
+        });
+    }
+    // 與圖示回覆並存，避免用戶找不到回覆入口
+    if (canReply) {
+        actions.push({
+            id: 'reply',
+            title: t('回覆'),
+            icon: 'arrow-bend-up-left',
+        });
+    }
+    if (post.can_edit) {
+        actions.push({
+            id: 'edit',
+            title: t('編輯'),
+            icon: 'pencil-simple',
+        });
+    }
+    if (canDeleteHarborPost(post, topic)) {
+        actions.push({
+            id: 'delete',
+            title: t('刪除'),
+            icon: 'trash',
+            attributes: {
+                destructive: true,
+                disabled: Boolean(pendingDelete),
+            },
+        });
+    }
+    // 1 樓收藏改由底部欄操作，避免選單重複
+    if (!isFirstPost) {
+        actions.push({
+            id: 'bookmark',
+            title: post.bookmarked ? t('已收藏') : t('收藏'),
+            icon: 'bookmark',
+            attributes: {
+                disabled: Boolean(pendingBookmark),
+            },
+        });
+    }
+    actions.push({
+        id: 'copy',
+        title: t('複製連結'),
+        icon: 'link',
+    });
+    if (canShowFlag) {
+        actions.push({
+            id: 'flag',
+            title: t('舉報'),
+            icon: 'flag',
+            attributes: {
+                destructive: true,
+                disabled: Boolean(pendingFlag),
+            },
+        });
+    }
+    actions.push({
+        id: 'share',
+        title: t('分享'),
+        icon: 'share-network',
+    });
+    return actions;
+};
+
+const dispatchHarborPostMoreAction = ({
+    actionId,
+    post,
+    onPressOpenOriginal,
+    onPressOpenNotifications,
+    onPressComposeReply,
+    onPressEdit,
+    onPressDelete,
+    onPressBookmark,
+    onPressCopyContent,
+    onPressCopy,
+    onPressShare,
+    onPressFlag,
+}) => {
+    const handlers = {
+        openOriginal: () => onPressOpenOriginal?.(),
+        notifications: () => onPressOpenNotifications?.(),
+        reply: () => onPressComposeReply?.(post),
+        edit: () => onPressEdit?.(post),
+        delete: () => onPressDelete?.(post),
+        bookmark: () => onPressBookmark?.(post),
+        copyContent: () => onPressCopyContent?.(post),
+        copy: () => onPressCopy?.(post),
+        share: () => onPressShare?.(post),
+        flag: () => onPressFlag?.(post),
+    };
+    handlers[actionId]?.();
+};
+
 export {
     appendTopicPosts,
+    buildHarborPostMoreActions,
     canDeleteHarborPost,
     canFlagPost,
     canShowFlagMenu,
     canUpdatePostReaction,
     collectNestedPosts,
+    dispatchHarborPostMoreAction,
     extractPostImages,
     findNestedPostWithMissingChildren,
     findTopicPost,

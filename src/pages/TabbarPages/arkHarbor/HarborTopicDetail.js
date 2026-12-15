@@ -12,7 +12,6 @@ import {
     Pressable,
     RefreshControl,
     View,
-    useWindowDimensions,
 } from 'react-native';
 
 import * as Clipboard from 'expo-clipboard';
@@ -26,12 +25,11 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme } from '../../../components/ThemeContext';
-import { getDeepLinkShareHeaderOptions } from '../../../components/DeepLinkShareButton';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
 import { openLink } from '../../../utils/browser';
-import { logToFirebase } from '../../../utils/firebaseAnalytics';
+import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
 import {
     HARBOR_TOPIC_NOTIFICATION_LEVELS,
     stripHtml,
@@ -41,12 +39,25 @@ import {
     parseHarborUrl,
 } from '../../../utils/harbor/harborNavigation';
 import {
+    fetchUmEventMeta,
+    parseArkEventExternalId,
+} from '../../../utils/umEventDiscussion';
+import {
     ARK_HARBOR,
     ARK_HARBOR_TOPIC_SHARE_URL,
     ARK_HARBOR_TOPIC_URL,
 } from '../../../utils/pathMap';
 import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import {
+    findHarborWikiIndexSection,
+    getHarborWikiIndexTopicId,
+    isHarborEncyclopediaFirstPost,
+} from '../../../utils/harbor/harborWiki';
+import { useWindowSizeClass } from '../../../utils/windowSizeClass';
+import HarborWikiNavigation, { WikiTitle } from './topicDetail/HarborWikiNavigation';
+import { sectionPath } from './topicDetail/wikiSections';
+import useWikiSections from './topicDetail/useWikiSections';
 import HarborPostCard from './topicDetail/HarborPostCard';
 import HarborPostMoreSheet from './topicDetail/HarborPostMoreSheet';
 import HarborRelatedTopics from './topicDetail/HarborRelatedTopics';
@@ -54,8 +65,10 @@ import HarborTopicActionBar from './topicDetail/HarborTopicActionBar';
 import HarborTopicDetailOverlays from './topicDetail/HarborTopicDetailOverlays';
 import HarborTopicDetailSkeleton from './topicDetail/HarborTopicDetailSkeleton';
 import {
+    buildHarborPostMoreActions,
     canShowFlagMenu,
     canUpdatePostReaction,
+    dispatchHarborPostMoreAction,
     extractPostImages,
     getLikeAction,
     getReactionCount,
@@ -106,6 +119,26 @@ const TOPIC_NOTIFICATION_OPTIONS = [
     },
 ];
 
+const HarborTopicMoreButton = ({ accessibilityLabel, onPress, themeColor }) => (
+    <ScalePressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        hitSlop={scale(8)}
+        onPress={onPress}
+        style={styles.headerMoreButton}>
+        <PhosphorFeatureIcon
+            name="dots-three"
+            size={scale(22)}
+            color={themeColor}
+            weight="bold"
+        />
+    </ScalePressable>
+);
+
+const createHarborTopicMoreButton = props => () => (
+    <HarborTopicMoreButton {...props} />
+);
+
 const HarborTopicDetail = ({
     route,
     navigation,
@@ -121,7 +154,7 @@ const HarborTopicDetail = ({
         sessionGeneration,
         user: harborUser,
     } = useHarborSession();
-    const { height, width } = useWindowDimensions();
+    const { height, width, isExpanded } = useWindowSizeClass();
     const headerHeight = useHeaderHeight();
     const {
         black,
@@ -136,11 +169,18 @@ const HarborTopicDetail = ({
     const requestedPostNumber = Number(route.params?.postNumber);
     const composerRefreshAt = route.params?.composerRefreshAt;
     const pendingReplyDraft = route.params?.pendingReplyDraft;
+    const requestedWikiSection =
+        typeof route.params?.focusWikiSection === 'string'
+            ? route.params.focusWikiSection
+            : null;
     const listRef = useRef(null);
     const imageViewerRef = useRef(null);
     const pendingReplyDraftFrameRef = useRef(null);
     const readingBridgeRef = useRef({});
     const sessionStatusRef = useRef(sessionStatus);
+    const lastSplitPaneTopicIdRef = useRef(null);
+    const openFirstPostMoreRef = useRef(null);
+    const lastWikiFocusRef = useRef(null);
     const resetTopicReading = useCallback(() => {
         readingBridgeRef.current.resetTopicReading?.();
     }, []);
@@ -244,16 +284,21 @@ const HarborTopicDetail = ({
         updateTopicPost,
     });
 
-    const contentWidth = Math.max(
-        (availableWidth || width) - scale(32),
-        scale(220),
-    );
     const [topicActionBarHeight, setTopicActionBarHeight] = useState(
         verticalScale(48),
     );
     const [postBodyHeights, setPostBodyHeights] = useState({});
-    const [collapsedPostNumbers, setCollapsedPostNumbers] = useState({});
+    // 從活動頁進入時預設收起 1 樓系統快照，直接顯示同學回覆。
+    const fromUmEvent = route.params?.fromUmEvent === true;
+    const [collapsedPostNumbers, setCollapsedPostNumbers] = useState(() => (
+        fromUmEvent ? { 1: true } : {}
+    ));
     const [postMoreMenu, setPostMoreMenu] = useState(null);
+    const [isOpeningEvent, setIsOpeningEvent] = useState(false);
+    const linkedArkEventId =
+        route.params?.arkEventId ||
+        parseArkEventExternalId(topic?.external_id) ||
+        null;
 
     const firstPost = useMemo(
         () =>
@@ -281,21 +326,89 @@ const HarborTopicDetail = ({
         !canUpdatePostReaction(firstPost);
     const commentCount = Math.max(Number(topic?.posts_count || 1) - 1, 0);
     const postLongThreshold = Math.max(
-        height - headerHeight - topicActionBarHeight - verticalScale(24),
+        height - (isLiquidGlassSupported ? headerHeight : 0) - topicActionBarHeight - verticalScale(24),
         verticalScale(320),
     );
+    const wiki = useWikiSections(
+        listRef,
+        isHarborEncyclopediaFirstPost(firstPost, topic) ? firstPost.id : null,
+        isLiquidGlassSupported ? headerHeight : 0,
+        postBodyHeights[1],
+    );
+    const wikiHeight = postBodyHeights[1] ?? (
+        wiki.sections.length ? wiki.sections[wiki.sections.length - 1].y - wiki.sections[0].y : 0
+    );
+    const hasDirectory = wiki.sections.length >= 3 && wikiHeight > postLongThreshold;
+    const showDirectory = hasDirectory && currentPostNumber === 1 && !collapsedPostNumbers[1];
+    const paneWidth = isExpanded && hasDirectory ? Math.min(220, (availableWidth || width) * 0.3) : 0;
+    const contentWidth = Math.max(
+        (availableWidth || width) - paneWidth - scale(32),
+        scale(220),
+    );
+    const wikiTitle = showDirectory && !paneWidth
+        ? sectionPath(wiki.sections, wiki.active)
+        : null;
     const isCurrentPostLong =
         Number(postBodyHeights[currentPostNumber] || 0) > postLongThreshold;
     const isCurrentPostCollapsed = Boolean(
         collapsedPostNumbers[currentPostNumber],
     );
     const showPostNavigation =
-        isCurrentPostLong && !isCurrentPostCollapsed;
+        isCurrentPostLong && !isCurrentPostCollapsed && !showDirectory;
+
+    useEffect(() => {
+        if (!requestedWikiSection || !wiki.sections.length) {
+            return;
+        }
+        const normalize = value =>
+            String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const wanted = normalize(requestedWikiSection);
+        if (!wanted) {
+            return;
+        }
+        const focusKey = `${topicId}:${wanted}`;
+        if (lastWikiFocusRef.current === focusKey) {
+            return;
+        }
+        const leaf = normalize(wanted.split('/').pop());
+        let target = null;
+        for (let index = 0; index < wiki.sections.length; index += 1) {
+            const section = wiki.sections[index];
+            const title = normalize(section.title);
+            const path = normalize(sectionPath(wiki.sections, index));
+            if (
+                title === wanted ||
+                path === wanted ||
+                (wanted.includes('/') && title === leaf)
+            ) {
+                target = section;
+                break;
+            }
+        }
+        if (!target) {
+            return;
+        }
+        lastWikiFocusRef.current = focusKey;
+        wiki.focus(target.id);
+    }, [requestedWikiSection, topicId, wiki.sections, wiki.focus]);
+
+    useEffect(() => {
+        if (!isSplitPane || !topicId) {
+            lastSplitPaneTopicIdRef.current = null;
+            return;
+        }
+        if (lastSplitPaneTopicIdRef.current === topicId) {
+            return;
+        }
+        lastSplitPaneTopicIdRef.current = topicId;
+        // 寬螢幕分欄切換話題不會觸發 Stack 路由推入，改由此處補記一次 screen_view
+        logScreenViewToFirebase('HarborTopicDetail');
+    }, [isSplitPane, topicId]);
 
     useEffect(() => {
         setPostBodyHeights({});
-        setCollapsedPostNumbers({});
-    }, [topicId]);
+        setCollapsedPostNumbers(fromUmEvent ? { 1: true } : {});
+    }, [fromUmEvent, topicId]);
 
     const handlePostBodyLayout = useCallback((postNumber, event) => {
         if (collapsedPostNumbers[postNumber]) {
@@ -447,6 +560,55 @@ const HarborTopicDetail = ({
         [navigation],
     );
 
+    // 百科目錄：有目錄話題就跳目錄帖，舊站缺欄位時退回百科分類頁。
+    const wikiIndexTopicId = useMemo(
+        () => getHarborWikiIndexTopicId(topic?.category),
+        [topic?.category],
+    );
+    const wikiIndexSection = useMemo(
+        () =>
+            findHarborWikiIndexSection(
+                topic?.category?.docCategoryIndex,
+                topic?.id,
+            ),
+        [topic?.category, topic?.id],
+    );
+    const openWikiIndex = useCallback(section => {
+        const sectionName =
+            typeof section === 'string' ? section.trim() : '';
+        const entry = sectionName ? 'breadcrumb_section' : 'breadcrumb';
+        if (Number.isInteger(wikiIndexTopicId) && wikiIndexTopicId > 0) {
+            logToFirebase('harbor_wiki_action', {
+                action: 'open_index',
+                entry,
+                fallback_to_category: 0,
+            });
+            navigation.push('HarborTopicDetail', {
+                topicId: wikiIndexTopicId,
+                ...(sectionName ? { focusWikiSection: sectionName } : {}),
+            });
+            return;
+        }
+        const categoryId = Number(
+            topic?.category_id ?? topic?.category?.id,
+        );
+        if (!Number.isInteger(categoryId) || categoryId <= 0) {
+            return;
+        }
+        logToFirebase('harbor_wiki_action', {
+            action: 'open_index',
+            entry,
+            fallback_to_category: 1,
+        });
+        openCategory({
+            categoryId,
+            categorySlug:
+                topic?.category?.slug || topic?.category_slug || '',
+            categoryName:
+                topic?.category?.name || topic?.category_name || '',
+        });
+    }, [navigation, openCategory, topic, wikiIndexTopicId]);
+
     const openPostMoreMenu = useCallback(menu => {
         setPostMoreMenu(menu);
     }, []);
@@ -482,31 +644,6 @@ const HarborTopicDetail = ({
         },
         [openShare, topic?.title, topicId],
     );
-
-    const shareCurrentPost = useCallback(() => {
-        const url = ARK_HARBOR_TOPIC_SHARE_URL(
-            topicId,
-            currentPostNumber > 0 ? currentPostNumber : undefined,
-        );
-        openShare({
-            title: topic?.title || 'Harbor',
-            url,
-        });
-    }, [currentPostNumber, openShare, topic?.title, topicId]);
-
-    useLayoutEffect(() => {
-        if (isSplitPane) {
-            return;
-        }
-        navigation.setOptions({
-            headerTitle: '',
-            ...getDeepLinkShareHeaderOptions({
-                accessibilityLabel: t('分享'),
-                onPress: shareCurrentPost,
-                themeColor,
-            }),
-        });
-    }, [isSplitPane, navigation, shareCurrentPost, t, themeColor]);
 
     const openTopicReplyComposer = useCallback(() => {
         openHarborComposer(navigation, {
@@ -686,14 +823,18 @@ const HarborTopicDetail = ({
                 categoryId: topic?.category_id,
                 tags: topic?.tags,
                 editImageUrls: extractPostImages(post?.cooked),
+                isEncyclopediaFirstPost: isHarborEncyclopediaFirstPost(
+                    post,
+                    topic,
+                ),
+                canEditTopic: Boolean(topic?.details?.can_edit),
+                isWikiPost: Boolean(post?.wiki),
             });
         },
         [
             initialTopicTitle,
             navigation,
-            topic?.category_id,
-            topic?.tags,
-            topic?.title,
+            topic,
             topicId,
         ],
     );
@@ -741,6 +882,31 @@ const HarborTopicDetail = ({
         [navigation],
     );
 
+    // 關聯校園活動橫幅：讀取活動詳情後跳轉，讀不到則留在話題。
+    const handleOpenLinkedEvent = useCallback(async () => {
+        if (!linkedArkEventId || isOpeningEvent) {
+            return;
+        }
+        trigger();
+        setIsOpeningEvent(true);
+        try {
+            const meta = await fetchUmEventMeta({
+                arkEventId: linkedArkEventId,
+            });
+            if (!meta?.event) {
+                Toast.show(t('活動詳情載入失敗，請稍後再試'));
+                return;
+            }
+            navigation.navigate('UMEventDetail', {
+                data: meta.event,
+                arkEventId: linkedArkEventId,
+                ...(meta.discussion ? { discussion: meta.discussion } : null),
+            });
+        } finally {
+            setIsOpeningEvent(false);
+        }
+    }, [isOpeningEvent, linkedArkEventId, navigation, t]);
+
     const openOriginalTopic = useCallback(() => {
         trigger();
         openLink({
@@ -754,8 +920,113 @@ const HarborTopicDetail = ({
         });
     }, [currentPostNumber, topicId]);
 
+    const hasFirstPost = Boolean(firstPost);
+    const openFirstPostMore = useCallback(() => {
+        if (!firstPost) {
+            return;
+        }
+        trigger();
+        const actions = buildHarborPostMoreActions({
+            post: firstPost,
+            topic,
+            isFirstPost: true,
+            canReply: canReplyToTopic,
+            canShowFlag: canShowFlagMenu(firstPost, harborUser?.username),
+            pendingNotification: Boolean(
+                pendingMutations[`notification:${topicId}`],
+            ),
+            pendingDelete: Boolean(pendingMutations[`delete:${firstPost.id}`]),
+            pendingFlag: Boolean(pendingMutations[`flag:${firstPost.id}`]),
+            t,
+        });
+        openPostMoreMenu({
+            actions,
+            onPressAction: actionId =>
+                dispatchHarborPostMoreAction({
+                    actionId,
+                    post: firstPost,
+                    onPressOpenOriginal: openOriginalTopic,
+                    onPressOpenNotifications: openNotificationLevels,
+                    onPressComposeReply: openPostReplyComposer,
+                    onPressEdit: openPostEditComposer,
+                    onPressDelete: confirmDeletePost,
+                    onPressBookmark: openBookmarkEditor,
+                    onPressCopyContent: copyPostContent,
+                    onPressCopy: copyPostPermalink,
+                    onPressShare: sharePost,
+                    onPressFlag: openFlagEditor,
+                }),
+        });
+    }, [
+        canReplyToTopic,
+        confirmDeletePost,
+        copyPostContent,
+        copyPostPermalink,
+        firstPost,
+        harborUser?.username,
+        openBookmarkEditor,
+        openFlagEditor,
+        openNotificationLevels,
+        openOriginalTopic,
+        openPostEditComposer,
+        openPostMoreMenu,
+        openPostReplyComposer,
+        pendingMutations,
+        sharePost,
+        t,
+        topic,
+        topicId,
+    ]);
+    openFirstPostMoreRef.current = openFirstPostMore;
+
+    useLayoutEffect(() => {
+        if (isSplitPane) {
+            return;
+        }
+        navigation.setOptions({
+            headerTitle: wikiTitle == null ? '' : () => (
+                <WikiTitle title={wikiTitle} open={wiki.open} />
+            ),
+            // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
+            headerRight:
+                hasFirstPost && !isLiquidGlassSupported
+                    ? createHarborTopicMoreButton({
+                        accessibilityLabel: t('更多'),
+                        onPress: () => openFirstPostMoreRef.current?.(),
+                        themeColor: black.main,
+                    })
+                    : undefined,
+            unstable_headerRightItems:
+                hasFirstPost && isLiquidGlassSupported
+                    ? () => [
+                        {
+                            type: 'button',
+                            label: t('更多'),
+                            accessibilityLabel: t('更多'),
+                            icon: {
+                                type: 'sfSymbol',
+                                name: 'ellipsis',
+                            },
+                            tintColor: black.main,
+                            onPress: () => {
+                                openFirstPostMoreRef.current?.();
+                            },
+                        },
+                    ]
+                    : undefined,
+        });
+    }, [
+        black.main,
+        hasFirstPost,
+        isSplitPane,
+        navigation,
+        t,
+        wikiTitle,
+        wiki.open,
+    ]);
+
     const renderPost = useCallback(
-        ({ item, index }) => {
+        ({ item, index, target }) => {
             const postIndex = index - LIST_POST_INDEX_OFFSET;
             const previousPostNumber =
                 postIndex > 0
@@ -773,7 +1044,8 @@ const HarborTopicDetail = ({
                 collapsedPostNumbers[postNumber],
             );
             const isPostLong =
-                Number(postBodyHeights[postNumber] || 0) > postLongThreshold;
+                Number(postBodyHeights[postNumber] || 0) > postLongThreshold ||
+                (isFirstPost && fromUmEvent);
 
             return (
                 <View>
@@ -809,6 +1081,9 @@ const HarborTopicDetail = ({
                     ) : null}
                     <HarborPostCard
                         post={item}
+                        wikiRegistry={isFirstPost && target !== 'Measurement' ? wiki.registry : null}
+                        wikiIndexSection={isFirstPost ? wikiIndexSection : null}
+                        wikiIndexTopicId={isFirstPost ? wikiIndexTopicId : null}
                         topic={isFirstPost ? topic : null}
                         contentWidth={
                             contentWidth -
@@ -819,6 +1094,7 @@ const HarborTopicDetail = ({
                         imageUrls={imageUrls}
                         onOpenImage={openImage}
                         onOpenMoreMenu={openPostMoreMenu}
+                        showFirstPostMore={isFirstPost && isSplitPane}
                         onPressAuthor={openAuthor}
                         onPressBookmark={openBookmarkEditor}
                         onPressCategory={openCategory}
@@ -840,10 +1116,20 @@ const HarborTopicDetail = ({
                         onPostBodyLayout={event =>
                             handlePostBodyLayout(postNumber, event)
                         }
-                        onTogglePost={() => togglePostCollapsed(postNumber)}
+                        onTogglePost={() => {
+                            if (isFirstPost && fromUmEvent) {
+                                logToFirebase('harbor_topic_action', {
+                                    action: 'toggle_snapshot',
+                                    expanded: isPostCollapsed ? 1 : 0,
+                                    source: 'um_event',
+                                });
+                            }
+                            togglePostCollapsed(postNumber);
+                        }}
                         onPressReply={scrollToPost}
                         onPressShare={sharePost}
                         onPressTag={openTag}
+                        onPressWikiIndex={openWikiIndex}
                         onToggleNestedReplies={toggleNestedReplies}
                         onPressDisabledReaction={
                             explainPostReactionDisabled
@@ -905,6 +1191,11 @@ const HarborTopicDetail = ({
                         reactionsEnabled={validReactions.length > 0}
                         isPostCollapsed={isPostCollapsed}
                         isPostLong={isPostLong}
+                        expandPostLabel={
+                            isFirstPost && fromUmEvent
+                                ? t('展開活動快照')
+                                : undefined
+                        }
                         mentionedCourses={
                             isFirstPost ? mentionedCourses : undefined
                         }
@@ -916,6 +1207,7 @@ const HarborTopicDetail = ({
             canReplyToTopic,
             black.third,
             collapsedPostNumbers,
+            wiki.registry,
             contentWidth,
             imageUrls,
             isLoadingPrevious,
@@ -935,9 +1227,11 @@ const HarborTopicDetail = ({
             openNotificationLevels,
             openOriginalTopic,
             openPostMoreMenu,
+            isSplitPane,
             openPostEditComposer,
             openPostReplyComposer,
             openTag,
+            openWikiIndex,
             pendingMutations,
             pendingNestedPostNumbers,
             postBodyHeights,
@@ -954,10 +1248,13 @@ const HarborTopicDetail = ({
             togglePostLike,
             topic,
             topicId,
+            fromUmEvent,
             toggleNestedReplies,
             unreadAfterPostNumber,
             validReactions,
             mentionedCourses,
+            wikiIndexSection,
+            wikiIndexTopicId,
         ],
     );
 
@@ -1032,8 +1329,44 @@ const HarborTopicDetail = ({
         <View style={[styles.page, { backgroundColor: white }]}>
             <FlashList
                 ref={listRef}
+                style={{ marginRight: paneWidth }}
                 data={listData}
                 renderItem={renderPost}
+                ListHeaderComponent={
+                    linkedArkEventId ? (
+                        <View style={styles.eventBannerWrap}>
+                            <ScalePressable
+                                accessibilityRole="link"
+                                accessibilityLabel={t('查看關聯校園活動')}
+                                onPress={handleOpenLinkedEvent}
+                                style={[
+                                    styles.eventBanner,
+                                    { backgroundColor: tonal.primary15 },
+                                ]}>
+                                {isOpeningEvent ? (
+                                    <ActivityIndicator
+                                        size="small"
+                                        color={themeColor}
+                                    />
+                                ) : (
+                                    <PhosphorFeatureIcon
+                                        name="calendar"
+                                        size={scale(18)}
+                                        color={themeColor}
+                                        weight="regular"
+                                    />
+                                )}
+                                <Text
+                                    style={[
+                                        styles.eventBannerText,
+                                        { color: themeColor },
+                                    ]}>
+                                    關聯校園活動 · 查看活動詳情 ›
+                                </Text>
+                            </ScalePressable>
+                        </View>
+                    ) : null
+                }
                 keyExtractor={item => {
                     return `harbor-post-${item.id}`;
                 }}
@@ -1055,7 +1388,7 @@ const HarborTopicDetail = ({
                             bottom: listBottomInset,
                         }
                 }
-                showsVerticalScrollIndicator={true}
+                showsVerticalScrollIndicator={!showDirectory || Boolean(paneWidth)}
                 drawDistance={700}
                 ListFooterComponent={
                     <View>
@@ -1078,7 +1411,12 @@ const HarborTopicDetail = ({
                 onEndReachedThreshold={0.4}
                 onViewableItemsChanged={handleViewableItemsChanged}
                 viewabilityConfig={TOPIC_VIEWABILITY_CONFIG}
-                onScroll={handleScroll}
+                onScroll={event => {
+                    handleScroll(event);
+                    if (wiki.registry) {
+                        wiki.update(event.nativeEvent.contentOffset.y);
+                    }
+                }}
                 scrollEventThrottle={80}
                 onScrollBeginDrag={handleScrollBeginDrag}
                 refreshControl={
@@ -1096,6 +1434,16 @@ const HarborTopicDetail = ({
                     />
                 }
             />
+
+            {showDirectory ? (
+                <HarborWikiNavigation
+                    wiki={wiki}
+                    top={isLiquidGlassSupported ? headerHeight : 0}
+                    bottom={listBottomInset}
+                    paneWidth={paneWidth}
+                    height={height}
+                />
+            ) : null}
 
             <HarborTopicActionBar
                 archived={Boolean(topic?.archived)}

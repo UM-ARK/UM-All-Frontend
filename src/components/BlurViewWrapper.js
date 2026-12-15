@@ -7,7 +7,7 @@
 // blurRadius 虛化半徑
 // bgColor 模糊層顏色
 import React from 'react';
-import {View, ImageBackground, StyleSheet} from 'react-native';
+import {Platform, View, ImageBackground, StyleSheet} from 'react-native';
 
 import {pxToDp, pcHeightToNumHeight} from '../utils/stylesKits';
 

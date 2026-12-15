@@ -5,6 +5,7 @@ const FeaturesChromeContext = createContext({
     useNativeLiquidGlassHeader: false,
     isEditingFrequent: false,
     setIsEditingFrequent: () => {},
+    coastHeaderTint: null,
 });
 
 export const FeaturesChromeProvider = ({
@@ -12,6 +13,7 @@ export const FeaturesChromeProvider = ({
     useNativeLiquidGlassHeader = false,
     isEditingFrequent = false,
     setIsEditingFrequent = () => {},
+    coastHeaderTint = null,
     children,
 }) => (
     <FeaturesChromeContext.Provider
@@ -20,6 +22,7 @@ export const FeaturesChromeProvider = ({
             useNativeLiquidGlassHeader,
             isEditingFrequent,
             setIsEditingFrequent,
+            coastHeaderTint,
         }}>
         {children}
     </FeaturesChromeContext.Provider>

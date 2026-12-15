@@ -11,7 +11,6 @@ import {
     Alert,
     Animated,
     AppState,
-    Platform,
     StyleSheet,
     View,
 } from 'react-native';
@@ -114,6 +113,7 @@ const HarborStickyToolbar = ({
 }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
+    const insets = useSafeAreaInsets();
     const isSignedIn = status === 'signedIn';
     const showLoginPromptBadge =
         status === 'signedOut' || status === 'expired';
@@ -153,11 +153,23 @@ const HarborStickyToolbar = ({
         </SearchFieldContainer>
     );
 
+    const searchBarHorizontalPadding = isCompact
+        ? harborTopicRowInsets.paddingHorizontal
+        : scale(6);
     const searchBarContent = (
         <View
             style={[
                 styles.searchBarRow,
                 isCompact && styles.compactSearchBarRow,
+                {
+                    paddingLeft: Math.max(
+                        insets.left,
+                        searchBarHorizontalPadding,
+                    ),
+                    paddingRight: isCompact
+                        ? Math.max(insets.right, searchBarHorizontalPadding)
+                        : searchBarHorizontalPadding,
+                },
             ]}>
             {renderSearchButton(false)}
         </View>
@@ -205,6 +217,10 @@ const HarborStickyToolbar = ({
                     styles.stickyToolbar,
                     {
                         paddingTop: topInset,
+                        paddingLeft: Math.max(insets.left, scale(10)),
+                        paddingRight: isCompact
+                            ? Math.max(insets.right, scale(10))
+                            : scale(10),
                         minHeight: topInset + STICKY_TOOLBAR_HEIGHT,
                     },
                 ]}>
@@ -389,7 +405,7 @@ const HarborFeedPane = ({
 const ForumPage = ({ navigation }) => {
     const { theme } = useTheme();
     const { isCompact, isExpanded } = useWindowSizeClass();
-    const useNativeHeader = Platform.OS === 'ios' && !isExpanded;
+    const useNativeHeader = isLiquidGlassSupported && !isExpanded;
     const useNativeLiquidGlassHeader =
         useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
@@ -412,7 +428,6 @@ const ForumPage = ({ navigation }) => {
     const blockTopicPressUntilRef = useRef(0);
     const capabilitiesRef = useRef(null);
     const capabilitiesControllerRef = useRef(null);
-    const hasLoggedHomeRef = useRef(false);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [selectedTopic, setSelectedTopic] = useState(null);
     const [detailPaneWidth, setDetailPaneWidth] = useState(0);
@@ -431,16 +446,6 @@ const ForumPage = ({ navigation }) => {
     const [hasUnseenPane, setHasUnseenPane] = useState(false);
     const hasUnreadTopics =
         status === 'signedIn' && (hasUnseenLatest || hasUnseenPane);
-
-    useEffect(() => {
-        // 僅在首次聚焦時打點；iOS Native Tabs 會預先掛載，
-        // 且從詳情頁返回也會再次聚焦，兩者都不可重複計算。
-        if (!isFocused || hasLoggedHomeRef.current) {
-            return;
-        }
-        hasLoggedHomeRef.current = true;
-        logToFirebase('openPage', { page: 'HarborNativeHome' });
-    }, [isFocused]);
 
     const loadCapabilities = useCallback(() => {
         capabilitiesControllerRef.current?.abort();
@@ -475,8 +480,11 @@ const ForumPage = ({ navigation }) => {
     }, [isFocused, loadCapabilities, refreshChatUnreadCount, status]);
 
     useEffect(() => {
+        if (!isFocused) {
+            return undefined;
+        }
         const subscription = AppState.addEventListener('change', nextState => {
-            if (nextState === 'active' && isFocused) {
+            if (nextState === 'active') {
                 loadCapabilities();
                 refreshChatUnreadCount().catch(() => {});
             }
@@ -1215,7 +1223,7 @@ const HarborDrawerNavigator = () => {
             }}>
             <Drawer.Screen
                 name="HarborHome"
-                component={Platform.OS === 'ios' ? HarborNativeStack : ForumPage}
+                component={isLiquidGlassSupported ? HarborNativeStack : ForumPage}
                 options={{ title: 'Harbor' }}
             />
         </Drawer.Navigator>

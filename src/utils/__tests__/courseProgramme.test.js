@@ -1,9 +1,11 @@
 import {
     DEFAULT_PROGRAMME_LEVEL,
     getCourseFilterStorageKey,
+    getCoursePlanPeriodStorageKey,
     getCoursePlanStorageKey,
     getCourseProgrammeLevel,
     getCourseWeekPlanStorageKey,
+    getPreviousCoursePeriod,
     PROGRAMME_LEVELS,
     setCourseProgrammeLevel,
 } from '../courseProgramme';
@@ -56,6 +58,22 @@ describe('courseProgramme', () => {
         )).toBe(
             'ARK_WeekTimetable_Storage_postgraduate_history_2025_2',
         );
+        expect(getCoursePlanPeriodStorageKey(PROGRAMME_LEVELS.undergraduate)).toBe(
+            'ARK_Timetable_Period',
+        );
+        expect(getCoursePlanPeriodStorageKey(PROGRAMME_LEVELS.postgraduate)).toBe(
+            'ARK_Timetable_Period_postgraduate',
+        );
+        expect(getPreviousCoursePeriod({year: 2026, sem: '2'})).toEqual({
+            year: 2026,
+            sem: '1',
+            isHistorical: true,
+        });
+        expect(getPreviousCoursePeriod({year: 2026, sem: '1'})).toEqual({
+            year: 2025,
+            sem: '2',
+            isHistorical: true,
+        });
     });
 
     test('只保存合法課表模式', async () => {

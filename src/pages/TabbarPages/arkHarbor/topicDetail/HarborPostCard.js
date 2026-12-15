@@ -15,8 +15,18 @@ import { scale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
 import { parseHarborPostEvent } from '../../../../utils/harbor/harborPostEvent';
+import { isHarborSystemUsername } from '../../../../utils/harbor/harborUsers';
+import {
+    formatHarborWikiTime,
+    getHarborWikiContributors,
+    getHarborWikiLastEditorUsername,
+    getHarborWikiSource,
+    getHarborWikiUpdatedAt,
+    isHarborEncyclopediaFirstPost,
+} from '../../../../utils/harbor/harborWiki';
 import {
     ARK_HARBOR_AVATAR_TEMPLATE,
     ARK_HARBOR_TOPIC_URL,
@@ -30,12 +40,14 @@ import HarborLikeFeedback, {
 import HarborPostContent from './HarborPostContent';
 import HarborPostCourseCards from './HarborPostCourseCards';
 import HarborPostEventCard from './HarborPostEventCard';
+import HarborWikiCredits from './HarborWikiCredits';
 import HarborReactionControl, {
     getHarborReactionLabel,
     HarborReactionIcon,
 } from './HarborReactionControl';
 import {
-    canDeleteHarborPost,
+    buildHarborPostMoreActions,
+    dispatchHarborPostMoreAction,
     getHarborTopicStatuses,
     getLikeAction,
     getReactionCount,
@@ -102,6 +114,9 @@ const MetaItem = ({ icon, value, color, style }) => {
 const HarborPostCard = memo(
     ({
         post,
+        wikiRegistry,
+        wikiIndexSection,
+        wikiIndexTopicId,
         topic,
         contentWidth,
         imageUrls,
@@ -127,6 +142,7 @@ const HarborPostCard = memo(
         onPressReply,
         onPressShare,
         onPressTag,
+        onPressWikiIndex,
         onSelectReaction,
         onToggleNestedReplies,
         canReply,
@@ -149,7 +165,9 @@ const HarborPostCard = memo(
         reactionsEnabled,
         isPostCollapsed,
         isPostLong,
+        expandPostLabel,
         mentionedCourses,
+        showFirstPostMore = false,
     }) => {
         const { theme } = useTheme();
         const { t, i18n } = useTranslation('harbor');
@@ -198,7 +216,7 @@ const HarborPostCard = memo(
             Number.isFinite(reactionCount) && reactionCount > 0
                 ? String(reactionCount)
                 : '';
-        // 1 樓操作改由頁面底部欄承接，卡片僅保留「更多」；標題併入本卡
+        // 1 樓操作由底部欄與頂欄「更多」承接；標題併入本卡
         const isFirstPost = Number(post.post_number) === 1;
         const topicTags = useMemo(() => {
             if (!isFirstPost || !topic) {
@@ -221,6 +239,48 @@ const HarborPostCard = memo(
             () => (isFirstPost ? getHarborTopicStatuses(topic) : []),
             [isFirstPost, topic],
         );
+        const isWikiFirstPost = isHarborEncyclopediaFirstPost(post, topic);
+        const hideFirstPostAuthor =
+            isWikiFirstPost || isHarborSystemUsername(post.username);
+        // 目錄頁本身不顯示返回列，避免自己跳自己。
+        const isWikiIndexTopic =
+            wikiIndexTopicId != null &&
+            Number(topic?.id) === Number(wikiIndexTopicId);
+        const wikiContributors = useMemo(
+            () => getHarborWikiContributors(post?.ark_wiki_contributors),
+            [post],
+        );
+        const wikiSource = useMemo(
+            () => isWikiFirstPost
+                ? getHarborWikiSource(post?.ark_wiki_contributors, post?.cooked)
+                : null,
+            [isWikiFirstPost, post?.ark_wiki_contributors, post?.cooked],
+        );
+        const wikiLastEditorUsername = isWikiFirstPost
+            ? getHarborWikiLastEditorUsername(topic, post)
+            : null;
+        const wikiUpdatedTime = isWikiFirstPost
+            ? formatHarborWikiTime(
+                getHarborWikiUpdatedAt(topic, post),
+                i18n.language,
+            )
+            : '';
+        // 舊站的匿名修改合併為一行，不能當作一位貢獻者。
+        const namedContributorCount = wikiContributors.filter(
+            person => !person.anonymous,
+        ).length;
+        const wikiHeaderMeta = [
+            wikiUpdatedTime
+                ? t('{{time}} 更新', { time: wikiUpdatedTime })
+                : '',
+            namedContributorCount > 0
+                ? t('{{count}} 位貢獻者', {
+                    count: namedContributorCount,
+                })
+                : '',
+        ]
+            .filter(Boolean)
+            .join(' · ');
         const postEvent = useMemo(() => parseHarborPostEvent(post), [post]);
         const postUrl = ARK_HARBOR_TOPIC_URL(
             post.topic_id,
@@ -270,100 +330,33 @@ const HarborPostCard = memo(
             post.small_action ||
             post.post_type === 3,
         );
-        const moreMenuActions = useMemo(() => {
-            const actions = [
-                {
-                    id: 'copyContent',
-                    title: t('複製'),
-                    icon: 'copy',
-                },
-            ];
-            if (isFirstPost) {
-                actions.push({
-                    id: 'openOriginal',
-                    title: t('查看 Web 原文'),
-                    icon: 'globe',
-                });
-                actions.push({
-                    id: 'notifications',
-                    title: t('通知設定'),
-                    icon: 'bell',
-                    attributes: {
-                        disabled: Boolean(pendingNotification),
-                    },
-                });
-            }
-            // 與圖示回覆並存，避免用戶找不到回覆入口
-            if (canReply) {
-                actions.push({
-                    id: 'reply',
-                    title: t('回覆'),
-                    icon: 'arrow-bend-up-left',
-                });
-            }
-            if (post.can_edit) {
-                actions.push({
-                    id: 'edit',
-                    title: t('編輯'),
-                    icon: 'pencil-simple',
-                });
-            }
-            if (canDeleteHarborPost(post, topic)) {
-                actions.push({
-                    id: 'delete',
-                    title: t('刪除'),
-                    icon: 'trash',
-                    attributes: {
-                        destructive: true,
-                        disabled: Boolean(pendingDelete),
-                    },
-                });
-            }
-            // 1 樓收藏改由底部欄操作，避免選單重複
-            if (!isFirstPost) {
-                actions.push({
-                    id: 'bookmark',
-                    title: post.bookmarked ? t('已收藏') : t('收藏'),
-                    icon: 'bookmark',
-                    attributes: {
-                        disabled: Boolean(pendingBookmark),
-                    },
-                });
-            }
-            actions.push({
-                id: 'copy',
-                title: t('複製連結'),
-                icon: 'link',
-            });
-            if (canShowFlag) {
-                actions.push({
-                    id: 'flag',
-                    title: t('舉報'),
-                    icon: 'flag',
-                    attributes: {
-                        destructive: true,
-                        disabled: Boolean(pendingFlag),
-                    },
-                });
-            }
-            actions.push({
-                id: 'share',
-                title: t('分享'),
-                icon: 'share-network',
-            });
-            return actions;
-        }, [
-            canReply,
-            canShowFlag,
-            isFirstPost,
-            pendingBookmark,
-            pendingDelete,
-            pendingFlag,
-            pendingNotification,
-            post,
-            t,
-            topic,
-        ]);
+        const moreMenuActions = useMemo(
+            () =>
+                buildHarborPostMoreActions({
+                    post,
+                    topic,
+                    isFirstPost,
+                    canReply,
+                    canShowFlag,
+                    pendingNotification,
+                    pendingDelete,
+                    pendingBookmark,
+                    pendingFlag,
+                    t,
+                }),
+            [
+                canReply,
+                canShowFlag,
+                isFirstPost,
+                pendingBookmark,
+                pendingDelete,
+                pendingFlag,
+                pendingNotification,
+                post,
+                t,
+                topic,
+            ],
+        );
         const nestedRepliesButton =
             nestedReplyCount > 0 &&
             (nestedReplyCount > nestedReplyPreviewCount ||
@@ -430,45 +423,20 @@ const HarborPostCard = memo(
             ) : null;
 
         const handleMoreMenuAction = actionId => {
-            if (actionId === 'openOriginal') {
-                onPressOpenOriginal?.();
-                return;
-            }
-            if (actionId === 'notifications') {
-                onPressOpenNotifications?.();
-                return;
-            }
-            if (actionId === 'reply') {
-                onPressComposeReply?.(post);
-                return;
-            }
-            if (actionId === 'edit') {
-                onPressEdit(post);
-                return;
-            }
-            if (actionId === 'delete') {
-                onPressDelete(post);
-                return;
-            }
-            if (actionId === 'bookmark') {
-                onPressBookmark(post);
-                return;
-            }
-            if (actionId === 'copyContent') {
-                onPressCopyContent(post);
-                return;
-            }
-            if (actionId === 'copy') {
-                onPressCopy(post);
-                return;
-            }
-            if (actionId === 'share') {
-                onPressShare(post);
-                return;
-            }
-            if (actionId === 'flag') {
-                onPressFlag?.(post);
-            }
+            dispatchHarborPostMoreAction({
+                actionId,
+                post,
+                onPressOpenOriginal,
+                onPressOpenNotifications,
+                onPressComposeReply,
+                onPressEdit,
+                onPressDelete,
+                onPressBookmark,
+                onPressCopyContent,
+                onPressCopy,
+                onPressShare,
+                onPressFlag,
+            });
         };
 
         const openMoreMenu = () => {
@@ -479,10 +447,12 @@ const HarborPostCard = memo(
             });
         };
 
-        const moreMenu = (
+        const moreMenu =
+            isFirstPost && showFirstPostMore ? (
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('更多')}
+                hitSlop={scale(8)}
                 onLongPress={event => {
                     event?.stopPropagation?.();
                 }}
@@ -493,49 +463,18 @@ const HarborPostCard = memo(
                 onPressIn={event => {
                     event?.stopPropagation?.();
                 }}
-                style={
-                    isFirstPost
-                        ? { flexShrink: 0 }
-                        : styles.postMetaIconMenu
-                }>
-                <View
-                    style={[
-                        styles.postMetaIconButton,
-                        isFirstPost
-                            ? {
-                                width: undefined,
-                                height: undefined,
-                                minHeight: scale(26),
-                                flexDirection: 'row',
-                                backgroundColor: tonal.primary15,
-                                borderRadius: scale(7),
-                                paddingHorizontal: scale(8),
-                            }
-                            : null,
-                    ]}>
-                    <PhosphorFeatureIcon
-                        name={
-                            isFirstPost
-                                ? 'dots-three'
-                                : 'dots-three-vertical'
-                        }
-                        size={scale(isFirstPost ? 14 : 16)}
-                        color={isFirstPost ? themeColor : black.third}
-                        weight="regular"
-                    />
-                    {isFirstPost ? (
-                        <Text
-                            numberOfLines={1}
-                            style={[
-                                styles.postActionText,
-                                { color: themeColor },
-                            ]}>
-                            {t('更多')}
-                        </Text>
-                    ) : null}
-                </View>
+                style={({ pressed }) => [
+                    styles.firstPostMoreButton,
+                    pressed ? styles.pressedLink : null,
+                ]}>
+                <PhosphorFeatureIcon
+                    name="dots-three"
+                    size={scale(20)}
+                    color={black.main}
+                    weight="bold"
+                />
             </Pressable>
-        );
+            ) : null;
 
         const reactionSummaryView =
             displayedReactions.length > 0 ? (
@@ -740,7 +679,9 @@ const HarborPostCard = memo(
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                    isPostCollapsed ? t('展開正文') : t('收起正文')
+                    isPostCollapsed
+                        ? expandPostLabel || t('展開正文')
+                        : t('收起正文')
                 }
                 onLongPress={event => {
                     event?.stopPropagation?.();
@@ -768,7 +709,9 @@ const HarborPostCard = memo(
                         styles.postContentToggleText,
                         { color: themeColor },
                     ]}>
-                    {isPostCollapsed ? t('展開正文') : t('收起正文')}
+                    {isPostCollapsed
+                        ? expandPostLabel || t('展開正文')
+                        : t('收起正文')}
                 </Text>
             </Pressable>
         ) : null;
@@ -878,7 +821,155 @@ const HarborPostCard = memo(
                 ]}>
                 {isFirstPost ? (
                     <>
+                        {isWikiFirstPost && !isWikiIndexTopic ? (
+                            <View style={styles.wikiIndexPanel}>
+                                <View style={styles.wikiIndexRow}>
+                                    <ScalePressable
+                                        accessibilityRole="link"
+                                        accessibilityLabel={t('返回百科目錄')}
+                                        hitSlop={scale(8)}
+                                        onPress={() => {
+                                            trigger();
+                                            onPressWikiIndex?.();
+                                        }}
+                                        style={styles.wikiIndexLink}>
+                                        <PhosphorFeatureIcon
+                                            name="caret-left"
+                                            size={scale(13)}
+                                            color={black.second}
+                                            weight="bold"
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.wikiIndexLinkText,
+                                                { color: black.second },
+                                            ]}>
+                                            {t('百科目錄')}
+                                        </Text>
+                                    </ScalePressable>
+                                    {wikiIndexSection ? (
+                                        <ScalePressable
+                                            accessibilityRole="link"
+                                            accessibilityLabel={t(
+                                                '前往百科目錄分區：{{section}}',
+                                                { section: wikiIndexSection },
+                                            )}
+                                            hitSlop={scale(8)}
+                                            onPress={() => {
+                                                trigger();
+                                                onPressWikiIndex?.(
+                                                    wikiIndexSection,
+                                                );
+                                            }}
+                                            style={styles.wikiIndexSectionLink}>
+                                            <Text
+                                                numberOfLines={1}
+                                                style={[
+                                                    styles.wikiIndexSectionText,
+                                                    { color: black.second },
+                                                ]}>
+                                                {`/ ${wikiIndexSection}`}
+                                            </Text>
+                                        </ScalePressable>
+                                    ) : null}
+                                    {topic?.title ? (
+                                        <View style={styles.wikiIndexTrail}>
+                                            <Text
+                                                style={[
+                                                    styles.wikiIndexSeparatorText,
+                                                    { color: black.third },
+                                                ]}>
+                                                {'/ '}
+                                            </Text>
+                                            <Text
+                                                numberOfLines={1}
+                                                style={[
+                                                    styles.wikiIndexCurrentText,
+                                                    { color: themeColor },
+                                                ]}>
+                                                {topic.title}
+                                            </Text>
+                                        </View>
+                                    ) : null}
+                                </View>
+                                <View
+                                    style={[
+                                        styles.wikiIndexDivider,
+                                        { backgroundColor: dividerColor },
+                                    ]}
+                                />
+                            </View>
+                        ) : null}
                         <View style={styles.firstPostHeader}>
+                            {hideFirstPostAuthor ? (
+                                hasTopicTags ? (
+                            <View
+                                style={[
+                                    styles.plainTagRow,
+                                    styles.wikiTagRow,
+                                ]}>
+                                {Number.isInteger(topicCategoryId) &&
+                                topicCategoryId > 0 ? (
+                                    <Pressable
+                                        accessibilityRole="link"
+                                        onPress={() => {
+                                            trigger();
+                                            onPressCategory?.({
+                                                categoryId: topicCategoryId,
+                                                categorySlug: topicCategorySlug,
+                                                categoryName: topicCategoryName,
+                                            });
+                                        }}
+                                        style={({ pressed }) => [
+                                            styles.plainTag,
+                                            pressed ? styles.pressedLink : null,
+                                        ]}>
+                                        <HarborCategoryIcon
+                                            category={
+                                                topic.category || {
+                                                    id: topicCategoryId,
+                                                    name: topicCategoryName,
+                                                    slug: topicCategorySlug,
+                                                }
+                                            }
+                                            color={themeColor}
+                                            fallbackIcon="book-open"
+                                            size={scale(12)}
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.plainTagText,
+                                                { color: themeColor },
+                                            ]}>
+                                            {topicCategoryName ||
+                                                `分類 #${topicCategoryId}`}
+                                        </Text>
+                                    </Pressable>
+                                ) : null}
+                                {topicTags.map(tag => (
+                                    <Pressable
+                                        key={tag}
+                                        accessibilityRole="link"
+                                        onPress={() => {
+                                            trigger();
+                                            onPressTag?.(tag);
+                                        }}
+                                        style={({ pressed }) => [
+                                            styles.plainTag,
+                                            pressed ? styles.pressedLink : null,
+                                        ]}>
+                                        <Text
+                                            style={[
+                                                styles.plainTagText,
+                                                { color: themeColor },
+                                            ]}>
+                                            #{tag}
+                                        </Text>
+                                    </Pressable>
+                                ))}
+                            </View>
+                                ) : null
+                            ) : (
                             <Pressable
                                 accessibilityRole="link"
                                 accessibilityLabel={authorAccessibilityLabel}
@@ -925,6 +1016,7 @@ const HarborPostCard = memo(
                                     </View>
                                 </View>
                             </Pressable>
+                            )}
                             <Text
                                 selectable
                                 style={[
@@ -964,6 +1056,15 @@ const HarborPostCard = memo(
                                     ))}
                                 </View>
                             ) : null}
+                            {isWikiFirstPost && wikiHeaderMeta ? (
+                                <Text
+                                    style={[
+                                        styles.wikiHeaderMeta,
+                                        { color: black.third },
+                                    ]}>
+                                    {wikiHeaderMeta}
+                                </Text>
+                            ) : null}
                         </View>
 
                         <View
@@ -976,6 +1077,7 @@ const HarborPostCard = memo(
                             ]}>
                             <View onLayout={onPostBodyLayout}>
                                 <HarborPostContent
+                                    wikiRegistry={wikiRegistry}
                                     cooked={post.cooked}
                                     contentWidth={contentWidth}
                                     imageUrls={imageUrls}
@@ -1004,7 +1106,21 @@ const HarborPostCard = memo(
                             />
                         ) : null}
 
-                        {hasTopicTags ? (
+                        {isWikiFirstPost ? (
+                            <HarborWikiCredits
+                                people={wikiContributors}
+                                source={wikiSource}
+                                updatedTime={wikiUpdatedTime}
+                                lastEditorUsername={wikiLastEditorUsername}
+                                onPressAuthor={onPressAuthor}
+                                historyPostId={
+                                    post.can_view_edit_history && post.version > 1
+                                        ? post.id
+                                        : null
+                                }
+                                historyVersion={Number(post.version)}
+                            />
+                        ) : hasTopicTags ? (
                             <View
                                 style={[
                                     styles.plainTagRow,
@@ -1071,11 +1187,15 @@ const HarborPostCard = memo(
                             </View>
                         ) : null}
 
+                        {!isWikiFirstPost || reactionSummaryView || moreMenu ? (
                         <View
                             style={[
                                 styles.postMetaRow,
                                 styles.firstPostMetaRow,
                             ]}>
+                            {isWikiFirstPost ? (
+                                <View />
+                            ) : (
                             <Text
                                 style={[styles.postTime, { color: black.third }]}
                                 numberOfLines={1}>
@@ -1085,11 +1205,13 @@ const HarborPostCard = memo(
                                 )}
                                 {wasEdited ? ` · ${t('已編輯')}` : ''}
                             </Text>
+                            )}
                             <View style={styles.postMetaActions}>
                                 {reactionSummaryView}
                                 {moreMenu}
                             </View>
                         </View>
+                        ) : null}
                         {nestedRepliesButton}
                         <View
                             style={[

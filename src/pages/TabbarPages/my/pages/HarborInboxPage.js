@@ -2,7 +2,6 @@ import React from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Platform,
     Pressable,
     RefreshControl,
     StyleSheet,
@@ -23,7 +22,9 @@ import ScalePressable from '../../../../components/ScalePressable';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
+import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {openLink} from '../../../../utils/browser';
+import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {
     calculateHarborInboxUnreadCount,
     fetchHarborChatChannels,
@@ -234,6 +235,7 @@ const HarborInboxPage = ({
             }
             const controller = new AbortController();
             controllerRef.current = controller;
+            const stage = append ? 'more' : refresh ? 'refresh' : 'initial';
             const unreadCountRequestId =
                 !append
                     ? unreadCountRequestRef.current + 1
@@ -253,6 +255,7 @@ const HarborInboxPage = ({
 
             try {
                 let nextItems;
+                let partialError = false;
                 if (append) {
                     const page = await fetchHarborNotificationPage({
                         filter: notificationFilter,
@@ -359,6 +362,7 @@ const HarborInboxPage = ({
                     if (!applyPage(payload)) {
                         return;
                     }
+                    partialError = payload.partialError;
                     nextItems = payload.items;
                     const canPublishUnreadCount =
                         !payload.partialError &&
@@ -379,6 +383,7 @@ const HarborInboxPage = ({
                     }
                 }
                 if (!controller.signal.aborted) {
+                    logHarborOperation('inbox_load', partialError ? 'partial_success' : 'success', {stage});
                     setItems(currentItems =>
                         append
                             ? sortInboxItems([
@@ -397,6 +402,7 @@ const HarborInboxPage = ({
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
+                    logHarborOperation('inbox_load', 'failure', {stage, error});
                     setLoadError(true);
                 }
             } finally {
@@ -456,8 +462,16 @@ const HarborInboxPage = ({
                         item.unreadCount > 0,
                 ).length,
             );
+            logToFirebase('harbor_inbox_action', {
+                action: 'mark_all_read',
+                outcome: 'success',
+            });
             Toast.show(t('通知已全部標為已讀'));
         } catch (error) {
+            logToFirebase('harbor_inbox_action', {
+                action: 'mark_all_read',
+                outcome: 'failure',
+            });
             Toast.show(t('通知已讀狀態更新失敗，請稍後再試。'));
         } finally {
             markingAllRef.current = false;
@@ -498,16 +512,16 @@ const HarborInboxPage = ({
         navigation.setOptions({
             headerTitle: t('消息中心'),
             headerRight: canMarkAllRead
-                ? Platform.OS === 'ios'
+                ? isLiquidGlassSupported
                     ? undefined
                     : createHarborInboxMarkAllButton({
                         accessibilityLabel: t('全部已讀'),
                         onPress: handleMarkAllRead,
-                        themeColor: theme.themeColor,
+                        themeColor: theme.black.main,
                     })
                 : undefined,
             unstable_headerRightItems:
-                canMarkAllRead && Platform.OS === 'ios'
+                canMarkAllRead && isLiquidGlassSupported
                     ? () => [
                         {
                             type: 'button',
@@ -517,7 +531,7 @@ const HarborInboxPage = ({
                                 type: 'sfSymbol',
                                 name: 'checkmark.circle',
                             },
-                            tintColor: theme.themeColor,
+                            tintColor: theme.black.main,
                             onPress: () => {
                                 trigger();
                                 handleMarkAllRead();
@@ -532,7 +546,7 @@ const HarborInboxPage = ({
         handleMarkAllRead,
         navigation,
         t,
-        theme.themeColor,
+        theme.black.main,
     ]);
 
     const handlePress = async item => {
@@ -611,7 +625,11 @@ const HarborInboxPage = ({
         }
 
         const target = getHarborNotificationTarget(item, username);
-        if (target.kind === 'topic') {
+        if (target.kind === 'review') {
+            navigation.navigate('HarborReviewDetail', {reviewableId: target.reviewableId});
+        } else if (target.kind === 'reviewQueue') {
+            navigation.navigate('HarborReviewQueue');
+        } else if (target.kind === 'topic') {
             navigation.navigate('HarborTopicDetail', {
                 topicId: target.topicId,
                 postNumber: target.postNumber,
@@ -860,6 +878,13 @@ const HarborInboxPage = ({
                                                 ? 'tap'
                                                 : 'selection',
                                         );
+                                        logToFirebase('harbor_inbox_action', {
+                                            action: 'filter_change',
+                                            filter:
+                                                index === 1
+                                                    ? 'unread'
+                                                    : 'all',
+                                        });
                                         setNotificationFilterIndex(
                                             index,
                                         );

@@ -1,5 +1,5 @@
 // 網站地址映射
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 
 // 用適配API返回的圖片相對路徑
 export const BASE_HOST = 'https://umall.one';
@@ -10,10 +10,61 @@ const API_HOST = Platform.OS === 'web' ? '' : BASE_HOST;
 
 // 服務器基地址，其他分地址可以直接寫'/bus'、'/login'
 export const BASE_URI = API_HOST + '/api/';
+// 校園動態本機聯測沙盒：開發版 + EXPO_PUBLIC_CAMPUS_SANDBOX=1 才開啟。
+// 開啟時本機推薦／更新／活動相關 base 改指 8019 沙盒；未開啟時行為完全不變。
+export const CAMPUS_SANDBOX =
+    __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1';
+// 只接受私人網絡 IPv4，避免把本機登入資料帶到公網或 Expo tunnel。
+function localHost() {
+    const fallback = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
+    if (!__DEV__ || Platform.OS === 'web' ||
+        (!CAMPUS_SANDBOX && process.env.EXPO_PUBLIC_HARBOR_ENV !== 'local' &&
+            process.env.EXPO_PUBLIC_FEED_ENV !== 'local')) {
+        return fallback;
+    }
+    const {isLanAddress} = require('./localNetwork');
+    const override = process.env.EXPO_PUBLIC_LOCAL_HOST?.trim();
+    if (isLanAddress(override)) {
+        return override;
+    }
+    if (!require('expo-device').isDevice) {
+        return fallback;
+    }
+    const source = TurboModuleRegistry?.get('SourceCode');
+    const script = source?.getConstants?.()?.scriptURL || source?.scriptURL || '';
+    const host = /^https?:\/\/([\d.]+)(?=[:/]|$)/i.exec(script)?.[1];
+    if (isLanAddress(host)) {
+        return host;
+    }
+    const launcherHost = process.env.EXPO_PUBLIC_METRO_LAN_HOST;
+    return isLanAddress(launcherHost) ? launcherHost : fallback;
+}
+export const LOCAL_LOOPBACK_HOST = localHost();
+export const SANDBOX_BASE =
+    `http://${LOCAL_LOOPBACK_HOST}:8019/api/v2`;
+// 原生開發版的推薦及活動日程共用本機服務，發行版沿用原本主機。
+const localEventsBase = CAMPUS_SANDBOX
+    ? SANDBOX_BASE
+    : (__DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_FEED_ENV === 'local'
+        ? `http://${LOCAL_LOOPBACK_HOST}:8018/api/v2`
+        : null);
+export const LOCAL_FEED_URL = localEventsBase && localEventsBase + '/feed/recommended/';
+// 正式校園推薦頁：手機端以 EXPO_PUBLIC_CAMPUS_FEED_ENABLED=1 開啟，Web 保持舊版。
+// 沙盒必須為 null，令 EventPage 走 LOCAL_FEED_URL 並帶 harbor=local。
+export const CAMPUS_FEED_URL =
+    !CAMPUS_SANDBOX &&
+    Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1'
+        ? API_HOST + '/api/v2/um-events/feed/recommended/'
+        : null;
+export const LOCAL_CLUB_ARCHIVE_URL = localEventsBase && localEventsBase + '/feed/club-archive/';
+export const LOCAL_AGENDA_URL = localEventsBase && localEventsBase + '/um-events/agenda/';
 // Scheduling API 專用 base（不可拼接以 /api/ 結尾的 BASE_URI）
 // TODO: 上線前修改 umall.one
 // export const SCHEDULING_BASE_URI = 'http://192.168.1.230:8000/api/v2';
 export const SCHEDULING_BASE_URI = API_HOST + '/api/v2';
+// 校園活動詳情及討論關聯：本機沙盒走本機服務，正式走 Scheduling。
+export const UM_EVENTS_API_BASE =
+    (localEventsBase || SCHEDULING_BASE_URI) + '/um-events';
 export const HARBOR_PUSH_URL = SCHEDULING_BASE_URI + '/push/harbor';
 
 export const UM_BUS_LIVE = API_HOST + '/api/v2/bus/live';
@@ -62,7 +113,16 @@ export const MARKDOWN_BASIC_SYNTAX_URL = 'https://markdown.com.cn/basic-syntax/h
 // 組織賬號登入
 export const ARK_WEB_CLUB_SIGNIN = BASE_HOST + '/clubsignin';
 
-export const ARK_HARBOR = 'https://harbor.umall.one';
+// 只讓開發版透過 .env.local 切換至本機沙盒，發行版固定使用正式站。
+export const ARK_HARBOR_LOCAL =
+    __DEV__ && process.env.EXPO_PUBLIC_HARBOR_ENV === 'local';
+// 活動話題 ID 和用戶憑證只可在同一環境使用。
+export const UM_EVENT_DISCUSSION_ENV_MISMATCH =
+    ARK_HARBOR_LOCAL !== Boolean(localEventsBase);
+const harborHost = ARK_HARBOR_LOCAL ? 'localhost' : 'harbor.umall.one';
+export const ARK_HARBOR = ARK_HARBOR_LOCAL
+    ? `http://${LOCAL_LOOPBACK_HOST}:4200`
+    : 'https://harbor.umall.one';
 export const ARK_HARBOR_ASSET_HOST = 'https://assert.umall.one';
 export const ARK_HARBOR_LOGIN = ARK_HARBOR + '/login';
 export const ARK_HARBOR_TOP = ARK_HARBOR + '/top.json';
@@ -85,17 +145,27 @@ export function ARK_HARBOR_TOPIC_POSTS(topicId) {
     return ARK_HARBOR + `/t/${encodeURIComponent(topicId)}/posts.json`;
 }
 
+const LOCAL_HARBOR_ORIGIN_RE =
+    /^(https?:\/\/)(?:localhost|127\.0\.0\.1|10\.0\.2\.2)(?=:4200|\/|$)/i;
+
 export function ARK_HARBOR_ABSOLUTE_URL(url) {
     if (!url || typeof url !== 'string') {
         return '';
     }
+    let resolved;
     if (url.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(url)) {
-        return url;
+        resolved = url;
+    } else if (url.startsWith('//')) {
+        // 協定相對網址沿用 Harbor 本體的 scheme。
+        // 本機沙盒是 http，硬轉 https 會讓列表配圖載入失敗。
+        const scheme = ARK_HARBOR.startsWith('http://') ? 'http:' : 'https:';
+        resolved = scheme + url;
+    } else {
+        resolved = ARK_HARBOR + (url.startsWith('/') ? url : `/${url}`);
     }
-    if (url.startsWith('//')) {
-        return `https:${url}`;
-    }
-    return ARK_HARBOR + (url.startsWith('/') ? url : `/${url}`);
+    return ARK_HARBOR_LOCAL
+        ? resolved.replace(LOCAL_HARBOR_ORIGIN_RE, `$1${LOCAL_LOOPBACK_HOST}`)
+        : resolved;
 }
 
 export function ARK_HARBOR_UPLOAD_URL(url) {
@@ -133,7 +203,7 @@ export function ARK_HARBOR_AVATAR(username, size = ARK_HARBOR_AVATAR_SIZE) {
     }
     return (
         ARK_HARBOR +
-        `/user_avatar/harbor.umall.one/${encodeURIComponent(safeUsername)}/${size}/1.png`
+        `/user_avatar/${harborHost}/${encodeURIComponent(safeUsername)}/${size}/1.png`
     );
 }
 
@@ -232,6 +302,10 @@ export const GET = {
         all: 'all/',
     },
 };
+
+export const CLUB_DIRECTORY_URL = localEventsBase
+    ? localEventsBase + '/get_club_info/all'
+    : BASE_URI + GET.CLUB_INFO_ALL;
 
 export const POST = {
     // 學生登錄

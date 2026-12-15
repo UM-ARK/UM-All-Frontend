@@ -1,7 +1,11 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 
-const KEYCHAIN_SERVICE = 'one.umall.scheduling.auth';
+import { ARK_HARBOR_LOCAL } from '../pathMap';
+
+const KEYCHAIN_SERVICE = ARK_HARBOR_LOCAL
+    ? 'one.umall.scheduling.auth.local'
+    : 'one.umall.scheduling.auth';
 const LEGACY_SESSION_KEY = 'scheduling.auth.session.v1';
 const SESSION_KEY = 'scheduling.auth.session.v2';
 const DEVICE_ID_KEY = 'scheduling.auth.device-id.v1';

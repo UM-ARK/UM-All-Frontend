@@ -9,13 +9,14 @@ import React, {
     useImperativeHandle,
     useMemo,
 } from 'react';
-import { Platform, View, RefreshControl, StyleSheet } from 'react-native';
+import { View, RefreshControl, StyleSheet } from 'react-native';
 import { AnimatedFlashList } from '@shopify/flash-list';
 
 import Text from '../../../components/AppText';
 import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
 import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
-import { UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
+import { LOCAL_AGENDA_URL, UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import {
     readUMOpenDataCache,
     UM_EVENT_CACHE_KEY,
@@ -34,6 +35,13 @@ import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
+
+// 本機日程快取與線上隔離；正式未切換前沿用線上 key
+const LOCAL_UM_EVENT_CACHE_KEY = 'ARK_UM_OPEN_DATA_EVENT_CACHE_LOCAL_V1';
+// LOCAL_AGENDA_URL 開啟時為完整 URL 否則 null；本機不帶校方 token
+const USE_LOCAL_AGENDA = Boolean(LOCAL_AGENDA_URL);
+const EVENT_URL = USE_LOCAL_AGENDA ? LOCAL_AGENDA_URL : UM_API_EVENT;
+const EVENT_CACHE_KEY = USE_LOCAL_AGENDA ? LOCAL_UM_EVENT_CACHE_KEY : UM_EVENT_CACHE_KEY;
 
 const EventRowSeparator = ({ leadingItem, trailingItem }) => (
     leadingItem?.type === 'event' && trailingItem?.type === 'event'
@@ -116,7 +124,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     // 自動 contentInset 已關掉；iOS 浮動 Tab 需列表自行留白
-    const listBottomPad = Platform.OS === 'ios'
+    const listBottomPad = isLiquidGlassSupported
         ? tabBarHeight + verticalScale(10)
         : verticalScale(10);
     const { i18n } = useTranslation('common');
@@ -124,6 +132,8 @@ const UMEventPage = forwardRef(function UMEventPage({
 
     const [data, setData] = useState(undefined);
     const [isLoading, setIsLoading] = useState(true);
+    // 後端日程如附帶 ark_meta（key 為 String(itemId)），透傳給詳情頁顯示討論入口。
+    const [arkMeta, setArkMeta] = useState(null);
     const {
         scrollY,
         onScroll: onSearchScroll,
@@ -161,11 +171,15 @@ const UMEventPage = forwardRef(function UMEventPage({
             setIsRefreshing(true);
         }
         try {
-            const res = await axios.get(UM_API_EVENT, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
+            const res = await axios.get(EVENT_URL, {
+                headers: USE_LOCAL_AGENDA
+                    ? {
+                        Accept: 'application/json',
+                    }
+                    : {
+                        Accept: 'application/json',
+                        Authorization: UM_API_TOKEN,
+                    },
             });
             const result = res.data._embedded;
             if (!Array.isArray(result)) {
@@ -176,7 +190,13 @@ const UMEventPage = forwardRef(function UMEventPage({
             }
             hasVisibleDataRef.current = true;
             setData(result);
-            writeUMOpenDataCache(UM_EVENT_CACHE_KEY, result);
+            const metaPayload = res.data?.ark_meta;
+            setArkMeta(
+                metaPayload && typeof metaPayload === 'object' && !Array.isArray(metaPayload)
+                    ? metaPayload
+                    : null,
+            );
+            writeUMOpenDataCache(EVENT_CACHE_KEY, result);
         } catch (error) {
             if (!canApply()) {
                 return;
@@ -201,13 +221,14 @@ const UMEventPage = forwardRef(function UMEventPage({
         mountedRef.current = true;
 
         const initializeData = async () => {
-            const cached = await readUMOpenDataCache(UM_EVENT_CACHE_KEY);
+            const cached = await readUMOpenDataCache(EVENT_CACHE_KEY);
             if (cancelled) {
                 return;
             }
             if (cached) {
                 hasVisibleDataRef.current = true;
                 setData(cached.items);
+                setArkMeta(null);
                 setIsLoading(false);
                 if (cached.isFresh) {
                     return;
@@ -249,6 +270,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             if (item.type === 'header') {
                 return <DayHeader day={item.day} kind={item.kind} />;
             }
+            const metaEntry = arkMeta?.[String(item.event?.itemId)] || null;
             return (
                 <EventAgendaRow
                     event={item.event}
@@ -259,10 +281,12 @@ const UMEventPage = forwardRef(function UMEventPage({
                     dimmed={item.dimmed}
                     language={currentLanguage}
                     searchQuery={searchQuery}
+                    arkEventId={metaEntry?.id || null}
+                    discussion={metaEntry?.discussion || null}
                 />
             );
         },
-        [currentLanguage, searchQuery],
+        [arkMeta, currentLanguage, searchQuery],
     );
 
     // 渲染主要內容
@@ -291,7 +315,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                     automaticallyAdjustsScrollIndicatorInsets={false}
                     scrollIndicatorInsets={{
                         top: topHeaderHeight,
-                        bottom: tabBarHeight,
+                        bottom: isLiquidGlassSupported ? tabBarHeight : 0,
                         right: 1,
                     }}
                     keyExtractor={item => item.key}

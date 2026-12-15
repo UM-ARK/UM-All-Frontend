@@ -28,6 +28,7 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import {
     fetchHarborCategories,
     readCachedHarborCategories,
@@ -327,7 +328,7 @@ const HarborDrawerContent = ({ navigation }) => {
     const { t } = useTranslation('harbor');
     const { status, sessionGeneration } = useHarborSession();
     const insets = useSafeAreaInsets();
-    // 抽屜在 Tab 內：底部需避開浮動 Tabbar，避免末項被遮擋
+    // 液態玻璃浮動 Tabbar 會疊在抽屜上，需額外預留高度；其餘平台抽屜已在 Tabbar 上方
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     const controllerRef = useRef(null);
@@ -466,7 +467,7 @@ const HarborDrawerContent = ({ navigation }) => {
                         accessibilityLabel={t('Harbor 職涯港')}
                         onPress={() => {
                             trigger();
-                            logToFirebase('openPage', { page: 'harbor_web' });
+                            logToFirebase('funcUse', { funcName: 'harbor_web' });
                             openLink({ URL: ARK_HARBOR, mode: 'fullScreen' });
                         }}
                         style={styles.brandPressable}>
@@ -638,7 +639,9 @@ const HarborDrawerContent = ({ navigation }) => {
 
     const listContentStyle = useMemo(
         () => ({
-            paddingBottom: tabBarHeight + verticalScale(18),
+            paddingBottom: isLiquidGlassSupported
+                ? tabBarHeight + verticalScale(18)
+                : verticalScale(18),
         }),
         [tabBarHeight],
     );

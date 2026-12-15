@@ -16,7 +16,6 @@ import {useHeaderHeight} from '@react-navigation/elements';
 import {useTranslation} from 'react-i18next';
 
 import {useTheme} from '../../../components/ThemeContext';
-import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {openHarborComposer} from '../../../utils/harbor/harborNavigation';
 import {trigger} from '../../../utils/trigger';
 import HarborSearchPanel from './search/HarborSearchPanel';
@@ -36,7 +35,6 @@ const HarborSearchPage = ({route, navigation}) => {
 
     useEffect(() => {
         navigation.setOptions({headerTitle: t('Harbor 搜尋')});
-        logToFirebase('openPage', {page: 'HarborNativeSearch'});
     }, [navigation, t]);
 
     const collapseSearchFocus = useCallback(() => {
@@ -58,11 +56,15 @@ const HarborSearchPage = ({route, navigation}) => {
         invalidateSearchResults,
         clearHistory,
         cancelSearch,
+        trackResultOpen,
     } = actions;
 
     useEffect(() => {
-        if (route.params?.resultTab === 'users') {
-            selectResultTab('users');
+        if (
+            route.params?.resultTab === 'users' ||
+            route.params?.resultTab === 'wiki'
+        ) {
+            selectResultTab(route.params.resultTab);
         }
     }, [route.params?.resultTab, selectResultTab]);
 
@@ -89,20 +91,28 @@ const HarborSearchPage = ({route, navigation}) => {
                 : '';
         if (initialQuery && !initialSearchStartedRef.current) {
             initialSearchStartedRef.current = true;
-            runSearch({queryOverride: initialQuery});
+            runSearch({
+                queryOverride: initialQuery,
+                source: 'entry',
+                ...(route.params?.resultTab === 'wiki' ||
+                route.params?.resultTab === 'users'
+                    ? {resultTabOverride: route.params.resultTab}
+                    : {}),
+            });
         }
-    }, [route.params?.query, runSearch]);
+    }, [route.params?.query, route.params?.resultTab, runSearch]);
 
     const handleResultPress = useCallback(
         item => {
             collapseSearchFocus();
+            trackResultOpen(item);
             navigation.navigate('HarborTopicDetail', {
                 topicId: item.topicId,
                 postNumber: item.postNumber || 1,
                 topicTitle: item.title,
             });
         },
-        [collapseSearchFocus, navigation],
+        [collapseSearchFocus, navigation, trackResultOpen],
     );
 
     const handleAuthorPress = useCallback(
@@ -111,28 +121,34 @@ const HarborSearchPage = ({route, navigation}) => {
             if (!username) {
                 return;
             }
+            trackResultOpen({kind: 'user'});
             // 切回話題分頁，清空關鍵字並以作者篩選列出貼文
             selectResultTab('topics');
             searchPanelRef.current?.expandFilters();
             runSearch({
                 queryOverride: '',
                 authorOverride: username,
+                resultTabOverride: 'topics',
+                source: 'author',
             });
         },
-        [runSearch, selectResultTab],
+        [runSearch, selectResultTab, trackResultOpen],
     );
 
     const handleProfilePress = useCallback(
-        username => {
+        (username, searchResult = null) => {
             if (!username) {
                 return;
+            }
+            if (searchResult?.kind === 'user') {
+                trackResultOpen(searchResult);
             }
             navigation.navigate('HarborProfile', {
                 username,
                 mode: 'preview',
             });
         },
-        [navigation],
+        [navigation, trackResultOpen],
     );
 
     const handleCategoryPress = useCallback(
@@ -222,6 +238,7 @@ const HarborSearchPage = ({route, navigation}) => {
                 results={results}
                 history={history}
                 actions={actions}
+                options={options}
                 resultTab={resultTab}
                 query={criteria.query}
                 isSearchFocused={isSearchFocused}

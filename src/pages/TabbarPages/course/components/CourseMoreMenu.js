@@ -6,7 +6,7 @@ import React, {
     useRef,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
-import ActionSheet from 'react-native-actions-sheet';
+import ActionSheet from '../../../../components/ControlledActionSheet';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { t } from 'i18next';
 import { ArrowsClockwise } from 'phosphor-react-native/src/icons/ArrowsClockwise';

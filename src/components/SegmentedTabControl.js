@@ -164,7 +164,13 @@ export default function SegmentedTabControl({
                 : styles.regularButton,
     ];
 
-    return (
+    // 陰影需放在不裁剪的外層 View，避免 overflow: hidden 裁掉 iOS 陰影
+    const showTrackShadow = !showGlass && !inset && (isLight || raisedTrack);
+    const trackSizingStyles = [
+        small ? styles.smallTrack : compact ? styles.compactTrack : styles.regularTrack,
+        fullWidth && styles.fullWidthTrack,
+    ];
+    const track = (
         <Track
             {...(showGlass && glassInteractive ? { isInteractive: true } : {})}
             onLayout={isFixedCompact || isFitContentCompact
@@ -172,11 +178,9 @@ export default function SegmentedTabControl({
                 : event => setTrackWidth(event.nativeEvent.layout.width)}
             style={[
                 styles.track,
-                small ? styles.smallTrack : compact ? styles.compactTrack : styles.regularTrack,
+                !showTrackShadow && trackSizingStyles,
                 { padding: trackPadding },
-                fullWidth && styles.fullWidthTrack,
                 !showGlass && { backgroundColor: inset ? settingSegment.track : white },
-                !showGlass && !inset && (isLight || raisedTrack) && viewShadow,
                 raisedTrack && styles.raisedTrack,
             ]}>
             {showThumb ? (
@@ -268,6 +272,22 @@ export default function SegmentedTabControl({
             })}
         </Track>
     );
+
+    if (!showTrackShadow) {
+        return track;
+    }
+
+    return (
+        <View
+            style={[
+                styles.trackShadow,
+                trackSizingStyles,
+                { backgroundColor: white },
+                viewShadow,
+            ]}>
+            {track}
+        </View>
+    );
 }
 
 const styles = StyleSheet.create({
@@ -276,6 +296,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderRadius: scale(999),
         overflow: 'hidden',
+    },
+    trackShadow: {
+        borderRadius: scale(999),
     },
     raisedTrack: {
         overflow: 'visible',

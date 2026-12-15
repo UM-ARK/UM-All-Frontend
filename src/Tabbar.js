@@ -31,6 +31,7 @@ import { useWindowSizeClass } from './utils/windowSizeClass';
 import { createTabNativeStack } from './navigation/createTabNativeStack';
 import { COURSE_HOME_ROUTE } from './utils/courseNavigation';
 import { useHarborSession } from './contexts/HarborSessionContext';
+import { useAppUpdate } from './contexts/AppUpdateContext';
 import { fetchHarborForumBadgeSnapshot } from './utils/harbor/harborApi';
 import {
     acknowledgeHarborForumBadgeState,
@@ -92,7 +93,10 @@ const iosTabScreen = {
 const IPAD_FLOATING_TAB_BAR_FALLBACK_HEIGHT = 50;
 
 const IOSNativeTabScreen = props => {
-    const Screen = iosTabScreen[props.route.name];
+    // 僅液態玻璃 iOS 使用單頁 Native Stack 頂欄；其餘 iOS 與 Android 一致走 JS 自訂標題列
+    const Screen = isLiquidGlassSupported
+        ? iosTabScreen[props.route.name]
+        : tabScreen[props.route.name];
     const parentInsets = useSafeAreaInsets();
     const [tabTopInset, setTabTopInset] = useState(parentInsets.top);
     const { isLarge } = useWindowSizeClass();
@@ -429,6 +433,7 @@ export const tabbarFactory = (
 
 const Tabbar = () => {
     const { theme } = useTheme();
+    const { hasUpdate } = useAppUpdate();
     const { t } = useTranslation(['common', 'home']);
     const { width, height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
@@ -640,6 +645,7 @@ const Tabbar = () => {
 
     const badges = useMemo(
         () => ({
+            NewsTabbar: hasUpdate ? '•' : undefined,
             ForumTabbar: formatHarborTabBadge(
                 forumNewTopicsSinceEntry,
             ),
@@ -648,6 +654,7 @@ const Tabbar = () => {
         [
             forumNewTopicsSinceEntry,
             myTabBadgeTotal,
+            hasUpdate,
         ],
     );
 

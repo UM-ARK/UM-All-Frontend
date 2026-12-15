@@ -2,14 +2,15 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 're
 import { View, Dimensions, ScrollView, StyleSheet, Linking, Platform } from 'react-native';
 
 import Text from '../../../../components/AppText';
+import { recordCampusRead } from '../../../../utils/campusSubscription';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
 import { ANDROID_UI_FONT_FAMILY } from '../../../../components/typography';
 import ARKImageView from '../../../../components/ARKImageView';
-import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../../components/ScalePressable';
+import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 
 import { Image } from 'expo-image';
 import { FlatGrid } from 'react-native-super-grid';
@@ -46,7 +47,8 @@ const { height: PAGE_HEIGHT } = Dimensions.get('window');
 const { width: PAGE_WIDTH } = Dimensions.get('window');
 
 const NewsDetail = ({ route, navigation }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
     const { white, black, viewShadow, bg_color, themeColor, imagePlaceholder } = theme;
     const styles = StyleSheet.create({
@@ -172,6 +174,9 @@ const NewsDetail = ({ route, navigation }) => {
 
     // 獲取上級路由傳遞的參數
     const newsData = route.params.data;
+    useEffect(() => {
+        recordCampusRead('news', newsData._id);
+    }, [newsData._id]);
 
     // 匹配對應語言的標題，經測試：有時只有1 or 2 or 3種文字的標題、內容
     // 中文
@@ -210,25 +215,31 @@ const NewsDetail = ({ route, navigation }) => {
     }
 
     // 語言模式初始設定
-    const [LanguageMode, setLanguageMode] = useState([
+    const [LanguageMode, setLanguageMode] = useState(() => [
         {
             locale: 'cn',
-            available: 1,
+            available: title_cn.length > 0 ? 1 : 0,
             name: '中',
         },
         {
             locale: 'en',
-            available: 1,
+            available: title_en.length > 0 ? 1 : 0,
             name: 'EN',
         },
         {
             locale: 'pt',
-            available: 1,
+            available: title_pt.length > 0 ? 1 : 0,
             name: 'PT',
         },
     ]);
 
-    const [chooseMode, setChooseMode] = useState(0);
+    const [chooseMode, setChooseMode] = useState(() => (
+        pickDefaultDetailLanguageIndex(currentLanguage, [
+            title_cn.length > 0,
+            title_en.length > 0,
+            title_pt.length > 0,
+        ])
+    ));
 
     // 存放新聞數據
     const [data] = useState({
@@ -242,11 +253,6 @@ const NewsDetail = ({ route, navigation }) => {
         content_pt,
         imageUrls,
     });
-
-    // 登錄頁面打開事件
-    useEffect(() => {
-        logToFirebase('openPage', { page: 'UMNews' });
-    }, []);
 
     useLayoutEffect(() => {
         navigation.setOptions({ headerTitle: t('澳大新聞') });
