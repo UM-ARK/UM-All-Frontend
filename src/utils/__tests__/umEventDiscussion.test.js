@@ -1,11 +1,13 @@
 import axios from 'axios';
 
 import {
+    discussionAfterTopicLoadError,
     ensureUmEventDiscussion,
     extractArkEventId,
     fetchUmEventMeta,
     isArkEventId,
     parseArkEventExternalId,
+    shouldEnsureUmEventDiscussion,
 } from '../umEventDiscussion';
 
 jest.mock('axios');
@@ -178,6 +180,42 @@ describe('umEventDiscussion', () => {
             await expect(
                 ensureUmEventDiscussion({arkEventId: ARK_ID, userApiKey: 'key'}),
             ).rejects.toMatchObject({code: 'INVALID_DISCUSSION_RESULT'});
+        });
+    });
+
+    describe('shouldEnsureUmEventDiscussion', () => {
+        it('已有 topicId 的活動回覆仍要向後端確認話題', () => {
+            expect(shouldEnsureUmEventDiscussion({
+                arkEventId: ARK_ID,
+            })).toBe(true);
+        });
+
+        it('編輯或開新話題時不走活動討論重建', () => {
+            expect(shouldEnsureUmEventDiscussion({
+                isEdit: true,
+                arkEventId: ARK_ID,
+            })).toBe(false);
+            expect(shouldEnsureUmEventDiscussion({
+                isNewTopic: true,
+                arkEventId: ARK_ID,
+            })).toBe(false);
+            expect(shouldEnsureUmEventDiscussion({})).toBe(false);
+        });
+    });
+
+    describe('discussionAfterTopicLoadError', () => {
+        it('404 時清掉同一個已刪話題的關聯', () => {
+            expect(discussionAfterTopicLoadError(
+                {topic_id: 611, path: '/t/611'},
+                611,
+                404,
+            )).toBe(null);
+        });
+
+        it('其他錯誤或不同話題維持原關聯', () => {
+            const current = {topic_id: 611};
+            expect(discussionAfterTopicLoadError(current, 611, 500)).toBe(current);
+            expect(discussionAfterTopicLoadError(current, 628, 404)).toBe(current);
         });
     });
 });

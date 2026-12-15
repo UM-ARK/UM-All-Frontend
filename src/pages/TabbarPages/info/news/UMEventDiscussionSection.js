@@ -29,6 +29,7 @@ import {
     stripHtml,
 } from '../../../../utils/harbor/harborApi';
 import {
+    discussionAfterTopicLoadError,
     fetchUmEventMeta,
     isArkEventId,
     subscribeUmEventReplies,
@@ -160,7 +161,18 @@ export function useUmEventDiscussion({
                     })),
                 });
             })
-            .catch(() => null)
+            .catch(error => {
+                if (!cancelled) {
+                    setDiscussion(current =>
+                        discussionAfterTopicLoadError(
+                            current,
+                            topicId,
+                            error?.response?.status,
+                        ),
+                    );
+                }
+                return null;
+            })
             .finally(() => {
                 if (!cancelled) {
                     setIsPreviewLoading(false);

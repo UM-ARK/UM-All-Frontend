@@ -31,6 +31,27 @@ export function isArkEventId(value) {
     return normalizeObjectId(value) !== null;
 }
 
+/** 活動回覆送出前都要向後端確認話題仍在；已刪話題會在後端重建。 */
+export function shouldEnsureUmEventDiscussion({
+    isEdit = false,
+    isNewTopic = false,
+    arkEventId,
+} = {}) {
+    return !isEdit && !isNewTopic && isArkEventId(arkEventId);
+}
+
+/** Harbor 話題 404 時清掉過期的 discussion 關聯，避免繼續回覆已刪話題。 */
+export function discussionAfterTopicLoadError(current, topicId, status) {
+    if (
+        Number(status) === 404 &&
+        Number(current?.topic_id) === Number(topicId) &&
+        Number(topicId) > 0
+    ) {
+        return null;
+    }
+    return current;
+}
+
 /** 從路由參數或活動資料解析 24-hex 活動 ID，找不到時回傳 null。 */
 export function extractArkEventId(eventData, routeParams) {
     const fromParams = normalizeObjectId(routeParams?.arkEventId);
