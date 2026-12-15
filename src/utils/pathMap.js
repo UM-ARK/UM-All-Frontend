@@ -90,6 +90,9 @@ export const ARK_WEB_CLUB_SIGNIN = BASE_HOST + '/clubsignin';
 // 只讓開發版透過 .env.local 切換至本機沙盒，發行版固定使用正式站。
 export const ARK_HARBOR_LOCAL =
     __DEV__ && process.env.EXPO_PUBLIC_HARBOR_ENV === 'local';
+// 活動話題 ID 和用戶憑證只可在同一環境使用。
+export const UM_EVENT_DISCUSSION_ENV_MISMATCH =
+    ARK_HARBOR_LOCAL !== Boolean(localEventsBase);
 const harborHost = ARK_HARBOR_LOCAL ? 'localhost' : 'harbor.umall.one';
 export const ARK_HARBOR = ARK_HARBOR_LOCAL
     ? 'http://localhost:4200'

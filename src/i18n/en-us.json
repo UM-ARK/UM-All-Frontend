@@ -664,6 +664,7 @@
         "Composer 載入失敗": "Unable to Load Composer",
         "Harbor 無法接受這篇內容，請檢查標題、分類、標籤及正文。": "Harbor could not accept this content. Check the title, category, tags, and body.",
         "Harbor 登入失敗，請稍後再試。": "Unable to sign in to Harbor. Try again later.",
+        "活動與 Harbor 環境不同，請切換至同一環境。": "Select the same environment for events and Harbor.",
         "Harbor 登入已失效，請重新登入。": "Your Harbor session has expired. Sign in again.",
         "Markdown": "Markdown",
         "你目前沒有權限發布或編輯這篇內容。": "You do not have permission to publish or edit this content.",

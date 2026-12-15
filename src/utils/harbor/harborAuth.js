@@ -10,7 +10,7 @@ import {
 } from 'react-native-quick-crypto';
 
 import { getBestBrowserPackage } from '../browserPackage';
-import { ARK_HARBOR, HARBOR_PUSH_URL } from '../pathMap';
+import { ARK_HARBOR, ARK_HARBOR_LOCAL, HARBOR_PUSH_URL } from '../pathMap';
 import {
     clearHarborRsaKeyPair,
     clearPendingHarborAuthorization,
@@ -28,7 +28,10 @@ const APPLICATION_NAME = 'ARK ALL';
 const AUTH_PATH = '/user-api-key/new';
 const HTTPS_REDIRECT_URL = 'https://umall.one/auth/discourse';
 const CUSTOM_REDIRECT_URL = 'one.umall://auth/discourse';
-export const DEFAULT_HARBOR_AUTH_SCOPES = ['read', 'write', 'push'];
+const LOCAL_HARBOR_AUTH_SCOPES = ['read', 'write'];
+export const DEFAULT_HARBOR_AUTH_SCOPES = ARK_HARBOR_LOCAL
+    ? LOCAL_HARBOR_AUTH_SCOPES
+    : ['read', 'write', 'push'];
 // 僅在使用者點擊登入後的時間窗內承認 callback（含 OEM 瀏覽器 deep link）。
 export const AUTH_TTL_MS = 5 * 60 * 1000;
 // Auth Session 關閉後，短暫等待 OEM 瀏覽器 deep link 到達。
@@ -205,7 +208,17 @@ function supportsUniversalAuthCallback() {
     return Number.isFinite(version) && version >= 17.4;
 }
 
+function normalizeHarborAuthScopes(scopes) {
+    if (ARK_HARBOR_LOCAL) {
+        return [...LOCAL_HARBOR_AUTH_SCOPES];
+    }
+    return scopes;
+}
+
 export function getHarborAuthRedirect() {
+    if (ARK_HARBOR_LOCAL) {
+        return CUSTOM_REDIRECT_URL;
+    }
     return supportsUniversalAuthCallback()
         ? HTTPS_REDIRECT_URL
         : CUSTOM_REDIRECT_URL;
@@ -219,16 +232,20 @@ export function buildHarborAuthUrl({
     scopes = DEFAULT_HARBOR_AUTH_SCOPES,
     pushUrl = HARBOR_PUSH_URL,
 }) {
+    const authScopes = normalizeHarborAuthScopes(scopes);
+    const authRedirectUrl = ARK_HARBOR_LOCAL
+        ? CUSTOM_REDIRECT_URL
+        : redirectUrl;
     const params = new URLSearchParams({
         application_name: APPLICATION_NAME,
         client_id: clientId,
-        auth_redirect: redirectUrl,
-        scopes: scopes.join(','),
+        auth_redirect: authRedirectUrl,
+        scopes: authScopes.join(','),
         nonce,
         public_key: publicKey,
         padding: RSA_AUTH_PADDING,
     });
-    if (scopes.includes('push')) {
+    if (!ARK_HARBOR_LOCAL && authScopes.includes('push')) {
         params.set('push_url', pushUrl);
     }
 
@@ -251,7 +268,9 @@ export function isHarborAuthCallback(url) {
             parsedUrl.hostname === 'auth' &&
             parsedUrl.pathname === '/discourse';
 
-        return isHttpsCallback || isCustomCallback;
+        return ARK_HARBOR_LOCAL
+            ? isCustomCallback
+            : isHttpsCallback || isCustomCallback;
     } catch (error) {
         return false;
     }
@@ -419,11 +438,13 @@ async function completeHarborAuthorizationInternal(url) {
             userApiKey: decryptedPayload.key,
             clientId: pendingAuthorization.clientId,
             apiVersion: decryptedPayload.api ?? null,
-            scopes:
+            scopes: normalizeHarborAuthScopes(
                 pendingAuthorization.scopes ||
                 ['read', 'write'],
-            push:
-                typeof decryptedPayload.push === 'boolean'
+            ),
+            push: ARK_HARBOR_LOCAL
+                ? false
+                : typeof decryptedPayload.push === 'boolean'
                     ? decryptedPayload.push
                     : null,
             createdAt: Date.now(),
@@ -465,6 +486,8 @@ export async function startHarborAuthorization({
     pushUrl = HARBOR_PUSH_URL,
     onBrowserOpen,
 } = {}) {
+    const authScopes = normalizeHarborAuthScopes(scopes);
+    const authPushUrl = ARK_HARBOR_LOCAL ? null : pushUrl;
     let stage = 'rsa_ensure';
     logHarborAuthEvent('authorization.start');
     try {
@@ -486,8 +509,8 @@ export async function startHarborAuthorization({
             nonce,
             redirectUrl,
             purpose,
-            scopes,
-            pushUrl,
+            scopes: authScopes,
+            pushUrl: authPushUrl,
             createdAt: Date.now(),
             rsaKeyVersion: RSA_KEY_VERSION,
         });
@@ -499,8 +522,8 @@ export async function startHarborAuthorization({
             nonce,
             publicKey,
             redirectUrl,
-            scopes,
-            pushUrl,
+            scopes: authScopes,
+            pushUrl: authPushUrl,
         });
 
         try {

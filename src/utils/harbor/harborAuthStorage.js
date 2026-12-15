@@ -1,14 +1,19 @@
 import * as SecureStore from 'expo-secure-store';
 
-const KEYCHAIN_SERVICE = 'one.umall.harbor.auth';
-const CLIENT_ID_KEY = 'harbor.auth.client-id.v1';
-const CREDENTIALS_KEY = 'harbor.auth.credentials.v1';
-const RSA_PUBLIC_KEY = 'harbor.auth.rsa-public-key.v1';
-const RSA_PRIVATE_KEY = 'harbor.auth.rsa-private-key.v1';
-const PENDING_META_KEY = 'harbor.auth.pending-meta.v1';
+import { ARK_HARBOR_LOCAL } from '../pathMap';
+
+const KEYCHAIN_SERVICE = ARK_HARBOR_LOCAL
+    ? 'one.umall.harbor.auth.local'
+    : 'one.umall.harbor.auth';
+const KEY_PREFIX = ARK_HARBOR_LOCAL ? 'harbor.auth.local.' : 'harbor.auth.';
+const CLIENT_ID_KEY = `${KEY_PREFIX}client-id.v1`;
+const CREDENTIALS_KEY = `${KEY_PREFIX}credentials.v1`;
+const RSA_PUBLIC_KEY = `${KEY_PREFIX}rsa-public-key.v1`;
+const RSA_PRIVATE_KEY = `${KEY_PREFIX}rsa-private-key.v1`;
+const PENDING_META_KEY = `${KEY_PREFIX}pending-meta.v1`;
 // 保留舊鍵以完成升級前已經開始的授權，新的授權不再把私鑰放入 pending。
-const PENDING_PRIVATE_KEY = 'harbor.auth.pending-private-key.v1';
-const PENDING_REVOCATION_KEY = 'harbor.auth.pending-revocation.v1';
+const PENDING_PRIVATE_KEY = `${KEY_PREFIX}pending-private-key.v1`;
+const PENDING_REVOCATION_KEY = `${KEY_PREFIX}pending-revocation.v1`;
 
 const SECURE_STORE_OPTIONS = {
     keychainService: KEYCHAIN_SERVICE,

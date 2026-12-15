@@ -31,6 +31,7 @@ import {
     fetchUmEventMeta,
     isArkEventId,
 } from '../../../../utils/umEventDiscussion';
+import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
@@ -93,7 +94,7 @@ export function useUmEventDiscussion({
         refreshMeta();
     }, [refreshMeta]));
 
-    const topicId = Number(discussion?.topic_id) || 0;
+    const topicId = UM_EVENT_DISCUSSION_ENV_MISMATCH ? 0 : Number(discussion?.topic_id) || 0;
 
     useEffect(() => {
         if (!topicId) {

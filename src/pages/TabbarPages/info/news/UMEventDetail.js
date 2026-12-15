@@ -43,6 +43,7 @@ import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { openHarborComposer } from '../../../../utils/harbor/harborNavigation';
 import { trigger } from '../../../../utils/trigger';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
+import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
 import { useImmersiveHeroChrome } from '../components/DetailHeroLayout';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import UMEventDiscussionSection, {
@@ -582,7 +583,7 @@ const InfoRow = React.memo(
 
 const UMEventDetail = ({ navigation, route }) => {
     const { theme } = useTheme();
-    const { i18n } = useTranslation();
+    const { i18n, t } = useTranslation('harbor');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const styles = useMemo(() => createStyles(theme), [theme]);
     const imageScrollViewer = useRef(null);
@@ -751,6 +752,10 @@ const UMEventDetail = ({ navigation, route }) => {
     const [discussionBarHeight, setDiscussionBarHeight] = useState(0);
 
     const handleDiscussionCompose = useCallback(async () => {
+        if (UM_EVENT_DISCUSSION_ENV_MISMATCH) {
+            Toast.show(t('活動與 Harbor 環境不同，請切換至同一環境。'));
+            return;
+        }
         if (harborStatus !== 'signedIn') {
             try {
                 const loggedIn = await harborLogin();
@@ -758,6 +763,7 @@ const UMEventDetail = ({ navigation, route }) => {
                     return;
                 }
             } catch {
+                Toast.show(t('Harbor 登入失敗，請稍後再試。'));
                 return;
             }
         }
@@ -792,7 +798,7 @@ const UMEventDetail = ({ navigation, route }) => {
             trigger('warning');
             Toast.show('此活動暫時無法建立討論，請稍後再試');
         }
-    }, [arkEventId, eventTopicTitle, harborLogin, harborStatus, navigation, refreshMeta, topicId]);
+    }, [arkEventId, eventTopicTitle, harborLogin, harborStatus, navigation, refreshMeta, t, topicId]);
 
     const handleOpenDiscussionTopic = useCallback(() => {
         if (!topicId) {

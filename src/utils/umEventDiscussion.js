@@ -1,7 +1,7 @@
 // 校園活動 × Harbor 討論：活動 ID 解析與討論關聯 API。
 import axios from 'axios';
 
-import {ARK_HARBOR_LOCAL, UM_EVENTS_API_BASE} from './pathMap';
+import {UM_EVENT_DISCUSSION_ENV_MISMATCH, UM_EVENTS_API_BASE} from './pathMap';
 
 const REQUEST_TIMEOUT = 15000;
 const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
@@ -108,7 +108,13 @@ export async function ensureUmEventDiscussion({
     const hasUserApiKey =
         typeof userApiKey === 'string' &&
         userApiKey.trim().length > 0;
-    if (!hasUserApiKey && !ARK_HARBOR_LOCAL) {
+    if (UM_EVENT_DISCUSSION_ENV_MISMATCH) {
+        throw discussionError(
+            '活動與 Harbor 環境不同，請切換至同一環境。',
+            'DISCUSSION_CREATE_FAILED',
+        );
+    }
+    if (!hasUserApiKey) {
         throw discussionError(
             '請先登入 Harbor，再發起活動討論。',
             'HARBOR_SIGN_IN_REQUIRED',

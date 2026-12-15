@@ -52,7 +52,9 @@ import { logoutSchedulingSession } from '../utils/scheduling/schedulingAuth';
 import { syncAppIconBadgeCount } from '../utils/appIconBadge';
 import { getLocalStorage, setLocalStorage } from '../utils/storageKits';
 
-const PROFILE_CACHE_KEY = 'harbor_profile_cache';
+import { ARK_HARBOR_LOCAL } from '../utils/pathMap';
+
+const PROFILE_CACHE_KEY = ARK_HARBOR_LOCAL ? 'harbor_profile_cache_local' : 'harbor_profile_cache';
 const PROFILE_VALIDATION_INTERVAL = 5 * 60 * 1000;
 const CHAT_CHANNELS_FRESHNESS_INTERVAL = 60 * 1000;
 const UNREAD_FOREGROUND_REFRESH_INTERVAL = 5 * 60 * 1000;

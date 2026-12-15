@@ -5,7 +5,6 @@ import {
     ARK_HARBOR,
     ARK_HARBOR_ABSOLUTE_URL,
     ARK_HARBOR_AVATAR_TEMPLATE,
-    ARK_HARBOR_LOCAL,
     ARK_HARBOR_UPLOAD_URL,
 } from '../pathMap';
 import {
@@ -146,7 +145,7 @@ harborApi.interceptors.request.use(config => {
     }
 
     const requestCredentials = config.harborCredentials || activeCredentials;
-    if (!requestCredentials?.userApiKey || ARK_HARBOR_LOCAL) {
+    if (!requestCredentials?.userApiKey) {
         return config;
     }
 
@@ -3721,9 +3720,6 @@ export async function fetchCurrentHarborSession(credentials) {
 }
 
 export async function fetchCurrentHarborUser(credentials, previousUser = null) {
-    if (ARK_HARBOR_LOCAL) {
-        return previousUser?.username ? previousUser : {username: 'local'};
-    }
     const requestConfig = { harborCredentials: credentials };
     const currentUser = await fetchCurrentHarborSession(credentials);
     const username = encodeURIComponent(currentUser.username);
@@ -3756,10 +3752,6 @@ export async function fetchCurrentHarborUser(credentials, previousUser = null) {
 }
 
 export function revokeHarborCredentials(credentials) {
-    // 此請求不經 harborApi。保留待撤銷紀錄，切回正式站再處理。
-    if (ARK_HARBOR_LOCAL) {
-        return Promise.reject(new Error('Harbor revocation deferred in local mode'));
-    }
     return axios.post(`${ARK_HARBOR}/user-api-key/revoke`, null, {
         timeout: REQUEST_TIMEOUT,
         headers: {

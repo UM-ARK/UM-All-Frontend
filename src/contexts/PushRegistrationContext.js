@@ -14,7 +14,7 @@ import * as Notifications from 'expo-notifications';
 import {useHarborSession} from './HarborSessionContext';
 import i18n from '../i18n/i18n';
 import {loadHarborCredentials} from '../utils/harbor/harborAuthStorage';
-import {HARBOR_PUSH_URL} from '../utils/pathMap';
+import {ARK_HARBOR_LOCAL, HARBOR_PUSH_URL} from '../utils/pathMap';
 import {
     deleteCurrentHarborPushBinding,
     patchCurrentPushEndpointLocale,
@@ -151,7 +151,7 @@ export const PushRegistrationProvider = ({children}) => {
     // 沙盒聯測本機通知橋接：只在 CAMPUS_SANDBOX 開啟時輪詢，正式流程不受影響。
     useCampusSandboxNotification();
     const {
-        status: harborSessionStatus,
+        status: sessionStatus,
         authorizationPhase,
         sessionFromLogin,
         user,
@@ -159,6 +159,7 @@ export const PushRegistrationProvider = ({children}) => {
         refreshInboxUnreadCount,
         refreshChatUnreadCount,
     } = useHarborSession();
+    const harborSessionStatus = ARK_HARBOR_LOCAL ? 'signedOut' : sessionStatus;
     const [permission, setPermission] = useState(null);
     const [registration, setRegistration] = useState(
         DEFAULT_PUSH_REGISTRATION_STATE,

@@ -130,9 +130,11 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 EXPO_PUBLIC_HARBOR_ENV=local
 ```
 
-切回正式站時改成 `EXPO_PUBLIC_HARBOR_ENV=production` 或移除該行。切換後重啟 Metro 並重新載入 App。
+測試澳大活動評論時，同時設定 `EXPO_PUBLIC_FEED_ENV=local`，使用日常活動後端（8018）。如有開啟正式推薦流，先設 `EXPO_PUBLIC_CAMPUS_FEED_ENABLED=0`。切回正式站時移除兩個 local 設定並還原推薦流設定。每次切換後重啟 Metro 並重新載入 App。
 
-只有開發版且值為 `local` 時才連接 `http://localhost:4200`（本機 iOS 模擬器），Harbor 請求不帶正式站的用戶 API 金鑰。發行版固定連正式站。此設定不切換其他服務。
+1. 啟動本機 Harbor（`http://localhost:4200`），讓站台接受 `one.umall://auth/discourse` 回調及 read、write 授權。活動後端須配置本機建立話題的 system 金鑰，切勿放到 App 或 Expo 環境變數。
+2. 在 iOS 模擬器用 ARK ALL 開發版開啟澳大活動，點「發起首則討論」，用本機普通帳號登入及授權。App 自動完成密鑰交換，本機與正式站分開保存憑證。本機不申請推送權限或使用 Harbor 憑證換取正式排課登入。
+3. 送出時後端才建立或取回活動話題。首帖是系統活動資料，你的評論由 App 以登入帳號直接發到本機 Harbor。已有討論的活動可點「去回覆」。活動和 Harbor 環境不同時會阻止發評論。
 
 #### 📋 Firebase 配置文件說明
 
