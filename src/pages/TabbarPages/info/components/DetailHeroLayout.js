@@ -75,7 +75,7 @@ export const resolveDetailMediaUrl = url => {
 
 /**
  * 沉浸式封面頁頂部導覽列與狀態列外觀控制（對齊 UMEventDetail）：
- * - 非 Liquid Glass：固定圓形返回鈕（淺底深箭頭，對齊 iOS 26 膠囊）
+ * - 固定深色半透明圓形返回鈕（淺／深色海報都可辨識）
  * - 停留在封面上方時：淺色狀態列；捲過封面後依主題切回
  */
 export const useImmersiveHeroChrome = ({
@@ -97,7 +97,7 @@ export const useImmersiveHeroChrome = ({
         : Math.max(headerHeight, insets.top + verticalScale(56));
 
     useLayoutEffect(() => {
-        if (isLiquidGlassSupported || Platform.OS === 'web') {
+        if (Platform.OS === 'web') {
             return;
         }
         navigation.setOptions({

@@ -4,6 +4,7 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { HeaderBackButton } from '@react-navigation/elements';
 
 import ScalePressable from '../components/ScalePressable';
+import ImmersiveHeaderBackButton from '../components/ImmersiveHeaderBackButton';
 import { trigger } from '../utils/trigger';
 import { getImmersiveHeroScreenOptions } from './nativeStackOptions';
 
@@ -74,6 +75,13 @@ const ModalIosBackButton = ({ navigation, headerBackProps }) => (
     />
 );
 
+const getImmersiveHeroRouteOptions = (navigation, theme) => ({
+    ...getImmersiveHeroScreenOptions({ theme }),
+    headerLeft: () => (
+        <ImmersiveHeaderBackButton navigation={navigation} />
+    ),
+});
+
 /**
  * 全站共用的二級頁路由註冊：
  * 統一掛載於外層 Root Stack（src/Nav.js），供全站各 Tab、深度鏈接、推播與 Quick Actions 共用。
@@ -124,19 +132,9 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen
                 name="UMEventDetail"
                 component={UMEventDetail}
-                options={({ navigation }) => ({
-                    ...getImmersiveHeroScreenOptions({ theme }),
-                    ...(Platform.OS === 'android'
-                        ? {
-                            headerLeft: () => (
-                                <ModalAndroidBackButton
-                                    navigation={navigation}
-                                    tintColor={theme.trueWhite}
-                                />
-                            ),
-                        }
-                        : {}),
-                })}
+                options={({ navigation }) =>
+                    getImmersiveHeroRouteOptions(navigation, theme)
+                }
             />
             <Stack.Screen name="AllEvents" component={AllEvents} />
             <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
@@ -157,36 +155,16 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen
                 name="ClubDetail"
                 component={ClubDetail}
-                options={({ navigation }) => ({
-                    ...getImmersiveHeroScreenOptions({ theme }),
-                    ...(Platform.OS === 'android'
-                        ? {
-                            headerLeft: () => (
-                                <ModalAndroidBackButton
-                                    navigation={navigation}
-                                    tintColor={theme.trueWhite}
-                                />
-                            ),
-                        }
-                        : {}),
-                })}
+                options={({ navigation }) =>
+                    getImmersiveHeroRouteOptions(navigation, theme)
+                }
             />
             <Stack.Screen
                 name="EventDetail"
                 component={EventDetail}
-                options={({ navigation }) => ({
-                    ...getImmersiveHeroScreenOptions({ theme }),
-                    ...(Platform.OS === 'android'
-                        ? {
-                            headerLeft: () => (
-                                <ModalAndroidBackButton
-                                    navigation={navigation}
-                                    tintColor={theme.trueWhite}
-                                />
-                            ),
-                        }
-                        : {}),
-                })}
+                options={({ navigation }) =>
+                    getImmersiveHeroRouteOptions(navigation, theme)
+                }
             />
             <Stack.Screen
                 name="HarborTopicDetail"

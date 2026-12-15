@@ -10,20 +10,17 @@ import { trigger } from '../utils/trigger';
 const BUTTON_SIZE = 36;
 
 /**
- * 沉浸式封面頁返回鈕：圓形、可辨識觸控範圍，對齊 iOS 26 液態玻璃返回膠囊。
- * 自身帶淺色底，不隨封面／內容切換改色。
+ * 沉浸式封面頁返回鈕：深色半透明圓 + 白箭頭，
+ * 在淺色／深色海報上都能辨識觸控範圍（不跟隨主題切換）。
  */
 export default function ImmersiveHeaderBackButton({ navigation }) {
     const { theme } = useTheme();
-    const fill = Platform.OS === 'ios'
-        ? `${theme.trueWhite}B8`
-        : `${theme.trueWhite}F0`;
 
     return (
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel="返回"
-            hitSlop={6}
+            hitSlop={8}
             onPress={() => {
                 trigger();
                 navigation.goBack();
@@ -32,12 +29,12 @@ export default function ImmersiveHeaderBackButton({ navigation }) {
             <View
                 style={[
                     styles.circle,
-                    { borderColor: `${theme.trueBlack}14` },
+                    { borderColor: `${theme.trueWhite}73` },
                 ]}>
                 {Platform.OS === 'ios' ? (
                     <BlurView
-                        intensity={48}
-                        tint="systemUltraThinMaterialLight"
+                        intensity={36}
+                        tint="systemUltraThinMaterialDark"
                         style={StyleSheet.absoluteFill}
                     />
                 ) : null}
@@ -45,13 +42,13 @@ export default function ImmersiveHeaderBackButton({ navigation }) {
                     pointerEvents="none"
                     style={[
                         StyleSheet.absoluteFill,
-                        { backgroundColor: fill },
+                        { backgroundColor: `${theme.trueBlack}A8` },
                     ]}
                 />
                 <Ionicons
                     name="chevron-back"
                     size={20}
-                    color={theme.trueBlack}
+                    color={theme.trueWhite}
                     style={styles.icon}
                 />
             </View>
