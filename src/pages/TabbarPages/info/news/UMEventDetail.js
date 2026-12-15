@@ -28,6 +28,7 @@ import {
     scale,
     verticalScale,
 } from 'react-native-size-matters';
+import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
 import ARKImageView from '../../../../components/ARKImageView';
@@ -43,6 +44,7 @@ import { openHarborComposer } from '../../../../utils/harbor/harborNavigation';
 import { trigger } from '../../../../utils/trigger';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { useImmersiveHeroChrome } from '../components/DetailHeroLayout';
+import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import UMEventDiscussionSection, {
     UMEventDiscussionBar,
     useUmEventDiscussion,
@@ -580,6 +582,8 @@ const InfoRow = React.memo(
 
 const UMEventDetail = ({ navigation, route }) => {
     const { theme } = useTheme();
+    const { i18n } = useTranslation();
+    const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const styles = useMemo(() => createStyles(theme), [theme]);
     const imageScrollViewer = useRef(null);
     const scrollY = useSharedValue(0);
@@ -697,13 +701,16 @@ const UMEventDetail = ({ navigation, route }) => {
             }))
     ), [languageMode]);
 
-    const firstAvailableLanguage = useMemo(() => {
-        const index = languageMode.findIndex(item => item.available);
-        return index < 0 ? 0 : index;
-    }, [languageMode]);
+    const defaultLanguage = useMemo(
+        () => pickDefaultDetailLanguageIndex(
+            currentLanguage,
+            languageMode.map(item => item.available),
+        ),
+        [currentLanguage, languageMode],
+    );
 
     const [selectedLanguage, setSelectedLanguage] = useState(
-        firstAvailableLanguage,
+        () => defaultLanguage,
     );
     const [imageLoading, setImageLoading] = useState(true);
     const locale = languageMode[selectedLanguage]?.locale || 'cn';

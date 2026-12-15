@@ -10,6 +10,7 @@ import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../../components/ScalePressable';
+import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 
 import { Image } from 'expo-image';
 import { FlatGrid } from 'react-native-super-grid';
@@ -46,7 +47,8 @@ const { height: PAGE_HEIGHT } = Dimensions.get('window');
 const { width: PAGE_WIDTH } = Dimensions.get('window');
 
 const NewsDetail = ({ route, navigation }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
     const { white, black, viewShadow, bg_color, themeColor, imagePlaceholder } = theme;
     const styles = StyleSheet.create({
@@ -213,25 +215,31 @@ const NewsDetail = ({ route, navigation }) => {
     }
 
     // 語言模式初始設定
-    const [LanguageMode, setLanguageMode] = useState([
+    const [LanguageMode, setLanguageMode] = useState(() => [
         {
             locale: 'cn',
-            available: 1,
+            available: title_cn.length > 0 ? 1 : 0,
             name: '中',
         },
         {
             locale: 'en',
-            available: 1,
+            available: title_en.length > 0 ? 1 : 0,
             name: 'EN',
         },
         {
             locale: 'pt',
-            available: 1,
+            available: title_pt.length > 0 ? 1 : 0,
             name: 'PT',
         },
     ]);
 
-    const [chooseMode, setChooseMode] = useState(0);
+    const [chooseMode, setChooseMode] = useState(() => (
+        pickDefaultDetailLanguageIndex(currentLanguage, [
+            title_cn.length > 0,
+            title_en.length > 0,
+            title_pt.length > 0,
+        ])
+    ));
 
     // 存放新聞數據
     const [data] = useState({
