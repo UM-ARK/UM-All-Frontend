@@ -107,6 +107,21 @@ describe('本機沙盒 Harbor 環境切換', () => {
         ).toBe(
             'http://10.0.2.2:4200/uploads/default/optimized/cover.jpeg',
         );
+        expect(
+            pathMap.ARK_HARBOR_UPLOAD_URL(
+                '//localhost:4200/uploads/default/optimized/1X/poster.jpeg',
+            ),
+        ).toBe(
+            'http://10.0.2.2:4200/uploads/default/optimized/1X/poster.jpeg',
+        );
+        // RenderHTML 會先把協定相對網址補成 http://localhost:4200/...
+        expect(
+            pathMap.ARK_HARBOR_UPLOAD_URL(
+                'http://localhost:4200/uploads/default/optimized/1X/poster.jpeg',
+            ),
+        ).toBe(
+            'http://10.0.2.2:4200/uploads/default/optimized/1X/poster.jpeg',
+        );
     });
 
     it('開發版未設定 local 時維持正式站', () => {

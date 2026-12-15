@@ -44,7 +44,7 @@ import {
     stripTrailingEmptyHarborHtml,
 } from '../../../../utils/harbor/harborHtml';
 import { hasHarborInteractiveContent } from '../../../../utils/harbor/harborPostEvent';
-import { ARK_HARBOR } from '../../../../utils/pathMap';
+import { ARK_HARBOR, ARK_HARBOR_UPLOAD_URL } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {
@@ -234,9 +234,22 @@ const HarborImageRenderer = props => {
     const { theme } = useTheme();
     const imageProps = useIMGElementProps(props);
     const rendererProps = useRendererProps('img');
-    const state = useIMGElementState(imageProps);
-    const parentUrl = props.tnode?.parent?.attributes?.href;
-    const sourceUrl = imageProps.source?.uri;
+    // Discourse 本機 cooked 圖是 //localhost:4200/...；RenderHTML 只補協定不改 host。
+    // 安卓模擬器必須改寫成 10.0.2.2，否則 Image.getSize 失敗、只剩 alt「活動海報」。
+    const parentUrl = normalizeHtmlUrl(props.tnode?.parent?.attributes?.href);
+    const sourceUrl = ARK_HARBOR_UPLOAD_URL(
+        normalizeHtmlUrl(imageProps.source?.uri),
+    );
+    const resolvedImageProps = sourceUrl
+        ? {
+            ...imageProps,
+            source: {
+                ...imageProps.source,
+                uri: sourceUrl,
+            },
+        }
+        : imageProps;
+    const state = useIMGElementState(resolvedImageProps);
 
     if (state.type === 'error') {
         return (
@@ -277,7 +290,9 @@ const collectHarborGridImages = tnode => {
             return;
         }
         if (node.tagName === 'harbor-grid-img') {
-            const src = normalizeHtmlUrl(node.attributes?.src);
+            const src = ARK_HARBOR_UPLOAD_URL(
+                normalizeHtmlUrl(node.attributes?.src),
+            );
             const href = normalizeHtmlUrl(node.attributes?.href) || src;
             if (src) {
                 images.push({
