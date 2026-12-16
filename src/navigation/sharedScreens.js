@@ -40,9 +40,6 @@ import TeamScheduleListPage from '../pages/TeamSchedule/TeamScheduleListPage';
 import TeamScheduleCreatePage from '../pages/TeamSchedule/TeamScheduleCreatePage';
 import TeamScheduleDetailPage from '../pages/TeamSchedule/TeamScheduleDetailPage';
 import TeamScheduleEditPage from '../pages/TeamSchedule/TeamScheduleEditPage';
-import WikiHome from '../pages/TabbarPages/arkwiki';
-import WikiSearchPage from '../pages/TabbarPages/arkwiki/WikiSearchPage';
-import WikiArticlePage from '../pages/TabbarPages/arkwiki/WikiArticlePage';
 import LocalCourse from '../pages/TabbarPages/course/pages/what2Reg/pages/LocalCourse';
 import Webviewer from '../components/Webviewer';
 import Bus from '../pages/Features/Bus';
@@ -169,13 +166,13 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 <Stack.Screen
                     name="BulletinDetail"
                     component={BulletinDetail}
-                    options={{ headerTitle: t('公告'), headerTransparent: false }}
+                    options={{ headerTitle: t('公告') }}
                 />
             ) : null}
             <Stack.Screen
                 name="NewsDetail"
                 component={NewsDetail}
-                options={{ headerTitle: t('澳大新聞'), headerTransparent: false }}
+                options={{ headerTitle: t('澳大新聞') }}
             />
             <Stack.Screen
                 name="UMEventDetail"
@@ -232,9 +229,6 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={HarborPendingPostDetailPage}
             />
             <Stack.Screen name="LocalCourse" component={LocalCourse} />
-            <Stack.Screen name="WikiHome" component={WikiHome} />
-            <Stack.Screen name="WikiSearch" component={WikiSearchPage} />
-            <Stack.Screen name="WikiArticle" component={WikiArticlePage} />
             <Stack.Screen
                 name="Search"
                 component={SearchScreen}
