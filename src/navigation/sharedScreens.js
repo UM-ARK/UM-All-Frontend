@@ -10,6 +10,8 @@ import { getImmersiveHeroScreenOptions } from './nativeStackOptions';
 
 import ClubDetail from '../pages/TabbarPages/info/club/ClubDetail';
 import EventDetail from '../pages/TabbarPages/info/club/EventDetail';
+import { CAMPUS_SANDBOX } from '../utils/pathMap';
+import BulletinDetail from '../pages/TabbarPages/info/news/BulletinDetail';
 import NewsDetail from '../pages/TabbarPages/info/news/NewsDetail';
 import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
 import AllEvents from '../pages/TabbarPages/info/club/AllEvents';
@@ -164,6 +166,13 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                     getImmersiveHeroRouteOptions(navigation, theme)
                 }
             />
+            {CAMPUS_SANDBOX ? (
+                <Stack.Screen
+                    name="BulletinDetail"
+                    component={BulletinDetail}
+                    options={{ headerTitle: t('公告'), headerTransparent: false }}
+                />
+            ) : null}
             <Stack.Screen
                 name="UMEventDetail"
                 component={UMEventDetail}

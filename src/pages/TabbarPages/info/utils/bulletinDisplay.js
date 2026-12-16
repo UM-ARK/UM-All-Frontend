@@ -1,0 +1,23 @@
+import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import { filterBulletins, loadBulletins } from './umBulletins';
+
+export function bulletinTitle(item, language) {
+    return (language?.startsWith('en') ? item.titleEn : item.titleZh) || item.titleZh || item.titleEn;
+}
+
+export function openBulletin(navigation, item, source) {
+    if (!/^https:\/\/e-bulletin\.um\.edu\.mo\/notice\/\d+\/?$/.test(item.url)) {
+        return;
+    }
+    logToFirebase('funcUse', { funcName: 'um_bulletin', source });
+    navigateAfterDismissingModals(navigation, 'BulletinDetail', { bulletin: item });
+}
+
+export async function searchBulletins({ query, page, signal }) {
+    const items = await loadBulletins();
+    if (signal.aborted) {return { items: [], hasMore: false };}
+    const matches = filterBulletins(items, query);
+    const end = page * 20;
+    return { items: matches.slice(end - 20, end), hasMore: matches.length > end };
+}

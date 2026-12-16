@@ -51,6 +51,9 @@ import {
     COURSE_TAB_ROUTE,
     navigateToCourseTab,
 } from '../../../../../utils/courseNavigation';
+import { isCampusCardRead } from '../../../../../utils/campusSubscription';
+import { CAMPUS_SANDBOX } from '../../../../../utils/pathMap';
+import { bulletinTitle, openBulletin, searchBulletins } from '../../utils/bulletinDisplay';
 import { searchCampusEvents, openCampusEvent } from './campusEvents';
 import { searchCampusHarbor, openCampusHarbor } from './campusHarbor';
 import {
@@ -61,7 +64,7 @@ import { useCampusSearch } from './useCampusSearch';
 import { canRunHarborKeywordSearch } from '../../../../../utils/harbor/harborSearch';
 
 const PREVIEW_LIMIT = 3;
-const SCOPES = ['全部', '活動', '論壇', '組織', '服務'];
+const SCOPES = ['全部', '活動', ...(CAMPUS_SANDBOX ? ['公告'] : []), '論壇', '組織', '服務'];
 const SCOPE_NAMESPACES = {
     全部: 'home',
     服務: 'home',
@@ -141,7 +144,7 @@ const SearchScreen = ({ navigation }) => {
         viewShadow,
         white,
     } = theme;
-    const { t } = useTranslation(['common', 'home', 'features']);
+    const { t, i18n } = useTranslation(['common', 'home', 'features']);
     const headerHeight = useHeaderHeight();
     const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
@@ -152,6 +155,8 @@ const SearchScreen = ({ navigation }) => {
     const all = scope === '全部';
     const keyword = query.trim();
     const forumReady = canRunHarborKeywordSearch(keyword);
+    const bulletinsEnabled = CAMPUS_SANDBOX && (all || scope === '公告');
+    const bulletins = useCampusSearch(searchBulletins, keyword, bulletinsEnabled, focused);
     const events = useCampusSearch(searchCampusEvents, keyword, all || scope === '活動', focused);
     const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused);
     const organizations = useCampusSearch(
@@ -616,10 +621,11 @@ const SearchScreen = ({ navigation }) => {
             lastSearchLogKeyRef.current = '';
             return;
         }
-        if (!eventsEnabled && !forumEnabled && !organizationsEnabled) {
+        if (!bulletinsEnabled && !eventsEnabled && !forumEnabled && !organizationsEnabled) {
             return;
         }
         const pending =
+            (bulletinsEnabled && bulletins.loading) ||
             (eventsEnabled && events.loading) ||
             (forumEnabled && forum.loading) ||
             (organizationsEnabled && organizations.loading);
@@ -635,7 +641,7 @@ const SearchScreen = ({ navigation }) => {
         const forumFailed = forumEnabled && Boolean(forum.error);
         const organizationsFailed =
             organizationsEnabled && Boolean(organizations.error);
-        const hasError = eventsFailed || forumFailed || organizationsFailed;
+        const hasError = (bulletinsEnabled && !!bulletins.error) || eventsFailed || forumFailed || organizationsFailed;
         const eventsCount = eventsFailed ? 0 : eventsEnabled ? events.items.length : 0;
         const forumCount = forumFailed ? 0 : forumEnabled ? forum.items.length : 0;
         const organizationsCount = organizationsFailed
@@ -644,7 +650,7 @@ const SearchScreen = ({ navigation }) => {
                 ? organizations.items.length
                 : 0;
         const totalRemoteResults =
-            eventsCount + forumCount + organizationsCount;
+            eventsCount + forumCount + organizationsCount + (bulletinsEnabled ? bulletins.items.length : 0);
         logToFirebase('campus_search', {
             scope,
             source: 'home_search',
@@ -661,6 +667,10 @@ const SearchScreen = ({ navigation }) => {
         focused,
         keyword,
         scope,
+        bulletinsEnabled,
+        bulletins.loading,
+        bulletins.error,
+        bulletins.items,
         eventsEnabled,
         forumEnabled,
         organizationsEnabled,
@@ -684,6 +694,7 @@ const SearchScreen = ({ navigation }) => {
             scope: next,
             source: 'home_search',
         });
+        bulletins.goTo(1);
         events.goTo(1);
         forum.goTo(1);
         organizations.goTo(1);
@@ -699,8 +710,15 @@ const SearchScreen = ({ navigation }) => {
     );
 
     const renderRemoteRow = (item, kind) => {
+        const isBulletin = kind === 'bulletin';
         const isEvent = kind === 'event';
         const isOrganization = kind === 'organization';
+        const readKey = isBulletin
+            ? `um_bulletin:${item.id}`
+            : isEvent && (item.um_event
+                ? `um:${item.ark_event_id}`
+                : item.activity?._id || item.activity_id || item.id);
+        const isRead = readKey && isCampusCardRead({ _id: readKey });
         const open = isEvent
             ? openCampusEvent
             : isOrganization
@@ -720,7 +738,11 @@ const SearchScreen = ({ navigation }) => {
                         scope,
                         source: 'home_search',
                     });
-                    open(navigation, item);
+                    if (isBulletin) {
+                        openBulletin(navigation, item, 'home_search');
+                    } else {
+                        open(navigation, item);
+                    }
                 }}>
                 {(isEvent || isOrganization) && item.image ? (
                     <Image
@@ -731,20 +753,20 @@ const SearchScreen = ({ navigation }) => {
                 ) : (
                     <View style={[styles.webSearchIcon, { backgroundColor: theme.tonal.primary15 }]}>
                         <PhosphorFeatureIcon
-                            name={isEvent ? 'calendar' : isOrganization ? 'users-three' : 'chat-circle'}
+                            name={isBulletin ? 'megaphone' : isEvent ? 'calendar' : isOrganization ? 'users-three' : 'chat-circle'}
                             size={scale(20)}
                             color={themeColor}
                         />
                     </View>
                 )}
                 <View style={styles.rowText}>
-                    {renderHighlightedText(item.title, [
-                        uiStyle.defaultText, styles.resultTitle, { color: black.main },
+                    {renderHighlightedText(isBulletin ? bulletinTitle(item, i18n.resolvedLanguage || i18n.language) : item.title, [
+                        uiStyle.defaultText, styles.resultTitle, { color: isRead ? black.third : black.main },
                     ], 2)}
                     <Text numberOfLines={2} style={[uiStyle.defaultText, styles.rowDescription, { color: black.third }]}>
                         {kind === 'forum'
                             ? item.excerpt || item.author?.username || 'Harbor'
-                            : item.subtitle}
+                            : isBulletin ? [item.department, item.date].filter(Boolean).join(' · ') : item.subtitle}
                     </Text>
                 </View>
                 <PhosphorFeatureIcon name="caret-right" size={scale(16)} color={black.third} weight="regular" />
@@ -821,10 +843,11 @@ const SearchScreen = ({ navigation }) => {
         <>
             {servicesFirst && services}
             {renderGroup('活動', events, 'event')}
+            {CAMPUS_SANDBOX && renderGroup('公告', bulletins, 'bulletin')}
             {renderGroup('組織', organizations, 'organization')}
             {renderGroup('論壇', forum, 'forum')}
             {!servicesFirst && services}
-            {all && !localResults.length && [events, forum, organizations].every(group =>
+            {all && !localResults.length && [events, forum, organizations, bulletins].every(group =>
                 !group.loading && !group.error && !group.items.length,
             ) && renderEmpty(!forumReady)}
             <ScalePressable
@@ -971,6 +994,8 @@ const SearchScreen = ({ navigation }) => {
                 key={
                     scope +
                     '-' +
+                    bulletins.page +
+                    '-' +
                     events.page +
                     '-' +
                     forum.page +
@@ -993,7 +1018,7 @@ const SearchScreen = ({ navigation }) => {
                 {normalizedQuery ? renderResults() : renderHistory()}
                 {!normalizedQuery && !history.length && !all && scope !== '服務' && (
                     <Text style={[uiStyle.defaultText, styles.emptyDescription, { color: black.third }]}>
-                        {scope === '活動'
+                        {scope === '公告' ? t('搜索澳大公告') : scope === '活動'
                             ? t('輸入活動名稱或主辦單位', { ns: 'home' })
                             : scope === '組織'
                                 ? t('輸入組織名稱或關鍵詞', { ns: 'home' })

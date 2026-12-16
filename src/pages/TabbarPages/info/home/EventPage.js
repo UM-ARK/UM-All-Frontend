@@ -34,6 +34,7 @@ import useFeedImpressions, { feedViewability } from './useFeedImpressions';
 import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
+import { BulletinCard } from '../BulletinPage';
 import HarborFeedCard from '../components/HarborFeedCard';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 
@@ -56,6 +57,7 @@ const FEED_POLL_INTERVAL = 120000;
 const getFeedBase = () => CAMPUS_FEED_URL || LOCAL_FEED_URL;
 const getFeedUpdatesUrl = base => base.replace(/recommended\/$/, 'updates/');
 const getItemType = item => {
+    if (CAMPUS_SANDBOX && item.type === 'um_bulletin') {return 'bulletin';}
     if (item.type === 'HARBOR_TOPIC') {return item.image_url ? 'photo' : 'text';}
     return item.um_event ? 'campus' : 'club';
 };
@@ -831,7 +833,9 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const renderItem = useCallback(({ item }) => {
         return (
             <View style={s.cell}>
-                {item.type === 'HARBOR_TOPIC' ? (
+                {CAMPUS_SANDBOX && item.type === 'um_bulletin' ? (
+                    <BulletinCard item={item.bulletin} cardWidth={cardWidth} />
+                ) : item.type === 'HARBOR_TOPIC' ? (
                     <HarborFeedCard data={item} cardWidth={cardWidth} onPress={handleHarborTopicPress} />
                 ) : (
                     <EventCard data={item} cardWidth={cardWidth} inFeed />

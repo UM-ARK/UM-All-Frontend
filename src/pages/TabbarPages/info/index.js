@@ -47,7 +47,10 @@ import HomePage from './home/index';
 import UMEventPage from './UMEventPage';
 import NewsPage from './NewsPage';
 
-const TAB_KEYS = ['club', 'home', 'event', 'news'];
+import { CAMPUS_SANDBOX } from '../../../utils/pathMap';
+import BulletinPage from './BulletinPage';
+
+const TAB_KEYS = ['club', 'home', 'event', ...(CAMPUS_SANDBOX ? ['bulletin'] : []), 'news'];
 const INITIAL_TAB_INDEX = 1; // 預設進入「推薦」
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
@@ -97,6 +100,7 @@ export default function NewsScreen() {
     const androidSearchBarRef = useRef(null);
     const homePageRef = useRef(null);
     const eventPageRef = useRef(null);
+    const bulletinPageRef = useRef(null);
     const newsPageRef = useRef(null);
 
     const pageIndexRef = useRef(INITIAL_TAB_INDEX);
@@ -124,6 +128,7 @@ export default function NewsScreen() {
     const [searchQueries, setSearchQueries] = useState({
         club: '',
         event: '',
+        bulletin: '',
         news: '',
     });
     const searchQueriesRef = useRef(searchQueries);
@@ -183,6 +188,7 @@ export default function NewsScreen() {
             { key: 'club', label: t('TOPTAB_CLUB') },
             { key: 'home', label: t('TOPTAB_MAIN') },
             { key: 'event', label: t('TOPTAB_EVENT') },
+            ...(CAMPUS_SANDBOX ? [{ key: 'bulletin', label: t('公告') }] : []),
             { key: 'news', label: t('TOPTAB_NEWS') },
         ],
         [t],
@@ -198,6 +204,8 @@ export default function NewsScreen() {
                 return t('club:SEARCH_PLACEHOLDER');
             case 'event':
                 return t('搜索澳大活動', { ns: 'common' });
+            case 'bulletin':
+                return t('搜索澳大公告');
             case 'news':
                 return t('搜索澳大新聞', { ns: 'common' });
             case 'home':
@@ -462,6 +470,8 @@ export default function NewsScreen() {
             homePageRef.current?.scrollToTop();
         } else if (activeTabKeyRef.current === 'event') {
             eventPageRef.current?.scrollToTop();
+        } else if (activeTabKeyRef.current === 'bulletin') {
+            bulletinPageRef.current?.scrollToTop();
         } else if (activeTabKeyRef.current === 'news') {
             newsPageRef.current?.scrollToTop();
         }
@@ -583,8 +593,20 @@ export default function NewsScreen() {
                         />
                     ) : null}
                 </View>
+                {CAMPUS_SANDBOX ? (
+                    <View key="bulletin" style={styles.page} collapsable={false}>
+                        {mountedPages[3] ? (
+                            <BulletinPage
+                                ref={bulletinPageRef}
+                                active={foreground && activeTabKey === 'bulletin'}
+                                topHeaderHeight={listTopChromeHeight}
+                                searchQuery={searchQueries.bulletin}
+                            />
+                        ) : null}
+                    </View>
+                ) : null}
                 <View key="news" style={styles.page} collapsable={false}>
-                    {mountedPages[3] ? (
+                    {mountedPages[TAB_KEYS.indexOf('news')] ? (
                         <NewsPage
                             ref={newsPageRef}
                             topHeaderHeight={listTopChromeHeight}
