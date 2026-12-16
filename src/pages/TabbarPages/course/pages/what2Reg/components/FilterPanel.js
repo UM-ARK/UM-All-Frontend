@@ -664,7 +664,7 @@ const FilterPanel = ({
                 }}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: recommendationOnly }}
-                accessibilityLabel={t('只看不衝突', { ns: 'catalog' })}
+                accessibilityLabel={t('只看可選', { ns: 'catalog' })}
             >
                 <Text style={{
                     ...uiStyle.defaultText,
@@ -673,7 +673,7 @@ const FilterPanel = ({
                     fontSize: scale(12),
                     marginRight: scale(4),
                 }}>
-                    {t('只看不衝突', { ns: 'catalog' })}
+                    {t('只看可選', { ns: 'catalog' })}
                 </Text>
                 {/* 縮小後用固定尺寸容器吃掉原生佔位 */}
                 <View

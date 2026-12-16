@@ -84,7 +84,8 @@ const CourseCardRow = ({
     programmeLevel,
     courseMode,
     isHistoricalPeriod,
-    sectionStatusesByCourseCode,
+    sectionInfoByCode,
+    facultyFilter,
     letterShakeTarget,
 }) => {
     const [measuredHeights, setMeasuredHeights] = useState({});
@@ -122,9 +123,8 @@ const CourseCardRow = ({
                         cardWidth={getCourseCardWidth(entry.span, availableWidth, COURSE_CARD_GAP, columnCount)}
                         cardHeight={rowHeight}
                         onMeasureHeight={height => handleMeasureHeight(entry.key, height)}
-                        sectionStatuses={
-                            sectionStatusesByCourseCode?.[courseCode]
-                        }
+                        sectionInfo={sectionInfoByCode.get(courseCode)}
+                        facultyFilter={facultyFilter}
                         shakeNonce={
                             letterShakeTarget?.courseCode === courseCode
                                 ? letterShakeTarget.nonce
@@ -230,6 +230,8 @@ const What2Reg = ({ isSplitPane = false }) => {
         offerGEList,
         offerFacultyDepaListObj,
         normalizedFilterOptions,
+        slotsByCourseCode,
+        planCourseCodeSet,
         filterCourseList,
         isTimeFilterActive,
         isRecommendationFilterActive,
@@ -247,60 +249,6 @@ const What2Reg = ({ isSplitPane = false }) => {
         planSlots,
     });
 
-    const sectionStatusesByCourseCode = useMemo(() => {
-        if (!isTimeFilterActive && !isRecommendationFilterActive) {
-            return {};
-        }
-
-        const slotsByCourseCode = lodash.groupBy(
-            courseTimeList,
-            'Course Code',
-        );
-        return filterCourseList.reduce((result, course) => {
-            const courseCode = course['Course Code'];
-            const courseSlots = slotsByCourseCode[courseCode] || [];
-            result[courseCode] = Object.fromEntries(
-                Object.entries(lodash.groupBy(courseSlots, 'Section'))
-                    .map(([section, sectionSlots]) => {
-                        const status = getSectionFilterStatus({
-                            sectionSlots,
-                            planSlots,
-                            timeFilter: isTimeFilterActive
-                                ? timeFilter
-                                : defaultTimeFilter,
-                        });
-
-                        if (!status) {
-                            return null;
-                        }
-                        if (
-                            status === 'time' &&
-                            isRecommendationFilterActive
-                        ) {
-                            return null;
-                        }
-                        return [
-                            section,
-                            status === 'conflict'
-                                ? 'conflict'
-                                : isRecommendationFilterActive
-                                    ? 'recommended'
-                                    : 'time',
-                        ];
-                    })
-                    .filter(Boolean),
-            );
-            return result;
-        }, {});
-    }, [
-        courseTimeList,
-        filterCourseList,
-        isRecommendationFilterActive,
-        isTimeFilterActive,
-        planSlots,
-        timeFilter,
-    ]);
-
     const {
         inputText,
         inputOK,
@@ -317,6 +265,63 @@ const What2Reg = ({ isSplitPane = false }) => {
     const hasSearchResult = searchFilterCourse?.length > 0;
     const visibleCourseList = hasSearchResult ? searchFilterCourse : filterCourseList;
     const showSectionStatuses = !hasSearchResult && (isTimeFilterActive || isRecommendationFilterActive);
+    const facultyFilter = !hasSearchResult && normalizedFilterOptions.option === 'CMRE'
+        ? normalizedFilterOptions
+        : null;
+    const sectionInfoByCode = useMemo(() => {
+        const result = new Map();
+        if (!isPostgraduate && courseMode !== 'ad') {
+            return result;
+        }
+
+        const filterByTime = !hasSearchResult && isTimeFilterActive;
+        const onlyRecommended = !hasSearchResult && isRecommendationFilterActive;
+        for (const course of visibleCourseList || []) {
+            const code = course['Course Code'] || course.New_code;
+            const planned = planCourseCodeSet.has(code);
+            const sections = lodash.groupBy(
+                (slotsByCourseCode[code] || []).filter(slot => slot.Section),
+                'Section',
+            );
+            const statuses = showSectionStatuses ? {} : undefined;
+            const comparePlan = !planned && (planSlots.length > 0 || onlyRecommended);
+            let total = 0;
+            let matches = 0;
+            let incomplete = false;
+            for (const [section, sectionSlots] of Object.entries(sections)) {
+                if (!comparePlan && !showSectionStatuses) {
+                    total += 1;
+                    continue;
+                }
+                const status = getSectionFilterStatus({
+                    sectionSlots,
+                    planSlots,
+                    timeFilter: filterByTime ? timeFilter : defaultTimeFilter,
+                });
+                if (!status) {
+                    continue;
+                }
+                total += 1;
+                if (status === 'match') {
+                    matches += 1;
+                } else if (status === 'time') {
+                    incomplete = true;
+                }
+                if (statuses && !(onlyRecommended && status === 'time')) {
+                    statuses[section] = status === 'conflict'
+                        ? 'conflict'
+                        : onlyRecommended ? 'recommended' : 'time';
+                }
+            }
+            // 時間未齊時只列班數，避免把未確定的班別當成衝突。
+            result.set(code, { planned, total, matches: comparePlan && !incomplete ? matches : null, statuses });
+        }
+        return result;
+    }, [
+        courseMode, hasSearchResult, isPostgraduate, isRecommendationFilterActive,
+        isTimeFilterActive, planCourseCodeSet, planSlots, showSectionStatuses,
+        slotsByCourseCode, timeFilter, visibleCourseList,
+    ]);
     const gridReady = courseGridWidth > 0;
     const rows = useMemo(() => (
         gridReady ? groupCourseCardsByRow(visibleCourseList || [], courseGridColumnCount) : []
@@ -543,19 +548,27 @@ const What2Reg = ({ isSplitPane = false }) => {
         ));
     }, []);
 
-    const renderCourseRow = useCallback(({ item: entries }) => (
-        <CourseCardRow
-            key={`${programmeLevel}-${courseMode}-${activeCoursePeriod?.id}-${entries[0].item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${entries.map(entry => `${entry.key}:${entry.span}`).join('_')}`}
-            entries={entries}
-            availableWidth={courseGridWidth}
-            columnCount={courseGridColumnCount}
-            programmeLevel={programmeLevel}
-            courseMode={courseMode}
-            isHistoricalPeriod={isHistoricalPeriod}
-            sectionStatusesByCourseCode={showSectionStatuses ? sectionStatusesByCourseCode : null}
-            letterShakeTarget={letterShakeTarget}
-        />
-    ), [activeCoursePeriod?.id, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, programmeLevel, sectionStatusesByCourseCode, showSectionStatuses]);
+    const renderCourseRow = useCallback(({ item: entries }) => {
+        // 摘要換行會影響自然高度，只有該行顯示內容改變時才重新量度。
+        const rowKey = entries.map(entry => {
+            const info = sectionInfoByCode.get(entry.item['Course Code'] || entry.item.New_code);
+            return [entry.key, entry.span, info?.planned, info?.matches, info?.total].join(':');
+        }).join('_');
+        return (
+            <CourseCardRow
+                key={`${programmeLevel}-${courseMode}-${activeCoursePeriod?.id}-${entries[0].item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${facultyFilter?.depaName}-${rowKey}`}
+                entries={entries}
+                availableWidth={courseGridWidth}
+                columnCount={courseGridColumnCount}
+                programmeLevel={programmeLevel}
+                courseMode={courseMode}
+                isHistoricalPeriod={isHistoricalPeriod}
+                sectionInfoByCode={sectionInfoByCode}
+                facultyFilter={facultyFilter}
+                letterShakeTarget={letterShakeTarget}
+            />
+        );
+    }, [activeCoursePeriod?.id, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, programmeLevel, sectionInfoByCode, facultyFilter]);
 
     const handleSearchChromeScroll = useCallback(event => {
         const offsetY = event.nativeEvent.contentOffset.y;
