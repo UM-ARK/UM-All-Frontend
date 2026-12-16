@@ -139,6 +139,7 @@ const CourseTabContent = () => {
         conflictCount,
         clearPlan,
         planRolloverNotice,
+        planLoadError,
         dismissPlanRolloverNotice,
     } = useCoursePlan();
 
@@ -162,6 +163,12 @@ const CourseTabContent = () => {
             refreshCourseData();
         }
     }, [isFocused, refreshCourseData]);
+
+    useEffect(() => {
+        if (planLoadError) {
+            Alert.alert(t('暫時無法載入課表', { ns: 'timetable' }), String(planLoadError.message || planLoadError));
+        }
+    }, [planLoadError, t]);
 
     useEffect(() => {
         if (!planRolloverNotice) {

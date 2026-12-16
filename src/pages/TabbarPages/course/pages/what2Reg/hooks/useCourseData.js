@@ -9,7 +9,6 @@ import {
     getHistoricalCourseCatalog,
     getPostgraduateCatalog,
     getRecentCoursePeriods,
-    pruneHistoricalCourseData,
     refreshCourseCatalogs,
     refreshPostgraduateCatalog,
 } from '../../../../../../utils/checkCoursesKits';
@@ -61,6 +60,7 @@ const getCatalogMetadata = (
 const useCourseData = () => {
     const { programmeLevel } = useProgrammeLevel();
     const [courseMode, setCourseMode] = useState('ad');
+    const [loadedProgrammes, setLoadedProgrammes] = useState({});
     const [preenrollCatalog, setPreenrollCatalog] = useState(
         bundledPreenrollCatalog,
     );
@@ -118,18 +118,10 @@ const useCourseData = () => {
     const applyCatalogs = useCallback(catalogs => {
         setPreenrollCatalog(catalogs.preenrollCatalog);
         setAdddropCatalog(catalogs.adddropCatalog);
-        pruneHistoricalCourseData(
-            PROGRAMME_LEVELS.undergraduate,
-            catalogs.adddropCatalog,
-        ).catch(() => undefined);
     }, []);
 
     const applyPostgraduateCatalog = useCallback(result => {
         setPostgraduateCatalog(result.catalog);
-        pruneHistoricalCourseData(
-            PROGRAMME_LEVELS.postgraduate,
-            result.catalog,
-        ).catch(() => undefined);
     }, []);
 
     const initCourseData = useCallback(async () => {
@@ -152,6 +144,7 @@ const useCourseData = () => {
                 .then(applyCatalogs)
                 .catch(() => undefined);
         }
+        setLoadedProgrammes(current => ({ ...current, [programmeLevel]: true }));
         return nextFilterOptions;
     }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel]);
 
@@ -208,6 +201,7 @@ const useCourseData = () => {
 
     return {
         courseMode,
+        localCatalogReady: Boolean(loadedProgrammes[programmeLevel]),
         setCourseMode,
         preenrollCatalog,
         adddropCatalog,

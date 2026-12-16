@@ -26,6 +26,7 @@ import {
     PROGRAMME_LEVELS,
 } from '../../../../utils/courseProgramme';
 import { reconcileCurrentCoursePlan } from '../../../../utils/reconcileCurrentCoursePlan';
+import { pruneHistoricalCourseData } from '../../../../utils/checkCoursesKits';
 
 const CoursePlanContext = createContext(null);
 
@@ -87,6 +88,7 @@ export const CoursePlanProvider = ({ children }) => {
     const { programmeLevel } = useProgrammeLevel();
     const {
         courseMode,
+        localCatalogReady,
         setCourseMode,
         preenrollCatalog,
         adddropCatalog,
@@ -103,6 +105,7 @@ export const CoursePlanProvider = ({ children }) => {
     } = useCourseData();
 
     const [planList, setPlanList] = useState([]);
+    const [planLoadError, setPlanLoadError] = useState(null);
     const [planRolloverNotice, setPlanRolloverNotice] = useState(null);
 
     const planStorageKey = getCoursePlanStorageKey(
@@ -126,7 +129,7 @@ export const CoursePlanProvider = ({ children }) => {
         () => activeCatalog?.Courses || [],
         [activeCatalog],
     );
-    const catalogReadyKey = courseTimeList.length > 0 ? 'ready' : 'empty';
+    const catalogReady = localCatalogReady && courseTimeList.length > 0;
 
     const adddropCourseList = useMemo(
         () => buildAdddropCourseList(
@@ -175,6 +178,11 @@ export const CoursePlanProvider = ({ children }) => {
         planListRef.current = planList;
     }, [planList]);
 
+    const canWritePlan = useCallback(() =>
+        loadedPlanStorageKeyRef.current === planStorageKey &&
+        loadedCatalogPeriodRef.current === catalogPeriodKey,
+    [planStorageKey, catalogPeriodKey]);
+
     /**
      * 套用新的選課清單並寫回儲存（對應舊 courseSim 的 handleCourseList）。
      *
@@ -182,16 +190,26 @@ export const CoursePlanProvider = ({ children }) => {
      */
     const commitPlan = useCallback(
         nextPlan => {
+            if (!canWritePlan()) {
+                return [];
+            }
             const nextPlanList = typeof nextPlan === 'function' ? nextPlan(planListRef.current) : nextPlan;
             const nextPlanSlots = buildPlanSlots(nextPlanList, courseTimeList);
 
             setLocalStorage(weekPlanStorageKey, buildWeekPlan(nextPlanSlots));
             planListRef.current = nextPlanList;
             setPlanList(nextPlanList);
+            // 課表學期確認後才清理過期歷史資料，避免較舊的目錄移除較新的封存。
+            if (!isHistoricalPeriod && currentPeriodAcademicYear && currentPeriodSem) {
+                pruneHistoricalCourseData(programmeLevel, {
+                    academicYear: currentPeriodAcademicYear,
+                    sem: currentPeriodSem,
+                }).catch(() => undefined);
+            }
             setLocalStorage(planStorageKey, nextPlanList);
             return nextPlanSlots;
         },
-        [courseTimeList, planStorageKey, weekPlanStorageKey],
+        [canWritePlan, courseTimeList, planStorageKey, weekPlanStorageKey],
     );
 
     const dismissPlanRolloverNotice = useCallback(() => {
@@ -206,6 +224,12 @@ export const CoursePlanProvider = ({ children }) => {
         loadedCatalogPeriodRef.current = null;
         planListRef.current = [];
         setPlanList([]);
+        setPlanLoadError(null);
+
+        // 內置 JSON 只供初始顯示，須等本機目錄載入後才可判斷是否換學期。
+        if (!catalogReady) {
+            return;
+        }
 
         const loadPlan = async () => {
             let nextPlanList = [];
@@ -231,6 +255,9 @@ export const CoursePlanProvider = ({ children }) => {
                 }
             } else {
                 const storedPlanList = await getLocalStorage(planStorageKey);
+                if (storedPlanList instanceof Error) {
+                    throw storedPlanList;
+                }
                 nextPlanList = Array.isArray(storedPlanList)
                     ? storedPlanList
                     : [];
@@ -249,14 +276,18 @@ export const CoursePlanProvider = ({ children }) => {
             }
         };
 
-        loadPlan();
+        loadPlan().catch(error => {
+            if (!cancelled) {
+                setPlanLoadError(error);
+            }
+        });
 
         return () => {
             cancelled = true;
         };
     }, [
         catalogPeriodKey,
-        catalogReadyKey,
+        catalogReady,
         currentPeriodAcademicYear,
         currentPeriodSem,
         currentPeriodYear,
@@ -267,12 +298,9 @@ export const CoursePlanProvider = ({ children }) => {
 
     // planList 的寫入由 commitPlan 負責，這裡只處理課程資料更新的情況：
     // 同一個 section 的上課時間可能被改動，需重算課節並更新首頁依賴的週課表。
-    // 對不上當前目錄的課節會被拿掉，避免舊學期幽靈課程繼續算進「已排」。
+    // 目錄暫缺課節時保留原有排課及週課表，避免刷新覆寫本機選課。
     useEffect(() => {
-        if (loadedPlanStorageKeyRef.current !== planStorageKey) {
-            return;
-        }
-        if (loadedCatalogPeriodRef.current !== catalogPeriodKey) {
+        if (!canWritePlan()) {
             return;
         }
         if (planListRef.current.length === 0) {
@@ -286,11 +314,13 @@ export const CoursePlanProvider = ({ children }) => {
                 item => `${item['Course Code']}\u0000${item.Section}`,
             ),
         );
-        const nextPlanList = planListRef.current.filter(item =>
+        if (planListRef.current.every(item =>
             catalogKeys.has(`${item['Course Code']}\u0000${item.Section}`),
-        );
-        commitPlan(nextPlanList);
-    }, [catalogPeriodKey, courseTimeList, commitPlan, planStorageKey]);
+        )) {
+            const slots = buildPlanSlots(planListRef.current, courseTimeList);
+            setLocalStorage(weekPlanStorageKey, buildWeekPlan(slots));
+        }
+    }, [canWritePlan, courseTimeList, weekPlanStorageKey]);
 
     /**
      * 加入單一 section，同一 Course Code 的既有選擇會被取代。
@@ -373,11 +403,14 @@ export const CoursePlanProvider = ({ children }) => {
 
     /** 清空模擬課表。兩個儲存鍵一律寫成 []，與舊版行為一致 */
     const clearPlan = useCallback(() => {
+        if (!canWritePlan()) {
+            return;
+        }
         planListRef.current = [];
         setPlanList([]);
         setLocalStorage(planStorageKey, []);
         setLocalStorage(weekPlanStorageKey, []);
-    }, [planStorageKey, weekPlanStorageKey]);
+    }, [canWritePlan, planStorageKey, weekPlanStorageKey]);
 
     /**
      * 匯入 UM ISW 課表文字。
@@ -481,6 +514,7 @@ export const CoursePlanProvider = ({ children }) => {
             getCourseStatus,
             getSectionConflicts,
             planRolloverNotice,
+            planLoadError,
             dismissPlanRolloverNotice,
         }),
         [
@@ -521,6 +555,7 @@ export const CoursePlanProvider = ({ children }) => {
             getCourseStatus,
             getSectionConflicts,
             planRolloverNotice,
+            planLoadError,
             dismissPlanRolloverNotice,
         ],
     );
