@@ -48,9 +48,9 @@ import UMEventPage from './UMEventPage';
 import NewsPage from './NewsPage';
 
 import { CAMPUS_SANDBOX } from '../../../utils/pathMap';
-import BulletinPage from './BulletinPage';
+import CampusTimelinePage from './CampusTimelinePage';
 
-const TAB_KEYS = ['club', 'home', 'event', ...(CAMPUS_SANDBOX ? ['bulletin'] : []), 'news'];
+const TAB_KEYS = CAMPUS_SANDBOX ? ['club', 'home', 'campus'] : ['club', 'home', 'event', 'news'];
 const INITIAL_TAB_INDEX = 1; // 預設進入「推薦」
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
@@ -100,7 +100,7 @@ export default function NewsScreen() {
     const androidSearchBarRef = useRef(null);
     const homePageRef = useRef(null);
     const eventPageRef = useRef(null);
-    const bulletinPageRef = useRef(null);
+    const campusPageRef = useRef(null);
     const newsPageRef = useRef(null);
 
     const pageIndexRef = useRef(INITIAL_TAB_INDEX);
@@ -111,6 +111,7 @@ export default function NewsScreen() {
     const pageScrollPosition = useRef(new Animated.Value(INITIAL_TAB_INDEX)).current;
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
 
+    const [campusSearching, setCampusSearching] = useState(false);
     const [pageIndex, setPageIndex] = useState(INITIAL_TAB_INDEX);
     const [viewport, setViewport] = useState(null);
     const [nativeHeaderMeasurements, setNativeHeaderMeasurements] = useState(null);
@@ -128,7 +129,7 @@ export default function NewsScreen() {
     const [searchQueries, setSearchQueries] = useState({
         club: '',
         event: '',
-        bulletin: '',
+        campus: '',
         news: '',
     });
     const searchQueriesRef = useRef(searchQueries);
@@ -187,9 +188,10 @@ export default function NewsScreen() {
         () => [
             { key: 'club', label: t('TOPTAB_CLUB') },
             { key: 'home', label: t('TOPTAB_MAIN') },
-            { key: 'event', label: t('TOPTAB_EVENT') },
-            ...(CAMPUS_SANDBOX ? [{ key: 'bulletin', label: t('公告') }] : []),
-            { key: 'news', label: t('TOPTAB_NEWS') },
+            ...(CAMPUS_SANDBOX ? [{ key: 'campus', label: t('校園') }] : [
+                { key: 'event', label: t('TOPTAB_EVENT') },
+                { key: 'news', label: t('TOPTAB_NEWS') },
+            ]),
         ],
         [t],
     );
@@ -204,8 +206,8 @@ export default function NewsScreen() {
                 return t('club:SEARCH_PLACEHOLDER');
             case 'event':
                 return t('搜索澳大活動', { ns: 'common' });
-            case 'bulletin':
-                return t('搜索澳大公告');
+            case 'campus':
+                return t('搜索校園資訊');
             case 'news':
                 return t('搜索澳大新聞', { ns: 'common' });
             case 'home':
@@ -281,6 +283,7 @@ export default function NewsScreen() {
     }, []);
 
     const handleSearchFocus = useCallback(() => {
+        if (activeTabKeyRef.current === 'campus') {setCampusSearching(true);}
         trigger();
     }, []);
 
@@ -303,6 +306,7 @@ export default function NewsScreen() {
         if (tabKey === 'home') {
             return;
         }
+        if (tabKey === 'campus') {setCampusSearching(false);}
         updateTabQuery(tabKey, '');
     }, [updateTabQuery]);
 
@@ -319,6 +323,7 @@ export default function NewsScreen() {
         if (tabKey === 'home') {
             return;
         }
+        if (tabKey === 'campus') {setCampusSearching(false);}
         updateTabQuery(tabKey, '');
     }, [updateTabQuery]);
 
@@ -331,6 +336,10 @@ export default function NewsScreen() {
     }, []);
 
     const syncSearchBarForTab = useCallback(nextKey => {
+        if (activeTabKeyRef.current === 'campus' && nextKey !== 'campus') {
+            setCampusSearching(false);
+            updateTabQuery('campus', '');
+        }
         activeTabKeyRef.current = nextKey;
         if (useNativeHeader) {
             const searchBar = nativeSearchBarRef.current;
@@ -344,7 +353,7 @@ export default function NewsScreen() {
             return;
         }
         androidSearchBarRef.current?.blur();
-    }, [useNativeHeader]);
+    }, [updateTabQuery, useNativeHeader]);
 
     const ensureMounted = useCallback(index => {
         setMountedPages(prev => (
@@ -470,8 +479,8 @@ export default function NewsScreen() {
             homePageRef.current?.scrollToTop();
         } else if (activeTabKeyRef.current === 'event') {
             eventPageRef.current?.scrollToTop();
-        } else if (activeTabKeyRef.current === 'bulletin') {
-            bulletinPageRef.current?.scrollToTop();
+        } else if (activeTabKeyRef.current === 'campus') {
+            campusPageRef.current?.scrollToTop();
         } else if (activeTabKeyRef.current === 'news') {
             newsPageRef.current?.scrollToTop();
         }
@@ -583,38 +592,36 @@ export default function NewsScreen() {
                         />
                     ) : null}
                 </View>
-                <View key="event" style={styles.page} collapsable={false}>
-                    {mountedPages[2] ? (
+                <View key={TAB_KEYS[2]} style={styles.page} collapsable={false}>
+                    {mountedPages[2] && (CAMPUS_SANDBOX ? (
+                        <CampusTimelinePage
+                            ref={campusPageRef}
+                            active={foreground && activeTabKey === 'campus'}
+                            topHeaderHeight={listTopChromeHeight}
+                            searchQuery={searchQueries.campus}
+                            searching={campusSearching || !!searchQueries.campus}
+                        />
+                    ) : (
                         <UMEventPage
                             ref={eventPageRef}
                             topHeaderHeight={listTopChromeHeight}
                             useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             searchQuery={searchQueries.event}
                         />
-                    ) : null}
+                    ))}
                 </View>
-                {CAMPUS_SANDBOX ? (
-                    <View key="bulletin" style={styles.page} collapsable={false}>
+                {!CAMPUS_SANDBOX ? (
+                    <View key="news" style={styles.page} collapsable={false}>
                         {mountedPages[3] ? (
-                            <BulletinPage
-                                ref={bulletinPageRef}
-                                active={foreground && activeTabKey === 'bulletin'}
+                            <NewsPage
+                                ref={newsPageRef}
                                 topHeaderHeight={listTopChromeHeight}
-                                searchQuery={searchQueries.bulletin}
+                                useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
+                                searchQuery={searchQueries.news}
                             />
                         ) : null}
                     </View>
-                ) : null}
-                <View key="news" style={styles.page} collapsable={false}>
-                    {mountedPages[TAB_KEYS.indexOf('news')] ? (
-                        <NewsPage
-                            ref={newsPageRef}
-                            topHeaderHeight={listTopChromeHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
-                            searchQuery={searchQueries.news}
-                        />
-                    ) : null}
-                </View>
+                ) : []}
             </AnimatedPagerView>
 
             {viewport ? (
