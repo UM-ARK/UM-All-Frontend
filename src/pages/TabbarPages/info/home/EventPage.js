@@ -834,7 +834,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         return (
             <View style={s.cell}>
                 {CAMPUS_SANDBOX && item.type === 'um_bulletin' ? (
-                    <BulletinCard item={item.bulletin} cardWidth={cardWidth} imageUrl={item.bulletin.imageUrl} />
+                    <BulletinCard item={item.bulletin} cardWidth={cardWidth} />
                 ) : item.type === 'HARBOR_TOPIC' ? (
                     <HarborFeedCard data={item} cardWidth={cardWidth} onPress={handleHarborTopicPress} />
                 ) : (
