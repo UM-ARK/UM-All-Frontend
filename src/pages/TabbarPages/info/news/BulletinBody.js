@@ -68,7 +68,7 @@ export const collectBulletinImageUrls = (html, baseUrl) => {
     return urls;
 };
 
-const getImagePressAction = ({ parentUrl, sourceUrl, baseUrl, imageUrls }) => {
+export const getImagePressAction = ({ parentUrl, sourceUrl, baseUrl, imageUrls }) => {
     const rawParent = typeof parentUrl === 'string' ? parentUrl.trim() : '';
     const rawSource = typeof sourceUrl === 'string' ? sourceUrl.trim() : '';
     const parent = rawParent && !rawParent.startsWith('#')
@@ -99,7 +99,7 @@ const getImagePressAction = ({ parentUrl, sourceUrl, baseUrl, imageUrls }) => {
     return null;
 };
 
-const BulletinImageRenderer = props => {
+export const BulletinImageRenderer = props => {
     const { theme } = useTheme();
     const imageProps = useIMGElementProps(props);
     const rendererProps = useRendererProps('img');
