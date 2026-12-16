@@ -31,6 +31,26 @@ export function titleMatchesSearchQuery(title, searchQuery) {
     ));
 }
 
+// 同一份公告列表會反覆搜尋，簡繁轉換只需在首次搜尋時計算。
+const bulletinSearchIndex = new WeakMap();
+
+export function filterBulletins(items, query) {
+    if (!Array.isArray(items)) {return [];}
+    const tokens = String(query ?? '').trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) {return items;}
+    const terms = tokens.map(token => [...new Set(getSearchVariants(token))]);
+    return items.filter(item => {
+        if (!item || typeof item !== 'object') {return false;}
+        let text = bulletinSearchIndex.get(item);
+        if (!text) {
+            const fields = [item.titleZh, item.titleEn, item.department, item.category, item.date];
+            text = getSearchVariants(fields.join('\n')).join('\n');
+            bulletinSearchIndex.set(item, text);
+        }
+        return terms.every(variants => variants.some(variant => text.includes(variant)));
+    });
+}
+
 /**
  * 依 details 內全部語言標題篩選澳大活動或新聞。
  * 中文、英文都會比對；資料有葡文標題時一併比對。

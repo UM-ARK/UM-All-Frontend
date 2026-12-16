@@ -4,6 +4,7 @@ jest.mock('../../../../../utils/storageKits', () => ({
 }));
 
 const originalFetch = global.fetch;
+const now = Date.parse('2026-12-17T01:16:00+08:00');
 
 const jsonResponse = data => Promise.resolve({
     ok: true,
@@ -31,6 +32,7 @@ describe('umBulletins', () => {
         jest.resetModules();
         jest.clearAllMocks();
         jest.useRealTimers();
+        jest.spyOn(Date, 'now').mockReturnValue(now);
         storageKits = require('../../../../../utils/storageKits');
         storageKits.getLocalStorage.mockResolvedValue(undefined);
         storageKits.setLocalStorageSilently.mockResolvedValue('ok');
@@ -118,12 +120,11 @@ describe('umBulletins', () => {
     });
 
     test('15 分鐘內使用快取，逾期或 force 會重新讀取', async () => {
-        jest.spyOn(Date, 'now').mockReturnValue(10_000_000);
         global.fetch.mockImplementation(() => jsonResponse([]));
-        const cached = [rawBulletin({ id: 7 })];
+        const cached = [{ id: 7, date: '2026-12-10' }];
         storageKits.getLocalStorage.mockResolvedValue({
             items: cached,
-            savedAt: 10_000_000 - umBulletins.UM_BULLETINS_CACHE_TTL_MS + 1,
+            savedAt: now - umBulletins.UM_BULLETINS_CACHE_TTL_MS + 1,
         });
 
         await expect(umBulletins.loadBulletins()).resolves.toBe(cached);
@@ -132,10 +133,10 @@ describe('umBulletins', () => {
         await expect(umBulletins.loadBulletins({ force: true })).resolves.toEqual([]);
         expect(global.fetch).toHaveBeenCalledTimes(1);
 
-        Date.now.mockReturnValue(10_000_000 + umBulletins.UM_BULLETINS_CACHE_TTL_MS);
+        Date.now.mockReturnValue(now + umBulletins.UM_BULLETINS_CACHE_TTL_MS);
         storageKits.getLocalStorage.mockResolvedValue({
             items: cached,
-            savedAt: 10_000_000,
+            savedAt: now,
         });
         await expect(umBulletins.loadBulletins()).resolves.toEqual([]);
         expect(global.fetch).toHaveBeenCalledTimes(2);
@@ -144,12 +145,12 @@ describe('umBulletins', () => {
     test('readCachedBulletins 容忍無效資料並可讀回快取', async () => {
         storageKits.getLocalStorage.mockResolvedValueOnce({ items: 'bad' });
         storageKits.getLocalStorage.mockResolvedValueOnce({
-            items: [{ id: 1 }],
+            items: [{ id: 1, date: '2026-12-16' }],
             savedAt: 123,
         });
 
         await expect(umBulletins.readCachedBulletins()).resolves.toEqual([]);
-        await expect(umBulletins.readCachedBulletins()).resolves.toEqual([{ id: 1 }]);
+        await expect(umBulletins.readCachedBulletins()).resolves.toEqual([{ id: 1, date: '2026-12-16' }]);
     });
 
     test('合併並發請求，失敗後清理 in-flight 並可重試', async () => {
@@ -201,6 +202,17 @@ describe('umBulletins', () => {
         expect(signal.aborted).toBe(true);
     });
 
+    test('只快取澳門今天及前 89 天的公告，跨日會淘汰最早一天', async () => {
+        const dates = ['2026-09-18', '2026-09-19', '2026-12-17', '2026-12-18'];
+        global.fetch.mockReturnValue(jsonResponse(dates.map((date, id) =>
+            rawBulletin({ id: id + 1, published_date: date }),
+        )));
+        const items = await umBulletins.loadBulletins();
+        expect(items.map(item => item.date)).toEqual(['2026-12-17', '2026-09-19']);
+        Date.now.mockReturnValue(now + 86400000);
+        expect(await umBulletins.readCachedBulletins()).toEqual([items[0]]);
+    });
+
     test('filterBulletins 支援雙語、多詞及大小寫不敏感', () => {
         const items = [
             {
@@ -217,6 +229,7 @@ describe('umBulletins', () => {
 
         expect(umBulletins.filterBulletins(items, '澳門 開放')).toEqual([items[0]]);
         expect(umBulletins.filterBulletins(items, 'um DAY')).toEqual([items[0]]);
+        expect(umBulletins.filterBulletins(items, '图书馆 library')).toEqual([items[1]]);
         expect(umBulletins.filterBulletins(items, '圖書館 library')).toEqual([items[1]]);
         expect(umBulletins.filterBulletins(items, '澳門 library')).toEqual([]);
         expect(umBulletins.filterBulletins(items, '   ')).toBe(items);

@@ -10,6 +10,7 @@ import { bulletinTitle, openBulletin, searchBulletins } from '../bulletinDisplay
 import { loadBulletins, filterBulletins } from '../umBulletins';
 
 test('公告分頁及綜合搜尋共用學生欄，切頁不重抓，搜尋詞不送往校方', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-17T01:16:00+08:00'));
     const original = global.fetch;
     const rows = Array.from({ length: 21 }, (_, i) => ({
         id: 479216 + i, chi_subject: '水質測試結果', eng_subject: 'Water Quality Test Results',
@@ -33,6 +34,7 @@ test('公告分頁及綜合搜尋共用學生欄，切頁不重抓，搜尋詞�
             bulletin: first.items[0],
         });
     } finally {
+        clock.mockRestore();
         global.fetch = original;
     }
 });

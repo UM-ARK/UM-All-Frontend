@@ -3,6 +3,10 @@ import {
     setLocalStorageSilently,
 } from '../../../../utils/storageKits';
 
+import { recentBulletins } from './bulletinWindow';
+
+export { filterBulletins } from './umOpenDataSearch';
+
 export const UM_BULLETINS_URL = 'https://e-bulletin.um.edu.mo/wp-json/ebulletin/v1/query?bulletin-board=Student%20bulletin%20board';
 export const UM_BULLETINS_CACHE_KEY = 'ARK_UM_BULLETINS_CACHE_V1';
 export const UM_BULLETINS_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -138,7 +142,7 @@ const sortByDateDesc = items => items.sort((a, b) => {
 });
 
 const normalizeBulletins = rawItems => sortByDateDesc(
-    rawItems.map(normalizeBulletin).filter(Boolean),
+    recentBulletins(rawItems.map(normalizeBulletin).filter(Boolean)),
 );
 
 const normalizeCachedEntry = stored => {
@@ -159,7 +163,7 @@ const normalizeCachedEntry = stored => {
 const readCacheEntry = async () => {
     try {
         const stored = await getLocalStorage(UM_BULLETINS_CACHE_KEY);
-        return normalizeCachedEntry(stored);
+        return trimCache(normalizeCachedEntry(stored));
     } catch (error) {
         return null;
     }
@@ -210,6 +214,15 @@ const persistCache = async entry => {
     }
 };
 
+function trimCache(entry) {
+    if (!entry) {return null;}
+    const items = recentBulletins(entry.items);
+    if (items === entry.items) {return entry;}
+    const next = { ...entry, items };
+    void persistCache(next);
+    return next;
+}
+
 const fetchBulletins = () => {
     if (inFlightRequest) {
         return inFlightRequest;
@@ -239,6 +252,7 @@ const fetchBulletins = () => {
 export async function loadBulletins({ force = false } = {}) {
     if (!force) {
         if (memoryCache && isFresh(memoryCache.savedAt)) {
+            memoryCache = trimCache(memoryCache);
             return memoryCache.items;
         }
         const storedEntry = await readCacheEntry();
@@ -254,6 +268,7 @@ export async function loadBulletins({ force = false } = {}) {
 
 export async function readCachedBulletins() {
     if (memoryCache) {
+        memoryCache = trimCache(memoryCache);
         return memoryCache.items;
     }
     const storedEntry = await readCacheEntry();
@@ -262,20 +277,4 @@ export async function readCachedBulletins() {
     }
     memoryCache = storedEntry;
     return storedEntry.items;
-}
-
-export function filterBulletins(items, query) {
-    if (!Array.isArray(items)) {
-        return [];
-    }
-    const tokens = String(query ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) {
-        return items;
-    }
-    return items.filter(item => {
-        const titleZh = typeof item?.titleZh === 'string' ? item.titleZh.toLowerCase() : '';
-        const titleEn = typeof item?.titleEn === 'string' ? item.titleEn.toLowerCase() : '';
-        const meta = [item?.department, item?.category, item?.date].join(' ').toLowerCase();
-        return tokens.every(token => titleZh.includes(token) || titleEn.includes(token) || meta.includes(token));
-    });
 }
