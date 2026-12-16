@@ -13,7 +13,6 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import { Image } from 'expo-image';
 import PagerView from 'react-native-pager-view';
 import { getDefaultHeaderHeight, HeaderHeightContext } from '@react-navigation/elements';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
@@ -21,17 +20,12 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import Text from '../../../components/AppText';
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScrollToTopButton from '../../../components/ScrollToTopButton';
-import SearchFieldContainer from '../../../components/SearchFieldContainer';
 import SegmentedTabControl, {
     SEGMENTED_TAB_CONTROL_HEIGHT,
 } from '../../../components/SegmentedTabControl';
-import searchFieldStyles, {
-    SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
-    SEARCH_FIELD_MIN_HEIGHT,
-} from '../../../components/searchFieldStyles';
+import { SEARCH_FIELD_MIN_HEIGHT } from '../../../components/searchFieldStyles';
 import { useTheme } from '../../../components/ThemeContext';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
 import { CAMPUS_DIGEST_EVENT_NAME, hasPendingDigest, isCampusDigestEnabled } from '../../../utils/campusDigest';
@@ -114,7 +108,6 @@ export default function NewsScreen() {
     const [campusSearching, setCampusSearching] = useState(false);
     const [pageIndex, setPageIndex] = useState(INITIAL_TAB_INDEX);
     const [viewport, setViewport] = useState(null);
-    const [nativeHeaderMeasurements, setNativeHeaderMeasurements] = useState(null);
     const [androidChromeHeight, setAndroidChromeHeight] = useState(
         insets.top + DEFAULT_ANDROID_SEGMENT_BAR_HEIGHT + DEFAULT_ANDROID_SEARCH_BAR_HEIGHT,
     );
@@ -145,44 +138,11 @@ export default function NewsScreen() {
             logScreenViewToFirebase(screenName);
         }
     }, [activeTabKey, isFocused]);
-    const showNativeHomeSearchButton = useNativeHeader && activeTabKey === 'home';
     const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home' || activeTabKey === 'news';
     const nativeToolbarEstimate = getDefaultHeaderHeight(frame, false, insets.top);
-    const nativeHeaderKind = activeTabKey === 'home' ? 'toolbar' : 'stacked';
-    const nativeHeaderGeometry = `${frame.width}:${frame.height}:${insets.top}`;
-    const measuredStackedHeight = nativeHeaderMeasurements?.stacked;
-    const nativeToolbarHeight = nativeHeaderMeasurements?.toolbar
-        ?? (measuredStackedHeight
-            ? Math.max(nativeToolbarEstimate, measuredStackedHeight - NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT)
-            : nativeToolbarEstimate);
-    const nativeStackedHeight = measuredStackedHeight
-        ?? (nativeToolbarHeight + NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT);
-
-    useLayoutEffect(() => {
-        if (!useNativeHeader || !nativeHeaderHeight) {
-            return;
-        }
-        setNativeHeaderMeasurements(previous => {
-            // 切頁或旋轉時 Context 仍可能沿用上一筆高度，等原生更新再記錄。
-            if (previous?.lastHeight === nativeHeaderHeight) {
-                return previous;
-            }
-            const measurements = previous?.geometry === nativeHeaderGeometry ? previous : null;
-            // iPad 的高度已包含浮動 Tab Bar；用同一視窗的原生測量值排除切頁過渡值。
-            if (
-                (nativeHeaderKind === 'stacked' && nativeHeaderHeight <= measurements?.toolbar) ||
-                (nativeHeaderKind === 'toolbar' && nativeHeaderHeight >= measurements?.stacked)
-            ) {
-                return previous;
-            }
-            return {
-                ...measurements,
-                geometry: nativeHeaderGeometry,
-                lastHeight: nativeHeaderHeight,
-                [nativeHeaderKind]: nativeHeaderHeight,
-            };
-        });
-    }, [nativeHeaderGeometry, nativeHeaderHeight, nativeHeaderKind, useNativeHeader]);
+    const nativeStackedHeight = nativeHeaderHeight > nativeToolbarEstimate
+        ? nativeHeaderHeight
+        : nativeToolbarEstimate + NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT;
 
     const segmentOptions = useMemo(
         () => [
@@ -287,10 +247,13 @@ export default function NewsScreen() {
         trigger();
     }, []);
 
-    const handleNativeHomeSearchPress = useCallback(() => {
-        trigger();
-        handleHomeSearchEntry();
-    }, [handleHomeSearchEntry]);
+    const handleNativeSearchFocus = useCallback(() => {
+        handleSearchFocus();
+        if (activeTabKeyRef.current === 'home') {
+            nativeSearchBarRef.current?.cancelSearch();
+            handleHomeSearchEntry();
+        }
+    }, [handleHomeSearchEntry, handleSearchFocus]);
 
     const handleNativeSearchChangeText = useCallback(event => {
         const text = event?.nativeEvent?.text ?? '';
@@ -415,7 +378,7 @@ export default function NewsScreen() {
             headerStyle: { backgroundColor: headerTransparent ? 'transparent' : bg_color },
             headerRight: undefined,
             contentStyle: { backgroundColor: bg_color },
-            headerSearchBarOptions: activeTabKey === 'home' ? undefined : {
+            headerSearchBarOptions: {
                 ref: attachNativeSearchBar,
                 placeholder: activeSearchPlaceholder,
                 hideWhenScrolling: false,
@@ -426,7 +389,7 @@ export default function NewsScreen() {
                 tintColor: themeColor,
                 textColor: black.main,
                 hintTextColor: black.third,
-                onFocus: handleSearchFocus,
+                onFocus: handleNativeSearchFocus,
                 onChangeText: handleNativeSearchChangeText,
                 onCancelButtonPress: handleNativeSearchCancel,
             },
@@ -440,7 +403,7 @@ export default function NewsScreen() {
         black.third,
         handleNativeSearchCancel,
         handleNativeSearchChangeText,
-        handleSearchFocus,
+        handleNativeSearchFocus,
         headerTransparent,
         navigation,
         onSegmentPress,
@@ -486,11 +449,7 @@ export default function NewsScreen() {
         }
     }, []);
 
-    const homeTopChromeHeight = useNativeHeader
-        ? nativeToolbarHeight + SEARCH_FIELD_MIN_HEIGHT
-        : androidChromeHeight;
     const listTopChromeHeight = useNativeHeader ? nativeStackedHeight : androidChromeHeight;
-    const totalTopChromeHeight = activeTabKey === 'home' ? homeTopChromeHeight : listTopChromeHeight;
 
     const showSharedScrollTop = activeTabKey !== 'club';
 
@@ -537,30 +496,6 @@ export default function NewsScreen() {
                 </View>
             )}
 
-            {showNativeHomeSearchButton ? (
-                <View
-                    pointerEvents="box-none"
-                    style={[styles.nativeHomeSearchRow, { top: nativeToolbarHeight }]}>
-                    <SearchFieldContainer
-                        liquidGlass={useNativeLiquidGlassHeader}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('搜索', { ns: 'common' })}
-                        onPress={handleNativeHomeSearchPress}
-                        fieldStyle={{ backgroundColor: theme.white }}>
-                        <Image
-                            source="sf:magnifyingglass"
-                            style={[styles.nativeHomeSearchIcon, { color: black.main }]}
-                        />
-                        <Text
-                            numberOfLines={1}
-                            maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
-                            style={[searchFieldStyles.text, styles.nativeHomeSearchText, { color: black.third }]}>
-                            {activeSearchPlaceholder}
-                        </Text>
-                    </SearchFieldContainer>
-                </View>
-            ) : null}
-
             <AnimatedPagerView
                 ref={pagerRef}
                 style={styles.pager}
@@ -587,7 +522,7 @@ export default function NewsScreen() {
                             digestVersion={digestVersion}
                             ref={homePageRef}
                             navigation={navigation}
-                            topChromeHeight={homeTopChromeHeight}
+                            topChromeHeight={listTopChromeHeight}
                             useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                         />
                     ) : null}
@@ -598,6 +533,7 @@ export default function NewsScreen() {
                             ref={campusPageRef}
                             active={foreground && activeTabKey === 'campus'}
                             topHeaderHeight={listTopChromeHeight}
+                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             searchQuery={searchQueries.campus}
                             searching={campusSearching || !!searchQueries.campus}
                         />
@@ -627,7 +563,7 @@ export default function NewsScreen() {
             {viewport ? (
                 <ScrollToTopButton
                     viewport={viewport}
-                    topInset={totalTopChromeHeight}
+                    topInset={listTopChromeHeight}
                     visible={showSharedScrollTop}
                     onScrollToTop={onScrollToTopPress}
                     style={styles.scrollTopButton}
@@ -657,23 +593,6 @@ const styles = StyleSheet.create({
     androidSegmentWrap: {
         width: '100%',
         paddingTop: SEGMENT_BAR_PADDING_TOP,
-    },
-    nativeHomeSearchRow: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        zIndex: 2,
-        paddingHorizontal: 16,
-    },
-    nativeHomeSearchIcon: {
-        width: 20,
-        height: 20,
-        marginLeft: -2,
-        fontSize: 19,
-        fontWeight: '500',
-    },
-    nativeHomeSearchText: {
-        fontSize: 17,
     },
     pager: {
         flex: 1,

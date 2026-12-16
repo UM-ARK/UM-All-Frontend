@@ -34,7 +34,7 @@ const Separator = ({ leadingItem, trailingItem }) => (
 );
 
 const CampusTimelinePage = forwardRef(function CampusTimelinePage({
-    active, topHeaderHeight, searchQuery: inputQuery, searching,
+    active, topHeaderHeight, useNativeLiquidGlassHeader, searchQuery: inputQuery, searching,
 }, ref) {
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
@@ -178,7 +178,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     scrollsToTop={!searching} scrollIndicatorInsets={{ top: topHeaderHeight, bottom }}
                     refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight} />
             )}
-            <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight, backgroundColor: theme.bg_color }]} />
+            {!useNativeLiquidGlassHeader && (
+                <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight, backgroundColor: theme.bg_color }]} />
+            )}
             {searching && (
                 <View style={[StyleSheet.absoluteFill, { paddingTop: topHeaderHeight, backgroundColor: theme.bg_color }]}>
                     <View style={styles.filters}>
