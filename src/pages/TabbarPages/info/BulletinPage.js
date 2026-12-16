@@ -1,5 +1,7 @@
 import React, { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
+import { Image } from 'expo-image';
+import useFeedImageRatio from './components/useFeedImageRatio';
 import { useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +27,9 @@ function publishedLabel(date, t) {
     return day.format(day.year() === today.year() ? 'M/D' : 'YYYY/M/D');
 }
 
-export function BulletinCard({ item, cardWidth }) {
+export function BulletinCard({ item, cardWidth, imageUrl }) {
+    const { aspectRatio, onLoad } = useFeedImageRatio(imageUrl, 4 / 3);
+    const [failedUrl, setFailedUrl] = useState(null);
     const navigation = useNavigation();
     const isRead = useCampusCardRead({ _id: `um_bulletin:${item.id}` });
     const { theme } = useTheme();
@@ -45,6 +49,16 @@ export function BulletinCard({ item, cardWidth }) {
                 padding: scale(cardWidth ? 8 : 13), gap: scale(cardWidth ? 5 : 6),
                 borderRadius: scale(cardWidth ? 8 : 14),
             }}>
+            {imageUrl && imageUrl !== failedUrl ? (
+                <Image
+                    source={{ uri: imageUrl }}
+                    recyclingKey={imageUrl}
+                    contentFit="contain"
+                    style={{ width: '100%', aspectRatio, borderRadius: scale(6) }}
+                    onLoad={onLoad}
+                    onError={() => setFailedUrl(imageUrl)}
+                />
+            ) : null}
             {!cardWidth ? (
                 <Text style={[uiStyle.defaultText, { color: theme.themeColor, fontSize: scale(12) }]}>
                     {[category, item.department].filter(Boolean).join(' · ')}

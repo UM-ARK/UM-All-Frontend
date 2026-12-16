@@ -13,6 +13,7 @@ import {
 import FeedReasonLabel, { getFeedReasonKey } from './FeedReasonLabel';
 
 import { Image } from 'expo-image';
+import useFeedImageRatio from './useFeedImageRatio';
 import { useRecyclingState } from '@shopify/flash-list';
 import { scale, verticalScale } from 'react-native-size-matters';
 import Ionicons from '@react-native-vector-icons/ionicons';
@@ -36,7 +37,6 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const { black, imagePlaceholder } = theme;
 
     const width = cardWidth || DEFAULT_CARD_WIDTH;
-    const coverHeight = Math.round((width * 3) / 4);
 
     const isRead = useCampusCardRead(data);
     const hasFeedReason = Boolean(getFeedReasonKey(data?.feed_reason));
@@ -52,6 +52,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const replyCount = Number(data?.reply_count) || 0;
 
     const coverUri = ARK_HARBOR_UPLOAD_URL(data?.image_url);
+    const { aspectRatio, onLoad } = useFeedImageRatio(coverUri, 4 / 3);
     const avatarUri = ARK_HARBOR_AVATAR_TEMPLATE(data?.avatar_template);
     // FlashList 回收時同步重設：按 URI 記錄失敗，避免舊圖 onError / 舊 useEffect 重設污染新 item
     const [failedCoverUri, setFailedCoverUri] =
@@ -81,7 +82,8 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                 {hasCover ? (
                     <Image
                         source={{ uri: coverUri }}
-                        style={{ width, height: coverHeight }}
+                        style={{ width, aspectRatio }}
+                        onLoad={onLoad}
                         contentFit="cover"
                         recyclingKey={coverUri}
                         cachePolicy="disk"

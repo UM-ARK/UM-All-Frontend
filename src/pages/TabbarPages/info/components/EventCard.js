@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
+import useFeedImageRatio from './useFeedImageRatio';
 import moment from 'moment-timezone';
 import { scale, verticalScale } from 'react-native-size-matters';
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -117,6 +118,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         const url = data?.cover_image_url;
         return typeof url === 'string' && url.length > 0 ? url.replace('http:', 'https:') : '';
     }, [data]);
+    const { aspectRatio, onLoad } = useFeedImageRatio(inFeed ? coverImgUrl : null);
     const title = useMemo(
         () => (umEvent ? readEventDetailText(umEvent.details, language, 'title') : data?.title),
         [umEvent, data, language],
@@ -189,10 +191,10 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         },
         coverImage: {
             width: imageSize,
-            height: imageSize,
+            aspectRatio,
             backgroundColor: white,
         },
-    }), [white, black, theme, imageSize, inFeed]);
+    }), [white, black, theme, imageSize, inFeed, aspectRatio]);
 
     const handleJumpToDetail = useCallback(() => {
         trigger();
@@ -247,6 +249,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                         style={[dynamic.coverImage, { opacity: isFinish ? 0.5 : 1 }]}
                         contentFit="cover"
                         recyclingKey={coverImgUrl}
+                        onLoad={onLoad}
                         enforceEarlyResizing
                         placeholder={imagePlaceholder}
                         placeholderContentFit="cover"
