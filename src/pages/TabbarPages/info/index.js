@@ -36,6 +36,7 @@ import { INFO_SUBTAB_SCREEN_NAMES } from '../../../utils/navigationAnalytics';
 import { trigger } from '../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../utils/windowSizeClass';
 
+import InfoSearchOverlay from './components/InfoSearchOverlay';
 import InfoSharedSearchBar from './components/InfoSharedSearchBar';
 import ClubPage from './ClubPage';
 import SearchScreen from './home/search/SearchScreen';
@@ -101,8 +102,8 @@ export default function NewsScreen() {
     const pageIndexRef = useRef(INITIAL_TAB_INDEX);
     const activeTabKeyRef = useRef(TAB_KEYS[INITIAL_TAB_INDEX]);
     const homeSubmitRef = useRef(null);
+    const homeSearchActiveRef = useRef(false);
     const [homeSearching, setHomeSearching] = useState(false);
-    const [closingSearch, setClosingSearch] = useState(null);
 
     const pageScrollPosition = useRef(new Animated.Value(INITIAL_TAB_INDEX)).current;
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
@@ -213,20 +214,16 @@ export default function NewsScreen() {
         ));
     }, []);
 
-    const handleHomeSearchEntry = useCallback(() => {
-        setClosingSearch(null);
-        setHomeSearching(true);
-        logToFirebase('funcUse', { funcName: 'home_search_entry' });
-    }, []);
-
+    // 保持原生搜尋列的回調穩定，避免開關搜尋時重新設定導覽列。
     const handleSearchFocus = useCallback(() => {
         if (activeTabKeyRef.current === 'campus') {setCampusSearching(true);}
-        if (activeTabKeyRef.current === 'home') {
-            if (useNativeHeader && !homeSearching) {handleHomeSearchEntry();}
-            if (!useNativeHeader) {return;}
+        if (activeTabKeyRef.current === 'home' && !homeSearchActiveRef.current) {
+            homeSearchActiveRef.current = true;
+            setHomeSearching(true);
+            logToFirebase('funcUse', { funcName: 'home_search_entry' });
         }
         trigger();
-    }, [handleHomeSearchEntry, homeSearching, useNativeHeader]);
+    }, []);
 
     const handleSearchChangeText = useCallback(text => {
         updateTabQuery(activeTabKeyRef.current, text);
@@ -238,18 +235,13 @@ export default function NewsScreen() {
 
     const handleSearchCancel = useCallback(() => {
         const tabKey = activeTabKeyRef.current;
-        if (tabKey === 'home' && homeSearching) {
-            // 搜尋列可即時清空，結果則保留至淡出完成。
-            setClosingSearch({ query: searchQueries.home });
+        if (tabKey === 'home') {
+            homeSearchActiveRef.current = false;
             setHomeSearching(false);
         }
         if (tabKey === 'campus') {setCampusSearching(false);}
         updateTabQuery(tabKey, '');
-    }, [homeSearching, searchQueries.home, updateTabQuery]);
-
-    const finishHomeSearchExit = useCallback(() => {
-        setClosingSearch(current => current === closingSearch ? null : current);
-    }, [closingSearch]);
+    }, [updateTabQuery]);
 
     const selectSearchQuery = useCallback(text => {
         updateTabQuery(activeTabKeyRef.current, text);
@@ -285,7 +277,7 @@ export default function NewsScreen() {
 
     const syncSearchBarForTab = useCallback(nextKey => {
         if (activeTabKeyRef.current === 'home' && nextKey !== 'home') {
-            setClosingSearch(null);
+            homeSearchActiveRef.current = false;
             setHomeSearching(false);
             updateTabQuery('home', '');
         }
@@ -474,14 +466,12 @@ export default function NewsScreen() {
                         <InfoSharedSearchBar
                             active={foreground}
                             ref={androidSearchBarRef}
-                            mode={activeTabKey === 'home' && !homeSearching ? 'navigate' : 'input'}
+                            rotatePlaceholder={activeTabKey === 'home' && !homeSearching}
                             value={searchQueries[activeTabKey] ?? ''}
-                            autoFocus={homeSearching}
-                            onSubmitEditing={homeSearching || activeTabKey === 'campus' ? submitSearch : undefined}
+                            onSubmitEditing={activeTabKey === 'home' || activeTabKey === 'campus' ? submitSearch : undefined}
                             onChangeText={handleSearchChangeText}
                             onFocus={handleSearchFocus}
                             onCancel={handleSearchCancel}
-                            onNavigatePress={handleHomeSearchEntry}
                             placeholder={activeSearchPlaceholder}
                             cancelLabel={t('取消', { ns: 'common' })}
                             clearAccessibilityLabel={t('清除搜尋', { ns: 'common' })}
@@ -510,7 +500,7 @@ export default function NewsScreen() {
                 </View>
                 <View key="home" style={styles.page} collapsable={false}>
                     {mountedPages[1] ? (
-                        <View style={styles.page} pointerEvents={homeSearching ? 'none' : 'auto'}
+                        <View style={styles.page} collapsable={false} pointerEvents={homeSearching ? 'none' : 'auto'}
                             accessibilityElementsHidden={homeSearching}
                             importantForAccessibility={homeSearching ? 'no-hide-descendants' : 'auto'}>
                             <HomePage
@@ -524,15 +514,15 @@ export default function NewsScreen() {
                             />
                         </View>
                     ) : null}
-                    {homeSearching || closingSearch ? (
-                        <SearchScreen
-                            navigation={navigation}
-                            topChromeHeight={listTopChromeHeight}
-                            searchQuery={closingSearch?.query ?? searchQueries.home}
-                            onExitComplete={closingSearch ? finishHomeSearchExit : undefined}
-                            onSelectQuery={selectSearchQuery}
-                            submitRef={homeSubmitRef}
-                        />
+                    {homeSearching ? (
+                        <InfoSearchOverlay topHeaderHeight={listTopChromeHeight}>
+                            <SearchScreen
+                                navigation={navigation}
+                                searchQuery={searchQueries.home}
+                                onSelectQuery={selectSearchQuery}
+                                submitRef={homeSubmitRef}
+                            />
+                        </InfoSearchOverlay>
                     ) : null}
                 </View>
                 <View key={TAB_KEYS[2]} style={styles.page} collapsable={false}>

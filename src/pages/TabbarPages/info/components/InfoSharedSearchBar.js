@@ -47,21 +47,15 @@ const PLACEHOLDER_TEXTS = [
     '失物認領',
 ];
 
-/**
- * 資訊頁頂部共用搜尋列（Android／非原生搜尋列回退方案，無 GlassView）：
- * - 推薦分頁（mode="navigate"）：點按後原地切換至全校搜尋，維持輪播提示文案；
- * - 組織／活動／新聞分頁（mode="input"）：同外殼原地篩選，附清除與滑入式取消鍵。
- */
+// 推薦頁閒置時輪播提示，進出搜尋時保留同一個輸入框。
 const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     active = true,
-    mode = 'input',
+    rotatePlaceholder = false,
     value = '',
     onChangeText,
-    autoFocus = false,
     onSubmitEditing,
     onCancel,
     onFocus,
-    onNavigatePress,
     placeholder,
     cancelLabel,
     clearAccessibilityLabel,
@@ -79,7 +73,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
 
     const cancelW = useSharedValue(0);
     const cancelProgress = useDerivedValue(() => {
-        const target = mode === 'input' && searchActive && cancelW.value > 0 ? 1 : 0;
+        const target = searchActive && cancelW.value > 0 ? 1 : 0;
         return reducedMotion ? target : withTiming(target, { duration: TIMING_MS });
     });
 
@@ -96,14 +90,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     );
 
     useEffect(() => {
-        if (mode === 'navigate') {
-            inputRef.current?.blur();
-            setSearchActive(false);
-        }
-    }, [mode]);
-
-    useEffect(() => {
-        if (!active || mode !== 'navigate' || reducedMotion) {
+        if (!active || !rotatePlaceholder || reducedMotion) {
             fadeAnim.setValue(1);
             return undefined;
         }
@@ -129,7 +116,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
             clearInterval(interval);
             fadeAnim.stopAnimation();
         };
-    }, [active, fadeAnim, mode, reducedMotion]);
+    }, [active, fadeAnim, rotatePlaceholder, reducedMotion]);
 
     const inputOuterAnimated = useAnimatedStyle(() => ({
         marginRight: cancelProgress.value * cancelW.value,
@@ -158,12 +145,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
         onChangeText?.('');
     }, [onChangeText]);
 
-    const handleNavigatePress = useCallback(() => {
-        trigger();
-        onNavigatePress?.();
-    }, [onNavigatePress]);
-
-    const isNavigateMode = mode === 'navigate';
+    const showPlaceholder = rotatePlaceholder && !searchActive && !value;
 
     return (
         <View style={[styles.outer, containerStyle]}>
@@ -174,61 +156,29 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                             styles.shadowWrap,
                             viewShadow,
                         ]}>
-                        {isNavigateMode ? (
-                            <ScalePressable
-                                onPress={handleNavigatePress}
-                                accessibilityRole="button"
-                                accessibilityLabel={t('搜索', { ns: 'common' })}
-                                style={[
-                                    searchFieldStyles.field,
-                                    styles.pillField,
-                                    { backgroundColor: white },
-                                ]}>
-                                <Ionicons
-                                    name="search"
-                                    size={SEARCH_FIELD_ICON_SIZE}
-                                    color={black.third}
-                                />
-                                <RNAnimated.View
-                                    style={[styles.placeholderWrap, { opacity: fadeAnim }]}
-                                    pointerEvents="none">
-                                    <Text
-                                        numberOfLines={1}
-                                        maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
-                                        style={[
-                                            searchFieldStyles.typography,
-                                            { color: black.third },
-                                        ]}>
-                                        {t('搜索', { ns: 'common' })}:{' '}
-                                        {t(PLACEHOLDER_TEXTS[placeholderIndex], {
-                                            ns: 'features',
-                                        })}
-                                    </Text>
-                                </RNAnimated.View>
-                            </ScalePressable>
-                        ) : (
-                            <View
-                                style={[
-                                    searchFieldStyles.field,
-                                    styles.pillField,
-                                    { backgroundColor: white },
-                                ]}>
-                                <Ionicons
-                                    name="search"
-                                    size={SEARCH_FIELD_ICON_SIZE}
-                                    color={black.third}
-                                />
+                        <View
+                            style={[
+                                searchFieldStyles.field,
+                                styles.pillField,
+                                { backgroundColor: white },
+                            ]}>
+                            <Ionicons
+                                name="search"
+                                size={SEARCH_FIELD_ICON_SIZE}
+                                color={black.third}
+                            />
+                            <View style={styles.inputWrap}>
                                 <TextInput
                                     ref={inputRef}
                                     value={value}
-                                    autoFocus={autoFocus}
                                     onSubmitEditing={onSubmitEditing}
                                     maxLength={onSubmitEditing ? 100 : undefined}
                                     autoCapitalize={onSubmitEditing ? 'none' : undefined}
                                     autoCorrect={onSubmitEditing ? false : undefined}
                                     onChangeText={onChangeText}
                                     onFocus={handleFocus}
-                                    placeholder={placeholder}
+                                    placeholder={showPlaceholder ? '' : placeholder}
+                                    accessibilityLabel={placeholder}
                                     placeholderTextColor={black.third}
                                     maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
                                     style={[
@@ -240,30 +190,48 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                                     returnKeyType="search"
                                     clearButtonMode="never"
                                 />
-                                {value.length > 0 ? (
-                                    <TouchableScale
-                                        onPress={handleClear}
-                                        hitSlop={scale(8)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={clearAccessibilityLabel ?? t('清除搜尋', { ns: 'common' })}
-                                        style={searchFieldStyles.clearButton}>
-                                        <Ionicons
-                                            name="close-circle"
-                                            size={SEARCH_FIELD_CLEAR_ICON_SIZE}
-                                            color={black.third}
-                                        />
-                                    </TouchableScale>
+                                {showPlaceholder ? (
+                                    <RNAnimated.View
+                                        style={[styles.placeholderWrap, { opacity: fadeAnim }]}
+                                        pointerEvents="none">
+                                        <Text
+                                            numberOfLines={1}
+                                            maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
+                                            style={[
+                                                searchFieldStyles.typography,
+                                                { color: black.third },
+                                            ]}>
+                                            {t('搜索', { ns: 'common' })}:{' '}
+                                            {t(PLACEHOLDER_TEXTS[placeholderIndex], {
+                                                ns: 'features',
+                                            })}
+                                        </Text>
+                                    </RNAnimated.View>
                                 ) : null}
                             </View>
-                        )}
+                            {value.length > 0 ? (
+                                <TouchableScale
+                                    onPress={handleClear}
+                                    hitSlop={scale(8)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={clearAccessibilityLabel ?? t('清除搜尋', { ns: 'common' })}
+                                    style={searchFieldStyles.clearButton}>
+                                    <Ionicons
+                                        name="close-circle"
+                                        size={SEARCH_FIELD_CLEAR_ICON_SIZE}
+                                        color={black.third}
+                                    />
+                                </TouchableScale>
+                            ) : null}
+                        </View>
                     </View>
                 </Animated.View>
 
                 <Animated.View
                     style={[styles.cancelWrap, cancelAnimated]}
-                    pointerEvents={!isNavigateMode && searchActive ? 'auto' : 'none'}
-                    accessibilityElementsHidden={isNavigateMode || !searchActive}
-                    importantForAccessibility={!isNavigateMode && searchActive ? 'auto' : 'no-hide-descendants'}
+                    pointerEvents={searchActive ? 'auto' : 'none'}
+                    accessibilityElementsHidden={!searchActive}
+                    importantForAccessibility={searchActive ? 'auto' : 'no-hide-descendants'}
                     onLayout={e => {
                         const w = e.nativeEvent.layout.width;
                         if (w > 0) {
@@ -272,7 +240,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                     }}>
                     <ScalePressable
                         onPress={handleCancel}
-                        disabled={isNavigateMode || !searchActive}
+                        disabled={!searchActive}
                         accessibilityRole="button"
                         hitSlop={scale(6)}
                         style={styles.cancelButton}>
@@ -309,9 +277,13 @@ const styles = StyleSheet.create({
         borderRadius: SEARCH_FIELD_MIN_HEIGHT / 2,
         paddingHorizontal: 14,
     },
-    placeholderWrap: {
+    inputWrap: {
         flex: 1,
         minWidth: 0,
+        flexDirection: 'row',
+    },
+    placeholderWrap: {
+        ...StyleSheet.absoluteFillObject,
         justifyContent: 'center',
     },
     cancelWrap: {

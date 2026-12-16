@@ -16,9 +16,6 @@ import Toast from 'react-native-simple-toast';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
-import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
@@ -139,7 +136,7 @@ const buildHighlightParts = (text, query) => {
     return parts.length > 0 ? parts : [{ text: source, highlight: false }];
 };
 
-const SearchScreen = ({ navigation, topChromeHeight, searchQuery, onSelectQuery, submitRef, onExitComplete }) => {
+const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => {
     const { theme } = useTheme();
     const {
         bg_color,
@@ -150,35 +147,7 @@ const SearchScreen = ({ navigation, topChromeHeight, searchQuery, onSelectQuery,
         white,
     } = theme;
     const { t, i18n } = useTranslation(['common', 'home', 'features']);
-    const embedded = topChromeHeight != null;
-    const reducedMotion = useAppReducedMotion();
-    const animateSearch = embedded && !reducedMotion;
-    const opacity = useSharedValue(animateSearch ? 0 : 1);
-    const translateY = useSharedValue(animateSearch ? 8 : 0);
-    const transitionStyle = useAnimatedStyle(() => ({
-        opacity: opacity.value,
-        transform: [{ translateY: translateY.value }],
-    }));
-
-    React.useLayoutEffect(() => {
-        if (!animateSearch) {
-            opacity.value = 1;
-            translateY.value = 0;
-            onExitComplete?.();
-            return;
-        }
-        if (onExitComplete) {
-            const exit = { duration: 260, easing: Easing.inOut(Easing.quad) };
-            translateY.value = withTiming(14, exit);
-            opacity.value = withTiming(0, exit, finished => {
-                if (finished) {scheduleOnRN(onExitComplete);}
-            });
-            return;
-        }
-        const enter = { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) };
-        translateY.value = withTiming(0, enter);
-        opacity.value = withTiming(1, enter);
-    }, [animateSearch, onExitComplete, opacity, translateY]);
+    const embedded = searchQuery != null;
     const headerHeight = React.useContext(HeaderHeightContext) ?? 0;
     const tabBarHeight = React.useContext(BottomTabBarHeightContext) ?? 0;
     const insets = useSafeAreaInsets();
@@ -236,9 +205,9 @@ const SearchScreen = ({ navigation, topChromeHeight, searchQuery, onSelectQuery,
     const normalizedQuery = useMemo(() => normalizeSearchText(query), [query]);
     const screenInsetStyle = useMemo(
         () => ({
-            paddingTop: topChromeHeight ?? (isLiquidGlassSupported ? headerHeight : 0),
+            paddingTop: !embedded && isLiquidGlassSupported ? headerHeight : 0,
         }),
-        [headerHeight, topChromeHeight],
+        [embedded, headerHeight],
     );
     const localResults = useMemo(() => {
         if (!normalizedQuery) {
@@ -956,13 +925,9 @@ const SearchScreen = ({ navigation, topChromeHeight, searchQuery, onSelectQuery,
     );
 
     return (
-        <Animated.View
-            pointerEvents={onExitComplete ? 'none' : 'auto'}
-            accessibilityElementsHidden={!!onExitComplete}
-            importantForAccessibility={onExitComplete ? 'no-hide-descendants' : 'auto'}
+        <View
             style={[
-                embedded ? StyleSheet.absoluteFill : styles.screen,
-                embedded && transitionStyle,
+                styles.screen,
                 {
                     backgroundColor: bg_color,
                 },
@@ -1084,7 +1049,7 @@ const SearchScreen = ({ navigation, topChromeHeight, searchQuery, onSelectQuery,
                 )}
                 {!normalizedQuery && (all || scope === '服務') ? renderRecommended() : null}
             </KeyboardAwareScrollView>
-        </Animated.View>
+        </View>
     );
 };
 

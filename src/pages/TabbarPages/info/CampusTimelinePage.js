@@ -1,6 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
@@ -19,6 +18,7 @@ import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import { trigger } from '../../../utils/trigger';
 import { sanitizeSearchHistory } from '../../../utils/searchHistory';
 import { getLocalStorage, setLocalStorage } from '../../../utils/storageKits';
+import InfoSearchOverlay from './components/InfoSearchOverlay';
 import CampusHero from './components/CampusHero';
 import CampusTimelineRow from './components/CampusTimelineRow';
 import EventAgendaRow from './components/EventAgendaRow';
@@ -28,16 +28,6 @@ import { formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
 import { useCampusSources } from './utils/useCampusSources';
 
 const historyKey = 'ARK_Campus_Search_History';
-const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
-const enterSearch = new Keyframe({
-    0: { opacity: 0, transform: [{ translateY: 7 }] },
-    100: { opacity: 1, transform: [{ translateY: 0 }], easing: easeOut },
-}).duration(200);
-const exitSearch = new Keyframe({
-    0: { opacity: 1, transform: [{ translateY: 0 }] },
-    100: { opacity: 0, transform: [{ translateY: 7 }], easing: easeOut },
-}).duration(180);
-
 const dayNow = () => moment().utcOffset(8).format('YYYY-MM-DD');
 const scopes = ['all', 'event', 'bulletin', 'news'];
 const header = date => ({ key: 'day:' + date, kind: 'day', date });
@@ -236,8 +226,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                 <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight, backgroundColor: theme.bg_color }]} />
             )}
             {searching && (
-                <Animated.View entering={reduced ? undefined : enterSearch} exiting={reduced ? undefined : exitSearch}
-                    style={[StyleSheet.absoluteFill, { paddingTop: topHeaderHeight, backgroundColor: theme.bg_color }]}>
+                <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
                     <View style={styles.filters}>
                         <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
                             onChange={index => {trigger('selection'); setScope(scopes[index]);}} />
@@ -276,7 +265,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                             ListEmptyComponent={loading ? <ActivityIndicator color={theme.themeColor} /> :
                                 <Text style={[styles.empty, { color: theme.black.third }]}>{t('沒有相關結果', { ns: 'home' })}</Text>} />
                     ) : null}
-                </Animated.View>
+                </InfoSearchOverlay>
             )}
             {!!errors.length && (
                 <ScalePressable onPress={() => {trigger(); refresh();}}
