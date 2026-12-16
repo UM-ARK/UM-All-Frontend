@@ -135,7 +135,6 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={UMOrg}
                 options={{ headerTitle: t('澳大部門') }}
             />
-            <Stack.Screen name="NewsDetail" component={NewsDetail} />
             <Stack.Screen name="AllEvents" component={AllEvents} />
             <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
         </Stack.Group>
@@ -173,6 +172,11 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                     options={{ headerTitle: t('公告'), headerTransparent: false }}
                 />
             ) : null}
+            <Stack.Screen
+                name="NewsDetail"
+                component={NewsDetail}
+                options={{ headerTitle: t('澳大新聞'), headerTransparent: false }}
+            />
             <Stack.Screen
                 name="UMEventDetail"
                 component={UMEventDetail}
