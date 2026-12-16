@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import { trigger } from '../../../../utils/trigger';
 import {
     formatAgendaDateRange,
@@ -113,7 +114,8 @@ const EventAgendaRow = ({
         return [range, venue, organiser].filter(Boolean).join(' · ');
     }, [dateFrom, dateTo, event?.details, language]);
 
-    const titleColor = dimmed ? black.third : black.second;
+    const isRead = useCampusCardRead(arkEventId ? { _id: `um:${arkEventId}` } : null);
+    const titleColor = dimmed || isRead ? black.third : black.second;
     const timeColor = dimmed ? black.third : accentForeground;
     const endColor = timeStart || dimmed ? black.third : accentForeground;
 

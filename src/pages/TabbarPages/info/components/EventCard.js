@@ -273,7 +273,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                         <View style={staticStyles.fullWidth}>
                             {/* 活動標題 */}
                             <Text
-                                style={isFinish ? dynamic.disabledText : [dynamic.titleText, isRead && !hasFeedReason && { color: black.third }]}
+                                style={isFinish ? dynamic.disabledText : [dynamic.titleText, isRead && { color: black.third }]}
                                 numberOfLines={inFeed && coverImgUrl ? 2 : 3}>
                                 {title}
                             </Text>
