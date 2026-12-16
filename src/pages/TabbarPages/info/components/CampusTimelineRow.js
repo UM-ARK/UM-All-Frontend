@@ -41,6 +41,7 @@ const CampusTimelineRow = ({
     kind,
     item,
     searchQuery = '',
+    onSearchResultPress,
     language = 'tc',
 }) => {
     const navigation = useContext(NavigationContext);
@@ -133,6 +134,7 @@ const CampusTimelineRow = ({
 
     const handlePress = useCallback(() => {
         trigger();
+        onSearchResultPress?.(searchQuery);
         if (isBulletin) {
             openBulletin(navigation, item, 'campus_timeline');
             return;
@@ -142,7 +144,7 @@ const CampusTimelineRow = ({
                 navigation.navigate('NewsDetail', { data: item });
             }, 50);
         }
-    }, [isBulletin, isNews, item, navigation]);
+    }, [isBulletin, isNews, item, navigation, onSearchResultPress, searchQuery]);
 
     if (!isBulletin && !isNews) {
         return null;

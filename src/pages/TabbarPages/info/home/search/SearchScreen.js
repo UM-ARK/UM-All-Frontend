@@ -8,12 +8,17 @@ import {
     View,
 } from 'react-native';
 
-import { useHeaderHeight } from '@react-navigation/elements';
+import { HeaderHeightContext } from '@react-navigation/elements';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { Image } from 'expo-image';
 import Toast from 'react-native-simple-toast';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
@@ -134,7 +139,7 @@ const buildHighlightParts = (text, query) => {
     return parts.length > 0 ? parts : [{ text: source, highlight: false }];
 };
 
-const SearchScreen = ({ navigation }) => {
+const SearchScreen = ({ navigation, topChromeHeight, searchQuery, onSelectQuery, submitRef, onExitComplete }) => {
     const { theme } = useTheme();
     const {
         bg_color,
@@ -145,11 +150,42 @@ const SearchScreen = ({ navigation }) => {
         white,
     } = theme;
     const { t, i18n } = useTranslation(['common', 'home', 'features']);
-    const headerHeight = useHeaderHeight();
+    const embedded = topChromeHeight != null;
+    const reducedMotion = useAppReducedMotion();
+    const animateSearch = embedded && !reducedMotion;
+    const opacity = useSharedValue(animateSearch ? 0 : 1);
+    const translateY = useSharedValue(animateSearch ? 8 : 0);
+    const transitionStyle = useAnimatedStyle(() => ({
+        opacity: opacity.value,
+        transform: [{ translateY: translateY.value }],
+    }));
+
+    React.useLayoutEffect(() => {
+        if (!animateSearch) {
+            opacity.value = 1;
+            translateY.value = 0;
+            onExitComplete?.();
+            return;
+        }
+        if (onExitComplete) {
+            const exit = { duration: 260, easing: Easing.inOut(Easing.quad) };
+            translateY.value = withTiming(14, exit);
+            opacity.value = withTiming(0, exit, finished => {
+                if (finished) {scheduleOnRN(onExitComplete);}
+            });
+            return;
+        }
+        const enter = { duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1) };
+        translateY.value = withTiming(0, enter);
+        opacity.value = withTiming(1, enter);
+    }, [animateSearch, onExitComplete, opacity, translateY]);
+    const headerHeight = React.useContext(HeaderHeightContext) ?? 0;
+    const tabBarHeight = React.useContext(BottomTabBarHeightContext) ?? 0;
     const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
     const lastSearchLogKeyRef = useRef('');
-    const [query, setQuery] = useState('');
+    const [localQuery, setQuery] = useState('');
+    const query = searchQuery ?? localQuery;
     const [scope, setScope] = useState('全部');
     const focused = useIsFocused();
     const all = scope === '全部';
@@ -200,9 +236,9 @@ const SearchScreen = ({ navigation }) => {
     const normalizedQuery = useMemo(() => normalizeSearchText(query), [query]);
     const screenInsetStyle = useMemo(
         () => ({
-            paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+            paddingTop: topChromeHeight ?? (isLiquidGlassSupported ? headerHeight : 0),
         }),
-        [headerHeight],
+        [headerHeight, topChromeHeight],
     );
     const localResults = useMemo(() => {
         if (!normalizedQuery) {
@@ -220,6 +256,15 @@ const SearchScreen = ({ navigation }) => {
     useFocusEffect(
         useCallback(() => {
             let isActive = true;
+            getSearchHistory().then(savedHistory => {
+                if (isActive) {
+                    setHistory(savedHistory);
+                }
+            });
+
+            if (embedded) {
+                return () => {isActive = false;};
+            }
             let hasFocused = false;
             let afterTransitionTimer = null;
 
@@ -251,12 +296,6 @@ const SearchScreen = ({ navigation }) => {
                 FOCUS_FALLBACK_DELAY_MS,
             );
 
-            getSearchHistory().then(savedHistory => {
-                if (isActive) {
-                    setHistory(savedHistory);
-                }
-            });
-
             return () => {
                 isActive = false;
                 clearTimeout(fallbackTimer);
@@ -265,7 +304,7 @@ const SearchScreen = ({ navigation }) => {
                 }
                 unsubscribe();
             };
-        }, [navigation]),
+        }, [embedded, navigation]),
     );
 
     const saveHistory = useCallback(async (searchQuery, selectedKey) => {
@@ -332,12 +371,35 @@ const SearchScreen = ({ navigation }) => {
         });
     }, [query, saveHistory]);
 
+    const submitSearch = useCallback(() => {
+        Keyboard.dismiss();
+        if (keyword) {
+            logToFirebase('campus_search_submit', {
+                scope,
+                source: 'home_search',
+                query_length_bucket: getQueryLengthBucket(
+                    keyword.length,
+                ),
+            });
+            saveHistory(keyword);
+        }
+    }, [keyword, saveHistory, scope]);
+    React.useImperativeHandle(submitRef, () => submitSearch, [submitSearch]);
+
+    const selectQuery = useCallback(text => {
+        if (onSelectQuery) {
+            onSelectQuery(text);
+            return;
+        }
+        setQuery(text);
+        inputRef.current?.focus();
+    }, [onSelectQuery]);
+
     const handleHistoryPress = useCallback(record => {
         trigger();
         logToFirebase('campus_search_history', { action: 'open' });
-        setQuery(record.query);
-        inputRef.current?.focus();
-    }, []);
+        selectQuery(record.query);
+    }, [selectQuery]);
 
     const handleRemoveHistory = useCallback(async record => {
         trigger();
@@ -372,9 +434,8 @@ const SearchScreen = ({ navigation }) => {
 
     const handleRecommendedPress = useCallback(item => {
         trigger();
-        setQuery(item.fn_name);
-        inputRef.current?.focus();
-    }, []);
+        selectQuery(item.fn_name);
+    }, [selectQuery]);
 
     const renderSectionHeader = (title, action) => (
         <View style={styles.sectionHeader}>
@@ -895,15 +956,19 @@ const SearchScreen = ({ navigation }) => {
     );
 
     return (
-        <View
+        <Animated.View
+            pointerEvents={onExitComplete ? 'none' : 'auto'}
+            accessibilityElementsHidden={!!onExitComplete}
+            importantForAccessibility={onExitComplete ? 'no-hide-descendants' : 'auto'}
             style={[
-                styles.screen,
+                embedded ? StyleSheet.absoluteFill : styles.screen,
+                embedded && transitionStyle,
                 {
                     backgroundColor: bg_color,
                 },
                 screenInsetStyle,
             ]}>
-            <View style={styles.searchHeader}>
+            {!embedded && <View style={styles.searchHeader}>
                 <View
                     style={[
                         searchFieldStyles.field,
@@ -923,19 +988,7 @@ const SearchScreen = ({ navigation }) => {
                         ref={inputRef}
                         value={query}
                         onChangeText={setQuery}
-                        onSubmitEditing={() => {
-                            Keyboard.dismiss();
-                            if (keyword) {
-                                logToFirebase('campus_search_submit', {
-                                    scope,
-                                    source: 'home_search',
-                                    query_length_bucket: getQueryLengthBucket(
-                                        keyword.length,
-                                    ),
-                                });
-                                saveHistory(keyword);
-                            }
-                        }}
+                        onSubmitEditing={submitSearch}
                         maxLength={100}
                         placeholder={t('搜索活動、帖子、校園服務…', { ns: 'home' })}
                         placeholderTextColor={black.third}
@@ -972,7 +1025,7 @@ const SearchScreen = ({ navigation }) => {
                         </ScalePressable>
                     ) : null}
                 </View>
-            </View>
+            </View>}
 
             <View style={styles.tabs}>
                 {SCOPES.map(name => (
@@ -1012,7 +1065,11 @@ const SearchScreen = ({ navigation }) => {
                     styles.content,
                     {
                         paddingBottom:
-                            Math.max(insets.bottom, verticalScale(24)) + verticalScale(16),
+                            Math.max(
+                                insets.bottom,
+                                embedded ? overlayTabBarOffset(tabBarHeight) : 0,
+                                verticalScale(24),
+                            ) + verticalScale(16),
                     },
                 ]}>
                 {normalizedQuery ? renderResults() : renderHistory()}
@@ -1027,7 +1084,7 @@ const SearchScreen = ({ navigation }) => {
                 )}
                 {!normalizedQuery && (all || scope === '服務') ? renderRecommended() : null}
             </KeyboardAwareScrollView>
-        </View>
+        </Animated.View>
     );
 };
 

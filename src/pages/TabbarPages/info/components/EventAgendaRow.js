@@ -82,6 +82,7 @@ const EventAgendaRow = ({
     dimmed = false,
     language = 'tc',
     searchQuery = '',
+    onSearchResultPress,
     arkEventId = null,
     discussion = null,
 }) => {
@@ -121,6 +122,7 @@ const EventAgendaRow = ({
 
     const handlePress = useCallback(() => {
         trigger();
+        onSearchResultPress?.(searchQuery);
         setTimeout(() => {
             navigateAfterDismissingModals(navigation, 'UMEventDetail', {
                 data: event,
@@ -128,7 +130,7 @@ const EventAgendaRow = ({
                 ...(discussion ? { discussion } : null),
             });
         }, 50);
-    }, [arkEventId, discussion, event, navigation]);
+    }, [arkEventId, discussion, event, navigation, onSearchResultPress, searchQuery]);
 
     return (
         <ScalePressable

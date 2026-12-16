@@ -1,5 +1,7 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import Animated, { Easing, Keyframe } from 'react-native-reanimated';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +17,8 @@ import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import { trigger } from '../../../utils/trigger';
+import { sanitizeSearchHistory } from '../../../utils/searchHistory';
+import { getLocalStorage, setLocalStorage } from '../../../utils/storageKits';
 import CampusHero from './components/CampusHero';
 import CampusTimelineRow from './components/CampusTimelineRow';
 import EventAgendaRow from './components/EventAgendaRow';
@@ -22,6 +26,17 @@ import { NewsRowSeparator } from './components/NewsCard';
 import { buildCampusTimeline } from './utils/campusTimeline';
 import { formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
 import { useCampusSources } from './utils/useCampusSources';
+
+const historyKey = 'ARK_Campus_Search_History';
+const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
+const enterSearch = new Keyframe({
+    0: { opacity: 0, transform: [{ translateY: 7 }] },
+    100: { opacity: 1, transform: [{ translateY: 0 }], easing: easeOut },
+}).duration(200);
+const exitSearch = new Keyframe({
+    0: { opacity: 1, transform: [{ translateY: 0 }] },
+    100: { opacity: 0, transform: [{ translateY: 7 }], easing: easeOut },
+}).duration(180);
 
 const dayNow = () => moment().utcOffset(8).format('YYYY-MM-DD');
 const scopes = ['all', 'event', 'bulletin', 'news'];
@@ -34,14 +49,51 @@ const Separator = ({ leadingItem, trailingItem }) => (
 );
 
 const CampusTimelinePage = forwardRef(function CampusTimelinePage({
-    active, topHeaderHeight, useNativeLiquidGlassHeader, searchQuery: inputQuery, searching,
+    active, topHeaderHeight, useNativeLiquidGlassHeader, searchQuery: inputQuery, searching, onSelectQuery,
 }, ref) {
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
     const bottom = useContext(BottomTabBarHeightContext) || 0;
     const reduced = useAppReducedMotion();
-    const searchQuery = useDeferredValue(inputQuery);
+    const keyword = (inputQuery ?? '').trim();
+    const deferredQuery = useDeferredValue(keyword);
+    const searchQuery = keyword ? deferredQuery : '';
+    const [history, setHistory] = useState([]);
+    const historyQueue = useRef(Promise.resolve());
+
+    useEffect(() => {
+        historyQueue.current = getLocalStorage(historyKey).then(saved => {
+            const records = sanitizeSearchHistory(saved);
+            setHistory(records);
+            return records;
+        });
+    }, []);
+
+    const updateHistory = useCallback(query => {
+        historyQueue.current = historyQueue.current.then(async records => {
+            const next = query ? sanitizeSearchHistory([{ query, searchedAt: Date.now() }, ...records]) : [];
+            if (await setLocalStorage(historyKey, next) !== 'ok') {
+                Alert.alert(t('未能儲存搜索記錄', { ns: 'home' }));
+                return records;
+            }
+            setHistory(next);
+            return next;
+        });
+    }, [t]);
+
+    const saveQuery = useCallback(query => {
+        if (query?.trim()) {updateHistory(query.trim());}
+    }, [updateHistory]);
+
+    const clearHistory = () => {
+        trigger();
+        Alert.alert(t('清除搜索歷史？', { ns: 'home' }), t('清除後將無法復原。', { ns: 'home' }), [
+            { text: t('取消', { ns: 'home' }), style: 'cancel' },
+            { text: t('清除', { ns: 'home' }), style: 'destructive', onPress: () => updateHistory('') },
+        ]);
+    };
+
     const timeline = useRef(null);
     const results = useRef(null);
     const [today, setToday] = useState(dayNow);
@@ -80,9 +132,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     }, [groups, today]);
     const focusIndex = useMemo(() => rows.findIndex(row => row.kind === 'focus'), [rows]);
     const matches = useMemo(() => {
-        if (!searching) {return [];}
-        const filtered = scope === 'all' && !searchQuery.trim() ? groups :
-            buildCampusTimeline({ events, news, bulletins, today, query: searchQuery, scope });
+        if (!searching || !searchQuery) {return [];}
+        const filtered = buildCampusTimeline({ events, news, bulletins, today, query: searchQuery, scope });
         const dated = filtered.filter(group => group.items.length);
         if (scope === 'news' || scope === 'bulletin') {
             dated.reverse();
@@ -94,7 +145,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             });
         }
         return flatten(dated);
-    }, [searching, groups, events, news, bulletins, today, searchQuery, scope]);
+    }, [searching, events, news, bulletins, today, searchQuery, scope]);
 
     useEffect(() => {
         if (searching) {results.current?.scrollToOffset({ offset: 0, animated: false });}
@@ -105,10 +156,11 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         timeline.current?.scrollToIndex({ index, animated: !reduced, viewOffset: -offset });
     }, [reduced]);
     useImperativeHandle(ref, () => ({
+        submitSearch: saveQuery,
         scrollToTop: () => searching
             ? results.current?.scrollToOffset({ offset: 0, animated: !reduced })
             : jump(focusIndex, topHeaderHeight),
-    }), [searching, reduced, jump, focusIndex, topHeaderHeight]);
+    }), [saveQuery, searching, reduced, jump, focusIndex, topHeaderHeight]);
 
     const renderDay = (date, inSearch) => {
         const day = moment(date, 'YYYY-MM-DD');
@@ -156,9 +208,11 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         if (row.kind === 'event') {
             const entry = meta?.[String(row.item.itemId)];
             return <EventAgendaRow {...row.agenda} language={language} searchQuery={query}
+                onSearchResultPress={inSearch ? saveQuery : undefined}
                 arkEventId={entry?.id} discussion={entry?.discussion} />;
         }
-        return <CampusTimelineRow kind={row.kind} item={row.item} language={language} searchQuery={query} />;
+        return <CampusTimelineRow kind={row.kind} item={row.item} language={language} searchQuery={query}
+            onSearchResultPress={inSearch ? saveQuery : undefined} />;
     };
 
     const listProps = {
@@ -182,17 +236,47 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                 <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight, backgroundColor: theme.bg_color }]} />
             )}
             {searching && (
-                <View style={[StyleSheet.absoluteFill, { paddingTop: topHeaderHeight, backgroundColor: theme.bg_color }]}>
+                <Animated.View entering={reduced ? undefined : enterSearch} exiting={reduced ? undefined : exitSearch}
+                    style={[StyleSheet.absoluteFill, { paddingTop: topHeaderHeight, backgroundColor: theme.bg_color }]}>
                     <View style={styles.filters}>
                         <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
                             onChange={index => {trigger('selection'); setScope(scopes[index]);}} />
                     </View>
-                    <FlashList {...listProps} ref={results} key={scope} data={matches}
-                        maintainVisibleContentPosition={{ disabled: true }}
-                        renderItem={({ item }) => renderRow(item, true)}
-                        ListEmptyComponent={loading ? <ActivityIndicator color={theme.themeColor} /> :
-                            <Text style={[styles.empty, { color: theme.black.third }]}>{t('沒有相關結果', { ns: 'home' })}</Text>} />
-                </View>
+                    {!keyword ? (
+                        <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+                            contentContainerStyle={[styles.history, { paddingBottom: bottom + verticalScale(48) }]}>
+                            {history.length ? (
+                                <>
+                                    <View style={styles.historyHeader}>
+                                        <Text style={[styles.title, { color: theme.black.main }]}>{t('最近搜索', { ns: 'home' })}</Text>
+                                        <ScalePressable onPress={clearHistory} accessibilityRole="button" hitSlop={8}>
+                                            <Text style={[styles.aside, { color: theme.accentForeground }]}>{t('清除全部', { ns: 'home' })}</Text>
+                                        </ScalePressable>
+                                    </View>
+                                    <View style={styles.chips}>
+                                        {history.map(({ query }) => (
+                                            <ScalePressable key={query} accessibilityRole="button"
+                                                style={[styles.chip, { backgroundColor: theme.tonal.primary15 }]}
+                                                onPress={() => {trigger(); onSelectQuery(query); saveQuery(query);}}>
+                                                <Text numberOfLines={1} style={[styles.chipText, { color: theme.black.main }]}>{query}</Text>
+                                            </ScalePressable>
+                                        ))}
+                                    </View>
+                                </>
+                            ) : (
+                                <Text style={[styles.empty, { color: theme.black.third }]}>
+                                    {t('輸入關鍵字搜尋活動、公告或新聞', { ns: 'home' })}
+                                </Text>
+                            )}
+                        </KeyboardAwareScrollView>
+                    ) : searchQuery ? (
+                        <FlashList {...listProps} ref={results} key={scope} data={matches}
+                            maintainVisibleContentPosition={{ disabled: true }}
+                            renderItem={({ item }) => renderRow(item, true)}
+                            ListEmptyComponent={loading ? <ActivityIndicator color={theme.themeColor} /> :
+                                <Text style={[styles.empty, { color: theme.black.third }]}>{t('沒有相關結果', { ns: 'home' })}</Text>} />
+                    ) : null}
+                </Animated.View>
             )}
             {!!errors.length && (
                 <ScalePressable onPress={() => {trigger(); refresh();}}
@@ -218,6 +302,11 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', alignSelf: 'center', maxWidth: WIDE_CONTENT_MAX_WIDTH },
     chrome: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0.95 },
+    history: { paddingHorizontal: scale(16), paddingTop: scale(12), gap: scale(12) },
+    historyHeader: { flexDirection: 'row', alignItems: 'center' },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: scale(8) },
+    chip: { maxWidth: '100%', paddingHorizontal: scale(12), paddingVertical: scale(9), borderRadius: scale(16) },
+    chipText: { ...uiStyle.defaultText, fontSize: scale(14) },
     filters: { marginHorizontal: scale(16), marginVertical: scale(8) },
     tools: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: scale(16), marginTop: scale(8) },
     tool: { flexDirection: 'row', gap: scale(4), alignItems: 'center' },

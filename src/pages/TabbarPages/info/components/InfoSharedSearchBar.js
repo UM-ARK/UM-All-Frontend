@@ -49,7 +49,7 @@ const PLACEHOLDER_TEXTS = [
 
 /**
  * 資訊頁頂部共用搜尋列（Android／非原生搜尋列回退方案，無 GlassView）：
- * - 推薦分頁（mode="navigate"）：點按跳轉至全校搜尋頁，維持輪播提示文案；
+ * - 推薦分頁（mode="navigate"）：點按後原地切換至全校搜尋，維持輪播提示文案；
  * - 組織／活動／新聞分頁（mode="input"）：同外殼原地篩選，附清除與滑入式取消鍵。
  */
 const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
@@ -57,6 +57,8 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     mode = 'input',
     value = '',
     onChangeText,
+    autoFocus = false,
+    onSubmitEditing,
     onCancel,
     onFocus,
     onNavigatePress,
@@ -84,6 +86,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     useImperativeHandle(
         ref,
         () => ({
+            focus: () => inputRef.current?.focus(),
             blur: () => {
                 inputRef.current?.blur();
                 setSearchActive(false);
@@ -218,6 +221,11 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                                 <TextInput
                                     ref={inputRef}
                                     value={value}
+                                    autoFocus={autoFocus}
+                                    onSubmitEditing={onSubmitEditing}
+                                    maxLength={onSubmitEditing ? 100 : undefined}
+                                    autoCapitalize={onSubmitEditing ? 'none' : undefined}
+                                    autoCorrect={onSubmitEditing ? false : undefined}
                                     onChangeText={onChangeText}
                                     onFocus={handleFocus}
                                     placeholder={placeholder}
