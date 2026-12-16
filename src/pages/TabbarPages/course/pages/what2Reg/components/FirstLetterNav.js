@@ -103,7 +103,6 @@ const FirstLetterItem = ({
  * 避免蓋住篩選區或課程卡時無法移開。
  *
  * @param {string[]} firstLetterList 可見課程代碼首字母
- * @param {Object} scrollData 字母 → 滾動偏移（呼叫端使用，元件本身不讀）
  * @param {string} [activeLetter] 目前捲到嘅字母，會以主題色高亮並有滑動指標
  * @param {Object} theme 主題色
  * @param {Function} onScrollTo 點字母後滾到對應課程
@@ -112,7 +111,6 @@ const FirstLetterItem = ({
  */
 const FirstLetterNav = ({
     firstLetterList,
-    scrollData,
     activeLetter,
     theme,
     onScrollTo,

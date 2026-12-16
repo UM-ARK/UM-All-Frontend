@@ -7,6 +7,7 @@ import React, {
     useState,
 } from 'react';
 import { Alert, Animated, ScrollView, StyleSheet, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 import { useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
@@ -17,6 +18,7 @@ import lodash from 'lodash';
 
 import Text from '../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
+import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { trigger } from '../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../utils/browser';
@@ -62,7 +64,6 @@ import {
     PROGRAMME_LEVELS,
 } from '../../../../../utils/courseProgramme';
 
-const itemHeight = scale(75);
 const COURSE_CARD_GAP = scale(10);
 const COURSE_GRID_HORIZONTAL_PADDING = scale(10);
 /** 捲動探測線：卡片頂端越過「浮層底邊 + 此距離」即視為已捲到該字母 */
@@ -72,6 +73,10 @@ const PROGRAMMATIC_SCROLL_LOCK_MS = 700;
 /** 寬屏左欄寬度：固定一台手機的寬度，讓篩選面板沿用手機排版 */
 const FILTER_PANE_WIDTH = 360;
 
+const CourseRowSeparator = () => <View style={{ height: COURSE_CARD_GAP }} />;
+const getRowKey = entries => entries[0].key;
+
+// Expo MenuView 的 SwiftUI Host 無法隨 Flexbox 拉伸，同行卡片仍須對齊最高的一張。
 const CourseCardRow = ({
     entries,
     availableWidth,
@@ -81,7 +86,6 @@ const CourseCardRow = ({
     isHistoricalPeriod,
     sectionStatusesByCourseCode,
     letterShakeTarget,
-    onMeasureRow,
 }) => {
     const [measuredHeights, setMeasuredHeights] = useState({});
     const isRowMeasured = entries.every(entry => measuredHeights[entry.key] > 0);
@@ -99,10 +103,12 @@ const CourseCardRow = ({
     }, []);
 
     return (
-        <View
-            onLayout={event => onMeasureRow?.(entries, event.nativeEvent.layout.y)}
-            style={{ flexDirection: 'row', alignItems: 'flex-start', columnGap: COURSE_CARD_GAP }}
-        >
+        <View style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            columnGap: COURSE_CARD_GAP,
+            paddingHorizontal: COURSE_GRID_HORIZONTAL_PADDING,
+        }}>
             {entries.map(entry => {
                 const courseCode = entry.item['Course Code'] || entry.item.New_code;
                 return (
@@ -165,18 +171,13 @@ const What2Reg = ({ isSplitPane = false }) => {
     const letterShakeTimerRef = useRef(null);
 
     const textInputRef = useRef(null);
-    const scrollViewRef = useRef(null);
+    const reducedMotion = useAppReducedMotion();
+    const courseListRef = useRef(null);
     const scrollY = useRef(new Animated.Value(0)).current;
     const rightScrollY = useRef(new Animated.Value(0)).current;
-    // 側邊字母導航的 scroll-spy：逐行量測實際位置，字母高亮跟住捲動走
+    // 側邊字母導航的 scroll-spy：字母高亮跟住捲動走
     const [activeLetter, setActiveLetter] = useState(null);
     const activeLetterRef = useRef(null);
-    const rowLayoutRef = useRef(new Map());
-    const renderedRowIdsRef = useRef(new Set());
-    const letterAnchorsRef = useRef(null);
-    const gridTopRef = useRef(0);
-    const gridParentTopRef = useRef(0);
-    const lastScrollRef = useRef({ offsetY: 0, headerInset: 0 });
     const isProgrammaticScrollRef = useRef(false);
     const programmaticScrollTimerRef = useRef(null);
     const [searchHeaderHeight, setSearchHeaderHeight] = useState(SEARCH_FIELD_MIN_HEIGHT + TOP_SEGMENT_SEARCH_GAP);
@@ -312,77 +313,43 @@ const What2Reg = ({ isSplitPane = false }) => {
         adddropCourseList: activeCourseList,
     });
 
-    const visibleCourseList = searchFilterCourse?.length > 0 ? searchFilterCourse : filterCourseList;
-    const { firstLetterList, scrollData } = useFirstLetterNav({
-        courseList: visibleCourseList,
-        itemHeight,
-    });
+    // 搜尋時隱藏篩選面板，不套用星期／時段及推薦篩選。
+    const hasSearchResult = searchFilterCourse?.length > 0;
+    const visibleCourseList = hasSearchResult ? searchFilterCourse : filterCourseList;
+    const showSectionStatuses = !hasSearchResult && (isTimeFilterActive || isRecommendationFilterActive);
+    const gridReady = courseGridWidth > 0;
+    const rows = useMemo(() => (
+        gridReady ? groupCourseCardsByRow(visibleCourseList || [], courseGridColumnCount) : []
+    ), [courseGridColumnCount, gridReady, visibleCourseList]);
+    const { firstLetterList, letterTargets } = useFirstLetterNav(rows);
+    const headerInset = isExpanded ? topChromeHeight : totalSearchHeaderHeight;
 
-    /** 字母 → 捲動內容座標（只計目前仍渲染中的行），有快取，避免每幀重算 */
-    const getLetterAnchors = useCallback(() => {
-        if (letterAnchorsRef.current) {
-            return letterAnchorsRef.current;
-        }
-
-        const anchors = {};
-        renderedRowIdsRef.current.forEach(rowId => {
-            const row = rowLayoutRef.current.get(rowId);
-            if (!row) {
-                return;
-            }
-            const absoluteY = gridParentTopRef.current + gridTopRef.current + row.y;
-            row.letters.forEach(letter => {
-                if (anchors[letter] === undefined || absoluteY < anchors[letter]) {
-                    anchors[letter] = absoluteY;
-                }
-            });
-        });
-        letterAnchorsRef.current = anchors;
-        return anchors;
-    }, []);
-
-    const invalidateLetterAnchors = useCallback(() => {
-        letterAnchorsRef.current = null;
-    }, []);
-
-    /** 依捲動偏移推算目前捲到哪個字母，更新側邊導航高亮 */
-    const updateActiveLetter = useCallback((offsetY, headerInset) => {
-        if (isProgrammaticScrollRef.current || firstLetterList.length === 0) {
+    const updateActiveLetter = useCallback(offsetY => {
+        const list = courseListRef.current;
+        if (!list || isProgrammaticScrollRef.current || firstLetterList.length === 0) {
             return;
         }
 
-        const anchors = getLetterAnchors();
-        const probeOffset = offsetY + headerInset + LETTER_PROBE_MARGIN;
+        // FlashList 的行座標由第一行起計，須扣除頂部留白及窄屏篩選面板。
+        const probeY = offsetY + headerInset + LETTER_PROBE_MARGIN - list.getFirstItemOffset();
         let nextLetter = firstLetterList[0];
-        firstLetterList.forEach(letter => {
-            const anchorY = anchors[letter];
-            if (typeof anchorY === 'number' && anchorY <= probeOffset) {
-                nextLetter = letter;
+        for (const letter of firstLetterList) {
+            const layout = list.getLayout(letterTargets.get(letter).rowIndex);
+            if (!layout || layout.y > probeY) {
+                break;
             }
-        });
+            nextLetter = letter;
+        }
 
         if (nextLetter !== activeLetterRef.current) {
             activeLetterRef.current = nextLetter;
             setActiveLetter(nextLetter);
         }
-    }, [firstLetterList, getLetterAnchors]);
+    }, [firstLetterList, headerInset, letterTargets]);
 
-    /** 記錄每行卡片在網格內的 y 與該行出現的字母 */
-    const handleMeasureRow = useCallback((entries, y) => {
-        const rowId = entries.map(entry => entry.key).join('_');
-        rowLayoutRef.current.set(rowId, {
-            y,
-            letters: entries
-                .map(entry => (entry.item['Course Code'] || entry.item.New_code)?.[0])
-                .filter(Boolean),
-        });
-        // 量測完成即時重算：換篩選／換寬度後唔使等下次捲動先修正高亮
-        invalidateLetterAnchors();
-        updateActiveLetter(
-            lastScrollRef.current.offsetY,
-            lastScrollRef.current.headerInset,
-        );
-    }, [invalidateLetterAnchors, updateActiveLetter]);
+    const refreshActiveLetter = useCallback(() => {
+        updateActiveLetter(courseListRef.current?.getAbsoluteLastScrollOffset() ?? 0);
+    }, [updateActiveLetter]);
 
     const finishProgrammaticScroll = useCallback(() => {
         if (programmaticScrollTimerRef.current) {
@@ -404,21 +371,9 @@ const What2Reg = ({ isSplitPane = false }) => {
         );
     }, [finishProgrammaticScroll]);
 
-    // 清單或量測結果變動後，用最後一次捲動位置重算高亮
     useEffect(() => {
-        updateActiveLetter(
-            lastScrollRef.current.offsetY,
-            lastScrollRef.current.headerInset,
-        );
-    }, [firstLetterList, updateActiveLetter]);
-
-    useEffect(() => {
-        if (isExpanded) {
-            // 寬屏：網格直接掛在捲動內容下，沒有外層包裝可扣
-            gridParentTopRef.current = 0;
-            invalidateLetterAnchors();
-        }
-    }, [invalidateLetterAnchors, isExpanded]);
+        refreshActiveLetter();
+    }, [refreshActiveLetter]);
 
     useEffect(() => () => {
         if (programmaticScrollTimerRef.current) {
@@ -556,27 +511,21 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, []);
 
     const onScrollToLetter = useCallback(letter => {
+        const target = letterTargets.get(letter);
+        if (!target) {
+            return;
+        }
         trigger();
-        // 優先用實際量到的位置（卡片高度不一，估算值會跳錯位），量不到才回退估算
-        const anchorY = getLetterAnchors()[letter];
-        const headerInset = isExpanded ? topChromeHeight : totalSearchHeaderHeight;
-        const offsetY = typeof anchorY === 'number'
-            ? Math.max(0, anchorY - headerInset)
-            : scrollData[letter];
+        const { rowIndex, courseCode } = target;
         // 先高亮目標字母，並鎖住 scroll-spy，避免捲動途中被中途區段覆寫
         activeLetterRef.current = letter;
         setActiveLetter(letter);
         armProgrammaticScroll();
-        if (typeof offsetY === 'number') {
-            scrollViewRef.current?.scrollTo({ y: offsetY, animated: true });
-        }
-        const firstCourse = (visibleCourseList || []).find(
-            itm => itm['Course Code']?.[0] === letter,
-        );
-        const courseCode = firstCourse?.['Course Code'] || firstCourse?.New_code;
-        if (!courseCode) {
-            return;
-        }
+        courseListRef.current?.scrollToIndex({
+            index: rowIndex,
+            viewOffset: -headerInset,
+            animated: !reducedMotion,
+        });
         // 等滾動動畫大致到位後再抖，避免動畫在螢幕外播完
         if (letterShakeTimerRef.current) {
             clearTimeout(letterShakeTimerRef.current);
@@ -585,65 +534,28 @@ const What2Reg = ({ isSplitPane = false }) => {
             letterShakeTimerRef.current = null;
             setLetterShakeTarget({ courseCode, nonce: Date.now() });
         }, 320);
-    }, [armProgrammaticScroll, getLetterAnchors, isExpanded, scrollData, topChromeHeight, totalSearchHeaderHeight, visibleCourseList]);
+    }, [armProgrammaticScroll, headerInset, letterTargets, reducedMotion]);
 
-    /**
-     * 課程卡片以 flexWrap 容器渲染（非 FlatList）。
-     * 先按課名視覺長度分配全寬、1/2 或 1/3，再把卡片分組成實際行。
-     * 每行量測所有卡片的自然高度後統一使用最大值，避免 Expo MenuView
-     * 的 SwiftUI Host 無法繼承 React Native Flexbox 拉伸高度。
-     */
-    const renderCourseCards = useCallback((list, showSectionStatuses = false) => {
-        const rows = courseGridWidth > 0
-            ? groupCourseCardsByRow(list, courseGridColumnCount)
-            : [];
-        // 供 scroll-spy 過濾已唔再渲染的行
-        renderedRowIdsRef.current = new Set(
-            rows.map(entries => entries.map(entry => entry.key).join('_')),
-        );
-        invalidateLetterAnchors();
+    const handleGridLayout = useCallback(({ nativeEvent }) => {
+        const availableWidth = nativeEvent.layout.width - COURSE_GRID_HORIZONTAL_PADDING * 2;
+        setCourseGridWidth(currentWidth => (
+            Math.abs(currentWidth - availableWidth) > 0.5 ? availableWidth : currentWidth
+        ));
+    }, []);
 
-        return (
-            <View
-                style={{
-                    rowGap: COURSE_CARD_GAP,
-                    paddingHorizontal: COURSE_GRID_HORIZONTAL_PADDING,
-                }}
-                // 量測網格自身而非整頁：寬屏時網格只佔右欄，iPad 側欄／分屏也不必另外扣寬度
-                onLayout={({ nativeEvent }) => {
-                    const availableWidth = nativeEvent.layout.width - COURSE_GRID_HORIZONTAL_PADDING * 2;
-                    setCourseGridWidth(currentWidth => (
-                        Math.abs(currentWidth - availableWidth) > 0.5
-                            ? availableWidth
-                            : currentWidth
-                    ));
-                    gridTopRef.current = nativeEvent.layout.y;
-                    invalidateLetterAnchors();
-                }}>
-                {rows.map(entries => (
-                    <CourseCardRow
-                        key={`${programmeLevel}-${courseMode}-${activeCoursePeriod?.id}-${entries[0]?.item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${entries.map(entry => `${entry.key}:${entry.span}`).join('_')}`}
-                        entries={entries}
-                        availableWidth={courseGridWidth}
-                        columnCount={courseGridColumnCount}
-                        programmeLevel={programmeLevel}
-                        courseMode={courseMode}
-                        isHistoricalPeriod={isHistoricalPeriod}
-                        sectionStatusesByCourseCode={
-                            showSectionStatuses
-                                ? sectionStatusesByCourseCode
-                                : null
-                        }
-                        letterShakeTarget={letterShakeTarget}
-                        onMeasureRow={handleMeasureRow}
-                    />
-                ))}
-            </View>
-        );
-    }, [activeCoursePeriod?.id, courseGridColumnCount, courseGridWidth, courseMode, handleMeasureRow, invalidateLetterAnchors, isHistoricalPeriod, letterShakeTarget, programmeLevel, sectionStatusesByCourseCode]);
-
-    // 搜尋結果不套用星期／時段篩選：此時 FilterPanel 不渲染，使用者既看不到也無法清除該篩選
-    const hasSearchResult = searchFilterCourse?.length > 0;
+    const renderCourseRow = useCallback(({ item: entries }) => (
+        <CourseCardRow
+            key={`${programmeLevel}-${courseMode}-${activeCoursePeriod?.id}-${entries[0].item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${entries.map(entry => `${entry.key}:${entry.span}`).join('_')}`}
+            entries={entries}
+            availableWidth={courseGridWidth}
+            columnCount={courseGridColumnCount}
+            programmeLevel={programmeLevel}
+            courseMode={courseMode}
+            isHistoricalPeriod={isHistoricalPeriod}
+            sectionStatusesByCourseCode={showSectionStatuses ? sectionStatusesByCourseCode : null}
+            letterShakeTarget={letterShakeTarget}
+        />
+    ), [activeCoursePeriod?.id, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, programmeLevel, sectionStatusesByCourseCode, showSectionStatuses]);
 
     const handleSearchChromeScroll = useCallback(event => {
         const offsetY = event.nativeEvent.contentOffset.y;
@@ -652,16 +564,14 @@ const What2Reg = ({ isSplitPane = false }) => {
         if (isExpanded) {
             return;
         }
-        lastScrollRef.current = { offsetY, headerInset: totalSearchHeaderHeight };
-        updateActiveLetter(offsetY, totalSearchHeaderHeight);
-    }, [isExpanded, scrollY, totalSearchHeaderHeight, updateActiveLetter]);
+        updateActiveLetter(offsetY);
+    }, [isExpanded, scrollY, updateActiveLetter]);
 
     const handleRightGridScroll = useCallback(event => {
         const offsetY = event.nativeEvent.contentOffset.y;
         rightScrollY.setValue(offsetY);
-        lastScrollRef.current = { offsetY, headerInset: topChromeHeight };
-        updateActiveLetter(offsetY, topChromeHeight);
-    }, [rightScrollY, topChromeHeight, updateActiveLetter]);
+        updateActiveLetter(offsetY);
+    }, [rightScrollY, updateActiveLetter]);
 
     const handleSearchHeaderLayout = useCallback(event => {
         const nextHeight = event.nativeEvent.layout.height;
@@ -753,33 +663,20 @@ const What2Reg = ({ isSplitPane = false }) => {
         />
     );
 
-    const courseGrid = hasSearchResult ? renderCourseCards(searchFilterCourse) : (
-        <>
-            {filterCourseList?.length > 0
-                ? renderCourseCards(
-                    filterCourseList,
-                    isTimeFilterActive ||
-                    isRecommendationFilterActive,
-                )
-                : null}
-
-            {(isTimeFilterActive || isRecommendationFilterActive) &&
-                filterCourseList?.length === 0 ? (
-                <View style={{ paddingHorizontal: scale(20), paddingVertical: scale(20) }}>
-                    <Text style={{
-                        ...uiStyle.defaultText,
-                        fontSize: scale(12),
-                        color: black.third,
-                        textAlign: 'center',
-                    }}>
-                        {isRecommendationFilterActive
-                            ? t('目前沒有可排入且不衝突的課程，可調整篩選或已排課表。', { ns: 'catalog' })
-                            : t('該時段沒有符合的課程，可調整或清除星期與時段篩選。', { ns: 'catalog' })}
-                    </Text>
-                </View>
-            ) : null}
-        </>
-    );
+    const emptyResult = showSectionStatuses && filterCourseList?.length === 0 ? (
+        <View style={{ paddingHorizontal: scale(20), paddingVertical: scale(20) }}>
+            <Text style={{
+                ...uiStyle.defaultText,
+                fontSize: scale(12),
+                color: black.third,
+                textAlign: 'center',
+            }}>
+                {isRecommendationFilterActive
+                    ? t('目前沒有可排入且不衝突的課程，可調整篩選或已排課表。', { ns: 'catalog' })
+                    : t('該時段沒有符合的課程，可調整或清除星期與時段篩選。', { ns: 'catalog' })}
+            </Text>
+        </View>
+    ) : null;
 
     const footer = (
         <>
@@ -824,13 +721,32 @@ const What2Reg = ({ isSplitPane = false }) => {
         </>
     );
 
-    // 兩種殼子共用的滾動行為；scrollViewRef 必須掛在承載網格的那個滾動視圖上，字母索引才跳得到
-    const courseScrollProps = {
-        scrollIndicatorInsets: { bottom: scrollIndicatorBottom },
-        keyboardDismissMode: 'on-drag',
-        contentInsetAdjustmentBehavior: 'never',
-        bottomOffset: 50,
-    };
+    const courseGrid = (
+        <FlashList
+            ref={courseListRef}
+            data={rows}
+            keyExtractor={getRowKey}
+            renderItem={renderCourseRow}
+            ItemSeparatorComponent={CourseRowSeparator}
+            ListHeaderComponent={isExpanded ? null : filterOrHint}
+            ListHeaderComponentStyle={{ paddingBottom: isExpanded ? 0 : COURSE_CARD_GAP }}
+            ListEmptyComponent={emptyResult}
+            ListFooterComponent={footer}
+            renderScrollComponent={KeyboardAwareScrollView}
+            bottomOffset={50}
+            keyboardDismissMode="on-drag"
+            contentInsetAdjustmentBehavior="never"
+            scrollIndicatorInsets={{ top: headerInset, bottom: scrollIndicatorBottom }}
+            contentContainerStyle={{
+                paddingTop: headerInset + COURSE_CARD_GAP,
+                paddingBottom: floatingBottom + verticalScale(50),
+            }}
+            scrollEventThrottle={16}
+            onScroll={isExpanded ? handleRightGridScroll : handleSearchChromeScroll}
+            onScrollBeginDrag={finishProgrammaticScroll}
+            onContentSizeChange={refreshActiveLetter}
+        />
+    );
 
     return (
         <View
@@ -868,26 +784,8 @@ const What2Reg = ({ isSplitPane = false }) => {
                         </ScrollView>
                         {searchBar}
                     </View>
-                    <View style={{ flex: 1 }}>
-                        <KeyboardAwareScrollView
-                            {...courseScrollProps}
-                            scrollIndicatorInsets={{
-                                top: topChromeHeight,
-                                bottom: scrollIndicatorBottom,
-                            }}
-                            ref={scrollViewRef}
-                            style={{ flex: 1 }}
-                            contentContainerStyle={{
-                                paddingTop: topChromeHeight + COURSE_CARD_GAP,
-                                paddingBottom: floatingBottom + verticalScale(50),
-                            }}
-                            scrollEventThrottle={16}
-                            onScroll={handleRightGridScroll}
-                            onScrollBeginDrag={finishProgrammaticScroll}
-                        >
-                            {courseGrid}
-                            {footer}
-                        </KeyboardAwareScrollView>
+                    <View style={{ flex: 1 }} onLayout={handleGridLayout}>
+                        {courseGrid}
                         {useNativeLiquidGlassHeader ? null : (
                             <TopScrollEdgeBackdrop
                                 headerHeight={topChromeHeight}
@@ -899,35 +797,8 @@ const What2Reg = ({ isSplitPane = false }) => {
                     </View>
                 </View>
             ) : (
-                <View style={{ width: '100%', flex: 1 }}>
-                    <KeyboardAwareScrollView
-                        {...courseScrollProps}
-                        scrollIndicatorInsets={{
-                            top: totalSearchHeaderHeight,
-                            bottom: scrollIndicatorBottom,
-                        }}
-                        ref={scrollViewRef}
-                        style={{ flex: 1 }}
-                        contentContainerStyle={{
-                            paddingTop: totalSearchHeaderHeight + COURSE_CARD_GAP,
-                            paddingBottom: floatingBottom + verticalScale(50),
-                        }}
-                        scrollEventThrottle={16}
-                        onScroll={handleSearchChromeScroll}
-                        onScrollBeginDrag={finishProgrammaticScroll}
-                    >
-                        <View
-                            style={{ rowGap: COURSE_CARD_GAP }}
-                            // 窄屏：網格喺篩選面板之下，量埋呢層包裝先可以換算成捲動內容座標
-                            onLayout={({ nativeEvent }) => {
-                                gridParentTopRef.current = nativeEvent.layout.y;
-                                invalidateLetterAnchors();
-                            }}>
-                            {filterOrHint}
-                            {courseGrid}
-                        </View>
-                        {footer}
-                    </KeyboardAwareScrollView>
+                <View style={{ width: '100%', flex: 1 }} onLayout={handleGridLayout}>
+                    {courseGrid}
                     {searchBar}
                 </View>
             )}
@@ -936,7 +807,6 @@ const What2Reg = ({ isSplitPane = false }) => {
 
             <FirstLetterNav
                 firstLetterList={firstLetterList}
-                scrollData={scrollData}
                 activeLetter={activeLetter}
                 theme={theme}
                 onScrollTo={onScrollToLetter}
