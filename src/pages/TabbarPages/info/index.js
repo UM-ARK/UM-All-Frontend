@@ -42,7 +42,6 @@ import ClubPage from './ClubPage';
 import SearchScreen from './home/search/SearchScreen';
 import HomePage from './home/index';
 
-import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import CampusTimelinePage from './CampusTimelinePage';
 
 const TAB_KEYS = ['club', 'home', 'campus'];
@@ -104,12 +103,8 @@ export default function NewsScreen() {
     const pageScrollPosition = useRef(new Animated.Value(INITIAL_TAB_INDEX)).current;
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
 
-    const reduced = useAppReducedMotion();
-    const [campusCollapsed, setCampusCollapsed] = useState(false);
     const [campusAway, setCampusAway] = useState(false);
     const [resultsAway, setResultsAway] = useState(false);
-    const searchVisibility = useRef(new Animated.Value(1)).current;
-    const [searchHeight, setSearchHeight] = useState(DEFAULT_ANDROID_SEARCH_BAR_HEIGHT);
     const [campusSearching, setCampusSearching] = useState(false);
     const [pageIndex, setPageIndex] = useState(INITIAL_TAB_INDEX);
     const [viewport, setViewport] = useState(null);
@@ -142,20 +137,6 @@ export default function NewsScreen() {
         }
     }, [activeTabKey, isFocused]);
     const searchingCampus = campusSearching || !!searchQueries.campus;
-    const hideCampusSearch = activeTabKey === 'campus' && campusCollapsed && !searchingCampus;
-    useEffect(() => {
-        if (useNativeHeader) {return;}
-        const animation = Animated.timing(searchVisibility, {
-            toValue: hideCampusSearch ? 0 : 1,
-            duration: reduced || activeTabKey !== 'campus' ? 0 : 180,
-            useNativeDriver: true,
-        });
-        animation.start();
-        return () => animation.stop();
-    }, [activeTabKey, hideCampusSearch, reduced, searchVisibility, useNativeHeader]);
-    const chromeTranslateY = useMemo(() => searchVisibility.interpolate({
-        inputRange: [0, 1], outputRange: [-searchHeight, 0],
-    }), [searchVisibility, searchHeight]);
 
     const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home';
     const nativeToolbarEstimate = getDefaultHeaderHeight(frame, false, insets.top);
@@ -368,7 +349,7 @@ export default function NewsScreen() {
             headerStyle: { backgroundColor: headerTransparent ? 'transparent' : bg_color },
             headerRight: undefined,
             contentStyle: { backgroundColor: bg_color },
-            headerSearchBarOptions: hideCampusSearch ? undefined : {
+            headerSearchBarOptions: {
                 ref: attachNativeSearchBar,
                 placeholder: activeSearchPlaceholder,
                 hideWhenScrolling: false,
@@ -397,7 +378,6 @@ export default function NewsScreen() {
         handleNativeSearchChangeText,
         handleSearchFocus,
         headerTransparent,
-        hideCampusSearch,
         navigation,
         onSegmentPress,
         pageIndex,
@@ -470,12 +450,7 @@ export default function NewsScreen() {
                                 fullWidth
                             />
                         </View>
-                        <Animated.View
-                            onLayout={event => setSearchHeight(event.nativeEvent.layout.height)}
-                            pointerEvents={hideCampusSearch ? 'none' : 'auto'}
-                            accessibilityElementsHidden={hideCampusSearch}
-                            importantForAccessibility={hideCampusSearch ? 'no-hide-descendants' : 'auto'}
-                            style={{ opacity: searchVisibility, transform: [{ translateY: Animated.multiply(chromeTranslateY, 0.3) }] }}>
+                        <View>
                             <InfoSharedSearchBar
                                 active={foreground}
                                 ref={androidSearchBarRef}
@@ -489,7 +464,7 @@ export default function NewsScreen() {
                                 cancelLabel={t('取消', { ns: 'common' })}
                                 clearAccessibilityLabel={t('清除搜尋', { ns: 'common' })}
                             />
-                        </Animated.View>
+                        </View>
                     </View>
                 </View>
             )}
@@ -549,10 +524,8 @@ export default function NewsScreen() {
                             searchQuery={searchQueries.campus}
                             onSelectQuery={selectSearchQuery}
                             searching={searchingCampus}
-                            onCollapseSearch={setCampusCollapsed}
                             onShowReturn={setCampusAway}
                             onShowResultsReturn={setResultsAway}
-                            chromeTranslateY={chromeTranslateY}
                         />
                     ) : null}
                 </View>

@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
@@ -42,7 +42,7 @@ const Separator = ({ leadingItem, trailingItem }) => (
 
 const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     active, topHeaderHeight, useNativeLiquidGlassHeader, searchQuery: inputQuery, searching, onSelectQuery,
-    onCollapseSearch, onShowReturn, onShowResultsReturn, chromeTranslateY,
+    onShowReturn, onShowResultsReturn,
 }, ref) {
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
@@ -169,19 +169,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         });
     }, [focusIndex, topHeaderHeight]);
 
-    // 今天前面已有歷史資料，回頂按鈕以封面為基準，搜尋列只跟隨手勢。
-    const dragAnchor = useRef(null);
-    const collapsed = useRef(false);
+    // 今天前面已有歷史資料，回頂按鈕以封面為基準。
     const away = useRef(false);
-    const setCollapsed = useCallback(value => {
-        if (collapsed.current === value) {return;}
-        collapsed.current = value;
-        onCollapseSearch(value);
-    }, [onCollapseSearch]);
-    useEffect(() => {
-        dragAnchor.current = null;
-        setCollapsed(false);
-    }, [active, searching, setCollapsed]);
 
     const handleScroll = ({ nativeEvent }) => {
         if (!active || searching || followFocus.current) {return;}
@@ -195,22 +184,13 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             away.current = show;
             onShowReturn(show);
         }
-        if (dragAnchor.current === null) {return;}
-        if (y <= 0 || Math.abs(distance) < verticalScale(12)) {
-            setCollapsed(false);
-        } else if (collapsed.current ? y < dragAnchor.current - 12 : y > dragAnchor.current + 28) {
-            setCollapsed(!collapsed.current);
-        }
-        dragAnchor.current = collapsed.current ? Math.max(y, dragAnchor.current) : Math.min(y, dragAnchor.current);
     };
 
     const jump = useCallback((index, offset = 0) => {
         if (index < 0) {return;}
         releaseFocus();
-        dragAnchor.current = null;
-        setCollapsed(false);
         timeline.current?.scrollToIndex({ index, animated: !reduced, viewOffset: -offset });
-    }, [reduced, releaseFocus, setCollapsed]);
+    }, [reduced, releaseFocus]);
     useImperativeHandle(ref, () => ({
         submitSearch: saveQuery,
         scrollToTop: () => searching
@@ -279,11 +259,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             {loading ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : (
                 <FlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
                     onCommitLayoutEffect={alignFocus} onScroll={handleScroll} scrollEventThrottle={16}
-                    onScrollBeginDrag={event => {
-                        releaseFocus();
-                        dragAnchor.current = event.nativeEvent.contentOffset.y;
-                    }}
-                    onScrollEndDrag={() => {dragAnchor.current = null;}}
+                    onScrollBeginDrag={releaseFocus}
                     initialScrollIndexParams={{ viewOffset: -topHeaderHeight }}
                     contentContainerStyle={{ ...listProps.contentContainerStyle, paddingTop: topHeaderHeight }}
                     renderItem={({ item }) => renderRow(item, false)}
@@ -292,8 +268,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight} />
             )}
             {!useNativeLiquidGlassHeader && (
-                <Animated.View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight,
-                    backgroundColor: theme.bg_color, transform: [{ translateY: chromeTranslateY }] }]} />
+                <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight,
+                    backgroundColor: theme.bg_color }]} />
             )}
             {searching && (
                 <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
