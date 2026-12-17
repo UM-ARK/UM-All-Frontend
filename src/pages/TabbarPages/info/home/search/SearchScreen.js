@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { getFunctionArr } from '../../../features/FeatureList';
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
+import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import TextInput from '../../../../../components/AppTextInput';
 import searchFieldStyles, {
     SEARCH_FIELD_CLEAR_ICON_SIZE,
@@ -172,6 +173,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     );
     const [history, setHistory] = useState([]);
     const scopeLabel = name => t(name, { ns: SCOPE_NAMESPACES[name] || 'common' });
+    const scopeOptions = SCOPES.map(name => ({ key: name, label: scopeLabel(name) }));
 
     const featureSections = useMemo(() => getFunctionArr(t), [t]);
     const flattenedFeatures = useMemo(
@@ -992,20 +994,9 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
             </View>}
 
             <View style={styles.tabs}>
-                {SCOPES.map(name => (
-                    <ScalePressable
-                        key={name}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: scope === name }}
-                        onPress={() => selectScope(name)}
-                        style={[styles.tab, scope === name && { backgroundColor: theme.tonal.primary15 }]}>
-                        <Text style={[uiStyle.defaultText, styles.resultTitle, {
-                            color: scope === name ? themeColor : black.third,
-                        }]}>
-                            {scopeLabel(name)}
-                        </Text>
-                    </ScalePressable>
-                ))}
+                <SegmentedTabControl small fullWidth options={scopeOptions}
+                    selectedIndex={SCOPES.indexOf(scope)}
+                    onChange={index => selectScope(SCOPES[index])} />
             </View>
             <KeyboardAwareScrollView
                 key={
@@ -1127,15 +1118,7 @@ const styles = StyleSheet.create({
         marginLeft: scale(56),
     },
     tabs: {
-        flexDirection: 'row',
         paddingHorizontal: scale(14),
-    },
-    tab: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: scale(34),
-        borderRadius: scale(17),
     },
     group: {
         marginBottom: verticalScale(12),
