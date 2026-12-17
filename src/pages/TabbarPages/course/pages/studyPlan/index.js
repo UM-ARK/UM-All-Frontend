@@ -77,13 +77,11 @@ export default function StudyPlan() {
     const saving = useRef(false);
     const [editing, setEditing] = useState(false);
     const [error, setError] = useState('');
-    const [preview, setPreview] = useState(null);
-    const visibleRecord = preview ?? record;
-    const plan = visibleRecord?.plan;
+    const plan = record?.plan;
     // 部分本科計劃由主修要求開始，沒有學位名稱。舊紀錄也可按通識要求識別。
     const planLevel = plan?.postgraduate ? PROGRAMME_LEVELS.postgraduate
         : plan?.undergraduate || plan?.credits?.GE?.required > 0 ? PROGRAMME_LEVELS.undergraduate : null;
-    const selectedCodes = useMemo(() => new Set(visibleRecord?.selected), [visibleRecord]);
+    const selectedCodes = useMemo(() => new Set(record?.selected), [record]);
     const { planCredits, isHistoricalPeriod, catalogReady } = useCoursePlan();
     const activeCredits = catalogReady && !isHistoricalPeriod ? planCredits : null;
     const progress = useMemo(() => getStudyPlanProgress(plan, selectedCodes, activeCredits), [plan, selectedCodes, activeCredits]);
@@ -123,7 +121,6 @@ export default function StudyPlan() {
         setError('');
         if (next?.plan !== plan) setFilter('全部');
         setRecord(next);
-        setPreview(null);
         setEditing(false);
         return true;
     };
@@ -145,13 +142,6 @@ export default function StudyPlan() {
         const selected = plan?.major && plan.major === next.major
             ? [...selectedCodes].filter(code => next.courses[code] && next.courses[code].status !== 'Complete')
             : [];
-        if (next.partial && record) {
-            setFilter('全部');
-            setPreview({ plan: next, selected });
-            setError('');
-            setEditing(false);
-            return true;
-        }
         const saved = await save({ plan: next, selected });
         if (saved) trigger('success');
         return saved;
@@ -161,8 +151,7 @@ export default function StudyPlan() {
         const next = new Set(selectedCodes);
         if (next.has(code)) next.delete(code);
         else next.add(code);
-        if (preview) setPreview({ plan, selected: [...next] });
-        else save({ plan, selected: [...next] });
+        save({ plan, selected: [...next] });
     };
 
     const confirmDelete = () => {
@@ -245,18 +234,17 @@ export default function StudyPlan() {
                             <Info weight="duotone" size={scale(18)} color={theme.featureIconTones.orange.foreground} />
                             <View style={styles.noticeCopy}>
                                 <Text style={[styles.noticeTitle, { color: theme.black.main }]}>
-                                    {t('已識別 {{amount}} 科，部分資料可能缺漏', { amount: Object.keys(plan.courses).length })}
+                                    {t('已匯入 {{amount}} 科', { amount: Object.keys(plan.courses).length })}
                                 </Text>
                                 <Text style={[styles.caption, { color: theme.black.second }]}>
-                                    {t(!plan.major ? '未找到主修代碼，無法配對班別。請重新匯入完整的 study plan。'
-                                        : missingFaculty(plan.major) ? '缺少學院代碼，班別提示只按專業代碼配對。請重新匯入完整的 study plan。'
-                                            : '請在 ISW 點選 Print，複製整個列印頁面後重新匯入。')}
+                                    {t(!plan.major ? '缺少主修代碼，暫時無法配對班別。'
+                                        : missingFaculty(plan.major) ? '缺少學院代碼，班別提示只按專業代碼配對。'
+                                            : '部分資料可能缺漏。如要補齊，請在 ISW 點選 Print，複製整個列印頁面後重新匯入。')}
                                 </Text>
-                                {preview && <Text style={[styles.caption, { color: theme.black.second }]}>{t('目前為預覽，原有 study plan 尚未被取代。')}</Text>}
                             </View>
                         </View>
                     )}
-                    {!preview && planLevel && programmeLevel !== planLevel && (
+                    {planLevel && programmeLevel !== planLevel && (
                         <ScalePressable
                             accessibilityRole="button"
                             disabled={busy}
@@ -283,16 +271,12 @@ export default function StudyPlan() {
                         onPress={() => {
                             trigger();
                             setError('');
-                            setPreview(null);
                             setEditing(true);
                         }}>
                         <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>
                     </ScalePressable>
                     <View style={styles.row}>
-                        {preview ? <>
-                            {action('保留原有 study plan', () => setPreview(null))}
-                            {action('以部分資料取代原有 study plan', () => save(preview))}
-                        </> : action('刪除 study plan', confirmDelete, theme.unreadForeground)}
+                        {action('刪除 study plan', confirmDelete, theme.unreadForeground)}
                     </View>
                 </ScrollView>
             )}

@@ -34,6 +34,29 @@ const TITLE_KEYS = {
     'RC Activities': '書院活動',
 };
 
+function groupName(title) {
+    return title.trim().toLowerCase().replace(/\s+/g, ' ').replace(/\bcourses\b/g, 'course').replace(/ & /g, ' and ');
+}
+
+// 只合併沒有獨立要求的單一子組，保留較完整的標題及外層進度。
+function mergedGroupTitle(node) {
+    const child = node.children?.length === 1 ? node.children[0] : null;
+    if (!child?.children || child.status || child.required || child.requiredItems) return null;
+    const parentName = groupName(node.title);
+    const childName = groupName(child.title);
+    if (parentName === childName) return node.title;
+    const year = child.title.match(/\s*[-–—]\s*(Year\s*\d+(?:\s+to\s+Year\s*\d+)?)\s*$/i);
+    if (year && groupName(child.title.slice(0, year.index)) === parentName) {
+        return `${node.title} - ${year[1]}`;
+    }
+    if (parentName.startsWith('languages and skills') &&
+        parentName.replace(/^languages and skills\s*[-–—]\s*/, '').replace(/\s*\([^()]*\)$/, '') === childName) {
+        return node.title;
+    }
+    if (childName.startsWith(`${parentName} (with requirement below,`)) return child.title;
+    return null;
+}
+
 const STATUS_KEYS = {
     Complete: '已完成',
     Incomplete: '未完成',
@@ -202,10 +225,9 @@ export default function StudyPlanTree({
         node.children?.forEach((child, index) => collect(child, original.children[index]));
         if (node.children?.some(child => visible.has(child))) visible.add(node);
     };
-    const other = { title: t('其他要求'), children: plan.other };
     if (filtering) {
         plan.years.forEach((year, index) => collect(year, filterSnapshot?.years[index]));
-        collect(other);
+        plan.other?.forEach(requirement => collect(requirement));
     }
 
     const renderCourse = (node, path) => {
@@ -310,15 +332,14 @@ export default function StudyPlanTree({
         if (node.code) {
             return renderCourse(node, path);
         }
-        // 只合併沒有獨立要求的同名小組，保留原有的學分及選修條件。
-        const onlyChild = node.children?.length === 1 ? node.children[0] : null;
-        const children = onlyChild?.children && !onlyChild.status && !onlyChild.required &&
-            onlyChild.title === node.title ? onlyChild.children : node.children;
+        const mergedTitle = mergedGroupTitle(node);
+        const children = mergedTitle ? node.children[0].children : node.children;
         const expandable = !!children?.length;
         const expansionKey = filter + '.' + path;
         const open = expanded[expansionKey] ?? (filtering || openByDefault);
         const Caret = open ? CaretDown : CaretRight;
-        const title = TITLE_KEYS[node.title] ? t(TITLE_KEYS[node.title]) : node.title;
+        const name = mergedTitle ?? node.title;
+        const title = TITLE_KEYS[name] ? t(TITLE_KEYS[name]) : name;
         const details = getRequirementDetails(node, t);
         const status = node.status === 'In Progress' ? null : STATUS_KEYS[node.status] ? t(STATUS_KEYS[node.status]) : node.status;
         const complete = node.status === 'Complete' || node.status === 'Fulfilled';
@@ -401,7 +422,7 @@ export default function StudyPlanTree({
                 }
                 return renderNode(node, `year.${index}`, node.type ? 1 : 0, !node.type && !plan.year && index === 0);
             })}
-            {!!plan.other?.length && renderNode(other, 'other', 0, false)}
+            {plan.other?.map((requirement, index) => renderNode(requirement, `other.${index}`, 1, false))}
             {!filtering && plan.rc?.map((requirement, index) =>
                 renderNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false))}
             <StudyPlanOfferingHistory
