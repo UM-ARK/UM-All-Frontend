@@ -358,12 +358,17 @@ export default function StudyPlanTree({
 
     return (
         <View style={styles.tree}>
-            {plan.years.map((year, index) => renderNode(year, `year.${index}`, 0, plan.year ? year.title === plan.year : index === 0))}
+            {plan.years.map((node, index) => {
+                // 舊版匯入紀錄仍有學年外層，直接列出其中的課程分類。
+                if (!node.type && node.title?.endsWith(' YEAR') && node.children) {
+                    return node.children.map((section, childIndex) =>
+                        renderNode(section, `year.${index}.${childIndex}`, 1, false));
+                }
+                return renderNode(node, `year.${index}`, node.type ? 1 : 0, !node.type && !plan.year && index === 0);
+            })}
             {!!plan.other?.length && renderNode({ title: t('其他要求'), children: plan.other }, 'other', 0, false)}
-            {!!plan.rc?.length && renderNode({
-                title: t('住宿式書院要求'),
-                children: plan.rc.map(requirement => ({ ...requirement, title: requirement.name })),
-            }, 'rc', 0, false)}
+            {plan.rc?.map((requirement, index) =>
+                renderNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false))}
             <StudyPlanOfferingHistory
                 code={historyCode}
                 history={shownHistory}

@@ -73,9 +73,8 @@ function addCourse(courses, code, title, credits, status) {
     };
 }
 
-function readYears(rows, courses) {
-    const years = [];
-    let year;
+function readSections(rows, courses) {
+    const sections = [];
     let section;
     let base;
     let current;
@@ -87,10 +86,9 @@ function readYears(rows, courses) {
         const [status, , type, count, required, earned, needs] = details.join(' ').split('\t').map(field => field.trim());
 
         if (name.endsWith(' YEAR') && details.length === 0) {
-            year = addGroup(years, name);
             section = base = current = compulsory = undefined;
         } else if (type && STATUS.test(status)) {
-            section = addGroup(year, name, {
+            section = addGroup(sections, name, {
                 status: status === 'In Progress' ? null : status,
                 type,
                 items: count ? Number(count) : null,
@@ -118,8 +116,8 @@ function readYears(rows, courses) {
         }
     }
 
-    if (!years.length || !Object.keys(courses).length) throw invalidCopy();
-    return years.filter(group => group.children.length);
+    if (!sections.length || !Object.keys(courses).length) throw invalidCopy();
+    return sections;
 }
 
 function readOther(rows, courses) {
@@ -199,7 +197,7 @@ export function parseStudyPlan(text) {
     const courses = {};
     const plan = {major, term, year, updated, rc, years: [], other: [], credits: {}, courses, partial: !major};
     try {
-        plan.years = readYears(readRows(lines.slice(Math.max(majorIndex, 0), majorEnd), 'Needs', plan), courses);
+        plan.years = readSections(readRows(lines.slice(Math.max(majorIndex, 0), majorEnd), 'Needs', plan), courses);
     } catch {
         // 缺少表頭或組別時只收錄能識別的課程，不猜測所屬學年。
         plan.partial = true;
