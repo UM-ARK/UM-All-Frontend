@@ -217,7 +217,7 @@ const CourseCard = memo(
                 ? [
                     {
                         id: 'coursesim',
-                        title: t('模擬課表', { ns: 'catalog' }),
+                        title: t('模擬課表預覽', { ns: 'catalog' }),
                         image: Platform.select({
                             ios: 'calendar',
                             android: 'ic_menu_my_calendar',

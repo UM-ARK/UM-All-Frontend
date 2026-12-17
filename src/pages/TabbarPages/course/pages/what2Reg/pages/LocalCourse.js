@@ -48,6 +48,7 @@ import lodash from 'lodash';
 
 import LocalCourseOfferingMenuCard from '../components/LocalCourseOfferingMenuCard';
 import { getCourseDisplayTitle } from '../utils/courseTitle';
+import { canSearchTeacher, getTeacherNames, openTeacherSearch } from '../utils/teacherSearch';
 
 /** 與 ClubPage Section 標題列對齊的左右內距 */
 const LOCAL_SECTION_HORIZONTAL_PADDING = scale(10);
@@ -517,7 +518,14 @@ const LocalCourse = (props) => {
         } else {
             // 按section分離課程數據
             const relateSectionObj_ = groupBy(relateList, 'Section');
-            const relateTeacherObj_ = groupBy(relateList, 'Teacher Information');
+            const relateTeacherObj_ = Object.create(null);
+            Object.entries(relateSectionObj_).forEach(([section, slots]) => {
+                const names = getTeacherNames(slots);
+                for (const name of names.length ? names : ['']) {
+                    if (!relateTeacherObj_[name]) {relateTeacherObj_[name] = [];}
+                    relateTeacherObj_[name].push(section);
+                }
+            });
             setPreenrollCourseInfo(null);
             setRelateSectionObj(relateSectionObj_);
             setRelateTeacherObj(relateTeacherObj_);
@@ -549,15 +557,28 @@ const LocalCourse = (props) => {
             <Text
                 style={{
                     ...uiStyle.defaultText,
-                    flex: 1,
+                    flexShrink: 1,
                     color: black.second,
                     fontSize: scale(15),
                     fontWeight: '700',
                     letterSpacing: -0.25,
                 }}
-                numberOfLines={1}>
-                {title}
+                numberOfLines={2}>
+                {title || t('教師待定', { ns: 'catalog' })}
             </Text>
+            {canSearchTeacher(title) && (
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('在澳大網頁搜索「{{name}}」', { ns: 'catalog', name: title })}
+                    hitSlop={8}
+                    style={{ paddingHorizontal: scale(8), paddingVertical: scale(4) }}
+                    onPress={() => {
+                        trigger();
+                        openTeacherSearch(title);
+                    }}>
+                    <PhosphorFeatureIcon name="search" size={scale(17)} color={themeColor} />
+                </ScalePressable>
+            )}
         </View>
     );
 
@@ -622,14 +643,6 @@ const LocalCourse = (props) => {
         if (!relateTeacherObj) {return null;}
         const teacherArr = lodash.keys(relateTeacherObj);
 
-        // 按老師分組的section, WANG DAWEN: ['001', '002', '003']
-        const secByTeachObj = lodash.mapValues(relateTeacherObj, o => o.map(item => item.Section));
-        let uniqSecByTeachObj = {};
-        lodash.keys(secByTeachObj).forEach(key => {
-            let objArr = lodash.uniq(secByTeachObj[key]);
-            uniqSecByTeachObj[key] = objArr;
-        });
-
         if (teacherArr.length === 0) {
             return null;
         }
@@ -639,9 +652,9 @@ const LocalCourse = (props) => {
                 {teacherArr.map((teacherName, index) => (
                     <View key={teacherName}>
                         {renderClubStyleSectionHeader(teacherName, index === 0)}
-                        {uniqSecByTeachObj[teacherName] && uniqSecByTeachObj[teacherName].length > 0 ? (
+                        {relateTeacherObj[teacherName].length > 0 ? (
                             <FlatList
-                                data={uniqSecByTeachObj[teacherName]}
+                                data={relateTeacherObj[teacherName]}
                                 horizontal={true}
                                 showsHorizontalScrollIndicator={false}
                                 renderItem={({ item: itm }) => {
@@ -651,6 +664,7 @@ const LocalCourse = (props) => {
                                             navigation={navigation}
                                             slots={slots}
                                             variant="teacher"
+                                            teacherName={teacherName}
                                             paneWidth={paneWidth}
                                             stayInPlace={embedded}
                                             onMenuOpen={() => logSectionView(itm, 'teacher_menu')}
