@@ -133,7 +133,7 @@ export function useCampusSources(active) {
         const canApply = () => mountedRef.current && requestId === requestIdRef.current.bulletin;
         setSourcePending('bulletin', true);
         try {
-            const result = await loadBulletins({ force });
+            const result = await loadBulletins({ force, audience: 'all' });
             if (!Array.isArray(result)) {
                 throw new Error('Invalid UM bulletin response');
             }
@@ -227,7 +227,7 @@ export function useCampusSources(active) {
             const requestId = ++requestIdRef.current.bulletin;
             setSourcePending('bulletin', true);
             try {
-                const cached = await readCachedBulletins();
+                const cached = await readCachedBulletins({ audience: 'all' });
                 if (cancelled || requestId !== requestIdRef.current.bulletin) {
                     return;
                 }

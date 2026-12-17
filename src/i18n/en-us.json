@@ -1,5 +1,15 @@
 {
     "common": {
+        "通知設定": "Notification settings",
+        "無法載入通知設定，請稍後再試。": "Couldn’t load notification settings. Please try again later.",
+        "通知設定儲存失敗": "Notification settings not saved",
+        "無法儲存通知設定，請稍後再試。": "Couldn’t save notification settings. Please try again later.",
+        "尚未連接沙盒測試帳戶，暫時只能查看通知類型。": "Connect a sandbox test account to change notification settings.",
+        "每日最多兩則校園通知。關閉通知不影響已讀狀態。": "Up to two campus notifications a day. Turning off notifications won’t affect read status.",
+        "本機沙盒使用測試帳戶，不會發送真實推送。": "The local sandbox uses a test account and doesn’t send real push notifications.",
+        "學生": "Students",
+        "教職員": "Staff",
+        "未能儲存公告偏好，請稍後再試。": "Unable to save your notice preference. Please try again later.",
         "暫時無法開啟此通知的內容。": "Unable to open this notification right now.",
         "ABOUT": "About",
         "是": "YES",
@@ -880,6 +890,10 @@
         "移除位置": "Remove pin"
     },
     "my": {
+        "學生公告": "Student notices",
+        "教職員公告": "Staff notices",
+        "已訂閱": "Subscribed",
+        "未訂閱": "Not subscribed",
         "個人中心": "Profile",
         "我的話題": "My Topics",
         "我的回覆": "My Replies",

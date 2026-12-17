@@ -28,6 +28,7 @@ import {
     GITHUB_UPDATE_PLAN,
     ARK_WIKI_ABOUT_ARK,
     GITHUB_ACTIVITY,
+    CAMPUS_SANDBOX,
     ARK_HARBOR_FEEDBACK_CATEGORY_ID,
     ARK_HARBOR_FEEDBACK_CATEGORY_SLUG,
 } from '../../utils/pathMap';
@@ -377,6 +378,27 @@ const SettingPage = ({ navigation }) => {
                         }
                     />
                 </SettingSectionCard>
+
+                {CAMPUS_SANDBOX ? (
+                    <>
+                        <SettingSection
+                            title={t('通知', { ns: 'my' })}
+                            icon="bell"
+                        />
+
+                        <SettingSectionCard>
+                            <SettingItem
+                                grouped
+                                icon="bell"
+                                iconColor={themeColor}
+                                title={t('通知設定', { ns: 'common' })}
+                                onPress={() =>
+                                    navigation.navigate('NotificationSettings')
+                                }
+                            />
+                        </SettingSectionCard>
+                    </>
+                ) : null}
 
                 {/* 應用設置分區 */}
                 <SettingSection title={t('setting:Application')} icon="grid" />

@@ -13,8 +13,50 @@ import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useCampusCardRead } from '../../../utils/campusSubscription';
 import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
-import { filterBulletins, loadBulletins, readCachedBulletins } from './utils/umBulletins';
+import { filterBulletins, filterBulletinsByAudience, loadBulletins, readCachedBulletins } from './utils/umBulletins';
+import { useBulletinAudience } from './utils/bulletinAudience';
 import { bulletinTitle, openBulletin } from './utils/bulletinDisplay';
+
+const AUDIENCE_FILTERS = [
+    { value: 'all', label: '全部' },
+    { value: 'student', label: '學生' },
+    { value: 'staff', label: '教職員' },
+];
+
+export function BulletinAudienceFilter() {
+    const { t } = useTranslation('common');
+    const { theme } = useTheme();
+    const [audience, setAudience] = useBulletinAudience();
+    return (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: scale(8) }}>
+            <Text style={[uiStyle.defaultText, { color: theme.black.third }]}>{t('公告')}</Text>
+            {AUDIENCE_FILTERS.map(({ value, label }) => {
+                const selected = audience === value;
+                return (
+                    <ScalePressable
+                        key={value}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => {
+                            if (selected) {return;}
+                            trigger('selection');
+                            setAudience(value);
+                        }}
+                        style={{
+                            backgroundColor: selected ? theme.themeColor : theme.tonal.primary15,
+                            paddingHorizontal: scale(14), paddingVertical: scale(8), borderRadius: scale(16),
+                        }}>
+                        <Text style={[uiStyle.defaultText, {
+                            color: selected ? theme.trueWhite : theme.themeColor,
+                        }]}>
+                            {value === 'all' ? t('全部', { ns: 'home' }) : t(label)}
+                        </Text>
+                    </ScalePressable>
+                );
+            })}
+        </View>
+    );
+}
 
 function publishedLabel(date, t) {
     const day = moment(date, 'YYYY-MM-DD', true).utcOffset(8, true);
@@ -95,18 +137,22 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
-    const results = useMemo(() => filterBulletins(items, searchQuery), [items, searchQuery]);
+    const [audience] = useBulletinAudience();
+    const results = useMemo(
+        () => filterBulletins(filterBulletinsByAudience(items, audience || 'all'), searchQuery),
+        [items, audience, searchQuery],
+    );
     const refresh = useCallback(async force => {
         const key = ++generation.current;
         setLoading(true);
         setFailed(false);
         try {
             if (!force) {
-                const cached = await readCachedBulletins();
+                const cached = await readCachedBulletins({ audience: 'all' });
                 if (generation.current !== key) {return;}
                 if (cached?.length) {setItems(cached);}
             }
-            const next = await loadBulletins({ force });
+            const next = await loadBulletins({ force, audience: 'all' });
             if (generation.current === key) {setItems(next);}
         } catch {
             if (generation.current === key) {setFailed(true);}
@@ -123,7 +169,7 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
     }), [reducedMotion]);
     useEffect(() => {
         list.current?.scrollToOffset({ offset: 0, animated: false });
-    }, [searchQuery]);
+    }, [audience, searchQuery]);
 
     return (
         <FlatList
@@ -142,13 +188,18 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
             progressViewOffset={topHeaderHeight}
             onRefresh={() => refresh(true)}
             renderItem={({ item }) => <BulletinCard item={item} />}
-            ListHeaderComponent={failed ? (
-                <ScalePressable accessibilityRole="button" onPress={() => {trigger(); refresh(true);}}>
-                    <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>
-                        {t('公告更新失敗，點按重試')}
-                    </Text>
-                </ScalePressable>
-            ) : null}
+            ListHeaderComponent={
+                <View>
+                    <BulletinAudienceFilter />
+                    {failed ? (
+                        <ScalePressable accessibilityRole="button" onPress={() => {trigger(); refresh(true);}}>
+                            <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>
+                                {t('公告更新失敗，點按重試')}
+                            </Text>
+                        </ScalePressable>
+                    ) : null}
+                </View>
+            }
             ListEmptyComponent={failed ? null : (
                 <View style={{ padding: scale(20), alignItems: 'center' }}>
                     {loading ? <ActivityIndicator color={theme.themeColor} /> : (

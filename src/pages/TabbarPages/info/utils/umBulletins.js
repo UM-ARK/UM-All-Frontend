@@ -1,3 +1,4 @@
+import { CAMPUS_SANDBOX, UM_EVENTS_API_BASE } from '../../../../utils/pathMap';
 import {
     getLocalStorage,
     setLocalStorageSilently,
@@ -8,11 +9,17 @@ import { recentBulletins } from './bulletinWindow';
 export { filterBulletins } from './umOpenDataSearch';
 
 export const UM_BULLETINS_URL = 'https://e-bulletin.um.edu.mo/wp-json/ebulletin/v1/query?bulletin-board=Student%20bulletin%20board';
-export const UM_BULLETINS_CACHE_KEY = 'ARK_UM_BULLETINS_CACHE_V1';
+export const UM_STAFF_BULLETINS_URL = UM_BULLETINS_URL.replace('Student', 'Staff');
+export const UM_BULLETINS_CACHE_KEY = CAMPUS_SANDBOX
+    ? 'ARK_SANDBOX_UM_BULLETINS_CACHE_V2'
+    : 'ARK_UM_BULLETINS_CACHE_V2';
 export const UM_BULLETINS_CACHE_TTL_MS = 15 * 60 * 1000;
 
 const FETCH_TIMEOUT_MS = 15000;
-const STUDENT_BOARD = 'student bulletin board';
+const BOARD_AUDIENCES = {
+    'student bulletin board': 'student',
+    'staff bulletin board': 'staff',
+};
 const SCHOOL_ORIGIN = 'https://e-bulletin.um.edu.mo';
 
 const NAMED_HTML_ENTITIES = {
@@ -97,12 +104,12 @@ const toText = value => (typeof value === 'string' ? value.trim() : '');
 
 const getBoards = value => (Array.isArray(value) ? value : [value]);
 
-const isStudentBulletin = raw => getBoards(raw?.['bulletin-board']).some(
-    board => typeof board === 'string' && board.trim().toLowerCase() === STUDENT_BOARD,
-);
-
 const normalizeBulletin = raw => {
-    if (!raw || typeof raw !== 'object' || !isStudentBulletin(raw)) {
+    const boards = getBoards(raw?.['bulletin-board']).map(board => toText(board).toLowerCase());
+    const audiences = Object.keys(BOARD_AUDIENCES)
+        .filter(board => boards.includes(board))
+        .map(board => BOARD_AUDIENCES[board]);
+    if (!audiences.length) {
         return null;
     }
     const rawId = raw.id;
@@ -115,6 +122,7 @@ const normalizeBulletin = raw => {
     }
     return {
         id,
+        audiences,
         titleZh: decodeHtmlEntities(toText(raw.chi_subject)),
         titleEn: decodeHtmlEntities(toText(raw.eng_subject)),
         department: toText(raw.department),
@@ -141,9 +149,22 @@ const sortByDateDesc = items => items.sort((a, b) => {
     return 0;
 });
 
-const normalizeBulletins = rawItems => sortByDateDesc(
-    recentBulletins(rawItems.map(normalizeBulletin).filter(Boolean)),
-);
+const normalizeBulletins = rawItems => {
+    const byId = new Map();
+    for (const item of recentBulletins(rawItems.map(normalizeBulletin).filter(Boolean))) {
+        const existing = byId.get(item.id);
+        if (existing) {
+            existing.audiences = [...new Set([...existing.audiences, ...item.audiences])];
+        } else {
+            byId.set(item.id, item);
+        }
+    }
+    return sortByDateDesc([...byId.values()]);
+};
+
+export const filterBulletinsByAudience = (items, audience) => audience === 'all'
+    ? items
+    : items.filter(item => (item.audiences ?? ['student']).includes(audience));
 
 const normalizeCachedEntry = stored => {
     if (Array.isArray(stored)) {
@@ -175,17 +196,21 @@ const isFresh = (savedAt, now = Date.now()) => (
     && now - savedAt < UM_BULLETINS_CACHE_TTL_MS
 );
 
-const fetchBulletinsPayload = async () => {
+const fetchBulletinsPayload = async url => {
     const controller = new AbortController();
     let timeoutId = null;
     let timedOut = false;
 
     const request = (async () => {
-        const response = await fetch(UM_BULLETINS_URL, { signal: controller.signal });
+        const response = await fetch(url, { signal: controller.signal });
         if (response?.ok === false) {
             throw new Error(`讀取電子公告失敗 (${response.status ?? 'unknown'})`);
         }
-        return response.json();
+        const payload = await response.json();
+        if (!Array.isArray(payload)) {
+            throw new Error('電子公告資料格式錯誤');
+        }
+        return payload;
     })().catch(error => {
         if (timedOut) {
             throw new Error('讀取電子公告超時');
@@ -227,13 +252,13 @@ const fetchBulletins = () => {
     if (inFlightRequest) {
         return inFlightRequest;
     }
-    const request = fetchBulletinsPayload()
-        .then(async payload => {
-            if (!Array.isArray(payload)) {
-                throw new Error('電子公告資料格式錯誤');
-            }
+    const urls = CAMPUS_SANDBOX
+        ? [UM_EVENTS_API_BASE + '/bulletins/']
+        : [UM_BULLETINS_URL, UM_STAFF_BULLETINS_URL];
+    const request = Promise.all(urls.map(fetchBulletinsPayload))
+        .then(async payloads => {
             const entry = {
-                items: normalizeBulletins(payload),
+                items: normalizeBulletins(payloads.flat()),
                 savedAt: Date.now(),
             };
             memoryCache = entry;
@@ -249,7 +274,7 @@ const fetchBulletins = () => {
     return request;
 };
 
-export async function loadBulletins({ force = false } = {}) {
+async function loadAllBulletins({ force }) {
     if (!force) {
         if (memoryCache && isFresh(memoryCache.savedAt)) {
             memoryCache = trimCache(memoryCache);
@@ -266,7 +291,7 @@ export async function loadBulletins({ force = false } = {}) {
     return fetchBulletins();
 }
 
-export async function readCachedBulletins() {
+async function readAllCachedBulletins() {
     if (memoryCache) {
         memoryCache = trimCache(memoryCache);
         return memoryCache.items;
@@ -277,4 +302,12 @@ export async function readCachedBulletins() {
     }
     memoryCache = storedEntry;
     return storedEntry.items;
+}
+
+export async function loadBulletins({ force = false, audience = 'all' } = {}) {
+    return filterBulletinsByAudience(await loadAllBulletins({ force }), audience);
+}
+
+export async function readCachedBulletins({ audience = 'all' } = {}) {
+    return filterBulletinsByAudience(await readAllCachedBulletins(), audience);
 }

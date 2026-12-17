@@ -45,6 +45,7 @@ import Webviewer from '../components/Webviewer';
 import Bus from '../pages/Features/Bus';
 import CarPark from '../pages/Features/CarPark';
 import EatingSchedule from '../pages/Features/EatingSchedule';
+import NotificationSettingsPage from '../pages/Features/NotificationSettingsPage';
 import UMOrg from '../pages/Features/UMOrg';
 import SettingPage from '../pages/Features/SettingPage';
 
@@ -240,6 +241,13 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={SettingPage}
                 options={{ headerTitle: t('設置') }}
             />
+            {CAMPUS_SANDBOX ? (
+                <Stack.Screen
+                    name="NotificationSettings"
+                    component={NotificationSettingsPage}
+                    options={{ headerTitle: t('通知設定') }}
+                />
+            ) : null}
             <Stack.Screen
                 name="HarborActivity"
                 component={HarborActivityPage}

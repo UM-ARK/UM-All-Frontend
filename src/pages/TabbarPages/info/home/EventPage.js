@@ -34,6 +34,7 @@ import useFeedImpressions, { feedViewability } from './useFeedImpressions';
 import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
+import { readAudience, useBulletinAudience } from '../utils/bulletinAudience';
 import { BulletinCard } from '../BulletinPage';
 import HarborFeedCard from '../components/HarborFeedCard';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
@@ -330,6 +331,7 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, foc
     const feedBase = getFeedBase();
     const useFeed = Boolean(feedBase);
     const history = useFeed && cursor == null ? await feedHistory() : null;
+    const audience = CAMPUS_SANDBOX && !cursor ? await readAudience() : null;
     const requestPage = async config => {
         if (history) {
             try {
@@ -350,6 +352,7 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, foc
                         seed,
                         harbor: CAMPUS_SANDBOX || ARK_HARBOR_LOCAL ? 'local' : 1,
                         limit: FEED_LIMIT,
+                        ...(audience ? { bulletin_audience: audience } : {}),
                         text_events: 1,
                         ...(previous ? { previous } : {}),
                         ...(since != null ? { since } : {}),
@@ -485,6 +488,8 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const revisionRef = useRef(null);
     const updatesControllerRef = useRef(null);
     const focusKeysRef = useRef(null);
+    const [audience] = useBulletinAudience();
+    const loadedAudience = useRef(null);
     const [pendingTotal, setPendingTotal] = useState(0);
     // 舊卡快照：刷新成功前不替換，成功後按 ID 比較新增幾項（不誤稱為新發佈）
     const eventListRef = useRef([]);
@@ -732,7 +737,9 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         const base = getFeedBase();
         const pendingDigest = takePendingDigest();
         const focus = pendingDigest?.keys || null;
-        const initial = !startedRef.current;
+        const initial = !startedRef.current || (CAMPUS_SANDBOX && loadedAudience.current &&
+            loadedAudience.current !== audience);
+        loadedAudience.current = audience;
         startedRef.current = true;
         let disposed = false;
         if (pendingDigest) {
@@ -758,7 +765,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             updatesControllerRef.current?.abort();
             updatesControllerRef.current = null;
         };
-    }, [active, digestVersion, loadFirstPage, scrollToTop, checkForUpdatesNow]);
+    }, [active, audience, digestVersion, loadFirstPage, scrollToTop, checkForUpdatesNow]);
 
     const renderLoadMoreView = () => {
         if (eventRawList.length === 0 && !sessionIdRef.current) {

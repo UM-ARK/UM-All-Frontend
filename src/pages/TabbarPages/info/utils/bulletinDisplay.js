@@ -15,7 +15,7 @@ export function openBulletin(navigation, item, source) {
 }
 
 export async function searchBulletins({ query, page, signal }) {
-    const items = await loadBulletins();
+    const items = await loadBulletins({ audience: 'all' });
     if (signal.aborted) {return { items: [], hasMore: false };}
     const matches = filterBulletins(items, query);
     const end = page * 20;

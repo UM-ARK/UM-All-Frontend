@@ -145,7 +145,7 @@ describe('buildCampusTimeline', () => {
             events: [event],
             news: [promo, similar],
             bulletins: [cancelledPromo],
-            today: TODAY,
+            today: '2026-12-05',
         });
         const dayItems = timeline.find(group => group.date === '2026-12-05').items;
 
