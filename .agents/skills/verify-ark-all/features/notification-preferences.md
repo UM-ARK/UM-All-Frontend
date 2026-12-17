@@ -7,7 +7,7 @@
 1. 沿用本地 MongoDB 27028 和沙盒。若未啟動，在相鄰 UM-All-Backend 執行 `sh api/um_events/sandbox.sh serve`。修改後端後要重啟，服務使用 `--noreload`。
 2. 在前端根目錄執行 `sh scripts/verify-notification-preferences.sh doctor`。記錄初始開關。若尚未建立帳戶，在後端執行 `sh api/um_events/sandbox.sh sandbox_user --user 1`。保留已有的已讀、通知及排程。
 3. `sh scripts/verify-notification-preferences.sh test` 執行前端及 Django 回歸，可在未開 8019 時使用。省略參數會先執行 doctor 再跑測試。Django 須實際執行通知偏好測試，全部跳過不算通過。
-4. 使用沙盒 Metro。其他開發工作佔用 8081 時，在前端執行 `EXPO_PUBLIC_CAMPUS_SANDBOX=1 EXPO_OFFLINE=1 node_modules/.bin/expo start --port 8093 --localhost`。使用 Device 面板提供的綁定指令開啟 `open one.umall --relaunch --metro-port 8093`。
+4. 在前端執行 `pnpm start:sandbox`（預設 8082）。使用 Device 面板提供的綁定指令開啟 `open one.umall --relaunch --metro-port 8082`。指定其他埠時兩邊要一致，遇到版本不符按 rn-debugging 的 Worklets 流程處理。
 
 ## 模擬器驗收
 

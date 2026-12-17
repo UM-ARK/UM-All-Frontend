@@ -10,6 +10,13 @@ const { wrapWithReanimatedMetroConfig } = require('react-native-reanimated/metro
  * @type {import('expo/metro-config').MetroConfig}
  */
 const config = getDefaultConfig(__dirname);
+const {runtime, statusPath} = require('./scripts/metroRuntime');
+const session = process.env.ARK_METRO_LAN === undefined ? null : runtime(
+    process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1', process.env.ARK_METRO_LAN === '1',
+);
+if (session) {
+    config.cacheVersion = `${config.cacheVersion || ''}:${session.key}`;
+}
 
 // web 平台下，把只有 iOS/Android 實現的原生模塊指向 src/web-stubs 裡的替身，
 // 避免 Metro 報「Importing native-only module」；手機端打包不受影響
@@ -54,6 +61,13 @@ config.server = {
             ? defaultEnhanceMiddleware(metroMiddleware, server)
             : metroMiddleware;
         return (req, res, next) => {
+            if (session && req.url === statusPath && req.method === 'GET' &&
+                ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
+                const {mode, versions, key} = session;
+                res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'});
+                res.end(JSON.stringify({arkMetro: 1, mode, versions, key}));
+                return;
+            }
             if (!req.url.startsWith(API_PROXY_PREFIX)) {
                 return inner(req, res, next);
             }

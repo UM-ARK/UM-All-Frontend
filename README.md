@@ -246,8 +246,9 @@ npx expo prebuild --clean --platform android # 僅生成 Android
 
 | 操作 | 指令 | 說明 |
 | --- | --- | --- |
-| 啟動 Metro | `pnpm start` | 清快取啟動開發伺服器（`--reset-cache`） |
-| 啟動沙盒 Metro | `pnpm run start:sandbox` | 校園動態沙盒模式（連本機 8019，毋須改 `.env.local`；並行可加 `-- --port 8082`） |
+| 啟動 Metro | `pnpm start` | 預設 8081，按工作區、分支和編譯版本重用快取。需要清快取時加 `--clear` |
+| 啟動沙盒 Metro | `pnpm start:sandbox` | 預設 8082，連本機 8019，快取與日常版分開。可加 `--port 8095` |
+| 診斷 Metro | `pnpm doctor:metro` | 沙盒加 `--sandbox`，局域網加 `--lan`，檢視版本、快取目錄及指定埠的進程狀態 |
 | 運行 iOS（選擇裝置） | `pnpm ios` / `pnpm iosTrue` | 互動選擇模擬器或已連線真機 |
 | 運行指定 iOS 模擬器 | `pnpm iosNew` / `pnpm iosBig` | iPhone 17 Pro / iPad Pro 13-inch (M5) |
 | 運行 Android | `pnpm android` | 先於 Android Studio 啟動模擬器或連接真機 |

@@ -1,6 +1,6 @@
 ---
 name: rn-debugging
-description: 排查 React Native / Expo CNG 開發、Jest Watchman 權限錯誤、iOS 預編譯依賴下載失敗、模擬器控制台日誌讀取與截圖狀態列覆寫。
+description: 排查 React Native / Expo CNG 開發、Worklets 版本不符、Metro 快取與埠號、Jest Watchman 權限錯誤、iOS 預編譯依賴下載失敗、模擬器控制台日誌讀取與截圖狀態列覆寫。
 ---
 
 # React Native 與 Expo CNG 除錯排雷手冊
@@ -51,12 +51,21 @@ env ENTERPRISE_REPOSITORY=https://maven.aliyun.com/repository/central pnpm iosNe
 
 ## 四、Metro、Dev Menu 與 Firebase 除錯
 
-- **清快取重啟 Metro**：`pnpm start`（`npx expo start --reset-cache`）；修改 `.env` 或 `metro.config.js` 後必須重啟。
+- **啟動 Metro**：日常用 `pnpm start`（8081），本機聯測用 `pnpm start:sandbox`（8082），真機用 `pnpm start:lan:sandbox`。明確指定的 `--port` 優先於 `RCT_METRO_PORT` 和預設值。修改 `.env`、Babel、Metro 設定或依賴後，先在原終端停止自己啟動的舊服務，再用相同模式重啟。
 - **開啟 React DevTools**：於 Metro 終端按 `j`。
 - **開啟 Dev Menu / Tools button**：
   - Metro 終端按 `m`；或 iOS 模擬器按 `⌘ + D`（選單 `Device → Shake`）；真機搖晃設備。
   - 進入 `Dev Menu → Tools button → 開啟` 顯示浮動工具鈕。
 - **Firebase Analytics 即時事件**：依 [Firebase DebugView](https://firebase.google.com/docs/analytics/debugview) 啟用偵錯模式後於控制台查看 `logToFirebase` 上報。
+
+### Worklets JavaScript 與 Babel 插件版本不符
+
+例如 `Mismatch between JavaScript code version and Worklets Babel plugin version (0.13.3 vs. 0.13.0)`。第二個版本來自已編譯的 worklet，可能和磁碟上目前的插件不同。曾遇到舊 Metro 出錯，改用新進程及獨立快取後恢復，單靠這個結果無法區分舊進程和快取殘留。
+
+1. 確認 App 實際連接的埠號。需要診斷時在前端根目錄執行 `pnpm doctor:metro`，沙盒用 `pnpm doctor:metro --sandbox`，真機再加 `--lan`，自訂埠例如 `pnpm doctor:metro --sandbox --port 8095`。只查指定的本機埠，不會啟動或停止服務。
+2. 工具顯示本機依賴、快取目錄和進程啟動時的版本。若無法辨認服務或識別碼不符，先確認原啟動終端。舊版或直接執行 Expo 的 Metro 沒有專案識別碼。保留別人的進程，可另用 `pnpm start:sandbox --port 8095`，再以綁定裝置的 agent-device 執行 `open one.umall --relaunch --metro-port 8095`。不要只看 `/status` 回覆 running。
+3. 啟動腳本按工作區、分支、模式、Worklets、Reanimated、Babel、Expo 版本和編譯設定分隔快取。同一組設定可重用。若重啟後仍有舊編譯結果，停止目標進程再執行 `pnpm start:sandbox --clear`，日常版用 `pnpm start --clear`。不需要清 App 資料或刪除全機的 Metro 快取。
+4. 若新進程及乾淨快取仍報錯，從錯誤中的 worklet 片段追查已預編譯的依賴及重複安裝的版本。若訊息明確指向 JavaScript 與原生部分不符，另查開發版內的原生依賴及建置版本。不要自動修改 node_modules 或重建原生工程。參考 [Worklets 官方排錯指南](https://docs.swmansion.com/react-native-worklets/docs/guides/troubleshooting/)。
 
 ## 五、iOS 模擬器截圖狀態列覆寫
 
