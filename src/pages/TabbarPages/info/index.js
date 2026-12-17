@@ -155,7 +155,7 @@ export default function NewsScreen() {
     const activeSearchPlaceholder = useMemo(() => {
         switch (activeTabKey) {
             case 'club':
-                return t('club:SEARCH_PLACEHOLDER');
+                return t('搜尋組織或 ARK 活動');
             case 'campus':
                 return t('搜索校園資訊');
             case 'home':

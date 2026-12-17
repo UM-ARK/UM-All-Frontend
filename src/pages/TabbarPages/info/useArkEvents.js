@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
+import { filterArkEventsBySearchQuery } from './utils/clubSearchFilter';
 import { BASE_URI, GET } from '../../../utils/pathMap';
 
 const listeners = new Set();
@@ -55,7 +56,7 @@ export const groupArkEvents = (items, now) => {
     return groups;
 };
 
-export const useArkEvents = (preview, active) => {
+export const useArkEvents = (preview, active, searchQuery = '') => {
     const { t } = useTranslation();
     const { items, loading, error } = useSyncExternalStore(subscribe, getSnapshot);
     const [now, setNow] = useState(Date.now);
@@ -85,7 +86,11 @@ export const useArkEvents = (preview, active) => {
             Alert.alert(t('活動資料載入失敗，請檢查網絡後再試'));
         }
     }, [t]);
-    const groups = useMemo(() => groupArkEvents(items || [], now), [items, now]);
+    const matches = useMemo(
+        () => filterArkEventsBySearchQuery(items || [], searchQuery),
+        [items, searchQuery],
+    );
+    const groups = useMemo(() => groupArkEvents(matches, now), [matches, now]);
     const events = useMemo(() => {
         if (groups.ongoing.length >= 3) {
             return groups.ongoing.slice(0, 6);
@@ -96,5 +101,5 @@ export const useArkEvents = (preview, active) => {
             ...groups.ended.slice(0, 3),
         ].slice(0, 3);
     }, [groups]);
-    return { groups, events, loading, error, refresh };
+    return { groups, events, total: matches.length, loading, error, refresh };
 };

@@ -133,8 +133,14 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
     const { t } = useTranslation('common');
     const reducedMotion = useAppReducedMotion();
     const isSearching = (searchQuery || '').trim().length > 0;
-    const showEventsPreview = !isSearching;
-    const { groups, events, loading, error, refresh } = useArkEvents(true, active && showEventsPreview);
+    const { groups, events, total, loading, error, refresh } = useArkEvents(true, active, searchQuery);
+    const showEventsPreview = !isSearching || total > 0 || loading || error;
+
+    useEffect(() => {
+        if (isSearching) {
+            sectionListRef.current?.getScrollResponder()?.scrollTo({ y: -nativeTopInset, animated: false });
+        }
+    }, [isSearching, searchQuery, nativeTopInset]);
 
     const filteredClubs = useMemo(
         () => filterClubsBySearchQuery(allClubs ?? [], searchQuery),
@@ -470,7 +476,14 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                             eventsPreviewHeightRef.current = nativeEvent.layout.height;
                         }}
                         style={{ paddingHorizontal: CLUB_GRID_HORIZONTAL_PADDING, paddingVertical: scale(8) }}>
-                        <ArkEventsPreview events={events} ongoingCount={groups.ongoing.length} loading={loading} error={error} />
+                        <ArkEventsPreview
+                            events={events}
+                            ongoingCount={groups.ongoing.length}
+                            loading={loading}
+                            error={error}
+                            searchQuery={searchQuery.trim()}
+                            total={total}
+                        />
                     </View>
                 ) : null}
                 keyExtractor={(item, index) => {
@@ -547,8 +560,15 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 onScrollBeginDrag={handleScrollStart}
                 onScrollEndDrag={handleScrollEndDrag}
                 onMomentumScrollEnd={handleScrollEnd}
-                ListEmptyComponent={isLoading ? renderClubSkeleton() : null}
-                ListFooterComponent={!isLoading ? renderBottomInfo : null}
+                ListEmptyComponent={isLoading ? renderClubSkeleton() : (
+                    allClubs && !showEventsPreview ? (
+                        <Text style={[uiStyle.defaultText, { textAlign: 'center', marginTop: scale(24), color: black.third }]}>
+                            {t('沒有相關結果', { ns: 'home' })}
+                        </Text>
+                    ) : null
+                )}
+                ListFooterComponent={!isLoading && (!isSearching || !allClubs) ? renderBottomInfo : null}
+                keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 stickySectionHeadersEnabled={false}
                 initialNumToRender={10}
