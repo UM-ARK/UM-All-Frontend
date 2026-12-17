@@ -368,6 +368,30 @@ cd android
 ./gradlew bundleRelease        # 產出 AAB (Google Play)
 ```
 
+#### Google Play 通用 APK
+
+在專案根目錄或 `android/` 執行。需 Node.js 22+、JDK、Android SDK Build Tools 及 [Google bundletool](https://github.com/google/bundletool/releases)。可設定 `BUNDLETOOL_JAR` 指向官方 all.jar，或放在專案的 `build/tools/bundletool-all-1.18.3.jar`，亦可用 PATH 上的 `bundletool`。
+
+連線需安裝 gcloud、啟用 Google Play Android Developer API，並為具備 `one.umall` 對應權限的帳戶配置 [Application Default Credentials](https://cloud.google.com/docs/authentication/provide-credentials-adc)。使用者 OAuth 須以自己的 Desktop OAuth client 授予 `https://www.googleapis.com/auth/androidpublisher` scope。亦可用 `GOOGLE_APPLICATION_CREDENTIALS` 指向已獲 Play 授權的服務帳戶 JSON。認證檔放在倉庫外，勿提交。
+
+```console
+pnpm play:smoke                # 用 bundletool 驗證現有 AAB，核對套件及版本，無網絡請求
+pnpm play:smoke --online       # 另以 GET 查詢當前版本是否已有通用 APK
+pnpm play:download             # 下載 app.json 的 versionCode
+pnpm play:download 101         # 指定已上傳的版本
+pnpm play:upload               # 預演，不寫入 Play
+pnpm release:androidAAB        # 預演，不建置或上傳
+```
+
+正式操作只選一項，將 `<versionCode>` 換成 app.json 中尚未上傳的新版本碼。
+
+- 已手動執行 `./gradlew bundleRelease` 時用 `pnpm play:upload --upload <versionCode>`。
+- 一次過建置、上傳及等候下載用 `pnpm release:androidAAB --upload <versionCode>`。
+
+正式操作會建立及提交 Play edit，要求暫不送審，遇到審核中或 Google 拒絕該選項時停止，不會修改發佈渠道。請勿與其他 Play 編輯同時操作。Google 接收 AAB 後即使後續失敗，版本碼亦可能已使用，請先查看 Play Console，勿直接重傳。下載逾時可單獨重跑 `play:download`。
+
+下載會讀取 APK 內的版本名稱，核對套件、版本碼及 Play 回傳的簽名憑證，儲存至 `android/app/build/outputs/play/ARK-ALL-27.1.2-101-universal.apk`（以 101 為例），不覆蓋同名檔。Gradle clean 或重新生成 android 目錄前，請將要保留的檔案另存。
+
 #### 本機 Release 簽名設定
 
 `app.json` 已掛載 `./plugins/withAndroidSigning`，`expo prebuild` 會自動將 Release `signingConfigs` 注入 `android/app/build.gradle`，**無需手動改寫 `build.gradle`**。只有當 Gradle 讀到 `MYAPP_RELEASE_*` 屬性時才會套用正式 keystore；**切勿將密碼寫入倉庫內的檔案**。
