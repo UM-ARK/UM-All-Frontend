@@ -13,11 +13,13 @@ import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { trigger } from '../../../../../utils/trigger';
 
+import { getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
 import { PROGRAMME_LEVELS } from '../../../../../utils/courseProgramme';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
-import { getCourseInfoMenuActions, handleCourseInfoMenuAction } from '../../utils/courseInfoMenu';
-import usePreviousSections, { hasSections } from './usePreviousSections';
+import { getCourseInfoMenuActions, handleCourseInfoMenuAction, openLocalCourse } from '../../utils/courseInfoMenu';
+import StudyPlanOfferingHistory from './StudyPlanOfferingHistory';
+import useStudyPlanOfferings from './useStudyPlanOfferings';
 
 const TITLE_KEYS = {
     '已識別課程': '已識別課程',
@@ -82,6 +84,7 @@ export default function StudyPlanTree({
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
     const [expanded, setExpanded] = useState({});
+    const [historyCode, setHistoryCode] = useState(null);
 
     const navigation = useNavigation();
     const inspector = useLocalCourseInspector();
@@ -91,23 +94,23 @@ export default function StudyPlanTree({
     } = useCoursePlan();
     const canLookUpSections = catalogReady && historicalCatalogStatus !== 'loading' &&
         (programmeLevel === PROGRAMME_LEVELS.postgraduate || courseMode === 'ad');
-    const previous = usePreviousSections(
-        plan.courses, sectionsByCourseCode, programmeLevel, canLookUpSections ? previousCoursePeriod : null,
-    );
-    const menuActions = (includeSection, previousSemester = false) => getCourseInfoMenuActions({
-        t, secondaryColor: theme.black.third, includeSection, previousSemester,
+    const historyPeriod = canLookUpSections ? activeCoursePeriod : null;
+    const offeringIndex = useStudyPlanOfferings(historyPeriod);
+    const getHistory = code => historyPeriod && getCourseOfferingHistory(offeringIndex, programmeLevel, code, historyPeriod);
+    const shownHistory = historyCode ? getHistory(historyCode) : null;
+    const openHistoricalSections = ({ courseCode, ...historicalPeriod }) => openLocalCourse({
+        navigation, inspector,
+        params: { courseCode, programmeLevel, historicalPeriod, referenceOnly: true },
     });
+    const menuActions = (includeSection, previousSemester = false) => [
+        ...getCourseInfoMenuActions({
+            t, secondaryColor: theme.black.third, includeSection, previousSemester,
+        }),
+        ...(historyPeriod ? [{ id: 'offering-history', title: t('歷年開課紀錄') }] : []),
+    ];
     const basicActions = menuActions(false);
     const sectionActions = menuActions(true);
     const previousActions = menuActions(true, true);
-    const unavailableActions = previous.failed || previous.loading ? [
-        ...basicActions,
-        {
-            id: 'previous-status',
-            title: previous.failed ? t('上學期資料載入失敗，點按重試') : t('正在查詢上學期班別…'),
-            attributes: { disabled: previous.loading },
-        },
-    ] : basicActions;
 
     const muted = { color: theme.black.third };
     const foreground = { color: theme.black.second };
@@ -132,16 +135,30 @@ export default function StudyPlanTree({
         const checked = completed || selectedCodes.has(code);
         const disabled = completed || busy;
         const boxColor = completed ? theme.featureIconTones.green.foreground : theme.themeColor;
-        const available = canLookUpSections && hasSections(sectionsByCourseCode[code]);
-        const fromPrevious = !available && previous.codes?.has(code);
+        const available = canLookUpSections && sectionsByCourseCode[code]?.some(row => String(row.Section ?? '').trim());
         const historical = activeCoursePeriod?.isHistorical;
+        const history = getHistory(code);
+        const latestOffering = history?.periods[0];
+        const fromPrevious = !available && latestOffering?.id && latestOffering.id === previousCoursePeriod?.id;
         const statuses = [
-            checked && [t('已完成'), completed ? 'success' : 'primary'],
-            planCredits.codes.has(code) && [t(historical ? '已排課' : '在修'), 'primary'],
-            currentCodes.has(code) && [t('上課時段'), 'primary'],
-            available && [t(historical ? '該學期開課' : '開課'), 'success'],
-            fromPrevious && [t('上學期'), 'neutral'],
+            planCredits.codes.has(code) &&
+                (historical || !checked) &&
+                t(historical ? '已排課' : '在修'),
+            currentCodes.has(code) && t('上課時段'),
         ].filter(Boolean);
+        let offering;
+        if (available) {
+            offering = t(historical ? '該學期開課' : '開課');
+        } else if (fromPrevious) {
+            offering = t('上學期開課');
+        } else if (latestOffering) {
+            const period = t('{{academicYear}} 第{{sem}}學期', {
+                ns: 'catalog', academicYear: latestOffering.academicYear, sem: latestOffering.sem,
+            });
+            offering = t(history.complete ? '最近開課 {{period}}' : '已知開課 {{period}}', { period });
+        } else if (history?.complete) {
+            offering = t('暫無開課紀錄');
+        }
         return (
             <View key={path} style={[
                 styles.courseRow,
@@ -167,28 +184,31 @@ export default function StudyPlanTree({
                 </ScalePressable>
                 <MenuView
                     style={styles.menu}
-                    actions={available ? sectionActions : fromPrevious ? previousActions : unavailableActions}
+                    actions={available ? sectionActions : fromPrevious ? previousActions : basicActions}
                     shouldOpenOnLongPress={false}
                     onOpenMenu={() => trigger('context')}
                     onPressAction={({ nativeEvent }) => {
-                        if (nativeEvent.event === 'previous-status') {
-                            if (previous.failed) {
-                                trigger();
-                                previous.retry();
-                            }
+                        const actionId = nativeEvent.event;
+                        if (actionId === 'offering-history' && history) {
+                            trigger();
+                            setHistoryCode(code);
                             return;
                         }
-                        if (nativeEvent.event === 'section' && !available) return;
+                        if (actionId === 'previous-section' && fromPrevious) {
+                            trigger();
+                            openHistoricalSections(latestOffering);
+                            return;
+                        }
+                        if (actionId === 'section' && !available) return;
                         trigger();
                         handleCourseInfoMenuAction({
-                            actionId: nativeEvent.event,
+                            actionId,
                             course: { 'Course Code': code },
                             navigation, inspector, programmeLevel, activeCoursePeriod,
-                            previousCoursePeriod: fromPrevious ? previousCoursePeriod : null,
                         });
                     }}>
                     <View style={styles.courseContent} accessibilityRole="button"
-                        accessibilityLabel={[code, course?.title, ...statuses.map(([label]) => label)].filter(Boolean).join(' · ')}>
+                        accessibilityLabel={[code, course?.title, checked && t('已完成'), ...statuses, offering].filter(Boolean).join(' · ')}>
                         <View style={styles.courseMeta}>
                             <Text style={[uiStyle.defaultText, styles.courseCode, foreground]}>{code}</Text>
                             {course?.credits != null && (
@@ -196,7 +216,14 @@ export default function StudyPlanTree({
                                     {t('{{countValue}} 學分', { countValue: course.credits })}
                                 </Text>
                             )}
-                            {statuses.map(([label, tone]) => renderBadge(label, tone))}
+                            {statuses.map(label => (
+                                <Text key={label} style={[uiStyle.defaultText, styles.metaText, { color: theme.accentForeground }]}>{label}</Text>
+                            ))}
+                            {!!offering && (
+                                <Text style={[uiStyle.defaultText, styles.metaText, styles.offering, available ? { color: theme.successForeground } : muted]}>
+                                    {offering}
+                                </Text>
+                            )}
                         </View>
                         {!!course?.title && (
                             <Text style={[uiStyle.defaultText, styles.courseTitle, foreground]}>{course.title}</Text>
@@ -229,7 +256,16 @@ export default function StudyPlanTree({
                     <Text style={[uiStyle.defaultText, styles.nodeTitle, foreground, depth === 0 && [styles.rootTitle, { color: theme.accentForeground }]]}>
                         {title}
                     </Text>
-                    {!!details && <Text style={[uiStyle.defaultText, styles.metaText, muted]}>{details}</Text>}
+                    {(!!details || node.inProgressUnits > 0) && (
+                        <Text style={[uiStyle.defaultText, styles.metaText, muted]}>
+                            {details}
+                            {node.inProgressUnits > 0 && (
+                                <Text style={[styles.metaText, { color: theme.successForeground }]}>
+                                    {details ? ' · ' : ''}{t('在修 {{credits}}', { credits: t('{{units}} 學分', { ns: 'catalog', units: node.inProgressUnits }) })}
+                                </Text>
+                            )}
+                        </Text>
+                    )}
                 </View>
                 {node.manualComplete
                     ? renderBadge(t('已完成'))
@@ -283,6 +319,15 @@ export default function StudyPlanTree({
                 title: t('住宿式書院要求'),
                 children: plan.rc.map(requirement => ({ ...requirement, title: requirement.name })),
             }, 'rc', 0, false)}
+            <StudyPlanOfferingHistory
+                code={historyCode}
+                history={shownHistory}
+                onClose={periodId => {
+                    setHistoryCode(null);
+                    const selected = shownHistory?.periods.find(period => period.id === periodId);
+                    if (selected) openHistoricalSections(selected);
+                }}
+            />
         </View>
     );
 }
@@ -329,6 +374,7 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         gap: scale(5),
     },
+    offering: { marginStart: 'auto', textAlign: 'right' },
     courseCode: { fontSize: scale(12), fontWeight: '700' },
     courseTitle: { fontSize: scale(12) },
 });

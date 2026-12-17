@@ -249,6 +249,7 @@ export function getOfficialCourseSearchUrl(courseCode, isPostgraduate = false) {
 }
 
 export const COURSE_API_CF_WORKERS = 'https://course-api.umall.one';
+export const COURSE_OFFERINGS_API = `${COURSE_API_CF_WORKERS}/v2/course-offerings`;
 
 // 愛發電主頁
 export const AFD_UMACARK = 'https://afdian.com/a/umacark';

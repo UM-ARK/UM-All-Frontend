@@ -27,6 +27,7 @@ import {
     getCourseCatalog,
     getHistoricalCourseCatalog,
     getPostgraduateCatalog,
+    getUnclassifiedCourseReference,
 } from '../../../../../../utils/checkCoursesKits';
 import { getLocalStorage } from '../../../../../../utils/storageKits';
 import {
@@ -427,7 +428,11 @@ const LocalCourse = (props) => {
         const init = async () => {
             if (historicalPeriod) {
                 try {
-                    const { catalog } = await getHistoricalCourseCatalog({
+                    const loadCatalog = referenceOnly && historicalPeriod.unclassified
+                        ? getUnclassifiedCourseReference
+                        : getHistoricalCourseCatalog;
+                    const { catalog } = await loadCatalog({
+                        courseCode,
                         programmeLevel: selectedProgrammeLevel,
                         year: historicalPeriod.year,
                         sem: historicalPeriod.sem,
@@ -471,7 +476,7 @@ const LocalCourse = (props) => {
 
         init();
         return () => { cancelled = true; };
-    }, [courseCode, historicalPeriod, requestedCatalogSource, selectedProgrammeLevel]);
+    }, [courseCode, historicalPeriod, referenceOnly, requestedCatalogSource, selectedProgrammeLevel]);
 
     const adddropSlots = useMemo(() => {
         return localAdddropCatalog?.Courses || [];

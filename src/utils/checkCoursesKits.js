@@ -25,6 +25,8 @@ import {
     preenrollCatalog as bundledPreenrollCatalog,
 } from '../static/UMCourses/courseCatalogs';
 
+export { getBundledCourseOfferings } from '../static/UMCourses/courseCatalogs';
+
 export const COURSE_CATALOG_STORAGE_KEYS = {
     preenroll: 'ARK_CourseCatalog_v2_preEnroll',
     adddrop: 'ARK_CourseCatalog_v2_addDrop',
@@ -379,6 +381,19 @@ export const buildHistoricalCourseCatalog = ({
         Courses,
     };
 };
+
+// 現行目錄已移除的課號仍可能有歷年班別。僅供點進該課時查閱，不寫入分級課表快取。
+export async function getUnclassifiedCourseReference({ courseCode, programmeLevel, year, sem }) {
+    const courseRows = await fetchAllOpenDataRows(UM_API_COURSES, { year, sem: Number(sem) });
+    const catalog = buildHistoricalCourseCatalog({
+        catalogRows: [{ courseCode }],
+        courseRows,
+        programmeLevel,
+        year,
+        sem,
+    });
+    return { catalog };
+}
 
 async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
     const [catalogRows, courseRows] = await Promise.all([

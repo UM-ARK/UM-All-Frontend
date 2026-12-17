@@ -13,11 +13,11 @@ export default function StudyPlanCredits({ plan }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
     const { planCredits, isHistoricalPeriod, catalogReady } = useCoursePlan();
-    const { courseCount, missingCodes, estimated } = planCredits;
-    // 只為已排入課表的科目補學分，不採用匯入時的在修狀態或總數。
-    let units = planCredits.units;
-    let complete = true;
-    for (const code of missingCodes) {
+    const { estimated } = planCredits;
+    const courseCount = plan.inProgress?.count ?? planCredits.courseCount;
+    let units = plan.inProgress?.units ?? planCredits.units;
+    let complete = !plan.inProgress?.missing;
+    for (const code of isHistoricalPeriod ? planCredits.missingCodes : []) {
         const value = plan.courses[code]?.credits;
         if (!Number.isFinite(value)) {
             complete = false;
@@ -31,7 +31,7 @@ export default function StudyPlanCredits({ plan }) {
             ? t('約 {{units}} 學分', { ns: 'timetable', units })
             : t('{{units}} 學分', { ns: 'catalog', units });
     const total = plan.credits.Total;
-    const remaining = total ? Math.max(0, total.required - total.earned) : 0;
+    const remaining = total ? Math.max(0, total.required - total.earned - (plan.projectedUnits ?? 0)) : 0;
     const groups = Object.entries(plan.credits).filter(([key, item]) => key !== 'Total' && item.required > 0);
     const muted = { color: theme.black.third };
     const primary = { color: theme.black.main };
@@ -52,7 +52,7 @@ export default function StudyPlanCredits({ plan }) {
                                 {t(isHistoricalPeriod ? '歷史排課 {{credits}}' : '在修 {{credits}}', { credits })}
                             </Text>}
                             {!!total && <Text style={[styles.label, { color: theme.accentForeground }]}>
-                                {t('還差 {{units}} 學分', { units: remaining })}
+                                {t(plan.inProgress ? '預計還差 {{units}} 學分' : '還差 {{units}} 學分', { units: remaining })}
                             </Text>}
                         </View>
                     )}
@@ -73,6 +73,11 @@ export default function StudyPlanCredits({ plan }) {
                         </View>
                     ))}
                 </View>
+            )}
+            {!!total && plan.inProgress && (!complete || units !== plan.projectedUnits) && (
+                <Text style={[styles.date, muted]}>
+                    {t('在修課程中，預計可計入 {{units}} 學分', { units: plan.projectedUnits })}
+                </Text>
             )}
             {!!total && plan.manualCredits > 0 && (
                 <Text style={[styles.date, { color: theme.accentForeground }]}>

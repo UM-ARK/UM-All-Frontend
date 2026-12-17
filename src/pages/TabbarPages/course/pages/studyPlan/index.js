@@ -71,7 +71,9 @@ export default function StudyPlan() {
     const visibleRecord = preview ?? record;
     const plan = visibleRecord?.plan;
     const selectedCodes = useMemo(() => new Set(visibleRecord?.selected), [visibleRecord]);
-    const progress = useMemo(() => getStudyPlanProgress(plan, selectedCodes), [plan, selectedCodes]);
+    const { planCredits, isHistoricalPeriod, catalogReady } = useCoursePlan();
+    const activeCredits = catalogReady && !isHistoricalPeriod ? planCredits : null;
+    const progress = useMemo(() => getStudyPlanProgress(plan, selectedCodes, activeCredits), [plan, selectedCodes, activeCredits]);
     const timetable = useStudyTimetable(plan);
 
     const reportError = message => {

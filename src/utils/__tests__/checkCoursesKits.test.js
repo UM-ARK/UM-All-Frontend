@@ -9,6 +9,7 @@ import {
     getHistoricalCourseCatalog,
     getPostgraduateCatalog,
     getRecentCoursePeriods,
+    getUnclassifiedCourseReference,
     isBundledCatalogNewer,
     isValidCourseCatalog,
     pruneHistoricalCourseData,
@@ -838,6 +839,23 @@ describe('v2 course catalog adapter', () => {
                 '"Class For / Class Not For" Information': 'Class for :\n - FST',
             }),
         ]);
+    });
+
+    test('已離開目錄的課號只讀取指定學期的班別，不混入分級緩存', async () => {
+        axios.get.mockResolvedValue({data: {_embedded: [
+            {courseCode: 'HONR1000', courseTitleEng: 'HONOURS PROJECT', sections: [{sectionCode: '001'}]},
+            {courseCode: 'HONR1001', sections: [{sectionCode: '002'}]},
+        ]}});
+        const {catalog} = await getUnclassifiedCourseReference({
+            courseCode: 'HONR1000', programmeLevel: 'undergraduate', year: 2019, sem: '1',
+        });
+        expect(catalog.Courses).toEqual([expect.objectContaining({
+            'Course Code': 'HONR1000', 'Course Title': 'HONOURS PROJECT', Section: '001',
+        })]);
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        expect(axios.get).toHaveBeenCalledWith('https://open-data.test/courses',
+            expect.objectContaining({params: expect.objectContaining({year: 2019, sem: 1})}));
+        expect(setLocalStorage).not.toHaveBeenCalled();
     });
 
     test('歷史課表合法緩存永久優先，不再請求網絡', async () => {

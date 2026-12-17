@@ -1,0 +1,201 @@
+jest.mock('axios', () => ({get: jest.fn()}));
+jest.mock('../appUpdateKits', () => ({getLocalAppVersion: () => '1.0'}));
+jest.mock('../pathMap', () => ({
+    COURSE_OFFERINGS_API: 'https://course-api.test/v2/course-offerings',
+}));
+jest.mock('../storageKits', () => ({
+    getLocalStorage: jest.fn(),
+    setLocalStorageSilently: jest.fn(),
+}));
+jest.mock('../../static/UMCourses/courseOfferings.json', () => ({
+    schemaVersion: 1,
+    updatedAt: '2026-08-01',
+    periods: Array.from({length: 16}, (_, i) => `${2018 + Math.floor(i / 2)}-${i % 2 + 1}`),
+    courses: {
+        UG: {
+            LAWS1017: [1, 14],
+            LAWS2017: [14, 15],
+            LAWS3017: [15],
+        },
+        PG: {LAWS3017: [4], LAWS1017: [5]},
+        unclassified: {HONR1000: [1, 2]},
+    },
+    aliases: {LAWS1017: 'LAWS2017', LAWS2017: 'LAWS3017'},
+}));
+
+const STORAGE_KEY = 'ARK_CourseOfferings_v1';
+const CURRENT = {year: 2026, sem: '2', isHistorical: false};
+const PREVIOUS = {year: 2026, sem: '1', isHistorical: true};
+const NEXT = {year: 2027, sem: '1', isHistorical: false};
+
+let axios;
+let storage;
+let getBundledCourseOfferings;
+let getCourseOfferingHistory;
+let loadCourseOfferings;
+let bundled;
+
+const makeIndex = (...additionalPeriods) => ({
+    ...bundled,
+    updatedAt: '2026-08-20',
+    periods: [...bundled.periods, ...additionalPeriods],
+});
+
+beforeEach(() => {
+    jest.resetModules();
+    axios = require('axios');
+    storage = require('../storageKits');
+    ({getBundledCourseOfferings, getCourseOfferingHistory, loadCourseOfferings} = require('../courseOfferings'));
+    bundled = getBundledCourseOfferings();
+    storage.getLocalStorage.mockResolvedValue(undefined);
+    storage.setLocalStorageSilently.mockResolvedValue('ok');
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+test('本科沿新舊課號雙向查詢，按學期去重並保留當期實際課號', () => {
+    const historicalPeriod = {year: 2025, sem: '2', isHistorical: true};
+    expect(getCourseOfferingHistory(bundled, 'undergraduate', ' laws3017 ', historicalPeriod)).toEqual({
+        complete: true,
+        periods: [
+            {year: 2025, sem: '1', academicYear: '25/26', id: '2025-1', isHistorical: true, courseCode: 'LAWS2017'},
+            {year: 2018, sem: '2', academicYear: '18/19', id: '2018-2', isHistorical: true, courseCode: 'LAWS1017'},
+        ],
+    });
+    const {complete, periods} = getCourseOfferingHistory(bundled, 'undergraduate', 'LAWS1017', CURRENT);
+    expect(complete).toBe(false);
+    expect(periods.map(({id, courseCode}) => [id, courseCode])).toEqual([
+        ['2025-2', 'LAWS2017'],
+        ['2025-1', 'LAWS1017'],
+        ['2018-2', 'LAWS1017'],
+    ]);
+});
+
+test('研究生按原課號查詢，並區分齊全零紀錄與收錄未齊', () => {
+    expect(getCourseOfferingHistory(bundled, 'postgraduate', 'LAWS3017', PREVIOUS)).toEqual({
+        complete: true,
+        periods: [
+            {year: 2020, sem: '1', academicYear: '20/21', id: '2020-1', isHistorical: true, courseCode: 'LAWS3017'},
+        ],
+    });
+    const history = period => getCourseOfferingHistory(bundled, 'postgraduate', 'LAWS9999', period);
+    expect(history({year: 2018, sem: '1'})).toEqual({complete: true, periods: []});
+    expect(history(PREVIOUS)).toEqual({complete: true, periods: []});
+    expect(history(CURRENT)).toEqual({complete: false, periods: []});
+});
+
+test('現行目錄以外的班別保留原課號，另走唯讀詳情', () => {
+    const history = getCourseOfferingHistory(bundled, 'undergraduate', 'HONR1000', PREVIOUS);
+    expect(history.periods.map(p => [p.id, p.courseCode, p.unclassified])).toEqual([
+        ['2019-1', 'HONR1000', true], ['2018-2', 'HONR1000', true],
+    ]);
+});
+
+test('同一份索引只準備一次，查不同課號時毋須再掃其他課程', () => {
+    const unrelated = jest.fn(() => []);
+    const ug = {...bundled.courses.UG};
+    Object.defineProperty(ug, 'LAWS9999', {enumerable: true, get: unrelated});
+    const index = {...bundled, courses: {...bundled.courses, UG: ug}};
+
+    getCourseOfferingHistory(index, 'undergraduate', 'LAWS3017', PREVIOUS);
+    getCourseOfferingHistory(index, 'undergraduate', 'LAWS1017', PREVIOUS);
+
+    expect(unrelated).toHaveBeenCalledTimes(1);
+});
+
+test('同樣收錄範圍時採用日期較新的本地索引，齊全時略過 API', async () => {
+    const cached = makeIndex();
+    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"'});
+
+    expect(getBundledCourseOfferings()).toBe(bundled);
+    expect(await loadCourseOfferings(PREVIOUS)).toBe(cached);
+    expect(storage.getLocalStorage).toHaveBeenCalledWith(STORAGE_KEY);
+    expect(axios.get).not.toHaveBeenCalled();
+});
+
+test('打包索引範圍較廣時優先採用，刷新不會帶上舊快取的 ETag', async () => {
+    const cached = {...bundled, updatedAt: '2026-08-20', periods: bundled.periods.slice(0, -1),
+        courses: {UG: {LAWS1017: [1]}, PG: {}, unclassified: {}}};
+    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"'});
+    axios.get.mockRejectedValue(new Error('offline'));
+
+    expect(await loadCourseOfferings(CURRENT)).toBe(bundled);
+    expect(axios.get.mock.calls[0][1].headers).toBeUndefined();
+});
+
+test('並發載入共用本地讀取及刷新，保存新版索引與 ETag', async () => {
+    const cached = makeIndex();
+    const fresh = makeIndex('2026-1');
+    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"'});
+    axios.get.mockResolvedValue({status: 200, data: fresh, headers: {etag: '"fresh"'}});
+
+    expect(await Promise.all([loadCourseOfferings(CURRENT), loadCourseOfferings(CURRENT)])).toEqual([fresh, fresh]);
+    expect(storage.getLocalStorage).toHaveBeenCalledTimes(1);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(axios.get).toHaveBeenCalledWith('https://course-api.test/v2/course-offerings', expect.objectContaining({
+        headers: {'If-None-Match': '"cached"'},
+    }));
+    expect(storage.setLocalStorageSilently).toHaveBeenCalledWith(STORAGE_KEY, {index: fresh, etag: '"fresh"'});
+    expect(await loadCourseOfferings(CURRENT)).toBe(fresh);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+});
+
+test('跨多學期先呈現磁碟可用紀錄，再等網絡補齊', async () => {
+    const cached = makeIndex('2026-1');
+    const fresh = makeIndex('2026-1', '2026-2');
+    storage.getLocalStorage.mockResolvedValue({index: cached});
+    const showLocal = jest.fn();
+    axios.get.mockImplementation(async () => {
+        expect(showLocal).toHaveBeenCalledWith(cached);
+        return {status: 200, data: fresh};
+    });
+    expect(await loadCourseOfferings(NEXT, showLocal)).toBe(fresh);
+});
+
+test('304 保留本地索引並退避，下次可刷新時沿用同一 ETag', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const cached = makeIndex();
+    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"'});
+    axios.get.mockResolvedValue({status: 304});
+
+    expect(await loadCourseOfferings(CURRENT)).toBe(cached);
+    expect(await loadCourseOfferings(CURRENT)).toBe(cached);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(storage.setLocalStorageSilently).not.toHaveBeenCalled();
+
+    now.mockReturnValue(1000 + 5 * 60 * 1000);
+    await loadCourseOfferings(CURRENT);
+    expect(axios.get).toHaveBeenCalledTimes(2);
+    expect(axios.get.mock.calls[1][1].headers).toEqual({'If-None-Match': '"cached"'});
+});
+
+test('API 只補到部分學期時採用並退避，離線也保留已有紀錄', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const partial = makeIndex('2026-1');
+    axios.get.mockResolvedValueOnce({status: 200, data: partial}).mockRejectedValue(new Error('offline'));
+
+    expect(await loadCourseOfferings(NEXT)).toBe(partial);
+    expect(await loadCourseOfferings(NEXT)).toBe(partial);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(1000 + 5 * 60 * 1000);
+    expect(await loadCourseOfferings(NEXT)).toBe(partial);
+    expect(await loadCourseOfferings(NEXT)).toBe(partial);
+    expect(axios.get).toHaveBeenCalledTimes(2);
+    expect(storage.setLocalStorageSilently).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+    ['收錄範圍較短', () => bundled],
+    ['學期不連續', () => makeIndex('2026-2')],
+    ['課號索引越界', () => ({...makeIndex('2026-1'), courses: {UG: {LAWS1017: [17]}, PG: {}, unclassified: {}}})],
+])('%s的 API 回應不會覆蓋快取', async (_, invalidIndex) => {
+    const cached = makeIndex('2026-1');
+    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"'});
+    axios.get.mockResolvedValue({status: 200, data: invalidIndex()});
+
+    expect(await loadCourseOfferings(NEXT)).toBe(cached);
+    expect(await loadCourseOfferings(NEXT)).toBe(cached);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(storage.setLocalStorageSilently).not.toHaveBeenCalled();
+});

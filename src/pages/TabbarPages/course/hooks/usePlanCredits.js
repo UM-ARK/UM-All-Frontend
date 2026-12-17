@@ -26,6 +26,7 @@ export default function usePlanCredits({ planCourseCodes, planSlots, programmeLe
             }
         }
         let total = 0;
+        const unitsByCode = new Map();
         const missingCodes = [];
         let crossTerm = false;
         for (const code of codes) {
@@ -35,6 +36,7 @@ export default function usePlanCredits({ planCourseCodes, planSlots, programmeLe
                 continue;
             }
             total += Number(raw);
+            unitsByCode.set(code, Number(raw));
             if (!credits.has(code) && (
                 preenrollCatalog.academicYear !== activeCatalog?.academicYear ||
                 preenrollCatalog.sem !== activeCatalog?.sem
@@ -42,6 +44,6 @@ export default function usePlanCredits({ planCourseCodes, planSlots, programmeLe
                 crossTerm = true;
             }
         }
-        return { codes, courseCount: codes.size, missingCodes, units: total, estimated: crossTerm };
+        return { codes, courseCount: codes.size, missingCodes, units: total, unitsByCode, estimated: crossTerm };
     }, [planCourseCodes, planSlots, preenrollCredits, preenrollCatalog, activeCatalog]);
 }
