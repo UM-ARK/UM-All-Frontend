@@ -198,7 +198,7 @@ export const isValidHistoricalCourseCatalog = (
     year,
     sem,
 ) =>
-    catalog?.schemaVersion === 1 &&
+    [1, 2].includes(catalog?.schemaVersion) &&
     catalog?.mode === 'historical' &&
     catalog?.programmeLevel === programmeLevel &&
     catalog?.year === year &&
@@ -282,6 +282,12 @@ const formatHistoricalInstructors = instructors =>
 const formatHistoricalClassFor = value =>
     String(value || '').replace(/<br\s*\/?>(\r?\n)?/gi, '\n').trim();
 
+const formatCreditUnits = value =>
+    value === null || value === undefined ? '' : String(value).trim();
+
+const getHistoricalOfferingProgLevel = programmeLevel =>
+    programmeLevel === PROGRAMME_LEVELS.postgraduate ? 'PG' : 'UG';
+
 export const buildHistoricalCourseCatalog = ({
     catalogRows,
     courseRows,
@@ -319,6 +325,7 @@ export const buildHistoricalCourseCatalog = ({
                     'Offering Department': String(catalog.offeringDept || ''),
                     'Course Code': courseCode,
                     'Course Title': String(course.courseTitleEng || catalog.courseTitle || ''),
+                    'Credit Units': formatCreditUnits(catalog.credits),
                     'Section': String(section?.sectionCode || ''),
                     'Course Type': catalog.courseType === 'GE' ? 'GE Course' : '',
                     'Medium of Instruction': String(catalog.mediumOfInstruction || ''),
@@ -358,7 +365,7 @@ export const buildHistoricalCourseCatalog = ({
     ].join('\u0000')));
 
     return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         mode: 'historical',
         programmeLevel,
         year,
@@ -372,12 +379,9 @@ export const buildHistoricalCourseCatalog = ({
 };
 
 async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
-    const offeringProgLevel = programmeLevel === PROGRAMME_LEVELS.postgraduate
-        ? 'PG'
-        : 'UG';
     const [catalogRows, courseRows] = await Promise.all([
         fetchAllOpenDataRows(UM_API_COURSE_CATALOG, {
-            offering_prog_level: offeringProgLevel,
+            offering_prog_level: getHistoricalOfferingProgLevel(programmeLevel),
         }),
         fetchAllOpenDataRows(UM_API_COURSES, { year, sem: Number(sem) }),
     ]);
@@ -390,8 +394,49 @@ async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
     });
 }
 
+async function upgradeHistoricalCourseCatalog(cachedCatalog, programmeLevel, storageKey) {
+    try {
+        const catalogRows = await fetchAllOpenDataRows(UM_API_COURSE_CATALOG, {
+            offering_prog_level: getHistoricalOfferingProgLevel(programmeLevel),
+        });
+        const creditsByCode = new Map(
+            (catalogRows || [])
+                .filter(row => row?.courseCode)
+                .map(row => [
+                    String(row.courseCode).trim(),
+                    formatCreditUnits(row.credits),
+                ]),
+        );
+        const Courses = cachedCatalog.Courses.map(row => {
+            const courseCode = String(row?.['Course Code'] || '').trim();
+            return {
+                ...row,
+                'Credit Units': creditsByCode.has(courseCode)
+                    ? creditsByCode.get(courseCode)
+                    : formatCreditUnits(row?.['Credit Units']),
+            };
+        });
+        // 目錄暫時缺失時保留舊版，下次讀取再補學分。
+        if (!Courses.some(row => row['Credit Units'] !== '')) {
+            return { catalog: cachedCatalog, source: 'cache' };
+        }
+        const upgradedCatalog = {
+            ...cachedCatalog,
+            schemaVersion: 2,
+            Courses,
+        };
+        const saveResult = await setLocalStorage(storageKey, upgradedCatalog);
+        if (saveResult !== 'ok') {
+            return { catalog: cachedCatalog, source: 'cache' };
+        }
+        return { catalog: upgradedCatalog, source: 'cache' };
+    } catch {
+        return { catalog: cachedCatalog, source: 'cache' };
+    }
+}
+
 /**
- * 讀取歷史學期課表。合法本機緩存永久優先，不作背景刷新；首次缺失才查官方 API。
+ * 讀取歷史學期課表。舊版只補學分，已有學分欄位的版本直接使用本機緩存。
  */
 export async function getHistoricalCourseCatalog({ programmeLevel, year, sem }) {
     const storageKey = getHistoricalCourseCatalogStorageKey(
@@ -399,18 +444,16 @@ export async function getHistoricalCourseCatalog({ programmeLevel, year, sem }) 
         year,
         sem,
     );
-    const cachedCatalog = await getLocalStorage(storageKey);
-    if (isValidHistoricalCourseCatalog(
-        cachedCatalog,
-        programmeLevel,
-        year,
-        sem,
-    )) {
-        return { catalog: cachedCatalog, source: 'cache' };
-    }
-
     if (!historicalCourseCatalogPromises.has(storageKey)) {
         historicalCourseCatalogPromises.set(storageKey, (async () => {
+            const cachedCatalog = await getLocalStorage(storageKey);
+            if (isValidHistoricalCourseCatalog(cachedCatalog, programmeLevel, year, sem)) {
+                if (cachedCatalog.schemaVersion === 1) {
+                    return upgradeHistoricalCourseCatalog(cachedCatalog, programmeLevel, storageKey);
+                }
+                return { catalog: cachedCatalog, source: 'cache' };
+            }
+
             const catalog = await requestHistoricalCourseCatalog(
                 programmeLevel,
                 year,
@@ -424,10 +467,13 @@ export async function getHistoricalCourseCatalog({ programmeLevel, year, sem }) 
         })());
     }
 
+    const pending = historicalCourseCatalogPromises.get(storageKey);
     try {
-        return await historicalCourseCatalogPromises.get(storageKey);
+        return await pending;
     } finally {
-        historicalCourseCatalogPromises.delete(storageKey);
+        if (historicalCourseCatalogPromises.get(storageKey) === pending) {
+            historicalCourseCatalogPromises.delete(storageKey);
+        }
     }
 }
 

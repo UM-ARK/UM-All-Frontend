@@ -790,6 +790,7 @@ describe('v2 course catalog adapter', () => {
             catalogRows: [{
                 courseCode: 'TEST7001',
                 courseTitle: 'TEST COURSE',
+                credits: '3.0',
                 offeringUnit: 'FST',
                 offeringDept: '',
                 offeringProgLevel: 'PG',
@@ -828,6 +829,7 @@ describe('v2 course catalog adapter', () => {
         expect(catalog.Courses).toEqual([
             expect.objectContaining({
                 'Course Code': 'TEST7001',
+                'Credit Units': '3.0',
                 Section: '001',
                 Day: 'TUE',
                 'Lecture / Lab': 'Lab',
@@ -857,6 +859,53 @@ describe('v2 course catalog adapter', () => {
         })).resolves.toEqual({catalog: cached, source: 'cache'});
         expect(axios.get).not.toHaveBeenCalled();
         expect(setLocalStorage).not.toHaveBeenCalled();
+    });
+
+    test('歷史舊緩存離線或目錄為空時保留原資料，重試只補學分並共用請求', async () => {
+        const period = {programmeLevel: 'undergraduate', year: 2026, sem: '1'};
+        const key = `${HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX}_undergraduate_2026_1`;
+        const cached = {
+            ...makeCatalog('historical', 'old'),
+            ...period,
+            schemaVersion: 1,
+            Courses: [
+                {'Course Code': 'CIVL1004', Section: '001', Day: 'MON', 'Time From': '15:00'},
+                {'Course Code': 'CIVL1004', Section: '001', Day: 'THU', 'Time From': '15:00'},
+                {'Course Code': 'ZERO'},
+                {'Course Code': 'UNKNOWN'},
+            ],
+        };
+        setStorageValues({[key]: cached});
+        axios.get.mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValueOnce({data: {_embedded: []}})
+            .mockResolvedValueOnce({data: {_embedded: [
+                {courseCode: 'CIVL1004', credits: '3.0'},
+                {courseCode: 'ZERO', credits: 0},
+            ]}});
+
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            await expect(getHistoricalCourseCatalog(period))
+                .resolves.toEqual({catalog: cached, source: 'cache'});
+        }
+        expect(setLocalStorage).not.toHaveBeenCalled();
+        const [first, second] = await Promise.all([
+            getHistoricalCourseCatalog(period),
+            getHistoricalCourseCatalog(period),
+        ]);
+        expect(first).toEqual(second);
+        expect(axios.get).toHaveBeenCalledTimes(3);
+        expect(axios.get).toHaveBeenLastCalledWith('https://open-data.test/course-catalog',
+            expect.objectContaining({params: expect.objectContaining({offering_prog_level: 'UG'})}));
+        expect(first.catalog).toEqual({
+            ...cached,
+            schemaVersion: 2,
+            Courses: cached.Courses.map((row, index) => ({
+                ...row,
+                'Credit Units': ['3.0', '3.0', '0', ''][index],
+            })),
+        });
+        expect(setLocalStorage).toHaveBeenCalledTimes(1);
+        expect(setLocalStorage).toHaveBeenCalledWith(key, first.catalog);
     });
 
     test('歷史課表首次下載會完整分頁並寫入獨立緩存', async () => {
