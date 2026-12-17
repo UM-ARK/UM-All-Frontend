@@ -1,5 +1,6 @@
 import React, { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
@@ -127,6 +128,8 @@ export function BulletinCard({ item, cardWidth }) {
     );
 }
 
+const BulletinSeparator = () => <View style={{ height: scale(8) }} />;
+
 export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, active }, ref) {
     const { t } = useTranslation('common');
     const { theme } = useTheme();
@@ -172,22 +175,25 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
     }, [audience, searchQuery]);
 
     return (
-        <FlatList
+        <FlashList
             ref={list}
             data={results}
+            maintainVisibleContentPosition={{ disabled: true }}
             keyExtractor={item => String(item.id)}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             contentInsetAdjustmentBehavior="never"
             contentContainerStyle={{
                 paddingTop: topHeaderHeight + scale(8), paddingBottom: bottom + scale(24),
-                paddingHorizontal: scale(14), gap: scale(8), width: '100%',
+                paddingHorizontal: scale(14), width: '100%',
                 maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center',
             }}
             refreshing={loading && !!items.length}
             progressViewOffset={topHeaderHeight}
             onRefresh={() => refresh(true)}
             renderItem={({ item }) => <BulletinCard item={item} />}
+            ItemSeparatorComponent={BulletinSeparator}
+            ListHeaderComponentStyle={{ paddingBottom: scale(8) }}
             ListHeaderComponent={
                 <View>
                     <BulletinAudienceFilter />
