@@ -34,7 +34,13 @@ import {
     isArkEventId,
     subscribeUmEventReplies,
 } from '../../../../utils/umEventDiscussion';
+import Toast from 'react-native-simple-toast';
+import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { openHarborComposer } from '../../../../utils/harbor/harborNavigation';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
+import { useTranslation } from 'react-i18next';
+import { isClubEventId } from '../../../../utils/eventDiscussionId';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
@@ -190,6 +196,142 @@ export function useUmEventDiscussion({
         preview,
         refreshMeta,
         topicId,
+    };
+}
+
+export function useEventDiscussionActions({
+    arkEventId, eventTopicTitle, navigation, preview, refreshMeta, topicId,
+    scrollViewRef, reducedMotion,
+}) {
+    const { t } = useTranslation('harbor');
+    const actionEvent = isClubEventId(arkEventId)
+        ? 'ark_event_discussion_action'
+        : 'um_event_discussion_action';
+    const { login: harborLogin, status: harborStatus } = useHarborSession();
+    const [discussionBarHeight, setDiscussionBarHeight] = useState(0);
+    const hasReplies = topicId > 0 && (preview?.replyCount ?? 0) > 0;
+
+    const handleDiscussionCompose = useCallback(async (entry = 'unknown') => {
+        const discussionStateParams = {
+            entry,
+            has_topic: topicId > 0 ? 1 : 0,
+            has_replies: hasReplies ? 1 : 0,
+            has_ark_event_id: arkEventId ? 1 : 0,
+            is_first_discussion: !hasReplies ? 1 : 0,
+        };
+        const logComposeOpen = () => {
+            logToFirebase(actionEvent, {
+                action: 'compose_open',
+                ...discussionStateParams,
+            });
+        };
+        if (UM_EVENT_DISCUSSION_ENV_MISMATCH) {
+            logToFirebase(actionEvent, {
+                action: 'compose_blocked',
+                outcome: 'env_mismatch',
+                ...discussionStateParams,
+            });
+            Toast.show(t('活動與 Harbor 環境不同，請切換至同一環境。'));
+            return;
+        }
+        if (harborStatus !== 'signedIn') {
+            try {
+                const loggedIn = await harborLogin();
+                if (loggedIn !== true) {
+                    logToFirebase(actionEvent, {
+                        action: 'compose_blocked',
+                        outcome: 'sign_in_required',
+                        ...discussionStateParams,
+                    });
+                    return;
+                }
+            } catch {
+                logToFirebase(actionEvent, {
+                    action: 'compose_blocked',
+                    outcome: 'login_failed',
+                    ...discussionStateParams,
+                });
+                Toast.show(t('Harbor 登入失敗，請稍後再試。'));
+                return;
+            }
+        }
+        if (topicId > 0) {
+            logComposeOpen();
+            openHarborComposer(navigation, {
+                mode: 'reply',
+                topicId,
+                topicTitle: eventTopicTitle,
+                isFirstDiscussion: !hasReplies,
+                ...(arkEventId ? { arkEventId } : null),
+            });
+            return;
+        }
+        let targetArkEventId = arkEventId;
+        if (!targetArkEventId) {
+            const refreshed = await refreshMeta();
+            if (refreshed?.discussion?.topic_id > 0) {
+                const refreshedArkEventId = refreshed?.id || null;
+                logComposeOpen();
+                openHarborComposer(navigation, {
+                    mode: 'reply',
+                    topicId: Number(refreshed.discussion.topic_id),
+                    topicTitle: eventTopicTitle,
+                    isFirstDiscussion: !hasReplies,
+                    ...(refreshedArkEventId
+                        ? { arkEventId: refreshedArkEventId }
+                        : null),
+                });
+                return;
+            }
+            targetArkEventId = refreshed?.id || null;
+        }
+        if (targetArkEventId) {
+            logComposeOpen();
+            openHarborComposer(navigation, {
+                mode: 'reply',
+                topicTitle: eventTopicTitle,
+                arkEventId: targetArkEventId,
+                isFirstDiscussion: !hasReplies,
+            });
+        } else {
+            logToFirebase(actionEvent, {
+                action: 'compose_blocked',
+                outcome: 'no_target',
+                ...discussionStateParams,
+            });
+            trigger('warning');
+            Toast.show('此活動暫時無法建立討論，請稍後再試');
+        }
+    }, [actionEvent, arkEventId, eventTopicTitle, harborLogin, harborStatus, hasReplies, navigation, refreshMeta, t, topicId]);
+
+    const handleOpenDiscussionTopic = useCallback((entry = 'unknown') => {
+        if (!topicId) {
+            return;
+        }
+        logToFirebase(actionEvent, {
+            action: 'open_topic',
+            entry,
+            has_topic: 1,
+            has_replies: hasReplies ? 1 : 0,
+            has_ark_event_id: arkEventId ? 1 : 0,
+        });
+        navigation.navigate('HarborTopicDetail', {
+            topicId,
+            topicTitle: eventTopicTitle,
+            fromUmEvent: true,
+            ...(arkEventId ? { arkEventId } : null),
+        });
+    }, [actionEvent, arkEventId, eventTopicTitle, hasReplies, navigation, topicId]);
+
+    const handleScrollToDiscussion = useCallback(() => {
+        scrollViewRef.current?.scrollToEnd({
+            animated: !reducedMotion,
+        });
+    }, [reducedMotion]);
+
+    return {
+        discussionBarHeight, setDiscussionBarHeight,
+        handleDiscussionCompose, handleOpenDiscussionTopic, handleScrollToDiscussion,
     };
 }
 

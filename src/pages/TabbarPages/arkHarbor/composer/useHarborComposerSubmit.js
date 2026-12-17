@@ -1,3 +1,4 @@
+import {getReplyContext} from '../../../../utils/eventDiscussionId';
 import {
     useCallback,
     useRef,
@@ -75,7 +76,7 @@ export function useHarborComposerSubmit({
     const context = isEdit
         ? 'edit'
         : isReply
-            ? (route.params?.arkEventId ? 'um_event' : 'topic_reply')
+            ? getReplyContext(route.params?.arkEventId)
             : 'new_topic';
     const isFirstDiscussion = Boolean(route.params?.isFirstDiscussion);
     const composedRaw = supportsImages

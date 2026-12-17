@@ -1,5 +1,6 @@
 // 校園活動 × Harbor 討論：活動 ID 解析與討論關聯 API。
 import axios from 'axios';
+import {isClubEventId} from './eventDiscussionId';
 
 import {UM_EVENT_DISCUSSION_ENV_MISMATCH, UM_EVENTS_API_BASE} from './pathMap';
 
@@ -16,7 +17,7 @@ export function publishUmEventReply(reply) {
 }
 const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
 const FEED_ID_PATTERN = /^um:([0-9a-f]{24})$/i;
-const EXTERNAL_ID_PATTERN = /^ark-event[:-]([0-9a-f]{24})$/i;
+const EXTERNAL_ID_PATTERN = /^ark-event[:-]([0-9a-f]{24})(?:-[0-9a-f]{8})?$/i;
 
 const normalizeObjectId = value => {
     if (typeof value !== 'string') {
@@ -26,9 +27,14 @@ const normalizeObjectId = value => {
     return OBJECT_ID_PATTERN.test(normalized) ? normalized : null;
 };
 
-/** 是否為合法的 24-hex 活動 ID。 */
+const normalizeDiscussionId = value =>
+    isClubEventId(value) ? value.toLowerCase() : normalizeObjectId(value);
+
+const discussionBase = id =>
+    isClubEventId(id) ? `${UM_EVENTS_API_BASE}/club/${id}` : `${UM_EVENTS_API_BASE}/${id}`;
+
 export function isArkEventId(value) {
-    return normalizeObjectId(value) !== null;
+    return normalizeDiscussionId(value) !== null;
 }
 
 /** 活動回覆送出前都要向後端確認話題仍在；已刪話題會開新討論，不會把舊帖救回來。 */
@@ -79,6 +85,10 @@ export function parseArkEventExternalId(externalId) {
     if (typeof externalId !== 'string') {
         return null;
     }
+    const clubId = externalId.trim().match(/^ark-club-([0-9a-f-]{36})(?:-[0-9a-f]{8})?$/i)?.[1];
+    if (isClubEventId(clubId)) {
+        return clubId.toLowerCase();
+    }
     const match = externalId.trim().match(EXTERNAL_ID_PATTERN);
     return match ? match[1] : null;
 }
@@ -88,7 +98,7 @@ export function parseArkEventExternalId(externalId) {
  * 讓活動詳情頁在沒有討論服務時仍然可讀。
  */
 export async function fetchUmEventMeta({arkEventId, itemId} = {}) {
-    const normalizedArkEventId = normalizeObjectId(arkEventId);
+    const normalizedArkEventId = normalizeDiscussionId(arkEventId);
     const normalizedItemId = Number(itemId);
     const hasItemId =
         Number.isInteger(normalizedItemId) && normalizedItemId > 0;
@@ -96,7 +106,7 @@ export async function fetchUmEventMeta({arkEventId, itemId} = {}) {
         return null;
     }
     const url = normalizedArkEventId
-        ? `${UM_EVENTS_API_BASE}/${encodeURIComponent(normalizedArkEventId)}/`
+        ? `${discussionBase(normalizedArkEventId)}/`
         : `${UM_EVENTS_API_BASE}/by-item/${encodeURIComponent(String(normalizedItemId))}/`;
     try {
         const response = await axios.get(url, {
@@ -132,7 +142,7 @@ export async function ensureUmEventDiscussion({
     userApiKey,
     clientId,
 } = {}) {
-    const normalizedArkEventId = normalizeObjectId(arkEventId);
+    const normalizedArkEventId = normalizeDiscussionId(arkEventId);
     if (!normalizedArkEventId) {
         throw discussionError('活動 ID 無效，無法建立討論。', 'INVALID_ARK_EVENT_ID');
     }
@@ -161,7 +171,7 @@ export async function ensureUmEventDiscussion({
     let response;
     try {
         response = await axios.post(
-            `${UM_EVENTS_API_BASE}/${encodeURIComponent(normalizedArkEventId)}/discussion/`,
+            `${discussionBase(normalizedArkEventId)}/discussion/`,
             {},
             {
                 headers,

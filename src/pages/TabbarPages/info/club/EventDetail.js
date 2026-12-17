@@ -35,6 +35,12 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppShare } from '../../../../contexts/AppShareContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
+import { isClubEventId } from '../../../../utils/eventDiscussionId';
+import UMEventDiscussionSection, {
+    UMEventDiscussionBar,
+    useUmEventDiscussion,
+    useEventDiscussionActions,
+} from '../news/UMEventDiscussionSection';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
 import {
     ARK_EVENT_SHARE_URL,
@@ -281,7 +287,14 @@ const formatScheduleValues = (startTimeStamp, finishTimeStamp) => {
     return { dateText, timeText };
 };
 
-const EventDetail = ({ navigation, route }) => {
+const EventDetail = props => (
+    <EventDetailContent
+        key={props.route.params?.eventId ?? props.route.params?.data?._id}
+        {...props}
+    />
+);
+
+const EventDetailContent = ({ navigation, route }) => {
     const { theme } = useTheme();
     const { openShare } = useAppShare();
     const { t } = useTranslation('common');
@@ -304,6 +317,20 @@ const EventDetail = ({ navigation, route }) => {
     const eventId = route.params?.eventId ?? routeEventData?._id;
     const eventTitle = eventData?.title || routeEventData?.title || '';
     const loadedEventId = eventData?._id;
+    const scrollViewRef = useRef(null);
+    const canDiscuss = Platform.OS !== 'web' && isClubEventId(eventId);
+    const {
+        arkEventId, discussion, isPreviewLoading, preview, refreshMeta, topicId,
+    } = useUmEventDiscussion({
+        initialArkEventId: canDiscuss ? eventId : null,
+    });
+    const {
+        discussionBarHeight, setDiscussionBarHeight,
+        handleDiscussionCompose, handleOpenDiscussionTopic, handleScrollToDiscussion,
+    } = useEventDiscussionActions({
+        arkEventId, eventTopicTitle: eventTitle, navigation, preview, refreshMeta, topicId,
+        scrollViewRef, reducedMotion,
+    });
 
     useEffect(() => {
         if (loadedEventId === eventId) {
@@ -605,6 +632,7 @@ const EventDetail = ({ navigation, route }) => {
             />
 
             <Animated.ScrollView
+                ref={scrollViewRef}
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 contentInsetAdjustmentBehavior={
                     Platform.OS === 'web' ? 'automatic' : 'never'
@@ -803,9 +831,34 @@ const EventDetail = ({ navigation, route }) => {
                         onPress={() => setReportChoice(true)}
                     />
 
-                    <View style={styles.bottomSpacer} />
+                    {canDiscuss ? (
+                        <UMEventDiscussionSection
+                            discussion={discussion}
+                            isPreviewLoading={isPreviewLoading}
+                            onOpenTopic={handleOpenDiscussionTopic}
+                            onPrimaryAction={handleDiscussionCompose}
+                            preview={preview}
+                            topicId={topicId}
+                        />
+                    ) : null}
+                    <View style={[
+                        styles.bottomSpacer,
+                        canDiscuss && {
+                            height: (discussionBarHeight || verticalScale(64)) + verticalScale(24),
+                        },
+                    ]} />
                 </View>
             </Animated.ScrollView>
+            {canDiscuss ? (
+                <UMEventDiscussionBar
+                    hasTopic={topicId > 0}
+                    onCompose={handleDiscussionCompose}
+                    onLayoutHeight={setDiscussionBarHeight}
+                    onOpenTopic={handleOpenDiscussionTopic}
+                    onScrollToDiscussion={handleScrollToDiscussion}
+                    replyCount={preview?.replyCount ?? 0}
+                />
+            ) : null}
         </View>
     );
 };

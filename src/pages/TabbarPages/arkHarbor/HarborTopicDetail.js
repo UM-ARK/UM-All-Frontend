@@ -6,6 +6,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
+import { isClubEventId } from '../../../utils/eventDiscussionId';
 import {
     ActivityIndicator,
     Alert,
@@ -888,6 +889,10 @@ const HarborTopicDetail = ({
             return;
         }
         trigger();
+        if (isClubEventId(linkedArkEventId)) {
+            navigation.navigate('EventDetail', { eventId: linkedArkEventId });
+            return;
+        }
         setIsOpeningEvent(true);
         try {
             const meta = await fetchUmEventMeta({
