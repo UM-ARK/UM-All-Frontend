@@ -22,6 +22,7 @@ import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
 import { getCourseSectionDisplayTitle } from '../utils/courseTitle';
+import { getSectionClassFor } from '../utils/classFor';
 import { canSearchTeacher, getTeacherNames, openTeacherSearch } from '../utils/teacherSearch';
 
 /** 與 LocalCourse 列表左右內距一致 */
@@ -48,6 +49,7 @@ const LocalCourseOfferingMenuCard = ({
     teacherName,
     highlightStatus,
     isSelected = false,
+    studyPlan,
     onMenuOpen,
     paneWidth,
     stayInPlace = false,
@@ -99,6 +101,10 @@ const LocalCourseOfferingMenuCard = ({
     const searchableTeachers = teachers.filter(canSearchTeacher);
 
     const keyPrefix = variant;
+    const classFor = getSectionClassFor(slots, studyPlan);
+    const classForLabel = classFor.blocked
+        ? (classFor.tentative ? '可能不適用於你的專業' : '不適用於你的專業')
+        : (classFor.tentative ? '可能符合你的專業' : '符合你的專業');
     const searchId = `${keyPrefix}-search-teacher`;
     const reviewId = `${keyPrefix}-what2reg`;
     const reviewTitle = t('選咩課', { ns: 'catalog' });
@@ -550,6 +556,32 @@ const LocalCourseOfferingMenuCard = ({
                             ))}
                         </View>
                     )}
+                {classFor.text ? (
+                    <View style={{
+                        alignSelf: 'stretch',
+                        marginTop: scale(5),
+                        paddingHorizontal: scale(8),
+                        paddingVertical: scale(5),
+                        borderRadius: scale(9),
+                        backgroundColor: classFor.blocked ? tonal.unread15 : classFor.matches ? tonal.primary15 : tonal.primary08,
+                    }}>
+                        {classFor.blocked || classFor.matches ? (
+                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), fontWeight: '700', color: classFor.blocked ? theme.unreadForeground : themeColor, marginBottom: scale(2) }}>
+                                {t(classForLabel, { ns: 'catalog' })}
+                            </Text>
+                        ) : null}
+                        <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.main }}>
+                            {classFor.fragments.map((part, index) => typeof part === 'string' ? part : (
+                                <React.Fragment key={index}>
+                                    <Text style={{ fontWeight: '800', color: part.excluded ? theme.unreadForeground : theme.accentForeground }}>
+                                        {part.code}
+                                    </Text>
+                                    {part.suffix}
+                                </React.Fragment>
+                            ))}
+                        </Text>
+                    </View>
+                ) : null}
                 {isSelected ? (
                     <View
                         style={{

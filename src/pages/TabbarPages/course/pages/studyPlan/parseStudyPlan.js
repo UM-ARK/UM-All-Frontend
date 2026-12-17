@@ -1,3 +1,5 @@
+import { missingFaculty, normaliseMajor } from '../../utils/majorCode';
+
 const STATUS = /^(Complete|Incomplete|In Progress)(?:\t|$)/;
 const ROWS = /^Rows ([\d,]+)\s*-\s*([\d,]+) of ([\d,]+)$/;
 const COURSE = /^([A-Z]{4}\d{4})\s*(.+?)\(([\d.]+)\)$/;
@@ -184,8 +186,12 @@ export function parseStudyPlan(text) {
 
     const header = lines.slice(0, majorIndex < 0 ? majorEnd : majorIndex);
     const creditLines = lines.slice(creditStart + 1);
-    const major = readField(header, 'Major Code') ||
-        creditLines.find(line => /\tMajor(?:\t|$)/.test(line))?.split('\t')[0].replace(/\s*-\s*/g, '-').trim();
+    const headerMajor = normaliseMajor(readField(header, 'Major Code'));
+    const creditMajor = normaliseMajor(creditLines.find(line => /\tMajor(?:\t|$)/.test(line))?.split('\t')[0]);
+    const creditProgramme = creditMajor.replace(/^[A-Z]+-/, '');
+    const canRecoverFaculty = missingFaculty(headerMajor) && /^[A-Z]+-/.test(creditMajor) &&
+        (creditProgramme === headerMajor || creditProgramme.startsWith(headerMajor + '-'));
+    const major = canRecoverFaculty ? creditMajor : headerMajor || creditMajor || null;
     const term = readField(header, 'Current Year/Sem');
     const year = readField(header, 'Registration Status');
     const updated = readField(header, 'Study plan last updated on');
@@ -195,7 +201,7 @@ export function parseStudyPlan(text) {
     });
 
     const courses = {};
-    const plan = {major, term, year, updated, rc, years: [], other: [], credits: {}, courses, partial: !major};
+    const plan = {major, term, year, updated, rc, years: [], other: [], credits: {}, courses, partial: !major || missingFaculty(major)};
     try {
         plan.years = readSections(readRows(lines.slice(Math.max(majorIndex, 0), majorEnd), 'Needs', plan), courses);
     } catch {

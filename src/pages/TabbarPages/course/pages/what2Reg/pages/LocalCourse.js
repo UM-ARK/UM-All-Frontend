@@ -327,6 +327,19 @@ const LocalCourse = (props) => {
     const [courseInfo, setCourseInfo] = useState(null);
     const [preenrollCourseInfo, setPreenrollCourseInfo] = useState(null);
     const [savedSections, setSavedSections] = useState([]);
+    const [studyPlan, setStudyPlan] = useState(null);
+    useFocusEffect(
+        useCallback(() => {
+            let cancelled = false;
+            getLocalStorage('ARK_StudyPlan_v1').then(record => {
+                const plan = record?.plan;
+                if (!cancelled) {
+                    setStudyPlan(plan?.major ? { major: plan.major, year: plan.year } : null);
+                }
+            });
+            return () => { cancelled = true; };
+        }, []),
+    );
     const selectedSections = useMemo(
         () => savedSections.filter(section => relateSectionObj?.[section]?.some(hasTimetableSlot)),
         [savedSections, relateSectionObj],
@@ -630,6 +643,7 @@ const LocalCourse = (props) => {
                                     navigation={navigation}
                                     slots={slots}
                                     variant="section"
+                                    studyPlan={studyPlan}
                                     referenceOnly={referenceOnly}
                                     paneWidth={paneWidth}
                                     stayInPlace={embedded}
@@ -675,6 +689,7 @@ const LocalCourse = (props) => {
                                             navigation={navigation}
                                             slots={slots}
                                             variant="teacher"
+                                            studyPlan={studyPlan}
                                             referenceOnly={referenceOnly}
                                             teacherName={teacherName}
                                             paneWidth={paneWidth}
@@ -964,9 +979,6 @@ const LocalCourse = (props) => {
                                 {courseInfo['Offering Unit']}
                                 {courseInfo['Offering Department'] ? <Text>{' - ' + courseInfo['Offering Department']}</Text> : null}
                             </Text>
-                            {'"Class For / Class Not For" Information' in courseInfo && courseInfo['"Class For / Class Not For" Information'].length > 0 && (
-                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.third, textAlign: 'center' }}>{courseInfo['"Class For / Class Not For" Information']}</Text>
-                            )}
                             {'Course Type' in courseInfo && courseInfo['Course Type'].length > 0 && (
                                 <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.third }}>{courseInfo['Course Type']}</Text>
                             )}

@@ -19,6 +19,7 @@ import StudyPlanCredits from './StudyPlanCredits';
 import StudyPlanImport from './StudyPlanImport';
 import StudyPlanTree from './StudyPlanTree';
 import { parseStudyPlan } from './parseStudyPlan';
+import { missingFaculty } from '../../utils/majorCode';
 import { getStudyPlanProgress } from './studyPlanProgress';
 
 const STORAGE_KEY = 'ARK_StudyPlan_v1';
@@ -180,6 +181,13 @@ export default function StudyPlan() {
                 } : undefined} />
             ) : (
                 <ScrollView style={styles.list} contentContainerStyle={styles.content}>
+                    {(!plan.major || missingFaculty(plan.major)) && (
+                        <Text style={[styles.caption, { color: theme.unreadForeground }]}>
+                            {plan.major
+                                ? t('缺少學院代碼，班別提示只按專業代碼配對。請重新匯入完整的 study plan。')
+                                : t('未找到主修代碼，無法配對班別。請重新匯入完整的 study plan。')}
+                        </Text>
+                    )}
                     {plan.partial && (
                         <View style={[styles.notice, { borderColor: theme.secondThemeColor }]}>
                             <Text style={[styles.text, { color: theme.black.main }]}>
