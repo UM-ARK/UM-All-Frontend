@@ -1541,8 +1541,10 @@
         "備註": "Remarks"
     },
     "studyPlan": {
-        "最近開課 {{period}}": "Last offered {{period}}",
-        "已知開課 {{period}}": "Known offering {{period}}",
+        "通常Sem{{sem}}": "Usually Sem{{sem}}",
+        "多年未開": "Not offered in years",
+        "不定期": "Irregular",
+        "無紀錄": "No record",
         "暫無開課紀錄": "No offering records",
         "歷年開課紀錄": "Offering history",
         "最近 {{years}} 個完整學年中，有 {{both}} 年兩個學期均開課。": "Offered in both semesters in {{both}} of the last {{years}} full academic years.",
@@ -1580,7 +1582,6 @@
         "歷史排課 {{credits}}": "Past timetable · {{credits}}",
         "開課": "Offered",
         "上學期": "Last term",
-        "上學期開課": "Offered last term",
         "該學期開課": "Offered that term",
         "還差 {{units}} 學分": "{{units}} credits left",
         "預計還差 {{units}} 學分": "Est. {{units}} credits left",

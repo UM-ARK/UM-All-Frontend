@@ -88,7 +88,7 @@ export default function StudyPlanOfferingHistory({ code, history, rows, onClose 
                 pendingPeriod.current = null;
                 onClose(period);
             }}>
-            <View style={styles.content}>
+            <ScrollView style={{ maxHeight: height * 0.82 }} contentContainerStyle={styles.content}>
                 <Text accessibilityRole="header" style={[uiStyle.defaultText, styles.title, { color: theme.black.main }]}>
                     {code} · {t('歷年開課紀錄')}
                 </Text>
@@ -100,20 +100,20 @@ export default function StudyPlanOfferingHistory({ code, history, rows, onClose 
                             <Text style={[note, styles.heading]}>{t('第 1 學期')}</Text>
                             <Text style={[note, styles.heading]}>{t('第 2 學期')}</Text>
                         </View>
-                        <ScrollView style={{ maxHeight: height * 0.55 }}>
+                        <View>
                             {rows.map(({ year, academicYear, cells }) => (
                                 <View key={year} style={styles.row}>
                                     <Text style={[uiStyle.defaultText, styles.year, styles.label, { color: theme.black.main }]}>{academicYear}</Text>
                                     {cells.map((cell, column) => renderCell(cell, column, academicYear))}
                                 </View>
                             ))}
-                        </ScrollView>
+                        </View>
                         <Text style={[note, styles.legend]}>
                             {t('– 未見開課紀錄')}{!history.complete && t(' · ? 資料未齊')}{history.periods.length > 0 && t(' · 點按「開課」查看班別')}
                         </Text>
                     </>
                 )}
-            </View>
+            </ScrollView>
         </ControlledActionSheet>
     );
 }

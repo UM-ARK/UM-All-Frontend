@@ -138,14 +138,14 @@ afterEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
 });
 
-test('本學期及上學期標籤優先，按需用實際課號開啟上學期班別', async () => {
+test('本學期開課優先，簡短標籤保留上學期實際課號的班別入口', async () => {
     await mount();
 
     expect(loadCourseOfferings).toHaveBeenCalledWith(current, expect.any(Function));
     expect(label('COMP1000')).toBe('COMP1000 · 開課');
-    expect(label('COMP2000')).toBe('COMP2000 · 上學期開課');
-    expect(label('COMP3000')).toBe('COMP3000 · 最近開課 20/21 第1學期');
-    expect(label('COMP4000')).toBe('COMP4000 · 暫無開課紀錄');
+    expect(label('COMP2000')).toBe('COMP2000 · 不定期');
+    expect(label('COMP3000')).toBe('COMP3000 · 多年未開');
+    expect(label('COMP4000')).toBe('COMP4000 · 無紀錄');
     expect(actions('COMP1000')).toEqual(['section', 'offering-history']);
     expect(actions('COMP2000')).toEqual(['previous-section', 'offering-history']);
     expect(openLocalCourse).not.toHaveBeenCalled();
@@ -169,6 +169,22 @@ test('本學期及上學期標籤優先，按需用實際課號開啟上學期�
     expect(onToggle).toHaveBeenCalledWith('COMP2000');
 });
 
+test('以三個完整學年判斷常開學期，已完成的課仍可查看班別', async () => {
+    const regular = {
+        ...index,
+        courses: { ...index.courses, UG: { COMP2000: [10, 14], COMP3000: [9, 11, 15], COMP4000: [10, 13, 14] } },
+    };
+    getBundledCourseOfferings.mockReturnValue(regular);
+    loadCourseOfferings.mockResolvedValue(regular);
+    await mount();
+    expect(label('COMP2000')).toBe('COMP2000 · 通常Sem1');
+    expect(label('COMP3000')).toBe('COMP3000 · 通常Sem2');
+    expect(label('COMP4000')).toBe('COMP4000 · 不定期');
+    await act(async () => root.render(<StudyPlanTree plan={plan} selectedCodes={new Set(['COMP1000'])} currentCodes={new Set()} onToggle={onToggle} />));
+    expect(label('COMP1000')).toBe('COMP1000 · 已完成');
+    expect(actions('COMP1000')).toEqual(['section', 'offering-history']);
+});
+
 test('歷史模式只列所選學期之前的紀錄，選學期後待清單收起再查班別', async () => {
     mockCoursePlan.activeCoursePeriod = previous;
     mockCoursePlan.previousCoursePeriod = null;
@@ -176,7 +192,7 @@ test('歷史模式只列所選學期之前的紀錄，選學期後待清單收�
 
     expect(loadCourseOfferings).toHaveBeenCalledWith(previous, expect.any(Function));
     expect(label('COMP1000')).toBe('COMP1000 · 該學期開課');
-    expect(label('COMP2000')).toBe('COMP2000 · 最近開課 25/26 第1學期');
+    expect(label('COMP2000')).toBe('COMP2000 · 不定期');
     await pressMenu('COMP2000', 'offering-history');
     expect(mockSheet.visible).toBe(true);
     expect([...mockButtons.keys()].filter(key => key.includes('學期'))).toEqual(['25/26 第1學期', '18/19 第2學期']);
@@ -206,7 +222,7 @@ test('索引未齊而背景更新失敗時，保留已知紀錄及避免顯示�
     loadCourseOfferings.mockRejectedValue(new Error('offline'));
     await mount();
 
-    expect(label('COMP2000')).toBe('COMP2000 · 已知開課 25/26 第1學期');
+    expect(label('COMP2000')).toBe('COMP2000');
     expect(label('COMP4000')).toBe('COMP4000');
     expect(actions('COMP4000')).toEqual(['offering-history']);
     await pressMenu('COMP2000', 'offering-history');

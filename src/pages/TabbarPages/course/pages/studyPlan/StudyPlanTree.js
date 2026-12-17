@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { MenuView } from '@react-native-menu/menu';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
 import { CaretDown } from 'phosphor-react-native/src/icons/CaretDown';
@@ -11,6 +11,7 @@ import { Check } from 'phosphor-react-native/src/icons/Check';
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
+import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { trigger } from '../../../../../utils/trigger';
 
 import { getCourseOfferingHistory, getOfferingHistoryRows } from '../../../../../utils/courseOfferings';
@@ -78,6 +79,23 @@ function getRequirementDetails(node, t) {
     return details.join(' · ');
 }
 
+function getOfferingHint(history, period, t) {
+    if (!history?.complete) return null;
+    const year = Number(period.year);
+    if (!history.periods.length) {
+        return year === 2018 && String(period.sem) === '1' ? null : { label: t('無紀錄') };
+    }
+    // 只以所選學年之前的三個完整學年推斷規律。
+    if (year - 2018 < 3) return null;
+    if (history.periods[0].year < year - 3) return { label: t('多年未開') };
+
+    const recent = history.periods.filter(item => item.year >= year - 3 && item.year < year);
+    if (recent.length >= 2 && recent.every(item => item.sem === recent[0].sem)) {
+        return { label: t('通常Sem{{sem}}', { sem: recent[0].sem }) };
+    }
+    return { label: t('不定期') };
+}
+
 export default function StudyPlanTree({
     plan, selectedCodes, onToggle, currentCodes, busy,
 }) {
@@ -85,6 +103,13 @@ export default function StudyPlanTree({
     const { t } = useTranslation('studyPlan');
     const [expanded, setExpanded] = useState({});
     const [historyCode, setHistoryCode] = useState(null);
+    const focused = useIsFocused();
+    const reducedMotion = useAppReducedMotion();
+    const [pulse] = useState(() => new Animated.Value(0));
+    const [dotOpacity] = useState(() => pulse.interpolate({
+        inputRange: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1],
+        outputRange: [1, 0.93, 0.78, 0.62, 0.55, 0.62, 0.78, 0.93, 1],
+    }));
 
     const navigation = useNavigation();
     const inspector = useLocalCourseInspector();
@@ -95,6 +120,21 @@ export default function StudyPlanTree({
     const canLookUpSections = catalogReady && historicalCatalogStatus !== 'loading' &&
         (programmeLevel === PROGRAMME_LEVELS.postgraduate || courseMode === 'ad');
     const historyPeriod = canLookUpSections ? activeCoursePeriod : null;
+    useEffect(() => {
+        if (!focused || reducedMotion || !canLookUpSections || historyCode) return;
+        const animation = Animated.loop(Animated.timing(pulse, {
+            toValue: 1,
+            duration: 3200,
+            easing: Easing.linear,
+            useNativeDriver: Platform.OS !== 'web',
+            isInteraction: false,
+        }));
+        animation.start();
+        return () => {
+            animation.stop();
+            pulse.setValue(0);
+        };
+    }, [focused, reducedMotion, canLookUpSections, historyCode, pulse]);
     const offeringIndex = useStudyPlanOfferings(historyPeriod);
     const getHistory = code => historyPeriod && getCourseOfferingHistory(offeringIndex, programmeLevel, code, historyPeriod);
     const shownHistory = historyCode ? getHistory(historyCode) : null;
@@ -149,25 +189,15 @@ export default function StudyPlanTree({
         const history = getHistory(code);
         const latestOffering = history?.periods[0];
         const fromPrevious = !available && latestOffering?.id && latestOffering.id === previousCoursePeriod?.id;
+        const planned = planCredits.codes.has(code);
+        const inProgress = planned && !historical && !checked;
+        const titleStyle = inProgress ? { color: theme.accentForeground } : foreground;
         const statuses = [
-            planCredits.codes.has(code) &&
-                (historical || !checked) &&
-                t(historical ? '已排課' : '在修'),
+            planned && historical && t('已排課'),
             currentCodes.has(code) && t('上課時段'),
         ].filter(Boolean);
-        let offering;
-        if (available) {
-            offering = t(historical ? '該學期開課' : '開課');
-        } else if (fromPrevious) {
-            offering = t('上學期開課');
-        } else if (latestOffering) {
-            const period = t('{{academicYear}} 第{{sem}}學期', {
-                ns: 'catalog', academicYear: latestOffering.academicYear, sem: latestOffering.sem,
-            });
-            offering = t(history.complete ? '最近開課 {{period}}' : '已知開課 {{period}}', { period });
-        } else if (history?.complete) {
-            offering = t('暫無開課紀錄');
-        }
+        const hint = !checked && !available && getOfferingHint(history, historyPeriod, t);
+        const offering = checked ? null : available ? t(historical ? '該學期開課' : '開課') : hint?.label;
         return (
             <View key={path} style={[
                 styles.courseRow,
@@ -185,7 +215,8 @@ export default function StudyPlanTree({
                     style={styles.checkTarget}>
                     <View style={[
                         styles.checkbox,
-                        { borderColor: checked ? boxColor : theme.black.third },
+                        { borderColor: checked || inProgress ? boxColor : theme.black.third },
+                        inProgress && { borderWidth: scale(2), backgroundColor: theme.tonal.primary15 },
                         checked && { backgroundColor: boxColor },
                     ]}>
                         {checked && <Check size={scale(13)} color={theme.trueWhite} weight="bold" />}
@@ -217,9 +248,9 @@ export default function StudyPlanTree({
                         });
                     }}>
                     <View style={styles.courseContent} accessibilityRole="button"
-                        accessibilityLabel={[code, course?.title, checked && t('已完成'), ...statuses, offering].filter(Boolean).join(' · ')}>
+                        accessibilityLabel={[code, course?.title, checked && t('已完成'), inProgress && t('在修'), ...statuses, offering].filter(Boolean).join(' · ')}>
                         <View style={styles.courseMeta}>
-                            <Text style={[uiStyle.defaultText, styles.courseCode, foreground]}>{code}</Text>
+                            <Text style={[uiStyle.defaultText, styles.courseCode, titleStyle]}>{code}</Text>
                             {course?.credits != null && (
                                 <Text style={[uiStyle.defaultText, styles.metaText, muted]}>
                                     {t('{{countValue}} 學分', { countValue: course.credits })}
@@ -228,14 +259,19 @@ export default function StudyPlanTree({
                             {statuses.map(label => (
                                 <Text key={label} style={[uiStyle.defaultText, styles.metaText, { color: theme.accentForeground }]}>{label}</Text>
                             ))}
-                            {!!offering && (
-                                <Text style={[uiStyle.defaultText, styles.metaText, styles.offering, available ? { color: theme.successForeground } : muted]}>
+                            {!!offering && (available ? (
+                                <Animated.View
+                                    accessible={false}
+                                    style={[styles.offeringDot, { backgroundColor: theme.featureIconTones.green.foreground, opacity: dotOpacity }]}
+                                />
+                            ) : (
+                                <Text style={[uiStyle.defaultText, styles.metaText, styles.offering, muted]}>
                                     {offering}
                                 </Text>
-                            )}
+                            ))}
                         </View>
                         {!!course?.title && (
-                            <Text style={[uiStyle.defaultText, styles.courseTitle, foreground]}>{course.title}</Text>
+                            <Text style={[uiStyle.defaultText, styles.courseTitle, titleStyle]}>{course.title}</Text>
                         )}
                     </View>
                 </MenuView>
@@ -385,6 +421,7 @@ const styles = StyleSheet.create({
         gap: scale(5),
     },
     offering: { marginStart: 'auto', textAlign: 'right' },
+    offeringDot: { marginStart: 'auto', width: scale(8), height: scale(8), borderRadius: scale(4) },
     courseCode: { fontSize: scale(12), fontWeight: '700' },
     courseTitle: { fontSize: scale(12) },
 });
