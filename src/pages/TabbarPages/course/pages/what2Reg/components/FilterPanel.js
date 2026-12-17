@@ -7,6 +7,7 @@ import { MenuView } from '@react-native-menu/menu';
 import Text from '../../../../../../components/AppText';
 import { uiStyle } from '../../../../../../components/ThemeContext';
 import TouchableScale from '../../../../../../components/TouchableScale';
+import CourseFilterChip from '../../../components/CourseFilterChip';
 import CourseTimeRangePicker from '../../../components/CourseTimeRangePicker';
 import { TIME_RANGE_PRESETS } from '../../../constants';
 import {
@@ -263,7 +264,7 @@ const FilterPanel = ({
                             trigger();
                             onSetCourseMode(item);
                             LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
-                            onUpdateFilterOptions({ ...filterOptions, mode: item });
+                            onUpdateFilterOptions({ ...filterOptions, mode: item }, 'mode');
                         }}
                     >
                         <Text style={{
@@ -296,28 +297,16 @@ const FilterPanel = ({
             key={`flatList_cmge_${CMGEList.length}`}
             contentContainerStyle={{ alignItems: 'center' }}
             renderItem={({ item }) => (
-                <TouchableScale
-                    style={{
-                        ...classItmStyle,
-                        paddingHorizontal: scale(5),
-                        paddingVertical: scale(2),
-                        backgroundColor: filterOptions.option === item ? activeBackgroundColor : null,
-                    }}
+                <CourseFilterChip
+                    label={item}
+                    selected={filterOptions.option === item}
+                    color={activeColor}
                     onPress={() => {
                         trigger();
                         LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
-                        onUpdateFilterOptions({ ...filterOptions, option: item });
+                        onUpdateFilterOptions({ ...filterOptions, option: item }, 'category');
                     }}
-                >
-                    <Text style={{
-                        ...uiStyle.defaultText,
-                        color: filterOptions.option === item ? activeColor : black.third,
-                        fontWeight: filterOptions.option === item ? '900' : 'normal',
-                        fontSize: scale(12),
-                    }}>
-                        {item}
-                    </Text>
-                </TouchableScale>
+                />
             )}
             ListHeaderComponent={() => (
                 <Text style={classItmTitleTextStyle}>
@@ -353,7 +342,7 @@ const FilterPanel = ({
                         nextFilterOptions.depaName = getDefaultFacultyDepartment(
                             offerFacultyDepaListObj[item],
                         );
-                        onUpdateFilterOptions(nextFilterOptions);
+                        onUpdateFilterOptions(nextFilterOptions, 'faculty');
                     }}
                 >
                     <Text style={{
@@ -386,7 +375,7 @@ const FilterPanel = ({
             }}
             onPress={() => {
                 trigger();
-                onUpdateFilterOptions({ ...filterOptions, depaName: item });
+                onUpdateFilterOptions({ ...filterOptions, depaName: item }, 'department');
             }}
         >
             <Text style={{
@@ -744,7 +733,7 @@ const FilterPanel = ({
                                 }}
                                 onPress={() => {
                                     trigger();
-                                    onUpdateFilterOptions({ ...filterOptions, GE: item });
+                                    onUpdateFilterOptions({ ...filterOptions, GE: item }, 'ge_area');
                                 }}
                             >
                                 <Text style={{

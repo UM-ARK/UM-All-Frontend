@@ -97,7 +97,7 @@ function getOfferingHint(history, period, t) {
 }
 
 export default function StudyPlanTree({
-    plan, selectedCodes, onToggle, currentCodes, busy,
+    plan, selectedCodes, filterSnapshot, onToggle, currentCodes, busy, filter = '全部',
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
@@ -159,7 +159,7 @@ export default function StudyPlanTree({
     ];
     const basicActions = menuActions(false);
     const sectionActions = menuActions(true);
-    const previousActions = menuActions(true, true);
+    const previousActions = menuActions(true, previousCoursePeriod?.sem);
 
     const muted = { color: theme.black.third };
     const foreground = { color: theme.black.second };
@@ -177,11 +177,38 @@ export default function StudyPlanTree({
         );
     };
 
-    const renderCourse = (node, path) => {
+    const courseState = (node, selections = selectedCodes) => {
         const code = node.code.replace(/\s+/g, '').toUpperCase();
         const course = plan.courses?.[code] ?? plan.courses?.[node.code];
         const completed = course?.status === 'Complete';
-        const checked = completed || selectedCodes.has(code);
+        const checked = completed || selections.has(code);
+        const planned = planCredits.codes.has(code);
+        const inProgress = planned && !activeCoursePeriod?.isHistorical && !checked;
+        return { code, course, completed, checked, planned, inProgress };
+    };
+
+    // 保留原本的節點和路徑，讓篩選前後的分組進度及展開狀態互不影響。
+    const filtering = filter !== '全部';
+    const visible = new Set();
+    // 篩選沿用進入時的勾選及分組狀態，課程列和學分仍即時更新。
+    const collect = (node, original = node) => {
+        if (node.code) {
+            const { checked, inProgress } = courseState(node, filterSnapshot?.selectedCodes);
+            if (filter === (checked ? '已修' : inProgress ? '在修' : '待修')) visible.add(node);
+            return;
+        }
+        if (filter === '待修' && (original.manualComplete || node.status === 'Complete' || node.status === 'Fulfilled')) return;
+        node.children?.forEach((child, index) => collect(child, original.children[index]));
+        if (node.children?.some(child => visible.has(child))) visible.add(node);
+    };
+    const other = { title: t('其他要求'), children: plan.other };
+    if (filtering) {
+        plan.years.forEach((year, index) => collect(year, filterSnapshot?.years[index]));
+        collect(other);
+    }
+
+    const renderCourse = (node, path) => {
+        const { code, course, completed, checked, planned, inProgress } = courseState(node);
         const disabled = completed || busy;
         const boxColor = completed ? theme.featureIconTones.green.foreground : theme.themeColor;
         const available = canLookUpSections && sectionsByCourseCode[code]?.some(row => String(row.Section ?? '').trim());
@@ -189,8 +216,6 @@ export default function StudyPlanTree({
         const history = getHistory(code);
         const latestOffering = history?.periods[0];
         const fromPrevious = !available && latestOffering?.id && latestOffering.id === previousCoursePeriod?.id;
-        const planned = planCredits.codes.has(code);
-        const inProgress = planned && !historical && !checked;
         const titleStyle = inProgress ? { color: theme.accentForeground } : foreground;
         const statuses = [
             planned && historical && t('已排課'),
@@ -280,6 +305,7 @@ export default function StudyPlanTree({
     };
 
     const renderNode = (node, path, depth, openByDefault) => {
+        if (filtering && !visible.has(node)) return null;
         if (node.code) {
             return renderCourse(node, path);
         }
@@ -288,7 +314,8 @@ export default function StudyPlanTree({
         const children = onlyChild?.children && !onlyChild.status && !onlyChild.required &&
             onlyChild.title === node.title ? onlyChild.children : node.children;
         const expandable = !!children?.length;
-        const open = expanded[path] ?? openByDefault;
+        const expansionKey = filter + '.' + path;
+        const open = expanded[expansionKey] ?? (filtering || openByDefault);
         const Caret = open ? CaretDown : CaretRight;
         const title = TITLE_KEYS[node.title] ? t(TITLE_KEYS[node.title]) : node.title;
         const details = getRequirementDetails(node, t);
@@ -332,7 +359,7 @@ export default function StudyPlanTree({
                             trigger();
                             setExpanded(previous => ({
                                 ...previous,
-                                [path]: !(previous[path] ?? openByDefault),
+                                [expansionKey]: !open,
                             }));
                         }}
                         style={rowStyle}
@@ -358,6 +385,9 @@ export default function StudyPlanTree({
 
     return (
         <View style={styles.tree}>
+            {filtering && !visible.size && (
+                <Text style={[uiStyle.defaultText, styles.empty, muted]}>{t('暫無符合篩選條件的課程')}</Text>
+            )}
             {plan.years.map((node, index) => {
                 // 舊版匯入紀錄仍有學年外層，直接列出其中的課程分類。
                 if (!node.type && node.title?.endsWith(' YEAR') && node.children) {
@@ -366,8 +396,8 @@ export default function StudyPlanTree({
                 }
                 return renderNode(node, `year.${index}`, node.type ? 1 : 0, !node.type && !plan.year && index === 0);
             })}
-            {!!plan.other?.length && renderNode({ title: t('其他要求'), children: plan.other }, 'other', 0, false)}
-            {plan.rc?.map((requirement, index) =>
+            {!!plan.other?.length && renderNode(other, 'other', 0, false)}
+            {!filtering && plan.rc?.map((requirement, index) =>
                 renderNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false))}
             <StudyPlanOfferingHistory
                 code={historyCode}
@@ -385,6 +415,7 @@ export default function StudyPlanTree({
 
 const styles = StyleSheet.create({
     tree: { gap: scale(4) },
+    empty: { textAlign: 'center', paddingVertical: scale(24), fontSize: scale(13) },
     row: {
         flexDirection: 'row',
         alignItems: 'center',

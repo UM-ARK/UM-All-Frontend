@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
+import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage } from '../../../../../utils/storageKits';
 import { trigger } from '../../../../../utils/trigger';
@@ -23,6 +24,7 @@ import { missingFaculty } from '../../utils/majorCode';
 import { getStudyPlanProgress } from './studyPlanProgress';
 
 const STORAGE_KEY = 'ARK_StudyPlan_v1';
+const FILTERS = ['全部', '待修', '在修', '已修'];
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const normalizeCode = code => code.replace(/\s+/g, '').toUpperCase();
 
@@ -61,12 +63,14 @@ export default function StudyPlan() {
     const { topChromeHeight } = useCourseChrome();
     const insets = useSafeAreaInsets();
     const bottom = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
+    const listRef = useRef(null);
+    const [filter, setFilter] = useState('全部');
+    const [filterSnapshot, setFilterSnapshot] = useState(null);
     const [record, setRecord] = useState(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const saving = useRef(false);
     const [editing, setEditing] = useState(false);
-    const [removing, setRemoving] = useState(false);
     const [error, setError] = useState('');
     const [preview, setPreview] = useState(null);
     const visibleRecord = preview ?? record;
@@ -109,10 +113,10 @@ export default function StudyPlan() {
             return false;
         }
         setError('');
+        if (next?.plan !== plan) setFilter('全部');
         setRecord(next);
         setPreview(null);
         setEditing(false);
-        setRemoving(false);
         return true;
     };
 
@@ -134,6 +138,7 @@ export default function StudyPlan() {
             ? [...selectedCodes].filter(code => next.courses[code] && next.courses[code].status !== 'Complete')
             : [];
         if (next.partial && record) {
+            setFilter('全部');
             setPreview({ plan: next, selected });
             setError('');
             setEditing(false);
@@ -152,13 +157,30 @@ export default function StudyPlan() {
         else save({ plan, selected: [...next] });
     };
 
-    const action = (label, onPress) => (
+    const confirmDelete = () => {
+        const title = t('是否刪除？');
+        const message = t('此裝置上的 study plan 和勾選紀錄將一併刪除。');
+        const onConfirm = async () => {
+            trigger();
+            if (await save(null)) trigger('success');
+        };
+        if (Platform.OS === 'web') {
+            if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+            return;
+        }
+        Alert.alert(title, message, [
+            { text: t('取消'), style: 'cancel' },
+            { text: t('確定刪除'), style: 'destructive', onPress: onConfirm },
+        ]);
+    };
+
+    const action = (label, onPress, color = theme.accentForeground) => (
         <ScalePressable accessibilityRole="button" disabled={busy} onPress={() => {
             trigger();
             setError('');
             onPress();
         }} style={styles.action}>
-            <Text style={[styles.text, { color: theme.accentForeground }]}>{t(label)}</Text>
+            <Text style={[styles.text, { color }]}>{t(label)}</Text>
         </ScalePressable>
     );
     return (
@@ -172,6 +194,23 @@ export default function StudyPlan() {
             {!loading && plan && !editing && (
                 <View style={[styles.fixedSummary, { borderBottomColor: theme.featuresScreen.divider }]}>
                     <StudyPlanCredits plan={progress} />
+                    <View style={styles.filters}>
+                        <SegmentedTabControl
+                            options={FILTERS.map(key => ({ key, label: t(key) }))}
+                            selectedIndex={FILTERS.indexOf(filter)}
+                            onChange={index => {
+                                const next = FILTERS[index];
+                                if (next === filter) return;
+                                trigger('selection');
+                                setFilterSnapshot(next === '全部' ? null : { plan, selectedCodes, years: progress.years });
+                                setFilter(next);
+                                listRef.current?.scrollTo({ y: 0, animated: false });
+                            }}
+                            inset
+                            medium
+                            fullWidth
+                        />
+                    </View>
                 </View>
             )}
             {loading ? <ActivityIndicator color={theme.themeColor} /> : !plan || editing ? (
@@ -180,7 +219,7 @@ export default function StudyPlan() {
                     setError('');
                 } : undefined} />
             ) : (
-                <ScrollView style={styles.list} contentContainerStyle={styles.content}>
+                <ScrollView ref={listRef} style={styles.list} contentContainerStyle={styles.content}>
                     {(!plan.major || missingFaculty(plan.major)) && (
                         <Text style={[styles.caption, { color: theme.unreadForeground }]}>
                             {plan.major
@@ -200,30 +239,24 @@ export default function StudyPlan() {
                             </View>
                         </View>
                     )}
-                    <StudyPlanTree plan={progress} selectedCodes={selectedCodes} onToggle={toggle} busy={busy} {...timetable} />
-                    {!removing && (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            disabled={busy}
-                            style={[styles.reimport, { backgroundColor: theme.tonal.primary15 }]}
-                            onPress={() => {
-                                trigger();
-                                setError('');
-                                setPreview(null);
-                                setEditing(true);
-                            }}>
-                            <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>
-                        </ScalePressable>
-                    )}
-                    {removing && <Text style={[styles.text, { color: theme.black.main }]}>{t('刪除此裝置上的 study plan 和勾選紀錄？')}</Text>}
+                    <StudyPlanTree filter={filter} filterSnapshot={filterSnapshot?.plan === plan ? filterSnapshot : null} plan={progress} selectedCodes={selectedCodes} onToggle={toggle} busy={busy} {...timetable} />
+                    <ScalePressable
+                        accessibilityRole="button"
+                        disabled={busy}
+                        style={[styles.reimport, { backgroundColor: theme.tonal.primary15 }]}
+                        onPress={() => {
+                            trigger();
+                            setError('');
+                            setPreview(null);
+                            setEditing(true);
+                        }}>
+                        <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>
+                    </ScalePressable>
                     <View style={styles.row}>
                         {preview ? <>
                             {action('保留原有 study plan', () => setPreview(null))}
                             {action('以部分資料取代原有 study plan', () => save(preview))}
-                        </> : removing ? <>
-                            {action('取消', () => setRemoving(false))}
-                            {action('確定刪除', async () => { if (await save(null)) trigger('success'); })}
-                        </> : action('刪除 study plan', () => setRemoving(true))}
+                        </> : action('刪除 study plan', confirmDelete, theme.unreadForeground)}
                     </View>
                 </ScrollView>
             )}
@@ -234,6 +267,7 @@ export default function StudyPlan() {
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center' },
     fixedSummary: { paddingHorizontal: scale(14), paddingBottom: scale(6), borderBottomWidth: StyleSheet.hairlineWidth },
+    filters: { marginTop: scale(8) },
     list: { flex: 1 },
     content: { paddingHorizontal: scale(14), paddingBottom: scale(16), gap: scale(12) },
     notice: { paddingStart: scale(12), borderStartWidth: scale(3), gap: scale(6) },

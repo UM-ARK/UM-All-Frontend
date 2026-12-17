@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
 });
 
 const CourseCard = memo(
-    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, shakeNonce }) => {
+    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, onResultClick, shakeNonce }) => {
         // const { item, mode, prof_info, courseMode = 'ad' } = props;
         const navigation = useContext(NavigationContext);
         const inspector = useLocalCourseInspector();
@@ -322,6 +322,7 @@ const CourseCard = memo(
                 onPressAction={handleMenuAction}
                 shouldOpenOnLongPress={false}
                 onOpenMenu={() => {
+                    onResultClick?.(Boolean(searchMatch));
                     trigger('context');
                     cardScale.value = withSpring(0.96, COURSE_CARD_SPRING);
                 }}

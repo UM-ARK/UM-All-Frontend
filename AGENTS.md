@@ -14,6 +14,7 @@
 
 ## 核心設計與領域護欄（機器無法完全攔截的判斷）
 
+- **篩選與分段切換**：選課頁的小型文字篩選（如搵課 CMRE／GE）複用 `CourseFilterChip`；頁內滑塊式分段切換用 `SegmentedTabControl`（計劃修讀狀態用 `inset medium fullWidth`），導覽列用 `NativeHeaderSegmentControl`。勿逐頁自製選中樣式。
 - **主題與排版**：顏色全取 `useTheme()`（`src/components/ThemeContext.js`），日常容器用 `theme.tonal` 淺底配原色前景，跨平台陰影用 `theme.viewShadow`（勿手寫 `shadowColor`/`elevation`），文字套 `uiStyle.defaultText` 與 `scale()`。
 - **按壓、觸覺與動效**：用 `ScalePressable` + `trigger()`（禁按下鋪淺藍底）；`trigger()` 的 `success`/`warning`/`error` **僅在結果確定後觸發**（刪除確認鈕用 `tap`，成功才用 `success`）；Modal 轉場與程式化捲動須尊重 `useAppReducedMotion()`。
 - **液態玻璃**：每頁只點綴 2–4 個懸浮點（如導覽列、Tabbar、FAB），`isLiquidGlassSupported` 為 `false` 時須手動提供實色／`theme.glass` 與 `theme.viewShadow` 降級。

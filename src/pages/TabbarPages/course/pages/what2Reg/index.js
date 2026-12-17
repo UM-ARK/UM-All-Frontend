@@ -86,6 +86,7 @@ const CourseCardRow = ({
     historicalPeriod,
     sectionInfoByCode,
     facultyFilter,
+    onResultClick,
     letterShakeTarget,
 }) => {
     const [measuredHeights, setMeasuredHeights] = useState({});
@@ -125,6 +126,7 @@ const CourseCardRow = ({
                         onMeasureHeight={height => handleMeasureHeight(entry.key, height)}
                         sectionInfo={sectionInfoByCode.get(courseCode)}
                         facultyFilter={facultyFilter}
+                        onResultClick={onResultClick}
                         shakeNonce={
                             letterShakeTarget?.courseCode === courseCode
                                 ? letterShakeTarget.nonce
@@ -264,6 +266,43 @@ const What2Reg = ({ isSplitPane = false }) => {
 
     // 搜尋時隱藏篩選面板，不套用星期／時段及推薦篩選。
     const hasSearchResult = searchFilterCourse?.length > 0;
+    // 只記錄達到搜尋門檻的輸入。快速點開結果時提前上報，同一輪輸入只計一次。
+    const pendingSearch = useRef(null);
+    const flushSearch = useCallback(() => {
+        if (pendingSearch.current === null) {
+            return;
+        }
+        clearTimeout(pendingSearch.current);
+        pendingSearch.current = null;
+        logToFirebase('course_search');
+    }, []);
+    const canSearch = searchFilterCourse != null && inputText.trim().length > 0;
+    useEffect(() => {
+        if (!canSearch) {
+            return;
+        }
+        pendingSearch.current = setTimeout(flushSearch, 500);
+        return () => {
+            clearTimeout(pendingSearch.current);
+            pendingSearch.current = null;
+        };
+    }, [canSearch, flushSearch, inputText]);
+
+    // 搜尋結果獨立於分類列表，清空搜尋後沿用本次主動篩選的來源。
+    const hasManualFilter = useRef(false);
+    const trackFilter = useCallback(filterType => {
+        hasManualFilter.current = true;
+        logToFirebase('course_filter', { filter_type: filterType });
+    }, []);
+    const onResultClick = useCallback(fromSearch => {
+        if (fromSearch) {
+            flushSearch();
+        }
+        logToFirebase('course_result_click', {
+            result_source: fromSearch ? 'search' : hasManualFilter.current ? 'filter' : 'default',
+        });
+    }, [flushSearch]);
+
     const visibleCourseList = hasSearchResult ? searchFilterCourse : filterCourseList;
     const showSectionStatuses = !hasSearchResult && (isTimeFilterActive || isRecommendationFilterActive);
     const facultyFilter = !hasSearchResult && normalizedFilterOptions.option === 'CMRE'
@@ -390,22 +429,27 @@ const What2Reg = ({ isSplitPane = false }) => {
     /**
      * 更新篩選選項並同步到本地緩存
      */
-    const updateFilterOptions = useCallback(async nextOptions => {
+    const updateFilterOptions = useCallback(async (nextOptions, filterType) => {
         if (lodash.isEqual(nextOptions, filterOptions)) {
             return;
         }
+        trackFilter(filterType);
         setFilterOptions(nextOptions);
         await setLocalStorage(filterStorageKey, nextOptions);
-    }, [filterOptions, filterStorageKey]);
+    }, [filterOptions, filterStorageKey, trackFilter]);
 
     const updateTimeFilter = useCallback(nextTimeFilter => {
+        if (!lodash.isEqual(nextTimeFilter, timeFilter)) {
+            trackFilter(nextTimeFilter.day !== timeFilter.day ? 'weekday' : 'time');
+        }
         setTimeFilter(nextTimeFilter);
-    }, []);
+    }, [timeFilter, trackFilter]);
 
     // 課程資料的載入與版本同步已上移到容器，此處只還原本段落自己的篩選條件
     useEffect(() => {
         let cancelled = false;
 
+        hasManualFilter.current = false;
         setLoadedFilterStorageKey(null);
         setFilterOptions(defaultFilterOptions);
         getLocalStorage(filterStorageKey).then(storedFilterOptions => {
@@ -502,13 +546,16 @@ const What2Reg = ({ isSplitPane = false }) => {
     const handleSelectCoursePeriod = useCallback(async periodId => {
         try {
             await selectCoursePeriod(periodId);
+            if (periodId !== activeCoursePeriod?.id) {
+                trackFilter('period');
+            }
         } catch {
             Alert.alert(
                 t('無法載入歷史課表', { ns: 'catalog' }),
                 t('請檢查網絡後再試；已下載的歷史課表仍可離線使用。', { ns: 'catalog' }),
             );
         }
-    }, [selectCoursePeriod]);
+    }, [activeCoursePeriod, selectCoursePeriod, trackFilter]);
 
     useEffect(() => () => {
         if (letterShakeTimerRef.current) {
@@ -566,10 +613,11 @@ const What2Reg = ({ isSplitPane = false }) => {
                 historicalPeriod={isHistoricalPeriod ? activeCoursePeriod : undefined}
                 sectionInfoByCode={sectionInfoByCode}
                 facultyFilter={facultyFilter}
+                onResultClick={onResultClick}
                 letterShakeTarget={letterShakeTarget}
             />
         );
-    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, planScope, programmeLevel, sectionInfoByCode, facultyFilter]);
+    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, onResultClick, planScope, programmeLevel, sectionInfoByCode, facultyFilter]);
 
     const handleSearchChromeScroll = useCallback(event => {
         const offsetY = event.nativeEvent.contentOffset.y;
@@ -666,6 +714,9 @@ const What2Reg = ({ isSplitPane = false }) => {
             onUpdateFilterOptions={updateFilterOptions}
             onUpdateTimeFilter={updateTimeFilter}
             onToggleRecommendation={value => {
+                if (value !== recommendationOnly) {
+                    trackFilter('available_only');
+                }
                 setRecommendationOnly(value);
             }}
             onSetCourseMode={setCourseMode}

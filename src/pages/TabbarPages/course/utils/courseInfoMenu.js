@@ -62,7 +62,7 @@ export function getCourseInfoMenuActions({
             ? [
                 {
                     id: previousSemester ? 'previous-section' : 'section',
-                    title: t(previousSemester ? 'Section / 老師（上學期）' : 'Section / 老師', {ns: 'catalog'}),
+                    title: t(previousSemester ? 'Section / 老師（Sem {{sem}}）' : 'Section / 老師', {ns: 'catalog', sem: previousSemester}),
                     image: Platform.select({
                         ios: 'list.bullet',
                         android: 'ic_menu_sort_by_size',
