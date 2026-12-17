@@ -25,8 +25,7 @@ import EventAgendaRow from './components/EventAgendaRow';
 import { NewsRowSeparator } from './components/NewsCard';
 import { buildCampusTimeline } from './utils/campusTimeline';
 import { formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
-import { BulletinAudienceFilter } from './BulletinPage';
-import { usePageBulletinAudience } from './utils/bulletinAudience';
+import { useBulletinAudience } from './utils/bulletinAudience';
 import { filterBulletinsByAudience } from './utils/umBulletins';
 import { useCampusSources } from './utils/useCampusSources';
 
@@ -93,13 +92,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const [picked, setPicked] = useState(null);
     const [scope, setScope] = useState('all');
     const { events, news, bulletins: notices, meta, loading, refreshing, refresh, errors } = useCampusSources(active);
-    const [audience, setAudience] = usePageBulletinAudience(active);
+    const [audience] = useBulletinAudience();
     const bulletins = useMemo(() => filterBulletinsByAudience(notices, audience), [notices, audience]);
-    const audienceFilter = audience !== 'none' && (
-        <View style={styles.filters}>
-            <BulletinAudienceFilter audience={audience} setAudience={setAudience} />
-        </View>
-    );
     const options = [
         { key: 'all', label: t('全部', { ns: 'home' }) },
         { key: 'event', label: t('活動') },
@@ -151,10 +145,32 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         if (searching) {results.current?.scrollToOffset({ offset: 0, animated: false });}
     }, [searching, searchQuery]);
 
+    // 快取和網絡資料分批插入封面之前，首次排版後仍要跟隨封面，直至使用者自行瀏覽。
+    const followFocus = useRef(true);
+    const focusFrame = useRef(null);
+    const releaseFocus = useCallback(() => {
+        followFocus.current = false;
+    }, []);
+    const alignFocus = useCallback(() => {
+        if (!followFocus.current) {return;}
+        if (focusFrame.current !== null) {cancelAnimationFrame(focusFrame.current);}
+        focusFrame.current = requestAnimationFrame(() => {
+            focusFrame.current = null;
+            const list = timeline.current;
+            if (!list || !followFocus.current) {return;}
+            const layout = list.getLayout(focusIndex);
+            if (!layout) {return;}
+            const offset = Math.max(0, layout.y + list.getFirstItemOffset() - topHeaderHeight);
+            if (Math.abs(list.getAbsoluteLastScrollOffset() - offset) < 1) {return;}
+            list.scrollToOffset({ offset, animated: false });
+        });
+    }, [focusIndex, topHeaderHeight]);
+
     const jump = useCallback((index, offset = 0) => {
         if (index < 0) {return;}
+        releaseFocus();
         timeline.current?.scrollToIndex({ index, animated: !reduced, viewOffset: -offset });
-    }, [reduced]);
+    }, [reduced, releaseFocus]);
     useImperativeHandle(ref, () => ({
         submitSearch: saveQuery,
         scrollToTop: () => searching
@@ -184,7 +200,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             return (
                 <View>
                     {hero ? <CampusHero news={hero} /> : null}
-                    {audienceFilter}
                     <View style={styles.tools}>
                         {row.previousIndex >= 0 && (
                             <ScalePressable accessibilityRole="button" style={styles.tool} onPress={() => {
@@ -226,6 +241,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         <View style={styles.page}>
             {loading ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : (
                 <FlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
+                    onCommitLayoutEffect={alignFocus} onScrollBeginDrag={releaseFocus}
                     initialScrollIndexParams={{ viewOffset: -topHeaderHeight }}
                     contentContainerStyle={{ ...listProps.contentContainerStyle, paddingTop: topHeaderHeight }}
                     renderItem={({ item }) => renderRow(item, false)}
@@ -242,7 +258,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                         <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
                             onChange={index => {trigger('selection'); setScope(scopes[index]);}} />
                     </View>
-                    {scope === 'bulletin' && audienceFilter}
                     {!keyword ? (
                         <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
                             contentContainerStyle={[styles.history, { paddingBottom: bottom + verticalScale(48) }]}>
