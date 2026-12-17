@@ -54,9 +54,9 @@ describe('Modal 導航處理', () => {
     });
 
     describe('isModalPresentationRoute', () => {
-        it('iPhone 上五個 modal 路由均判斷為 modal', () => {
+        it('iPhone 上列出的 modal 路由均判斷為 modal', () => {
             setPlatform({ os: 'ios', isPad: false });
-            expect(IPHONE_MODAL_ROUTE_NAMES.size).toBe(5);
+            expect(IPHONE_MODAL_ROUTE_NAMES).toEqual(new Set(IPHONE_MODAL_ROUTES));
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(true);
             });
@@ -71,14 +71,14 @@ describe('Modal 導航處理', () => {
             expect(isModalPresentationRoute({})).toBe(false);
         });
 
-        it('iPad 上五個路由判斷為非 modal', () => {
+        it('iPad 上列出的路由判斷為非 modal', () => {
             setPlatform({ os: 'ios', isPad: true });
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(false);
             });
         });
 
-        it('Android 上五個路由判斷為非 modal', () => {
+        it('Android 上列出的路由判斷為非 modal', () => {
             setPlatform({ os: 'android', isPad: false });
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(false);
