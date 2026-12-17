@@ -38,15 +38,30 @@ export const isPlanFullyInCatalog = (planList, catalogCourses) => {
     return items.every(item => catalogKeys.has(getPlanItemKey(item)));
 };
 
+const readPlanData = async key => {
+    const value = await getLocalStorage(key);
+    if (value instanceof Error) {
+        throw value;
+    }
+    return value;
+};
+
+const writePlanData = async (key, value) => {
+    const result = await setLocalStorage(key, value);
+    if (result !== 'ok') {
+        throw result;
+    }
+};
+
 const readStamp = async programmeLevel => {
-    const stamp = await getLocalStorage(
+    const stamp = await readPlanData(
         getCoursePlanPeriodStorageKey(programmeLevel),
     );
     return isPeriodStamp(stamp) ? toPeriod(stamp) : null;
 };
 
 const writeStamp = (programmeLevel, period) =>
-    setLocalStorage(getCoursePlanPeriodStorageKey(programmeLevel), {
+    writePlanData(getCoursePlanPeriodStorageKey(programmeLevel), {
         year: Number(period.year),
         sem: String(period.sem),
     });
@@ -84,11 +99,17 @@ export async function reconcileCurrentCoursePlan({
     const planKey = getCoursePlanStorageKey(programmeLevel);
     const weekKey = getCourseWeekPlanStorageKey(programmeLevel);
     const [storedPlanList, storedWeekPlan, stamp] = await Promise.all([
-        getLocalStorage(planKey),
-        getLocalStorage(weekKey),
+        readPlanData(planKey),
+        readPlanData(weekKey),
         readStamp(programmeLevel),
     ]);
     const planList = normalizePlanList(storedPlanList);
+
+    // 內置目錄或離線快取有機會落後於已排課表，不能倒退學期。
+    if (stamp && (stamp.year > current.year ||
+        (stamp.year === current.year && Number(stamp.sem) > Number(current.sem)))) {
+        throw new Error('課程目錄早於已儲存的課表，請更新課程資料。');
+    }
 
     if (stamp && periodsEqual(stamp, current)) {
         return {
@@ -106,7 +127,7 @@ export async function reconcileCurrentCoursePlan({
         catalogReady &&
         !isPlanFullyInCatalog(planList, catalogCourses);
 
-    if (!stamp && planList.length > 0 && !catalogReady) {
+    if (!catalogReady) {
         return {
             planList,
             didArchive: false,
@@ -133,20 +154,25 @@ export async function reconcileCurrentCoursePlan({
             programmeLevel,
             historicalPeriod,
         );
-        const existingHistoricalPlan = await getLocalStorage(historicalPlanKey);
+        const existingHistoricalPlan = await readPlanData(historicalPlanKey);
         if (isHistoricalPlanEmpty(existingHistoricalPlan)) {
-            await setLocalStorage(historicalPlanKey, planList);
+            await writePlanData(historicalPlanKey, planList);
             if (storedWeekPlan && typeof storedWeekPlan === 'object') {
-                await setLocalStorage(
+                await writePlanData(
                     getCourseWeekPlanStorageKey(programmeLevel, historicalPeriod),
                     storedWeekPlan,
                 );
             }
+        } else if (existingHistoricalPlan.length !== planList.length ||
+            !isPlanFullyInCatalog(planList, existingHistoricalPlan)) {
+            throw new Error('歷史課表已有另一份排課，已保留兩份課表，未切換學期。');
         }
+    } else {
+        throw new Error('未能識別舊課表的學期，已保留原有排課。');
     }
 
-    await setLocalStorage(planKey, []);
-    await setLocalStorage(weekKey, []);
+    await writePlanData(weekKey, []);
+    await writePlanData(planKey, []);
     await writeStamp(programmeLevel, current);
 
     return {

@@ -5,6 +5,7 @@ export const INFO_SUBTAB_SCREEN_NAMES = {
     club: 'InfoClub',
     home: 'InfoHome',
     event: 'InfoEvent',
+    campus: 'InfoCampus',
     news: 'InfoNews',
 };
 

@@ -10,6 +10,8 @@ import { getImmersiveHeroScreenOptions } from './nativeStackOptions';
 
 import ClubDetail from '../pages/TabbarPages/info/club/ClubDetail';
 import EventDetail from '../pages/TabbarPages/info/club/EventDetail';
+import { CAMPUS_SANDBOX } from '../utils/pathMap';
+import BulletinDetail from '../pages/TabbarPages/info/news/BulletinDetail';
 import NewsDetail from '../pages/TabbarPages/info/news/NewsDetail';
 import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
 import AllEvents from '../pages/TabbarPages/info/club/AllEvents';
@@ -38,14 +40,13 @@ import TeamScheduleListPage from '../pages/TeamSchedule/TeamScheduleListPage';
 import TeamScheduleCreatePage from '../pages/TeamSchedule/TeamScheduleCreatePage';
 import TeamScheduleDetailPage from '../pages/TeamSchedule/TeamScheduleDetailPage';
 import TeamScheduleEditPage from '../pages/TeamSchedule/TeamScheduleEditPage';
-import WikiHome from '../pages/TabbarPages/arkwiki';
-import WikiSearchPage from '../pages/TabbarPages/arkwiki/WikiSearchPage';
-import WikiArticlePage from '../pages/TabbarPages/arkwiki/WikiArticlePage';
 import LocalCourse from '../pages/TabbarPages/course/pages/what2Reg/pages/LocalCourse';
 import Webviewer from '../components/Webviewer';
 import Bus from '../pages/Features/Bus';
 import CarPark from '../pages/Features/CarPark';
 import EatingSchedule from '../pages/Features/EatingSchedule';
+import NotificationSettingsPage from '../pages/Features/NotificationSettingsPage';
+import ContentPreferencesPage from '../pages/Features/ContentPreferencesPage';
 import UMOrg from '../pages/Features/UMOrg';
 import SettingPage from '../pages/Features/SettingPage';
 
@@ -133,7 +134,6 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={UMOrg}
                 options={{ headerTitle: t('澳大部門') }}
             />
-            <Stack.Screen name="NewsDetail" component={NewsDetail} />
             <Stack.Screen name="AllEvents" component={AllEvents} />
             <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
         </Stack.Group>
@@ -163,6 +163,16 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 options={({ navigation }) =>
                     getImmersiveHeroRouteOptions(navigation, theme)
                 }
+            />
+            <Stack.Screen
+                name="BulletinDetail"
+                component={BulletinDetail}
+                options={{ headerTitle: t('公告') }}
+            />
+            <Stack.Screen
+                name="NewsDetail"
+                component={NewsDetail}
+                options={{ headerTitle: t('澳大新聞') }}
             />
             <Stack.Screen
                 name="UMEventDetail"
@@ -219,9 +229,6 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={HarborPendingPostDetailPage}
             />
             <Stack.Screen name="LocalCourse" component={LocalCourse} />
-            <Stack.Screen name="WikiHome" component={WikiHome} />
-            <Stack.Screen name="WikiSearch" component={WikiSearchPage} />
-            <Stack.Screen name="WikiArticle" component={WikiArticlePage} />
             <Stack.Screen
                 name="Search"
                 component={SearchScreen}
@@ -232,6 +239,18 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 name="SettingPage"
                 component={SettingPage}
                 options={{ headerTitle: t('設置') }}
+            />
+            {CAMPUS_SANDBOX ? (
+                <Stack.Screen
+                    name="NotificationSettings"
+                    component={NotificationSettingsPage}
+                    options={{ headerTitle: t('通知設定') }}
+                />
+            ) : null}
+            <Stack.Screen
+                name="ContentPreferences"
+                component={ContentPreferencesPage}
+                options={{ headerTitle: t('內容偏好') }}
             />
             <Stack.Screen
                 name="HarborActivity"

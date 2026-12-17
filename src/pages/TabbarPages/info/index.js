@@ -9,11 +9,11 @@ import React, {
 } from 'react';
 import {
     Animated,
+    BackHandler,
     DeviceEventEmitter,
     StyleSheet,
     View,
 } from 'react-native';
-import { Image } from 'expo-image';
 import PagerView from 'react-native-pager-view';
 import { getDefaultHeaderHeight, HeaderHeightContext } from '@react-navigation/elements';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
@@ -21,17 +21,12 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import Text from '../../../components/AppText';
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScrollToTopButton from '../../../components/ScrollToTopButton';
-import SearchFieldContainer from '../../../components/SearchFieldContainer';
 import SegmentedTabControl, {
     SEGMENTED_TAB_CONTROL_HEIGHT,
 } from '../../../components/SegmentedTabControl';
-import searchFieldStyles, {
-    SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
-    SEARCH_FIELD_MIN_HEIGHT,
-} from '../../../components/searchFieldStyles';
+import { SEARCH_FIELD_MIN_HEIGHT } from '../../../components/searchFieldStyles';
 import { useTheme } from '../../../components/ThemeContext';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
 import { CAMPUS_DIGEST_EVENT_NAME, hasPendingDigest, isCampusDigestEnabled } from '../../../utils/campusDigest';
@@ -41,13 +36,16 @@ import { INFO_SUBTAB_SCREEN_NAMES } from '../../../utils/navigationAnalytics';
 import { trigger } from '../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../utils/windowSizeClass';
 
+import InfoSearchOverlay from './components/InfoSearchOverlay';
 import InfoSharedSearchBar from './components/InfoSharedSearchBar';
 import ClubPage from './ClubPage';
+import SearchScreen from './home/search/SearchScreen';
 import HomePage from './home/index';
-import UMEventPage from './UMEventPage';
-import NewsPage from './NewsPage';
 
-const TAB_KEYS = ['club', 'home', 'event', 'news'];
+import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
+import CampusTimelinePage from './CampusTimelinePage';
+
+const TAB_KEYS = ['club', 'home', 'campus'];
 const INITIAL_TAB_INDEX = 1; // 預設進入「推薦」
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
@@ -57,7 +55,6 @@ const SEGMENT_BAR_PADDING_TOP = verticalScale(6);
 const DEFAULT_ANDROID_SEGMENT_BAR_HEIGHT =
     SEGMENTED_TAB_CONTROL_HEIGHT + SEGMENT_BAR_PADDING_TOP;
 const DEFAULT_ANDROID_SEARCH_BAR_HEIGHT = SEARCH_FIELD_MIN_HEIGHT + verticalScale(12);
-const SEARCH_NAV_RESET_MS = 600;
 
 const InfoNativeSegmentTitle = ({
     values,
@@ -96,20 +93,26 @@ export default function NewsScreen() {
     const restoreNativeSearchQueryRef = useRef(false);
     const androidSearchBarRef = useRef(null);
     const homePageRef = useRef(null);
-    const eventPageRef = useRef(null);
-    const newsPageRef = useRef(null);
+    const campusPageRef = useRef(null);
 
     const pageIndexRef = useRef(INITIAL_TAB_INDEX);
     const activeTabKeyRef = useRef(TAB_KEYS[INITIAL_TAB_INDEX]);
-    const isNavigatingToSearchRef = useRef(false);
-    const searchNavResetTimerRef = useRef(null);
+    const homeSubmitRef = useRef(null);
+    const homeSearchActiveRef = useRef(false);
+    const [homeSearching, setHomeSearching] = useState(false);
 
     const pageScrollPosition = useRef(new Animated.Value(INITIAL_TAB_INDEX)).current;
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
 
+    const reduced = useAppReducedMotion();
+    const [campusCollapsed, setCampusCollapsed] = useState(false);
+    const [campusAway, setCampusAway] = useState(false);
+    const [resultsAway, setResultsAway] = useState(false);
+    const searchVisibility = useRef(new Animated.Value(1)).current;
+    const [searchHeight, setSearchHeight] = useState(DEFAULT_ANDROID_SEARCH_BAR_HEIGHT);
+    const [campusSearching, setCampusSearching] = useState(false);
     const [pageIndex, setPageIndex] = useState(INITIAL_TAB_INDEX);
     const [viewport, setViewport] = useState(null);
-    const [nativeHeaderMeasurements, setNativeHeaderMeasurements] = useState(null);
     const [androidChromeHeight, setAndroidChromeHeight] = useState(
         insets.top + DEFAULT_ANDROID_SEGMENT_BAR_HEIGHT + DEFAULT_ANDROID_SEARCH_BAR_HEIGHT,
     );
@@ -118,13 +121,12 @@ export default function NewsScreen() {
         0: false,
         1: true,
         2: false,
-        3: false,
     });
     // 按分頁各自保存搜尋關鍵字，切分頁不遺失且僅通知對應子頁重渲染
     const [searchQueries, setSearchQueries] = useState({
+        home: '',
         club: '',
-        event: '',
-        news: '',
+        campus: '',
     });
     const searchQueriesRef = useRef(searchQueries);
 
@@ -139,51 +141,33 @@ export default function NewsScreen() {
             logScreenViewToFirebase(screenName);
         }
     }, [activeTabKey, isFocused]);
-    const showNativeHomeSearchButton = useNativeHeader && activeTabKey === 'home';
-    const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home' || activeTabKey === 'news';
-    const nativeToolbarEstimate = getDefaultHeaderHeight(frame, false, insets.top);
-    const nativeHeaderKind = activeTabKey === 'home' ? 'toolbar' : 'stacked';
-    const nativeHeaderGeometry = `${frame.width}:${frame.height}:${insets.top}`;
-    const measuredStackedHeight = nativeHeaderMeasurements?.stacked;
-    const nativeToolbarHeight = nativeHeaderMeasurements?.toolbar
-        ?? (measuredStackedHeight
-            ? Math.max(nativeToolbarEstimate, measuredStackedHeight - NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT)
-            : nativeToolbarEstimate);
-    const nativeStackedHeight = measuredStackedHeight
-        ?? (nativeToolbarHeight + NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT);
-
-    useLayoutEffect(() => {
-        if (!useNativeHeader || !nativeHeaderHeight) {
-            return;
-        }
-        setNativeHeaderMeasurements(previous => {
-            // 切頁或旋轉時 Context 仍可能沿用上一筆高度，等原生更新再記錄。
-            if (previous?.lastHeight === nativeHeaderHeight) {
-                return previous;
-            }
-            const measurements = previous?.geometry === nativeHeaderGeometry ? previous : null;
-            // iPad 的高度已包含浮動 Tab Bar；用同一視窗的原生測量值排除切頁過渡值。
-            if (
-                (nativeHeaderKind === 'stacked' && nativeHeaderHeight <= measurements?.toolbar) ||
-                (nativeHeaderKind === 'toolbar' && nativeHeaderHeight >= measurements?.stacked)
-            ) {
-                return previous;
-            }
-            return {
-                ...measurements,
-                geometry: nativeHeaderGeometry,
-                lastHeight: nativeHeaderHeight,
-                [nativeHeaderKind]: nativeHeaderHeight,
-            };
+    const searchingCampus = campusSearching || !!searchQueries.campus;
+    const hideCampusSearch = activeTabKey === 'campus' && campusCollapsed && !searchingCampus;
+    useEffect(() => {
+        if (useNativeHeader) {return;}
+        const animation = Animated.timing(searchVisibility, {
+            toValue: hideCampusSearch ? 0 : 1,
+            duration: reduced || activeTabKey !== 'campus' ? 0 : 180,
+            useNativeDriver: true,
         });
-    }, [nativeHeaderGeometry, nativeHeaderHeight, nativeHeaderKind, useNativeHeader]);
+        animation.start();
+        return () => animation.stop();
+    }, [activeTabKey, hideCampusSearch, reduced, searchVisibility, useNativeHeader]);
+    const chromeTranslateY = useMemo(() => searchVisibility.interpolate({
+        inputRange: [0, 1], outputRange: [-searchHeight, 0],
+    }), [searchVisibility, searchHeight]);
+
+    const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home';
+    const nativeToolbarEstimate = getDefaultHeaderHeight(frame, false, insets.top);
+    const nativeStackedHeight = nativeHeaderHeight > nativeToolbarEstimate
+        ? nativeHeaderHeight
+        : nativeToolbarEstimate + NATIVE_STACKED_SEARCH_FALLBACK_HEIGHT;
 
     const segmentOptions = useMemo(
         () => [
             { key: 'club', label: t('TOPTAB_CLUB') },
             { key: 'home', label: t('TOPTAB_MAIN') },
-            { key: 'event', label: t('TOPTAB_EVENT') },
-            { key: 'news', label: t('TOPTAB_NEWS') },
+            { key: 'campus', label: t('校園') },
         ],
         [t],
     );
@@ -196,10 +180,8 @@ export default function NewsScreen() {
         switch (activeTabKey) {
             case 'club':
                 return t('club:SEARCH_PLACEHOLDER');
-            case 'event':
-                return t('搜索澳大活動', { ns: 'common' });
-            case 'news':
-                return t('搜索澳大新聞', { ns: 'common' });
+            case 'campus':
+                return t('搜索校園資訊');
             case 'home':
             default:
                 return `${t('搜索', { ns: 'common' })}: ${t('活動、帖子、校園服務…', { ns: 'features' })}`;
@@ -240,79 +222,58 @@ export default function NewsScreen() {
         ));
     }, []);
 
-    const handleHomeSearchEntry = useCallback(() => {
-        if (isNavigatingToSearchRef.current) {
-            return;
-        }
-        isNavigatingToSearchRef.current = true;
-        if (searchNavResetTimerRef.current) {
-            clearTimeout(searchNavResetTimerRef.current);
-        }
-        searchNavResetTimerRef.current = setTimeout(() => {
-            isNavigatingToSearchRef.current = false;
-            searchNavResetTimerRef.current = null;
-        }, SEARCH_NAV_RESET_MS);
-        logToFirebase('funcUse', { funcName: 'home_search_entry' });
-        navigation.navigate('Search');
-    }, [navigation]);
-
-    useFocusEffect(
-        useCallback(() => {
-            isNavigatingToSearchRef.current = false;
-            return () => {
-                isNavigatingToSearchRef.current = false;
-            };
-        }, []),
-    );
-
-    useEffect(() => () => {
-        if (searchNavResetTimerRef.current) {
-            clearTimeout(searchNavResetTimerRef.current);
-            searchNavResetTimerRef.current = null;
-        }
-    }, []);
-
+    // 保持原生搜尋列的回調穩定，避免開關搜尋時重新設定導覽列。
     const handleSearchFocus = useCallback(() => {
+        if (activeTabKeyRef.current === 'campus') {setCampusSearching(true);}
+        if (activeTabKeyRef.current === 'home' && !homeSearchActiveRef.current) {
+            homeSearchActiveRef.current = true;
+            setHomeSearching(true);
+            logToFirebase('funcUse', { funcName: 'home_search_entry' });
+        }
         trigger();
     }, []);
 
-    const handleNativeHomeSearchPress = useCallback(() => {
-        trigger();
-        handleHomeSearchEntry();
-    }, [handleHomeSearchEntry]);
+    const handleSearchChangeText = useCallback(text => {
+        updateTabQuery(activeTabKeyRef.current, text);
+    }, [updateTabQuery]);
 
     const handleNativeSearchChangeText = useCallback(event => {
-        const text = event?.nativeEvent?.text ?? '';
-        const tabKey = activeTabKeyRef.current;
-        if (tabKey === 'home') {
-            return;
-        }
-        updateTabQuery(tabKey, text);
-    }, [updateTabQuery]);
+        handleSearchChangeText(event?.nativeEvent?.text ?? '');
+    }, [handleSearchChangeText]);
 
-    const handleNativeSearchCancel = useCallback(() => {
+    const handleSearchCancel = useCallback(() => {
         const tabKey = activeTabKeyRef.current;
         if (tabKey === 'home') {
-            return;
+            homeSearchActiveRef.current = false;
+            setHomeSearching(false);
         }
+        if (tabKey === 'campus') {setCampusSearching(false);}
         updateTabQuery(tabKey, '');
     }, [updateTabQuery]);
 
-    const handleAndroidSearchChangeText = useCallback(text => {
-        const tabKey = activeTabKeyRef.current;
-        if (tabKey === 'home') {
-            return;
-        }
-        updateTabQuery(tabKey, text);
+    const selectSearchQuery = useCallback(text => {
+        updateTabQuery(activeTabKeyRef.current, text);
+        nativeSearchBarRef.current?.setText(text);
+        (nativeSearchBarRef.current ?? androidSearchBarRef.current)?.focus();
     }, [updateTabQuery]);
 
-    const handleAndroidSearchCancel = useCallback(() => {
-        const tabKey = activeTabKeyRef.current;
-        if (tabKey === 'home') {
-            return;
+    const submitSearch = useCallback(() => {
+        if (activeTabKeyRef.current === 'campus') {
+            campusPageRef.current?.submitSearch(searchQueriesRef.current.campus);
+        } else if (activeTabKeyRef.current === 'home') {
+            homeSubmitRef.current?.();
         }
-        updateTabQuery(tabKey, '');
-    }, [updateTabQuery]);
+    }, []);
+
+    useFocusEffect(useCallback(() => {
+        if (!homeSearching) {return;}
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            androidSearchBarRef.current?.blur();
+            handleSearchCancel();
+            return true;
+        });
+        return () => subscription.remove();
+    }, [handleSearchCancel, homeSearching]));
 
     const attachNativeSearchBar = useCallback(searchBar => {
         nativeSearchBarRef.current = searchBar;
@@ -323,6 +284,15 @@ export default function NewsScreen() {
     }, []);
 
     const syncSearchBarForTab = useCallback(nextKey => {
+        if (activeTabKeyRef.current === 'home' && nextKey !== 'home') {
+            homeSearchActiveRef.current = false;
+            setHomeSearching(false);
+            updateTabQuery('home', '');
+        }
+        if (activeTabKeyRef.current === 'campus' && nextKey !== 'campus') {
+            setCampusSearching(false);
+            updateTabQuery('campus', '');
+        }
         activeTabKeyRef.current = nextKey;
         if (useNativeHeader) {
             const searchBar = nativeSearchBarRef.current;
@@ -336,7 +306,7 @@ export default function NewsScreen() {
             return;
         }
         androidSearchBarRef.current?.blur();
-    }, [useNativeHeader]);
+    }, [updateTabQuery, useNativeHeader]);
 
     const ensureMounted = useCallback(index => {
         setMountedPages(prev => (
@@ -398,7 +368,7 @@ export default function NewsScreen() {
             headerStyle: { backgroundColor: headerTransparent ? 'transparent' : bg_color },
             headerRight: undefined,
             contentStyle: { backgroundColor: bg_color },
-            headerSearchBarOptions: activeTabKey === 'home' ? undefined : {
+            headerSearchBarOptions: hideCampusSearch ? undefined : {
                 ref: attachNativeSearchBar,
                 placeholder: activeSearchPlaceholder,
                 hideWhenScrolling: false,
@@ -411,7 +381,8 @@ export default function NewsScreen() {
                 hintTextColor: black.third,
                 onFocus: handleSearchFocus,
                 onChangeText: handleNativeSearchChangeText,
-                onCancelButtonPress: handleNativeSearchCancel,
+                onCancelButtonPress: handleSearchCancel,
+                onSearchButtonPress: submitSearch,
             },
         });
     }, [
@@ -421,10 +392,12 @@ export default function NewsScreen() {
         bg_color,
         black.main,
         black.third,
-        handleNativeSearchCancel,
+        handleSearchCancel,
+        submitSearch,
         handleNativeSearchChangeText,
         handleSearchFocus,
         headerTransparent,
+        hideCampusSearch,
         navigation,
         onSegmentPress,
         pageIndex,
@@ -460,20 +433,16 @@ export default function NewsScreen() {
     const onScrollToTopPress = useCallback(() => {
         if (activeTabKeyRef.current === 'home') {
             homePageRef.current?.scrollToTop();
-        } else if (activeTabKeyRef.current === 'event') {
-            eventPageRef.current?.scrollToTop();
-        } else if (activeTabKeyRef.current === 'news') {
-            newsPageRef.current?.scrollToTop();
+        } else if (activeTabKeyRef.current === 'campus') {
+            campusPageRef.current?.scrollToTop();
         }
     }, []);
 
-    const homeTopChromeHeight = useNativeHeader
-        ? nativeToolbarHeight + SEARCH_FIELD_MIN_HEIGHT
-        : androidChromeHeight;
     const listTopChromeHeight = useNativeHeader ? nativeStackedHeight : androidChromeHeight;
-    const totalTopChromeHeight = activeTabKey === 'home' ? homeTopChromeHeight : listTopChromeHeight;
 
-    const showSharedScrollTop = activeTabKey !== 'club';
+    const showSharedScrollTop = activeTabKey === 'campus'
+        ? (searchingCampus ? !!searchQueries.campus?.trim() && resultsAway : campusAway)
+        : activeTabKey === 'home' && !homeSearching;
 
     return (
         <View
@@ -491,7 +460,7 @@ export default function NewsScreen() {
                             paddingRight: Math.max(scale(12), insets.right),
                         },
                     ]}>
-                    <View style={styles.androidChromeInner}>
+                    <View style={styles.androidChromeInner} pointerEvents="box-none">
                         <View style={styles.androidSegmentWrap}>
                             <SegmentedTabControl
                                 options={segmentOptions}
@@ -501,46 +470,29 @@ export default function NewsScreen() {
                                 fullWidth
                             />
                         </View>
-                        <InfoSharedSearchBar
-                            active={foreground}
-                            ref={androidSearchBarRef}
-                            mode={activeTabKey === 'home' ? 'navigate' : 'input'}
-                            value={activeTabKey === 'home' ? '' : (searchQueries[activeTabKey] ?? '')}
-                            onChangeText={handleAndroidSearchChangeText}
-                            onFocus={handleSearchFocus}
-                            onCancel={handleAndroidSearchCancel}
-                            onNavigatePress={handleHomeSearchEntry}
-                            placeholder={activeSearchPlaceholder}
-                            cancelLabel={t('取消', { ns: 'common' })}
-                            clearAccessibilityLabel={t('清除搜尋', { ns: 'common' })}
-                        />
+                        <Animated.View
+                            onLayout={event => setSearchHeight(event.nativeEvent.layout.height)}
+                            pointerEvents={hideCampusSearch ? 'none' : 'auto'}
+                            accessibilityElementsHidden={hideCampusSearch}
+                            importantForAccessibility={hideCampusSearch ? 'no-hide-descendants' : 'auto'}
+                            style={{ opacity: searchVisibility, transform: [{ translateY: Animated.multiply(chromeTranslateY, 0.3) }] }}>
+                            <InfoSharedSearchBar
+                                active={foreground}
+                                ref={androidSearchBarRef}
+                                rotatePlaceholder={activeTabKey === 'home' && !homeSearching}
+                                value={searchQueries[activeTabKey] ?? ''}
+                                onSubmitEditing={activeTabKey === 'home' || activeTabKey === 'campus' ? submitSearch : undefined}
+                                onChangeText={handleSearchChangeText}
+                                onFocus={handleSearchFocus}
+                                onCancel={handleSearchCancel}
+                                placeholder={activeSearchPlaceholder}
+                                cancelLabel={t('取消', { ns: 'common' })}
+                                clearAccessibilityLabel={t('清除搜尋', { ns: 'common' })}
+                            />
+                        </Animated.View>
                     </View>
                 </View>
             )}
-
-            {showNativeHomeSearchButton ? (
-                <View
-                    pointerEvents="box-none"
-                    style={[styles.nativeHomeSearchRow, { top: nativeToolbarHeight }]}>
-                    <SearchFieldContainer
-                        liquidGlass={useNativeLiquidGlassHeader}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('搜索', { ns: 'common' })}
-                        onPress={handleNativeHomeSearchPress}
-                        fieldStyle={{ backgroundColor: theme.white }}>
-                        <Image
-                            source="sf:magnifyingglass"
-                            style={[styles.nativeHomeSearchIcon, { color: black.main }]}
-                        />
-                        <Text
-                            numberOfLines={1}
-                            maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
-                            style={[searchFieldStyles.text, styles.nativeHomeSearchText, { color: black.third }]}>
-                            {activeSearchPlaceholder}
-                        </Text>
-                    </SearchFieldContainer>
-                </View>
-            ) : null}
 
             <AnimatedPagerView
                 ref={pagerRef}
@@ -562,34 +514,45 @@ export default function NewsScreen() {
                 </View>
                 <View key="home" style={styles.page} collapsable={false}>
                     {mountedPages[1] ? (
-                        <HomePage
-                            active={foreground && activeTabKey === 'home'}
-                            focused={isFocused && activeTabKey === 'home'}
-                            digestVersion={digestVersion}
-                            ref={homePageRef}
-                            navigation={navigation}
-                            topChromeHeight={homeTopChromeHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
-                        />
+                        <View style={styles.page} collapsable={false} pointerEvents={homeSearching ? 'none' : 'auto'}
+                            accessibilityElementsHidden={homeSearching}
+                            importantForAccessibility={homeSearching ? 'no-hide-descendants' : 'auto'}>
+                            <HomePage
+                                active={foreground && activeTabKey === 'home' && !homeSearching}
+                                focused={isFocused && activeTabKey === 'home' && !homeSearching}
+                                digestVersion={digestVersion}
+                                ref={homePageRef}
+                                navigation={navigation}
+                                topChromeHeight={listTopChromeHeight}
+                                useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
+                            />
+                        </View>
+                    ) : null}
+                    {homeSearching ? (
+                        <InfoSearchOverlay topHeaderHeight={listTopChromeHeight}>
+                            <SearchScreen
+                                navigation={navigation}
+                                searchQuery={searchQueries.home}
+                                onSelectQuery={selectSearchQuery}
+                                submitRef={homeSubmitRef}
+                            />
+                        </InfoSearchOverlay>
                     ) : null}
                 </View>
-                <View key="event" style={styles.page} collapsable={false}>
+                <View key={TAB_KEYS[2]} style={styles.page} collapsable={false}>
                     {mountedPages[2] ? (
-                        <UMEventPage
-                            ref={eventPageRef}
+                        <CampusTimelinePage
+                            ref={campusPageRef}
+                            active={foreground && activeTabKey === 'campus'}
                             topHeaderHeight={listTopChromeHeight}
                             useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
-                            searchQuery={searchQueries.event}
-                        />
-                    ) : null}
-                </View>
-                <View key="news" style={styles.page} collapsable={false}>
-                    {mountedPages[3] ? (
-                        <NewsPage
-                            ref={newsPageRef}
-                            topHeaderHeight={listTopChromeHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
-                            searchQuery={searchQueries.news}
+                            searchQuery={searchQueries.campus}
+                            onSelectQuery={selectSearchQuery}
+                            searching={searchingCampus}
+                            onCollapseSearch={setCampusCollapsed}
+                            onShowReturn={setCampusAway}
+                            onShowResultsReturn={setResultsAway}
+                            chromeTranslateY={chromeTranslateY}
                         />
                     ) : null}
                 </View>
@@ -598,7 +561,7 @@ export default function NewsScreen() {
             {viewport ? (
                 <ScrollToTopButton
                     viewport={viewport}
-                    topInset={totalTopChromeHeight}
+                    topInset={listTopChromeHeight}
                     visible={showSharedScrollTop}
                     onScrollToTop={onScrollToTopPress}
                     style={styles.scrollTopButton}
@@ -627,24 +590,9 @@ const styles = StyleSheet.create({
     },
     androidSegmentWrap: {
         width: '100%',
+        maxWidth: scale(258),
+        alignSelf: 'center',
         paddingTop: SEGMENT_BAR_PADDING_TOP,
-    },
-    nativeHomeSearchRow: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        zIndex: 2,
-        paddingHorizontal: 16,
-    },
-    nativeHomeSearchIcon: {
-        width: 20,
-        height: 20,
-        marginLeft: -2,
-        fontSize: 19,
-        fontWeight: '500',
-    },
-    nativeHomeSearchText: {
-        fontSize: 17,
     },
     pager: {
         flex: 1,

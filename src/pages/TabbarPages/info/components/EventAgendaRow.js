@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import { trigger } from '../../../../utils/trigger';
 import {
     formatAgendaDateRange,
@@ -19,6 +20,7 @@ import { moderateScale, scale } from 'react-native-size-matters';
 
 const TIME_COLUMN_WIDTH = scale(48);
 const THUMBNAIL_SIZE = scale(60);
+const COMPACT_THUMBNAIL_SIZE = scale(52);
 
 export const agendaRowStyles = StyleSheet.create({
     row: {
@@ -70,6 +72,16 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '100%',
     },
+    compactRow: {
+        paddingVertical: scale(8),
+    },
+    compactTextColumn: {
+        rowGap: scale(2),
+    },
+    compactThumbnail: {
+        width: COMPACT_THUMBNAIL_SIZE,
+        height: COMPACT_THUMBNAIL_SIZE,
+    },
 });
 
 const EventAgendaRow = ({
@@ -79,8 +91,10 @@ const EventAgendaRow = ({
     dateFrom = '',
     dateTo = '',
     dimmed = false,
+    compact = false,
     language = 'tc',
     searchQuery = '',
+    onSearchResultPress,
     arkEventId = null,
     discussion = null,
 }) => {
@@ -113,12 +127,14 @@ const EventAgendaRow = ({
         return [range, venue, organiser].filter(Boolean).join(' · ');
     }, [dateFrom, dateTo, event?.details, language]);
 
-    const titleColor = dimmed ? black.third : black.second;
+    const isRead = useCampusCardRead(arkEventId ? { _id: `um:${arkEventId}` } : null);
+    const titleColor = dimmed || isRead ? black.third : black.second;
     const timeColor = dimmed ? black.third : accentForeground;
     const endColor = timeStart || dimmed ? black.third : accentForeground;
 
     const handlePress = useCallback(() => {
         trigger();
+        onSearchResultPress?.(searchQuery);
         setTimeout(() => {
             navigateAfterDismissingModals(navigation, 'UMEventDetail', {
                 data: event,
@@ -126,13 +142,13 @@ const EventAgendaRow = ({
                 ...(discussion ? { discussion } : null),
             });
         }, 50);
-    }, [arkEventId, discussion, event, navigation]);
+    }, [arkEventId, discussion, event, navigation, onSearchResultPress, searchQuery]);
 
     return (
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={[timeStart, timeEnd, title, meta].filter(Boolean).join(' ')}
-            style={agendaRowStyles.row}
+            style={[agendaRowStyles.row, compact && styles.compactRow]}
             onPress={handlePress}>
             <View style={agendaRowStyles.timeColumn}>
                 {timeEnd && !timeStart ? (
@@ -145,7 +161,7 @@ const EventAgendaRow = ({
                     <Text style={[styles.timeEnd, { color: endColor }]}>{timeEnd}</Text>
                 ) : null}
             </View>
-            <View style={agendaRowStyles.textColumn}>
+            <View style={[agendaRowStyles.textColumn, compact && styles.compactTextColumn]}>
                 {title.length > 0 && (
                     <SearchHighlightText
                         text={title}
@@ -189,7 +205,7 @@ const EventAgendaRow = ({
                 )}
             </View>
             {thumbnailUri ? (
-                <View style={[agendaRowStyles.thumbnail, { backgroundColor: bg_color }]}>
+                <View style={[agendaRowStyles.thumbnail, compact && styles.compactThumbnail, { backgroundColor: bg_color }]}>
                     <Image
                         source={{ uri: thumbnailUri }}
                         style={[styles.image, imageError && { opacity: 0.3 }]}

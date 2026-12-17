@@ -8,7 +8,9 @@ import {
     View,
 } from 'react-native';
 
-import { useHeaderHeight } from '@react-navigation/elements';
+import { HeaderHeightContext } from '@react-navigation/elements';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { Image } from 'expo-image';
 import Toast from 'react-native-simple-toast';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -21,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { getFunctionArr } from '../../../features/FeatureList';
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
+import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import TextInput from '../../../../../components/AppTextInput';
 import searchFieldStyles, {
     SEARCH_FIELD_CLEAR_ICON_SIZE,
@@ -51,6 +54,8 @@ import {
     COURSE_TAB_ROUTE,
     navigateToCourseTab,
 } from '../../../../../utils/courseNavigation';
+import { isCampusCardRead } from '../../../../../utils/campusSubscription';
+import { bulletinTitle, openBulletin, searchBulletins } from '../../utils/bulletinDisplay';
 import { searchCampusEvents, openCampusEvent } from './campusEvents';
 import { searchCampusHarbor, openCampusHarbor } from './campusHarbor';
 import {
@@ -61,7 +66,7 @@ import { useCampusSearch } from './useCampusSearch';
 import { canRunHarborKeywordSearch } from '../../../../../utils/harbor/harborSearch';
 
 const PREVIEW_LIMIT = 3;
-const SCOPES = ['全部', '活動', '論壇', '組織', '服務'];
+const SCOPES = ['全部', '活動', '公告', '論壇', '組織', '服務'];
 const SCOPE_NAMESPACES = {
     全部: 'home',
     服務: 'home',
@@ -131,7 +136,7 @@ const buildHighlightParts = (text, query) => {
     return parts.length > 0 ? parts : [{ text: source, highlight: false }];
 };
 
-const SearchScreen = ({ navigation }) => {
+const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => {
     const { theme } = useTheme();
     const {
         bg_color,
@@ -141,17 +146,22 @@ const SearchScreen = ({ navigation }) => {
         viewShadow,
         white,
     } = theme;
-    const { t } = useTranslation(['common', 'home', 'features']);
-    const headerHeight = useHeaderHeight();
+    const { t, i18n } = useTranslation(['common', 'home', 'features']);
+    const embedded = searchQuery != null;
+    const headerHeight = React.useContext(HeaderHeightContext) ?? 0;
+    const tabBarHeight = React.useContext(BottomTabBarHeightContext) ?? 0;
     const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
     const lastSearchLogKeyRef = useRef('');
-    const [query, setQuery] = useState('');
+    const [localQuery, setQuery] = useState('');
+    const query = searchQuery ?? localQuery;
     const [scope, setScope] = useState('全部');
     const focused = useIsFocused();
     const all = scope === '全部';
     const keyword = query.trim();
     const forumReady = canRunHarborKeywordSearch(keyword);
+    const bulletinsEnabled = all || scope === '公告';
+    const bulletins = useCampusSearch(searchBulletins, keyword, bulletinsEnabled, focused);
     const events = useCampusSearch(searchCampusEvents, keyword, all || scope === '活動', focused);
     const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused);
     const organizations = useCampusSearch(
@@ -163,6 +173,7 @@ const SearchScreen = ({ navigation }) => {
     );
     const [history, setHistory] = useState([]);
     const scopeLabel = name => t(name, { ns: SCOPE_NAMESPACES[name] || 'common' });
+    const scopeOptions = SCOPES.map(name => ({ key: name, label: scopeLabel(name) }));
 
     const featureSections = useMemo(() => getFunctionArr(t), [t]);
     const flattenedFeatures = useMemo(
@@ -195,9 +206,9 @@ const SearchScreen = ({ navigation }) => {
     const normalizedQuery = useMemo(() => normalizeSearchText(query), [query]);
     const screenInsetStyle = useMemo(
         () => ({
-            paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+            paddingTop: !embedded && isLiquidGlassSupported ? headerHeight : 0,
         }),
-        [headerHeight],
+        [embedded, headerHeight],
     );
     const localResults = useMemo(() => {
         if (!normalizedQuery) {
@@ -215,6 +226,15 @@ const SearchScreen = ({ navigation }) => {
     useFocusEffect(
         useCallback(() => {
             let isActive = true;
+            getSearchHistory().then(savedHistory => {
+                if (isActive) {
+                    setHistory(savedHistory);
+                }
+            });
+
+            if (embedded) {
+                return () => {isActive = false;};
+            }
             let hasFocused = false;
             let afterTransitionTimer = null;
 
@@ -246,12 +266,6 @@ const SearchScreen = ({ navigation }) => {
                 FOCUS_FALLBACK_DELAY_MS,
             );
 
-            getSearchHistory().then(savedHistory => {
-                if (isActive) {
-                    setHistory(savedHistory);
-                }
-            });
-
             return () => {
                 isActive = false;
                 clearTimeout(fallbackTimer);
@@ -260,7 +274,7 @@ const SearchScreen = ({ navigation }) => {
                 }
                 unsubscribe();
             };
-        }, [navigation]),
+        }, [embedded, navigation]),
     );
 
     const saveHistory = useCallback(async (searchQuery, selectedKey) => {
@@ -327,12 +341,35 @@ const SearchScreen = ({ navigation }) => {
         });
     }, [query, saveHistory]);
 
+    const submitSearch = useCallback(() => {
+        Keyboard.dismiss();
+        if (keyword) {
+            logToFirebase('campus_search_submit', {
+                scope,
+                source: 'home_search',
+                query_length_bucket: getQueryLengthBucket(
+                    keyword.length,
+                ),
+            });
+            saveHistory(keyword);
+        }
+    }, [keyword, saveHistory, scope]);
+    React.useImperativeHandle(submitRef, () => submitSearch, [submitSearch]);
+
+    const selectQuery = useCallback(text => {
+        if (onSelectQuery) {
+            onSelectQuery(text);
+            return;
+        }
+        setQuery(text);
+        inputRef.current?.focus();
+    }, [onSelectQuery]);
+
     const handleHistoryPress = useCallback(record => {
         trigger();
         logToFirebase('campus_search_history', { action: 'open' });
-        setQuery(record.query);
-        inputRef.current?.focus();
-    }, []);
+        selectQuery(record.query);
+    }, [selectQuery]);
 
     const handleRemoveHistory = useCallback(async record => {
         trigger();
@@ -367,9 +404,8 @@ const SearchScreen = ({ navigation }) => {
 
     const handleRecommendedPress = useCallback(item => {
         trigger();
-        setQuery(item.fn_name);
-        inputRef.current?.focus();
-    }, []);
+        selectQuery(item.fn_name);
+    }, [selectQuery]);
 
     const renderSectionHeader = (title, action) => (
         <View style={styles.sectionHeader}>
@@ -616,10 +652,11 @@ const SearchScreen = ({ navigation }) => {
             lastSearchLogKeyRef.current = '';
             return;
         }
-        if (!eventsEnabled && !forumEnabled && !organizationsEnabled) {
+        if (!bulletinsEnabled && !eventsEnabled && !forumEnabled && !organizationsEnabled) {
             return;
         }
         const pending =
+            (bulletinsEnabled && bulletins.loading) ||
             (eventsEnabled && events.loading) ||
             (forumEnabled && forum.loading) ||
             (organizationsEnabled && organizations.loading);
@@ -635,7 +672,7 @@ const SearchScreen = ({ navigation }) => {
         const forumFailed = forumEnabled && Boolean(forum.error);
         const organizationsFailed =
             organizationsEnabled && Boolean(organizations.error);
-        const hasError = eventsFailed || forumFailed || organizationsFailed;
+        const hasError = (bulletinsEnabled && !!bulletins.error) || eventsFailed || forumFailed || organizationsFailed;
         const eventsCount = eventsFailed ? 0 : eventsEnabled ? events.items.length : 0;
         const forumCount = forumFailed ? 0 : forumEnabled ? forum.items.length : 0;
         const organizationsCount = organizationsFailed
@@ -644,7 +681,7 @@ const SearchScreen = ({ navigation }) => {
                 ? organizations.items.length
                 : 0;
         const totalRemoteResults =
-            eventsCount + forumCount + organizationsCount;
+            eventsCount + forumCount + organizationsCount + (bulletinsEnabled ? bulletins.items.length : 0);
         logToFirebase('campus_search', {
             scope,
             source: 'home_search',
@@ -661,6 +698,10 @@ const SearchScreen = ({ navigation }) => {
         focused,
         keyword,
         scope,
+        bulletinsEnabled,
+        bulletins.loading,
+        bulletins.error,
+        bulletins.items,
         eventsEnabled,
         forumEnabled,
         organizationsEnabled,
@@ -684,6 +725,7 @@ const SearchScreen = ({ navigation }) => {
             scope: next,
             source: 'home_search',
         });
+        bulletins.goTo(1);
         events.goTo(1);
         forum.goTo(1);
         organizations.goTo(1);
@@ -699,8 +741,15 @@ const SearchScreen = ({ navigation }) => {
     );
 
     const renderRemoteRow = (item, kind) => {
+        const isBulletin = kind === 'bulletin';
         const isEvent = kind === 'event';
         const isOrganization = kind === 'organization';
+        const readKey = isBulletin
+            ? `um_bulletin:${item.id}`
+            : isEvent && (item.um_event
+                ? `um:${item.ark_event_id}`
+                : item.activity?._id || item.activity_id || item.id);
+        const isRead = readKey && isCampusCardRead({ _id: readKey });
         const open = isEvent
             ? openCampusEvent
             : isOrganization
@@ -720,7 +769,11 @@ const SearchScreen = ({ navigation }) => {
                         scope,
                         source: 'home_search',
                     });
-                    open(navigation, item);
+                    if (isBulletin) {
+                        openBulletin(navigation, item, 'home_search');
+                    } else {
+                        open(navigation, item);
+                    }
                 }}>
                 {(isEvent || isOrganization) && item.image ? (
                     <Image
@@ -731,20 +784,20 @@ const SearchScreen = ({ navigation }) => {
                 ) : (
                     <View style={[styles.webSearchIcon, { backgroundColor: theme.tonal.primary15 }]}>
                         <PhosphorFeatureIcon
-                            name={isEvent ? 'calendar' : isOrganization ? 'users-three' : 'chat-circle'}
+                            name={isBulletin ? 'megaphone' : isEvent ? 'calendar' : isOrganization ? 'users-three' : 'chat-circle'}
                             size={scale(20)}
                             color={themeColor}
                         />
                     </View>
                 )}
                 <View style={styles.rowText}>
-                    {renderHighlightedText(item.title, [
-                        uiStyle.defaultText, styles.resultTitle, { color: black.main },
+                    {renderHighlightedText(isBulletin ? bulletinTitle(item, i18n.resolvedLanguage || i18n.language) : item.title, [
+                        uiStyle.defaultText, styles.resultTitle, { color: isRead ? black.third : black.main },
                     ], 2)}
                     <Text numberOfLines={2} style={[uiStyle.defaultText, styles.rowDescription, { color: black.third }]}>
                         {kind === 'forum'
                             ? item.excerpt || item.author?.username || 'Harbor'
-                            : item.subtitle}
+                            : isBulletin ? [item.department, item.date].filter(Boolean).join(' · ') : item.subtitle}
                     </Text>
                 </View>
                 <PhosphorFeatureIcon name="caret-right" size={scale(16)} color={black.third} weight="regular" />
@@ -821,10 +874,11 @@ const SearchScreen = ({ navigation }) => {
         <>
             {servicesFirst && services}
             {renderGroup('活動', events, 'event')}
+            {renderGroup('公告', bulletins, 'bulletin')}
             {renderGroup('組織', organizations, 'organization')}
             {renderGroup('論壇', forum, 'forum')}
             {!servicesFirst && services}
-            {all && !localResults.length && [events, forum, organizations].every(group =>
+            {all && !localResults.length && [events, forum, organizations, bulletins].every(group =>
                 !group.loading && !group.error && !group.items.length,
             ) && renderEmpty(!forumReady)}
             <ScalePressable
@@ -880,7 +934,7 @@ const SearchScreen = ({ navigation }) => {
                 },
                 screenInsetStyle,
             ]}>
-            <View style={styles.searchHeader}>
+            {!embedded && <View style={styles.searchHeader}>
                 <View
                     style={[
                         searchFieldStyles.field,
@@ -900,19 +954,7 @@ const SearchScreen = ({ navigation }) => {
                         ref={inputRef}
                         value={query}
                         onChangeText={setQuery}
-                        onSubmitEditing={() => {
-                            Keyboard.dismiss();
-                            if (keyword) {
-                                logToFirebase('campus_search_submit', {
-                                    scope,
-                                    source: 'home_search',
-                                    query_length_bucket: getQueryLengthBucket(
-                                        keyword.length,
-                                    ),
-                                });
-                                saveHistory(keyword);
-                            }
-                        }}
+                        onSubmitEditing={submitSearch}
                         maxLength={100}
                         placeholder={t('搜索活動、帖子、校園服務…', { ns: 'home' })}
                         placeholderTextColor={black.third}
@@ -949,27 +991,18 @@ const SearchScreen = ({ navigation }) => {
                         </ScalePressable>
                     ) : null}
                 </View>
-            </View>
+            </View>}
 
             <View style={styles.tabs}>
-                {SCOPES.map(name => (
-                    <ScalePressable
-                        key={name}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: scope === name }}
-                        onPress={() => selectScope(name)}
-                        style={[styles.tab, scope === name && { backgroundColor: theme.tonal.primary15 }]}>
-                        <Text style={[uiStyle.defaultText, styles.resultTitle, {
-                            color: scope === name ? themeColor : black.third,
-                        }]}>
-                            {scopeLabel(name)}
-                        </Text>
-                    </ScalePressable>
-                ))}
+                <SegmentedTabControl small fullWidth options={scopeOptions}
+                    selectedIndex={SCOPES.indexOf(scope)}
+                    onChange={index => selectScope(SCOPES[index])} />
             </View>
             <KeyboardAwareScrollView
                 key={
                     scope +
+                    '-' +
+                    bulletins.page +
                     '-' +
                     events.page +
                     '-' +
@@ -987,13 +1020,17 @@ const SearchScreen = ({ navigation }) => {
                     styles.content,
                     {
                         paddingBottom:
-                            Math.max(insets.bottom, verticalScale(24)) + verticalScale(16),
+                            Math.max(
+                                insets.bottom,
+                                embedded ? overlayTabBarOffset(tabBarHeight) : 0,
+                                verticalScale(24),
+                            ) + verticalScale(16),
                     },
                 ]}>
                 {normalizedQuery ? renderResults() : renderHistory()}
                 {!normalizedQuery && !history.length && !all && scope !== '服務' && (
                     <Text style={[uiStyle.defaultText, styles.emptyDescription, { color: black.third }]}>
-                        {scope === '活動'
+                        {scope === '公告' ? t('搜索澳大公告') : scope === '活動'
                             ? t('輸入活動名稱或主辦單位', { ns: 'home' })
                             : scope === '組織'
                                 ? t('輸入組織名稱或關鍵詞', { ns: 'home' })
@@ -1081,15 +1118,7 @@ const styles = StyleSheet.create({
         marginLeft: scale(56),
     },
     tabs: {
-        flexDirection: 'row',
         paddingHorizontal: scale(14),
-    },
-    tab: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: scale(34),
-        borderRadius: scale(17),
     },
     group: {
         marginBottom: verticalScale(12),

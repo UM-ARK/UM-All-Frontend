@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
 });
 
 const CourseCard = memo(
-    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', isHistoricalPeriod = false, cardWidth, cardHeight, onMeasureHeight, sectionStatuses, shakeNonce }) => {
+    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, shakeNonce }) => {
         // const { item, mode, prof_info, courseMode = 'ad' } = props;
         const navigation = useContext(NavigationContext);
         const inspector = useLocalCourseInspector();
@@ -100,6 +100,29 @@ const CourseCard = memo(
             ];
         const credit = item[mode === 'what2Reg' ? 'Credits' : 'Credit Units'];
         const searchMatch = item.searchMatch;
+        const sectionStatuses = sectionInfo?.statuses;
+        const department = [
+            offerUnit !== facultyFilter?.facultyName && offerUnit,
+            offerDepa !== facultyFilter?.depaName && offerDepa,
+        ].filter(Boolean).join(' - ');
+        const units = isPreEnroll && typeof credit === 'string'
+            ? credit.replace(/\.0+$/, '')
+            : credit;
+        const creditLabel = units != null && units !== ''
+            ? t('{{units}} 學分', { ns: 'catalog', units })
+            : '';
+        let summary = creditLabel;
+        if (sectionInfo?.planned) {
+            summary = t('已排課', { ns: 'catalog' });
+        } else if (sectionInfo?.total) {
+            const { matches, total } = sectionInfo;
+            const sections = `${total} ${total === 1 ? 'Section' : 'Sections'}`;
+            if (matches === null) {
+                summary = [creditLabel, sections].filter(Boolean).join(' · ');
+            } else {
+                summary = matches > 0 ? t('{{matches}} 可選', { ns: 'catalog', matches }) : '';
+            }
+        }
 
         const renderHighlightedText = (value, offset = 0, fullText = value) => {
             if (!searchMatch) {
@@ -202,20 +225,16 @@ const CourseCard = memo(
                         imageColor: black.third,
                         titleColor: black.third,
                     },
-                    ...(!isHistoricalPeriod
-                        ? [
-                            {
-                                id: 'section',
-                                title: 'Section',
-                                image: Platform.select({
-                                    ios: 'list.bullet',
-                                    android: 'ic_menu_sort_by_size',
-                                }),
-                                imageColor: black.third,
-                                titleColor: black.third,
-                            },
-                        ]
-                        : []),
+                    {
+                        id: 'section',
+                        title: 'Section',
+                        image: Platform.select({
+                            ios: 'list.bullet',
+                            android: 'ic_menu_sort_by_size',
+                        }),
+                        imageColor: black.third,
+                        titleColor: black.third,
+                    },
                 ]
                 : []),
         ];
@@ -286,6 +305,7 @@ const CourseCard = memo(
                         params: {
                             courseCode,
                             programmeLevel,
+                            ...(historicalPeriod ? {historicalPeriod} : {}),
                             ...(sectionStatuses ? {sectionStatuses} : {}),
                         },
                     });
@@ -393,27 +413,16 @@ const CourseCard = memo(
                             </Text>
                         ) : null}
                     </View>
-                    <View>
-                        {credit ? (
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    fontSize: scale(10),
-                                    color: black.third,
-                                }}>
-                                {credit} Credit
-                            </Text>
-                        ) : null}
+                    {summary || department ? (
                         <Text
                             style={{
                                 ...uiStyle.defaultText,
                                 fontSize: scale(10),
                                 color: black.third,
                             }}>
-                            {offerUnit}
-                            {offerDepa && ' - ' + offerDepa}
+                            {[summary, department].filter(Boolean).join(' · ')}
                         </Text>
-                    </View>
+                    ) : null}
                 </Animated.View>
             </MenuView>
         );

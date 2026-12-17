@@ -23,6 +23,14 @@ export function getCampusPushNavigationTarget(data) {
     if (/^um:[0-9a-f]{24}$/i.test(key)) {
         return {routeName: 'UMEventDetail', params: {arkEventId: key.slice(3)}, kind: 'um_event'};
     }
+    if (key.startsWith('um_bulletin:')) {
+        const id = positiveInteger(key.slice('um_bulletin:'.length));
+        return id ? {
+            routeName: 'BulletinDetail',
+            params: {bulletin: {id, url: `https://e-bulletin.um.edu.mo/notice/${id}/`}},
+            kind: 'um_bulletin',
+        } : null;
+    }
     if (key.startsWith('harbor:')) {
         const topicId = positiveInteger(key.slice(7));
         return topicId ? {routeName: 'HarborTopicDetail', params: {topicId}, kind: 'campus_topic'} : null;

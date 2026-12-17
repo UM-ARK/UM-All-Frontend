@@ -6,6 +6,7 @@ const {networkInterfaces} = require('node:os');
 const {resolve} = require('node:path');
 const {parseEnv} = require('node:util');
 const {isLanAddress} = require('../src/utils/localNetwork');
+const {prepareMetro} = require('./metroRuntime');
 
 const root = resolve(__dirname, '..');
 const interfaces = networkInterfaces();
@@ -43,8 +44,8 @@ if (!host) {
     process.exit(1);
 }
 
-const sandbox = process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1';
-const port = sandbox ? '8019' : '8018';
+process.env.EXPO_PUBLIC_CAMPUS_SANDBOX = '1';
+const port = '8019';
 const children = new Set();
 let stopping = false;
 function stop(code) {
@@ -73,15 +74,22 @@ function start(command, args, cwd, env = process.env) {
 
 process.on('SIGINT', () => stop(0));
 process.on('SIGTERM', () => stop(0));
-console.log(`局域網測試使用 ${host}，開放 Harbor 4200 及活動 ${port}。只限可信網絡，按 Ctrl+C 關閉。`);
-start('bash', ['scripts/sandbox/lan.sh', host], resolve(root, '../harbor-local'));
-start('sh', ['api/um_events/lan.sh', host, port], resolve(root, '../UM-All-Backend'));
-start('expo', ['start', '--lan', '--dev-client', ...process.argv.slice(2)], root, {
-    ...process.env,
-    REACT_NATIVE_PACKAGER_HOSTNAME: host,
-    EXPO_PUBLIC_METRO_LAN_HOST: host,
-    EXPO_PUBLIC_HARBOR_ENV: 'local',
-    EXPO_PUBLIC_FEED_ENV: 'local',
-    EXPO_PUBLIC_CAMPUS_FEED_ENABLED: '0',
-    EXPO_PUBLIC_CAMPUS_SANDBOX: sandbox ? '1' : '0',
+const args = ['start', '--lan', '--dev-client', ...process.argv.slice(2)];
+prepareMetro(args, {lan: true}).then(() => {
+    if (stopping) {return;}
+    console.log(`局域網測試使用 ${host}，開放 Harbor 4200 及後端 ${port}。只限可信網絡，按 Ctrl+C 關閉。`);
+    start('bash', ['scripts/sandbox/lan.sh', host], resolve(root, '../harbor-local'));
+    start('sh', ['api/um_events/lan.sh', host, port], resolve(root, '../UM-All-Backend'));
+    start('expo', args, root, {
+        ...process.env,
+        REACT_NATIVE_PACKAGER_HOSTNAME: host,
+        EXPO_PUBLIC_METRO_LAN_HOST: host,
+        EXPO_PUBLIC_HARBOR_ENV: 'local',
+        EXPO_PUBLIC_FEED_ENV: 'local',
+        EXPO_PUBLIC_CAMPUS_FEED_ENABLED: '0',
+        EXPO_PUBLIC_CAMPUS_SANDBOX: '1',
+    });
+}).catch(error => {
+    console.error(error.message);
+    stop(1);
 });

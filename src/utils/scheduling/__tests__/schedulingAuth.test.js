@@ -97,6 +97,27 @@ describe('schedulingAuth', () => {
         };
     }
 
+    it('本機 Harbor 只向本機後端換票', async () => {
+        const pathMap = jest.requireMock('../../pathMap');
+        const local = 'http://127.0.0.1:8019/api/v2';
+        try {
+            pathMap.ARK_HARBOR_LOCAL = true;
+            pathMap.SANDBOX_BASE = local;
+            await expect(exchangeSchedulingToken()).rejects.toMatchObject({code: 'authentication_required'});
+            expect(mockAuthStorage.loadHarborCredentials).not.toHaveBeenCalled();
+            expect(postSpy).not.toHaveBeenCalled();
+
+            pathMap.SCHEDULING_BASE_URI = local;
+            mockExchangeSuccess();
+            await exchangeSchedulingToken();
+            expect(postSpy.mock.calls[0][0]).toBe(local + '/auth/harbor/exchange');
+        } finally {
+            pathMap.SCHEDULING_BASE_URI = SCHEDULING_BASE_URI;
+            delete pathMap.ARK_HARBOR_LOCAL;
+            delete pathMap.SANDBOX_BASE;
+        }
+    });
+
     it('exchange 共用同一個 in-flight promise（single-flight）', async () => {
         let resolvePost;
         postSpy.mockReturnValue(

@@ -20,7 +20,7 @@ import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {usePushRegistration} from '../../../../contexts/PushRegistrationContext';
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
-import {ARK_HARBOR} from '../../../../utils/pathMap';
+import {ARK_HARBOR, CAMPUS_SANDBOX} from '../../../../utils/pathMap';
 import {PUSH_SERVICE_UNAVAILABLE_ERROR_CODE} from '../../../../utils/pushRegistration';
 import {trigger} from '../../../../utils/trigger';
 import {campusAvailable, campusRequest} from '../../../../utils/campusSubscription';
@@ -29,6 +29,8 @@ import {
     SettingSection,
     SettingSectionCard,
 } from '../../../Features/components/SettingPrimitives';
+
+const campusSettingsAvailable = campusAvailable && !CAMPUS_SANDBOX;
 
 const HarborAccountSettingsPage = ({navigation}) => {
     const {theme} = useTheme();
@@ -54,7 +56,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
     const [campus, setCampus] = React.useState(null);
     const [savingCampus, setSavingCampus] = React.useState(false);
     React.useEffect(() => {
-        if (!campusAvailable || !username) {
+        if (!campusSettingsAvailable || !username) {
             return undefined;
         }
         let live = true;
@@ -265,13 +267,13 @@ const HarborAccountSettingsPage = ({navigation}) => {
             trigger('success');
             logToFirebase('harbor_account_setting', {
                 action: 'campus_digest_save',
-                enabled: sources ? 1 : 0,
+                enabled: sources?.length ? 1 : 0,
                 outcome: 'success',
             });
         } catch (error) {
             logToFirebase('harbor_account_setting', {
                 action: 'campus_digest_save',
-                enabled: sources ? 1 : 0,
+                enabled: sources?.length ? 1 : 0,
                 outcome: 'failure',
             });
             showOperationError(error);
@@ -287,7 +289,8 @@ const HarborAccountSettingsPage = ({navigation}) => {
             return;
         }
         const enabled = campus.sources.length > 0;
-        if (!enabled && !isPushEnabled) {
+        const canReceive = isPushEnabled;
+        if (!enabled && !canReceive) {
             Alert.alert(t('請先開啟推送通知'));
             return;
         }
@@ -297,7 +300,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
         Alert.alert(t('校園動態通知'), t('每日最多收到兩則校園通知，每則介紹一個活動或一篇 Harbor 話題。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉校園通知後，閱讀紀錄會繼續同步。'), [
             {text: t('暫不更改'), style: 'cancel'},
             ...(enabled ? [{text: t('關閉校園通知'), onPress: () => saveCampus([])}] : []),
-            ...(!enabled || (!campus.current && isPushEnabled) ? [{
+            ...(!enabled || (!campus.current && canReceive) ? [{
                 text: t('在此裝置接收'),
                 onPress: () => saveCampus(['um', 'ark', 'harbor']),
             }] : []),
@@ -357,56 +360,66 @@ const HarborAccountSettingsPage = ({navigation}) => {
 
                 <SettingSection title={t('通知')} icon="bell" />
                 <SettingSectionCard>
-                    <SettingItem
-                        grouped
-                        icon="bell"
-                        iconColor={theme.secondThemeColor}
-                        title={t('推送通知')}
-                        subtitle={currentPushCopy.title}
-                        showArrow={false}
-                        rightElement={
-                            <Pressable
-                                accessibilityRole="button"
-                                hitSlop={8}
-                                accessibilityState={{
-                                    busy: isPushActionLoading,
-                                    disabled: isPushActionLoading,
-                                }}
-                                disabled={isPushActionLoading}
-                                style={({pressed}) => [
-                                    styles.pushButton,
-                                    {
-                                        backgroundColor: isPushEnabled
-                                            ? theme.bg_color
-                                            : theme.tonal.primary15,
-                                    },
-                                    pressed && {opacity: 0.7},
-                                    isPushActionLoading && styles.disabled,
-                                ]}
-                                onPress={handlePushAction}>
-                                {isPushActionLoading ? (
-                                    <ActivityIndicator
-                                        size="small"
-                                        color={theme.themeColor}
-                                    />
-                                ) : null}
-                                <Text
-                                    style={[
-                                        styles.pushButtonText,
+                    {CAMPUS_SANDBOX ? (
+                        <SettingItem
+                            grouped
+                            icon="bell"
+                            iconColor={theme.themeColor}
+                            title={t('通知設定', {ns: 'common'})}
+                            onPress={() => navigation.navigate('NotificationSettings')}
+                        />
+                    ) : (
+                        <SettingItem
+                            grouped
+                            icon="bell"
+                            iconColor={theme.secondThemeColor}
+                            title={t('推送通知')}
+                            subtitle={currentPushCopy.title}
+                            showArrow={false}
+                            rightElement={
+                                <Pressable
+                                    accessibilityRole="button"
+                                    hitSlop={8}
+                                    accessibilityState={{
+                                        busy: isPushActionLoading,
+                                        disabled: isPushActionLoading,
+                                    }}
+                                    disabled={isPushActionLoading}
+                                    style={({pressed}) => [
+                                        styles.pushButton,
                                         {
-                                            color: isPushEnabled
-                                                ? theme.black.third
-                                                : theme.themeColor,
+                                            backgroundColor: isPushEnabled
+                                                ? theme.bg_color
+                                                : theme.tonal.primary15,
                                         },
-                                    ]}>
-                                    {isPushActionLoading
-                                        ? t('處理中…')
-                                        : pushActionLabel}
-                                </Text>
-                            </Pressable>
-                        }
-                    />
-                    {campusAvailable ? (
+                                        pressed && {opacity: 0.7},
+                                        isPushActionLoading && styles.disabled,
+                                    ]}
+                                    onPress={handlePushAction}>
+                                    {isPushActionLoading ? (
+                                        <ActivityIndicator
+                                            size="small"
+                                            color={theme.themeColor}
+                                        />
+                                    ) : null}
+                                    <Text
+                                        style={[
+                                            styles.pushButtonText,
+                                            {
+                                                color: isPushEnabled
+                                                    ? theme.black.third
+                                                    : theme.themeColor,
+                                            },
+                                        ]}>
+                                        {isPushActionLoading
+                                            ? t('處理中…')
+                                            : pushActionLabel}
+                                    </Text>
+                                </Pressable>
+                            }
+                        />
+                    )}
+                    {campusSettingsAvailable ? (
                         <SettingItem
                             grouped
                             icon="bell"
@@ -420,7 +433,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
                             onPress={editCampus}
                         />
                     ) : null}
-                    {harborDisplayStatus === 'silent' ? (
+                    {!CAMPUS_SANDBOX && harborDisplayStatus === 'silent' ? (
                         <SettingItem
                             grouped
                             icon="gear"
@@ -439,9 +452,11 @@ const HarborAccountSettingsPage = ({navigation}) => {
                         }
                     />
                 </SettingSectionCard>
-                <Text style={[styles.pushHint, {color: theme.black.third}]}>
-                    {currentPushCopy.description}
-                </Text>
+                {!CAMPUS_SANDBOX && (
+                    <Text style={[styles.pushHint, {color: theme.black.third}]}>
+                        {currentPushCopy.description}
+                    </Text>
+                )}
 
                 <SettingSection title={t('帳戶連接')} icon="shield" />
                 <SettingSectionCard>

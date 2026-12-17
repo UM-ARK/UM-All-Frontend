@@ -884,7 +884,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 t,
                 themeColor,
                 secondaryColor: black.third,
-                includeSection: !isHistoricalPeriod,
             }),
             {
                 id: 'replacement',
@@ -939,6 +938,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 const actionId = event.nativeEvent.event;
                 if (handleCourseInfoMenuAction({
                     actionId,
+                    programmeLevel,
+                    activeCoursePeriod,
                     course,
                     navigation,
                     inspector,
@@ -2147,7 +2148,6 @@ E11-0000
                     t,
                     themeColor,
                     secondaryColor: black.third,
-                    includeSection: !isHistoricalPeriod,
                 }),
                 {
                     id: 'replace-course',
@@ -2171,6 +2171,8 @@ E11-0000
                         const actionId = event.nativeEvent.event;
                         if (handleCourseInfoMenuAction({
                             actionId,
+                            programmeLevel,
+                            activeCoursePeriod,
                             course: courseInfo,
                             navigation,
                             inspector,

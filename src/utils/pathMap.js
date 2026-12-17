@@ -4,22 +4,18 @@ import { Platform, TurboModuleRegistry } from 'react-native';
 // 用適配API返回的圖片相對路徑
 export const BASE_HOST = 'https://umall.one';
 // API 請求的主機：web 端一律走空主機（同源相對路徑）。本地調試時由 metro.config.js 的代理把
-// /api/* 轉發到線上；正式構建部署在 umall.one/webAPP/，與 /api/ 同源，瀏覽器不會觸發 CORS。
-// 手機端仍直連 umall.one
-const API_HOST = Platform.OS === 'web' ? '' : BASE_HOST;
-
-// 服務器基地址，其他分地址可以直接寫'/bus'、'/login'
-export const BASE_URI = API_HOST + '/api/';
-// 校園動態本機聯測沙盒：開發版 + EXPO_PUBLIC_CAMPUS_SANDBOX=1 才開啟。
-// 開啟時本機推薦／更新／活動相關 base 改指 8019 沙盒；未開啟時行為完全不變。
+// /api/* 轉發到所選後端；正式構建部署在 umall.one/webAPP/，與 /api/ 同源，瀏覽器不會觸發 CORS。
+// 原生開發版的本機模式使用 8019，正式服務沿用 umall.one。
 export const CAMPUS_SANDBOX =
-    __DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1';
+    __DEV__ && Platform.OS !== 'web' && (
+        process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1' ||
+        process.env.EXPO_PUBLIC_FEED_ENV === 'local' ||
+        process.env.EXPO_PUBLIC_HARBOR_ENV === 'local'
+    );
 // 只接受私人網絡 IPv4，避免把本機登入資料帶到公網或 Expo tunnel。
 function localHost() {
     const fallback = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
-    if (!__DEV__ || Platform.OS === 'web' ||
-        (!CAMPUS_SANDBOX && process.env.EXPO_PUBLIC_HARBOR_ENV !== 'local' &&
-            process.env.EXPO_PUBLIC_FEED_ENV !== 'local')) {
+    if (!CAMPUS_SANDBOX) {
         return fallback;
     }
     const {isLanAddress} = require('./localNetwork');
@@ -40,14 +36,13 @@ function localHost() {
     return isLanAddress(launcherHost) ? launcherHost : fallback;
 }
 export const LOCAL_LOOPBACK_HOST = localHost();
-export const SANDBOX_BASE =
-    `http://${LOCAL_LOOPBACK_HOST}:8019/api/v2`;
-// 原生開發版的推薦及活動日程共用本機服務，發行版沿用原本主機。
-const localEventsBase = CAMPUS_SANDBOX
-    ? SANDBOX_BASE
-    : (__DEV__ && Platform.OS !== 'web' && process.env.EXPO_PUBLIC_FEED_ENV === 'local'
-        ? `http://${LOCAL_LOOPBACK_HOST}:8018/api/v2`
-        : null);
+const localAPIHost = `http://${LOCAL_LOOPBACK_HOST}:8019`;
+const API_HOST = Platform.OS === 'web' ? '' : (CAMPUS_SANDBOX ? localAPIHost : BASE_HOST);
+
+// 服務器基地址，其他分地址可以直接寫 '/bus'、'/login'。
+export const BASE_URI = API_HOST + '/api/';
+export const SANDBOX_BASE = localAPIHost + '/api/v2';
+const localEventsBase = CAMPUS_SANDBOX ? SANDBOX_BASE : null;
 export const LOCAL_FEED_URL = localEventsBase && localEventsBase + '/feed/recommended/';
 // 正式校園推薦頁：手機端以 EXPO_PUBLIC_CAMPUS_FEED_ENABLED=1 開啟，Web 保持舊版。
 // 沙盒必須為 null，令 EventPage 走 LOCAL_FEED_URL 並帶 harbor=local。
@@ -59,12 +54,8 @@ export const CAMPUS_FEED_URL =
 export const LOCAL_CLUB_ARCHIVE_URL = localEventsBase && localEventsBase + '/feed/club-archive/';
 export const LOCAL_AGENDA_URL = localEventsBase && localEventsBase + '/um-events/agenda/';
 // Scheduling API 專用 base（不可拼接以 /api/ 結尾的 BASE_URI）
-// TODO: 上線前修改 umall.one
-// export const SCHEDULING_BASE_URI = 'http://192.168.1.230:8000/api/v2';
 export const SCHEDULING_BASE_URI = API_HOST + '/api/v2';
-// 校園活動詳情及討論關聯：本機沙盒走本機服務，正式走 Scheduling。
-export const UM_EVENTS_API_BASE =
-    (localEventsBase || SCHEDULING_BASE_URI) + '/um-events';
+export const UM_EVENTS_API_BASE = SCHEDULING_BASE_URI + '/um-events';
 export const HARBOR_PUSH_URL = SCHEDULING_BASE_URI + '/push/harbor';
 
 export const UM_BUS_LIVE = API_HOST + '/api/v2/bus/live';
@@ -115,7 +106,7 @@ export const ARK_WEB_CLUB_SIGNIN = BASE_HOST + '/clubsignin';
 
 // 只讓開發版透過 .env.local 切換至本機沙盒，發行版固定使用正式站。
 export const ARK_HARBOR_LOCAL =
-    __DEV__ && process.env.EXPO_PUBLIC_HARBOR_ENV === 'local';
+    CAMPUS_SANDBOX || (__DEV__ && process.env.EXPO_PUBLIC_HARBOR_ENV === 'local');
 // 活動話題 ID 和用戶憑證只可在同一環境使用。
 export const UM_EVENT_DISCUSSION_ENV_MISMATCH =
     ARK_HARBOR_LOCAL !== Boolean(localEventsBase);
@@ -384,7 +375,7 @@ export const UM_API_NEWS =
 // 澳大 - 歷史開課資料
 export const UM_API_COURSES =
     'https://api.data.um.edu.mo/service/academic/courses/all';
-// 澳大 - 最新課程目錄（歷史開課只用它辨認本科／研究生及補充學院資料）
+// 澳大 - 最新課程目錄（歷史開課用它辨認本科／研究生及補充學分、學院資料）
 export const UM_API_COURSE_CATALOG =
     'https://api.data.um.edu.mo/service/academic/course_catalog/all';
 // 澳大 - API token

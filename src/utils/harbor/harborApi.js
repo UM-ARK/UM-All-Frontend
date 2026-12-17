@@ -35,6 +35,7 @@ const REQUEST_TIMEOUT = 15000;
 const TOPIC_POST_BATCH_SIZE = 20;
 const USER_ACTION_PAGE_SIZE = 30;
 const NOTIFICATION_PAGE_SIZE = 30;
+const NOTIFICATION_INDEX_LIMIT = 60;
 const REACTION_GIVEN_PAGE_SIZE = 20;
 const DEFAULT_TOPIC_PAGE_SIZE = 30;
 const COMPOSER_METADATA_TTL = 5 * 60 * 1000;
@@ -2541,24 +2542,51 @@ export async function fetchHarborNotifications({ signal } = {}) {
     return enrichNotificationReactionValues(items, { signal });
 }
 
+function readNotificationCursor(value) {
+    if (typeof value !== 'string' || !value.includes('?')) {
+        return null;
+    }
+    try {
+        const query = value.slice(value.indexOf('?') + 1).split('#', 1)[0];
+        const params = new URLSearchParams(query);
+        const beforeCreatedAt = params.get('before_created_at');
+        const beforeId = params.get('before_id');
+        if (
+            !beforeCreatedAt ||
+            !Number.isFinite(Date.parse(beforeCreatedAt)) ||
+            !/^[1-9]\d*$/.test(beforeId || '')
+        ) {
+            return null;
+        }
+        return {beforeCreatedAt, beforeId};
+    } catch {
+        return null;
+    }
+}
+
 export async function fetchHarborNotificationPage({
     filter,
-    offset = 0,
-    limit = NOTIFICATION_PAGE_SIZE,
+    page,
+    limit = filter === 'unread'
+        ? NOTIFICATION_INDEX_LIMIT
+        : NOTIFICATION_PAGE_SIZE,
     enrichReactions = true,
     signal,
 } = {}) {
-    const normalizedOffset = Math.max(0, Math.floor(Number(offset) || 0));
+    const offset = page?.offset || 0;
     const normalizedLimit = Math.min(
-        60,
+        NOTIFICATION_INDEX_LIMIT,
         Math.max(1, Math.floor(Number(limit) || NOTIFICATION_PAGE_SIZE)),
     );
-    const params = {
-        offset: normalizedOffset,
-        limit: normalizedLimit,
-    };
+    const params = {limit: normalizedLimit};
     if (filter === 'read' || filter === 'unread') {
         params.filter = filter;
+    }
+    if (page?.beforeCreatedAt && page.beforeId) {
+        params.before_created_at = page.beforeCreatedAt;
+        params.before_id = page.beforeId;
+    } else if (offset > 0) {
+        params.offset = offset;
     }
     const response = await harborApi.get('/notifications.json', {
         params,
@@ -2570,23 +2598,34 @@ export async function fetchHarborNotificationPage({
     const items = enrichReactions
         ? await enrichNotificationReactionValues(normalizedItems, { signal })
         : normalizedItems;
-    const totalCount = Number(response.data?.total_rows_notifications);
-    const normalizedTotalCount = Number.isFinite(totalCount)
-        ? totalCount
-        : normalizedOffset + items.length;
+    const totalRows = response.data?.total_rows_notifications;
+    const totalCount = totalRows != null && Number.isFinite(Number(totalRows))
+        ? Number(totalRows)
+        : items.length;
+    const cursor = readNotificationCursor(response.data?.load_more_notifications);
+    let nextPage = null;
+    if (items.length > 0 && cursor) {
+        if (cursor.beforeId !== page?.beforeId ||
+            cursor.beforeCreatedAt !== page?.beforeCreatedAt) {
+            nextPage = cursor;
+        }
+    } else if (items.length > 0 && !page?.beforeId &&
+        totalRows != null && offset + items.length < totalCount) {
+        nextPage = {offset: offset + items.length};
+    }
 
     return {
         items,
-        totalCount: normalizedTotalCount,
-        hasMore: normalizedOffset + items.length < normalizedTotalCount,
-        nextOffset: normalizedOffset + items.length,
+        totalCount,
+        hasMore: nextPage != null,
+        nextPage,
     };
 }
 
 export async function fetchHarborUnreadNotificationCount({ signal } = {}) {
+    // 新版只提供未讀分頁，角標最多採用首頁 60 筆。
     const page = await fetchHarborNotificationPage({
         filter: 'unread',
-        limit: 1,
         enrichReactions: false,
         signal,
     });

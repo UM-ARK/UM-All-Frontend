@@ -9,4 +9,5 @@
 | [Harbor 與方舟百科帖子](harbor-wiki.md) | 改動 `HarborTopicDetail`、方舟百科正文或章節導航 | agent-device Deep Link 直達 |
 | [校巴地圖和到站面板](campus-bus.md) | 改動地圖、面板、深色模式或寬屏佈局 | agent-device |
 | [更新提醒](app-update.md) | 改動首頁更新膠囊、更新彈窗或版本預覽 | agent-device 與 App 內的更新測試工具 |
+| [通知設定](notification-preferences.md) | 改動通知目錄、單項訂閱、公告及論壇投遞 | 本機沙盒、Jest、Django、agent-device |
 | [頁面瀏覽與事件埋點](analytics-screen-view.md) | 改動導覽路由、Firebase 埋點、外鏈入口或寬屏分欄 | Jest 與 Firebase DebugView |

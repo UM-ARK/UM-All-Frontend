@@ -34,6 +34,8 @@ import useFeedImpressions, { feedViewability } from './useFeedImpressions';
 import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
 import EventCard from '../components/EventCard';
+import { readAudience, useBulletinAudience } from '../utils/bulletinAudience';
+import { BulletinCard } from '../BulletinPage';
 import HarborFeedCard from '../components/HarborFeedCard';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 
@@ -56,6 +58,7 @@ const FEED_POLL_INTERVAL = 120000;
 const getFeedBase = () => CAMPUS_FEED_URL || LOCAL_FEED_URL;
 const getFeedUpdatesUrl = base => base.replace(/recommended\/$/, 'updates/');
 const getItemType = item => {
+    if (item.type === 'um_bulletin') {return 'bulletin';}
     if (item.type === 'HARBOR_TOPIC') {return item.image_url ? 'photo' : 'text';}
     return item.um_event ? 'campus' : 'club';
 };
@@ -328,6 +331,7 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, foc
     const feedBase = getFeedBase();
     const useFeed = Boolean(feedBase);
     const history = useFeed && cursor == null ? await feedHistory() : null;
+    const audience = useFeed && !cursor ? await readAudience() : null;
     const requestPage = async config => {
         if (history) {
             try {
@@ -348,6 +352,7 @@ const fetchEventPage = async ({ page, cursor, seed, previous, signal, since, foc
                         seed,
                         harbor: CAMPUS_SANDBOX || ARK_HARBOR_LOCAL ? 'local' : 1,
                         limit: FEED_LIMIT,
+                        ...(audience ? { bulletin_audience: audience } : {}),
                         text_events: 1,
                         ...(previous ? { previous } : {}),
                         ...(since != null ? { since } : {}),
@@ -483,6 +488,8 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const revisionRef = useRef(null);
     const updatesControllerRef = useRef(null);
     const focusKeysRef = useRef(null);
+    const [audience] = useBulletinAudience();
+    const loadedAudience = useRef(null);
     const [pendingTotal, setPendingTotal] = useState(0);
     // 舊卡快照：刷新成功前不替換，成功後按 ID 比較新增幾項（不誤稱為新發佈）
     const eventListRef = useRef([]);
@@ -496,7 +503,12 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     // 每個欄位左右各留半個間距，列表外側再補半個間距。
     const listWidth = Math.min((containerWidth || windowLayout.width) - FEED_GAP, (scale(220) + FEED_GAP) * numColumns);
     const cardWidth = listWidth / numColumns - FEED_GAP;
-    const listData = useMemo(() => eventRawList, [eventRawList]);
+    // 刷新途中或網絡失敗時，舊批次也須遵守目前的顯示偏好。
+    const listData = useMemo(() => {
+        if (audience === 'all') {return eventRawList;}
+        return eventRawList.filter(item => item.type !== 'um_bulletin' ||
+            item.bulletin?.audiences?.includes(audience));
+    }, [eventRawList, audience]);
     const onViewableItemsChanged = useFeedImpressions(active && Boolean(getFeedBase()), listData, sessionIdRef.current);
     const header = useMemo(() => <View>{children}</View>, [children]);
 
@@ -726,11 +738,13 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
 
     // 只在推薦頁可見時取走摘要。失焦時保留列表與捲動位置。
     useEffect(() => {
-        if (!active) {return undefined;}
+        if (!active || !audience) {return undefined;}
         const base = getFeedBase();
         const pendingDigest = takePendingDigest();
         const focus = pendingDigest?.keys || null;
-        const initial = !startedRef.current;
+        const initial = !startedRef.current || (loadedAudience.current &&
+            loadedAudience.current !== audience);
+        loadedAudience.current = audience;
         startedRef.current = true;
         let disposed = false;
         if (pendingDigest) {
@@ -756,7 +770,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             updatesControllerRef.current?.abort();
             updatesControllerRef.current = null;
         };
-    }, [active, digestVersion, loadFirstPage, scrollToTop, checkForUpdatesNow]);
+    }, [active, audience, digestVersion, loadFirstPage, scrollToTop, checkForUpdatesNow]);
 
     const renderLoadMoreView = () => {
         if (eventRawList.length === 0 && !sessionIdRef.current) {
@@ -831,7 +845,9 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const renderItem = useCallback(({ item }) => {
         return (
             <View style={s.cell}>
-                {item.type === 'HARBOR_TOPIC' ? (
+                {item.type === 'um_bulletin' ? (
+                    <BulletinCard item={item.bulletin} cardWidth={cardWidth} />
+                ) : item.type === 'HARBOR_TOPIC' ? (
                     <HarborFeedCard data={item} cardWidth={cardWidth} onPress={handleHarborTopicPress} />
                 ) : (
                     <EventCard data={item} cardWidth={cardWidth} inFeed />

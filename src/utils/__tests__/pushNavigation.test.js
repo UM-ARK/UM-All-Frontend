@@ -49,6 +49,10 @@ describe('pushNavigation', () => {
         expect(target('um:' + arkEventId)).toMatchObject({routeName: 'UMEventDetail', params: {arkEventId}});
         expect(target('ark:event-1')).toMatchObject({routeName: 'EventDetail', params: {eventId: 'event-1'}});
         expect(target('harbor:123')).toMatchObject({routeName: 'HarborTopicDetail', params: {topicId: 123}});
+        expect(target('um_bulletin:123')).toMatchObject({
+            routeName: 'BulletinDetail', params: {bulletin: {id: 123, url: 'https://e-bulletin.um.edu.mo/notice/123/'}},
+        });
+        expect(target('um_bulletin:../other')).toBeNull();
         expect(target('harbor:1,harbor:2')).toBeNull();
         expect(target('ark:../other')).toBeNull();
     });

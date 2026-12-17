@@ -113,7 +113,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
     // 優先讀 Tab Bar 實際高度，避免底部文案被浮動底欄遮擋
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    const [allClubs, setAllClubs] = useState([]);
+    const [allClubs, setAllClubs] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isOtherViewVisible, setIsOtherViewVisible] = useState(true);
@@ -137,7 +137,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
     const { groups, events, loading, error, refresh } = useArkEvents(true, active && showEventsPreview);
 
     const filteredClubs = useMemo(
-        () => filterClubsBySearchQuery(allClubs, searchQuery),
+        () => filterClubsBySearchQuery(allClubs ?? [], searchQuery),
         [allClubs, searchQuery],
     );
 
@@ -287,12 +287,9 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 },
             });
             setAllClubs(resolveClubLogoUrls(clubDataList));
-        } catch (error) {
-            if (error?.clubDirectoryMessage) {
-                Alert.alert('Warning:', String(error.message ?? ''));
-            } else if (error?.code !== 'ERR_NETWORK' && error?.code !== 'ECONNABORTED') {
-                Alert.alert('組織頁，未知錯誤，請聯繫開發者！\n也可能是國內網絡屏蔽所導致！');
-            }
+            return true;
+        } catch {
+            return false;
         } finally {
             setIsLoading(false);
             setIsRefreshing(false);
@@ -313,9 +310,9 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                     alignSelf: 'center',
                     fontSize: scale(12),
                 }}>
-                {'\n\n\n\n' + '已有 ' +
-                    allClubs.length +
-                    ' 個組織進駐~~\n'}
+                {'\n\n\n\n' + (allClubs === null
+                    ? t('組織列表載入失敗，請下拉重試。')
+                    : '已有 ' + allClubs.length + ' 個組織進駐~~') + '\n'}
             </Text>
             <Text
                 style={{
@@ -324,7 +321,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                     alignSelf: 'center',
                     fontSize: scale(12),
                 }}>
-                {'下拉可刷新頁面~\n'}
+                {allClubs !== null ? '下拉可刷新頁面~\n' : null}
             </Text>
             <TouchableOpacity
                 onPress={() => openLink(USUAL_Q)}
@@ -343,7 +340,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 </Text>
             </TouchableOpacity>
         </View>
-    ), [allClubs.length, black.third, tabBarHeight, themeColor]);
+    ), [allClubs, black.third, t, tabBarHeight, themeColor]);
 
     const windowWidth = Dimensions.get('window').width - insets.left - insets.right;
     const rawCellWidth =
@@ -534,10 +531,13 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                         tintColor={themeColor}
                         refreshing={isRefreshing}
                         progressViewOffset={headerHeight - nativeTopInset}
-                        onRefresh={() => {
+                        onRefresh={async () => {
                             if (!isLoading) {
-                                getData({ refreshing: true, force: true });
+                                const request = getData({ refreshing: true, force: true });
                                 refresh();
+                                if (!(await request)) {
+                                    Alert.alert(t('組織列表更新失敗，請下拉重試。'));
+                                }
                             }
                         }}
                     />

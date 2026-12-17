@@ -24,7 +24,6 @@ const IPHONE_MODAL_ROUTES = [
     'CarPark',
     'EatingSchedule',
     'UMOrg',
-    'NewsDetail',
     'AllEvents',
     'ArkEvents',
 ];
@@ -33,6 +32,7 @@ const CARD_ROUTES = [
     'HarborTopicDetail',
     'EventDetail',
     'UMEventDetail',
+    'NewsDetail',
     'HarborPendingPosts',
     'Tabbar',
 ];
@@ -54,9 +54,9 @@ describe('Modal 導航處理', () => {
     });
 
     describe('isModalPresentationRoute', () => {
-        it('iPhone 上六個 modal 路由均判斷為 modal', () => {
+        it('iPhone 上五個 modal 路由均判斷為 modal', () => {
             setPlatform({ os: 'ios', isPad: false });
-            expect(IPHONE_MODAL_ROUTE_NAMES.size).toBe(6);
+            expect(IPHONE_MODAL_ROUTE_NAMES.size).toBe(5);
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(true);
             });
@@ -71,14 +71,14 @@ describe('Modal 導航處理', () => {
             expect(isModalPresentationRoute({})).toBe(false);
         });
 
-        it('iPad 上六個路由判斷為非 modal', () => {
+        it('iPad 上五個路由判斷為非 modal', () => {
             setPlatform({ os: 'ios', isPad: true });
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(false);
             });
         });
 
-        it('Android 上六個路由判斷為非 modal', () => {
+        it('Android 上五個路由判斷為非 modal', () => {
             setPlatform({ os: 'android', isPad: false });
             IPHONE_MODAL_ROUTES.forEach(name => {
                 expect(isModalPresentationRoute({ name })).toBe(false);
@@ -151,7 +151,7 @@ describe('Modal 導航處理', () => {
                 routes: [
                     { name: 'Tabbar' },
                     { name: 'AllEvents' },
-                    { name: 'NewsDetail' },
+                    { name: 'ArkEvents' },
                 ],
             })).toBe(1);
             expect(getTrailingModalPopCount({
@@ -196,7 +196,7 @@ describe('Modal 導航處理', () => {
             expect(getTrailingModalPopCount({
                 routes: [
                     { name: 'AllEvents' },
-                    { name: 'NewsDetail' },
+                    { name: 'ArkEvents' },
                     { name: 'ClubDetail' },
                 ],
             })).toBe(2);
@@ -255,7 +255,7 @@ describe('Modal 導航處理', () => {
 
             const handled = navigateAfterDismissingModals(
                 navigation,
-                'NewsDetail',
+                'ArkEvents',
                 { eventId: 'event/1' },
             );
 
@@ -263,7 +263,7 @@ describe('Modal 導航處理', () => {
             expect(navigation.dispatch).not.toHaveBeenCalled();
             expect(navigation.navigate).toHaveBeenCalledTimes(1);
             expect(navigation.navigate).toHaveBeenCalledWith(
-                'NewsDetail',
+                'ArkEvents',
                 { eventId: 'event/1' },
             );
             expect(jest.getTimerCount()).toBe(0);
@@ -428,7 +428,7 @@ describe('Modal 導航處理', () => {
             const callback = jest.fn();
 
             expect(dismissModalsAndRun(navigation, callback, {
-                targetRouteName: 'NewsDetail',
+                targetRouteName: 'ArkEvents',
             })).toBe(false);
             expect(callback).toHaveBeenCalledTimes(1);
 
@@ -436,7 +436,7 @@ describe('Modal 導航處理', () => {
             navigation.dispatch.mockClear();
 
             expect(dismissModalsAndRun(navigation, callback, {
-                targetRouteName: 'NewsDetail',
+                targetRouteName: 'ArkEvents',
                 force: true,
                 delayMs: 0,
             })).toBe(true);

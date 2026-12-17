@@ -20,7 +20,7 @@ const writeInboxPage = (filter, overrides = {}) => {
                 {id: '9', inboxType: 'message', unreadCount: 2},
             ],
             hasMore: true,
-            nextOffset: 30,
+            nextPage: {offset: 30},
             unreadNotificationCount: 3,
             partialError: false,
             ...overrides,
@@ -91,7 +91,7 @@ describe('Harbor Inbox query cache', () => {
         expect(unreadPage).toEqual(
             expect.objectContaining({
                 hasMore: false,
-                nextOffset: null,
+                nextPage: null,
                 unreadNotificationCount: 0,
             }),
         );

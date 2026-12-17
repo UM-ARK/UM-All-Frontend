@@ -1,18 +1,10 @@
 'use strict';
 
 const {spawn, execFileSync} = require('node:child_process');
-const http = require('node:http');
+const {prepareMetro, inspectPort} = require('./metroRuntime');
 
 const APP_PACKAGE = 'one.umall';
 const DEV_CLIENT_SCHEME = 'exp+arkall';
-
-const parseMetroPort = argv => {
-    const flagIndex = argv.indexOf('--port');
-    if (flagIndex >= 0 && argv[flagIndex + 1]) {
-        return argv[flagIndex + 1];
-    }
-    return process.env.RCT_METRO_PORT || '8081';
-};
 
 const emulatorSerials = () => {
     try {
@@ -65,29 +57,7 @@ const openDevClient = (serial, port) => {
     );
 };
 
-const metroReady = port =>
-    new Promise(resolve => {
-        const req = http.get(
-            {host: '127.0.0.1', port, path: '/status', timeout: 800},
-            res => {
-                let body = '';
-                res.setEncoding('utf8');
-                res.on('data', chunk => {
-                    body += chunk;
-                });
-                res.on('end', () => {
-                    resolve(body.includes('running'));
-                });
-            },
-        );
-        req.on('error', () => resolve(false));
-        req.on('timeout', () => {
-            req.destroy();
-            resolve(false);
-        });
-    });
-
-const main = () => {
+const main = async () => {
     const command = process.argv.slice(2);
     if (!command.length) {
         console.error(
@@ -96,11 +66,23 @@ const main = () => {
         process.exit(1);
     }
 
-    const port = parseMetroPort(command);
+    const metro = command.includes('--no-bundler') ? null : await prepareMetro(command);
     const child = spawn(command[0], command.slice(1), {
         stdio: 'inherit',
         env: process.env,
     });
+    // iOS 只共用啟動前的環境與埠號處理，不操作 Android 模擬器。
+    child.on('error', error => {
+        console.error(error.message);
+        process.exit(1);
+    });
+    if (!metro || command.includes('run:ios')) {
+        child.on('exit', (code, signal) => {
+            process.exitCode = signal ? 1 : code ?? 0;
+        });
+        return;
+    }
+    const {port, key} = metro;
 
     const opened = new Set();
     let stopping = false;
@@ -110,9 +92,9 @@ const main = () => {
             return;
         }
         ticking = true;
-        metroReady(port)
-            .then(ready => {
-                if (!ready) {
+        inspectPort(port)
+            .then(running => {
+                if (running?.key !== key) {
                     return;
                 }
                 for (const serial of emulatorSerials()) {
@@ -155,4 +137,7 @@ const main = () => {
     }
 };
 
-main();
+main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+});

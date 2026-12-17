@@ -76,6 +76,8 @@ export function getCourseInfoMenuActions({
 /** 處理課程卡片共用的查詢選項。 */
 export function handleCourseInfoMenuAction({
     actionId,
+    programmeLevel,
+    activeCoursePeriod,
     course,
     navigation,
     inspector,
@@ -113,7 +115,13 @@ export function handleCourseInfoMenuAction({
             return openLocalCourse({
                 navigation,
                 inspector,
-                params: {courseCode},
+                params: {
+                    courseCode,
+                    ...(programmeLevel ? {programmeLevel} : {}),
+                    ...(activeCoursePeriod?.isHistorical
+                        ? {historicalPeriod: activeCoursePeriod}
+                        : {}),
+                },
             });
         default:
             return false;

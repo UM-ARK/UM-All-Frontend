@@ -206,7 +206,43 @@ describe('reconcileCurrentCoursePlan', () => {
         ).resolves.toBeUndefined();
     });
 
-    test('歷史課表已有內容時不清掉，但仍清空現行課表', async () => {
+    test('本機已排 S2，啟動時載入較舊的 S1 目錄不會倒退或改寫課表', async () => {
+        const plan = [{'Course Code': 'CHLL1000', Section: '001'}];
+        createStorage({
+            [getCoursePlanStorageKey(undergraduate)]: plan,
+            [getCoursePlanPeriodStorageKey(undergraduate)]: currentS2,
+        });
+
+        await expect(reconcileCurrentCoursePlan({
+            programmeLevel: undergraduate,
+            currentPeriod: {year: 2026, sem: '1'},
+            catalogCourses: overlappingCatalog,
+        })).rejects.toThrow('課程目錄早於');
+        await expect(reconcileCurrentCoursePlan({
+            programmeLevel: undergraduate,
+            currentPeriod: currentS2,
+            catalogCourses: s2Catalog,
+        })).resolves.toMatchObject({planList: plan, didArchive: false});
+        expect(setLocalStorage).not.toHaveBeenCalled();
+    });
+
+    test('封存寫入失敗時保留現行課表及學期標記', async () => {
+        createStorage({
+            [getCoursePlanStorageKey(undergraduate)]: s1Plan,
+            [getCourseWeekPlanStorageKey(undergraduate)]: s1WeekPlan,
+            [getCoursePlanPeriodStorageKey(undergraduate)]: {year: 2026, sem: '1'},
+        });
+        setLocalStorage.mockResolvedValueOnce(new Error('儲存失敗'));
+        await expect(reconcileCurrentCoursePlan({
+            programmeLevel: undergraduate,
+            currentPeriod: currentS2,
+            catalogCourses: s2Catalog,
+        })).rejects.toThrow('儲存失敗');
+        expect(setLocalStorage).toHaveBeenCalledTimes(1);
+        await expect(getLocalStorage(getCoursePlanStorageKey(undergraduate))).resolves.toEqual(s1Plan);
+    });
+
+    test('歷史課表已有另一份排課時保留兩份資料', async () => {
         const existingHistorical = [
             {'Course Code': 'HIST1000', Section: '002'},
         ];
@@ -229,10 +265,7 @@ describe('reconcileCurrentCoursePlan', () => {
                 currentPeriod: currentS2,
                 catalogCourses: s2Catalog,
             }),
-        ).resolves.toMatchObject({
-            planList: [],
-            didArchive: true,
-        });
+        ).rejects.toThrow('歷史課表已有另一份排課');
         await expect(
             getLocalStorage(
                 getCoursePlanStorageKey(undergraduate, {
@@ -244,6 +277,6 @@ describe('reconcileCurrentCoursePlan', () => {
         ).resolves.toEqual(existingHistorical);
         await expect(
             getLocalStorage(getCoursePlanStorageKey(undergraduate)),
-        ).resolves.toEqual([]);
+        ).resolves.toEqual(s1Plan);
     });
 });

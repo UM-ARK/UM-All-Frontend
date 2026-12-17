@@ -9,11 +9,13 @@ import ARKImageView from '../../../../components/ARKImageView';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
-import ScalePressable from '../../../../components/ScalePressable';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
+import {
+    BulletinImageRenderer,
+    collectBulletinImageUrls,
+    getImagePressAction,
+} from './BulletinBody';
 
-import { Image } from 'expo-image';
-import { FlatGrid } from 'react-native-super-grid';
 import moment from 'moment-timezone';
 import RenderHTML from '@native-html/render';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
@@ -43,6 +45,84 @@ function repalceHtmlToText(str) {
     return str;
 }
 
+const escapeHtmlAttribute = value => String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;');
+
+const buildNewsImageTag = url => `<p><img src="${escapeHtmlAttribute(url)}" /></p>`;
+
+// 統一以主機＋路徑比對（忽略 http／https 差異），避免同一張圖在正文重複出現
+const getNewsImageKey = url => {
+    try {
+        const parsed = new URL(url);
+        return `${parsed.host}${parsed.pathname}${parsed.search}`;
+    } catch {
+        return String(url || '');
+    }
+};
+
+// 澳大新聞正文一般無內嵌圖片，照片只在 common.imageUrls；獨立圖片依序放喺各有效正文段落開頭之前，超出段落數嘅只保留喺查看器
+function insertNewsImages(html, commonImageUrls) {
+    if (!html || !Array.isArray(commonImageUrls) || commonImageUrls.length === 0) {
+        return html;
+    }
+    const inlineKeys = new Set(collectBulletinImageUrls(html).map(getNewsImageKey));
+    const pendingImageUrls = [];
+    const pendingKeys = new Set();
+    commonImageUrls.forEach(url => {
+        const key = getNewsImageKey(url);
+        if (url && key && !inlineKeys.has(key) && !pendingKeys.has(key)) {
+            pendingKeys.add(key);
+            pendingImageUrls.push(url);
+        }
+    });
+    if (pendingImageUrls.length === 0) {
+        return html;
+    }
+
+    // 只在表格外找段落，避免插入位置落在表格格內或破壞表格結構；空段、來源同媒體聯絡段落跳過
+    const paragraphStartIndexes = [];
+    let tableDepth = 0;
+    const tagPattern = /<(\/?)(table|p)\b[^>]*>/gi;
+    let match = tagPattern.exec(html);
+    while (match) {
+        const isClosing = match[1] === '/';
+        if (match[2].toLowerCase() === 'table') {
+            tableDepth = Math.max(0, tableDepth + (isClosing ? -1 : 1));
+        } else if (!isClosing && tableDepth === 0) {
+            const closePattern = /<\/p\s*>/gi;
+            closePattern.lastIndex = tagPattern.lastIndex;
+            const closeMatch = closePattern.exec(html);
+            if (!closeMatch) {
+                break;
+            }
+            const paragraphHtml = html.slice(tagPattern.lastIndex, closeMatch.index);
+            const paragraphText = paragraphHtml
+                .replace(/<[^>]*>/g, '')
+                .replace(/&nbsp;|&#0*160;|&amp;/gi, ' ')
+                .replace(/[\s\u3000]+/g, '');
+            const isFooterParagraph = /^(來源|資料來源|出處|傳媒查詢|媒體查詢|新聞查詢|傳媒聯絡|媒體聯絡|傳訊部|source|mediaenquiries?|formedioenquiries?)[:：]/i.test(paragraphText);
+            if (paragraphText && !isFooterParagraph) {
+                paragraphStartIndexes.push(match.index);
+            }
+            tagPattern.lastIndex = closePattern.lastIndex;
+        }
+        match = tagPattern.exec(html);
+    }
+
+    // 無有效段落時喺開頭展示首圖，其餘只喺查看器滑動；有多出圖片時亦唔好追加到文末
+    if (paragraphStartIndexes.length === 0) {
+        return `${buildNewsImageTag(pendingImageUrls[0])}${html}`;
+    }
+    let result = html;
+    const insertCount = Math.min(pendingImageUrls.length, paragraphStartIndexes.length);
+    for (let index = insertCount - 1; index >= 0; index--) {
+        const paragraphStartIndex = paragraphStartIndexes[index];
+        result = `${result.slice(0, paragraphStartIndex)}${buildNewsImageTag(pendingImageUrls[index])}${result.slice(paragraphStartIndex)}`;
+    }
+    return result;
+}
+
 const { height: PAGE_HEIGHT } = Dimensions.get('window');
 const { width: PAGE_WIDTH } = Dimensions.get('window');
 
@@ -50,7 +130,7 @@ const NewsDetail = ({ route, navigation }) => {
     const { t, i18n } = useTranslation();
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
-    const { white, black, viewShadow, bg_color, themeColor, imagePlaceholder } = theme;
+    const { white, black, viewShadow, bg_color, themeColor } = theme;
     const styles = StyleSheet.create({
         // 編輯式標題區：左對齊、緊行距、略收字距；與正文卡水平節奏對齊
         headerBlock: {
@@ -206,14 +286,6 @@ const NewsDetail = ({ route, navigation }) => {
         newsData.common.imageUrls.map(item => item.replace('http:', 'https:'))
         : [];
 
-    // 自適應圖片寬度
-    let COMPONENT_WIDTH = PAGE_WIDTH * 0.25;
-    if (imageUrls.length === 2) {
-        COMPONENT_WIDTH = PAGE_WIDTH * 0.4;
-    } else if (imageUrls.length < 2) {
-        COMPONENT_WIDTH = PAGE_WIDTH * 0.85;
-    }
-
     // 語言模式初始設定
     const [LanguageMode, setLanguageMode] = useState(() => [
         {
@@ -308,9 +380,26 @@ const NewsDetail = ({ route, navigation }) => {
     const chosenHtml = content[chooseMode] || '';
     // 扣除內容容器左右 margin + padding，供 RenderHTML 計算寬度
     const htmlContentWidth = PAGE_WIDTH - scale(10) * 2 - scale(15) * 2;
-    const htmlSource = useMemo(
-        () => ({html: repalceHtmlToText(chosenHtml)}),
-        [chosenHtml],
+    const htmlWithImages = useMemo(
+        () => insertNewsImages(repalceHtmlToText(chosenHtml), data.imageUrls),
+        [chosenHtml, data.imageUrls],
+    );
+    const htmlSource = useMemo(() => ({html: htmlWithImages}), [htmlWithImages]);
+    // 查看器依正文出現順序列出內嵌與已插入嘅 common 圖片；超出段落數嘅獨立圖片補喺最後，點按後可左右滑動
+    const viewerImageUrls = useMemo(
+        () => {
+            const urls = collectBulletinImageUrls(htmlWithImages);
+            const seenKeys = new Set(urls.map(getNewsImageKey));
+            (data.imageUrls || []).forEach(url => {
+                const key = getNewsImageKey(url);
+                if (url && key && !seenKeys.has(key)) {
+                    seenKeys.add(key);
+                    urls.push(url);
+                }
+            });
+            return urls;
+        },
+        [data.imageUrls, htmlWithImages],
     );
     const htmlRenderersProps = useMemo(
         () => ({
@@ -323,14 +412,37 @@ const NewsDetail = ({ route, navigation }) => {
                     handleHyperLink(href);
                 },
             },
+            img: {
+                enableExperimentalPercentWidth: true,
+                initialDimensions: {
+                    width: Math.min(htmlContentWidth, scale(260)),
+                    height: verticalScale(160),
+                },
+                onPress: ({parentUrl, sourceUrl}) => {
+                    const action = getImagePressAction({
+                        parentUrl,
+                        sourceUrl,
+                        imageUrls: viewerImageUrls,
+                    });
+                    if (!action) {
+                        return;
+                    }
+                    if (action.type === 'image') {
+                        trigger();
+                        imageScrollViewer.current?.handleOpenImage(action.index);
+                        return;
+                    }
+                    trigger();
+                    handleHyperLink(action.url);
+                },
+            },
         }),
-        [],
+        [htmlContentWidth, viewerImageUrls],
     );
 
     return (
         <View style={{ backgroundColor: bg_color, flex: 1 }}>
             <ScrollView
-                // 該頁面是圖片置頂，所以iOS26也無需調整inset
                 contentInsetAdjustmentBehavior={'automatic'}>
                 {/* 標題 + 語言／日期（編輯式頭區，自然換行） */}
                 <View style={styles.headerBlock}>
@@ -366,43 +478,6 @@ const NewsDetail = ({ route, navigation }) => {
                     </View>
                 </View>
 
-                {/* 圖片展示 */}
-                <FlatGrid
-                    itemDimension={COMPONENT_WIDTH}
-                    data={data.imageUrls}
-                    spacing={scale(15)}
-                    renderItem={({ item, index }) => (
-                        <ScalePressable
-                            key={index}
-                            style={{
-                                width: COMPONENT_WIDTH,
-                                height: COMPONENT_WIDTH,
-                                backgroundColor: bg_color,
-                                borderRadius: scale(10),
-                                overflow: 'hidden',
-                                ...viewShadow,
-                            }}
-                            onPress={() => {
-                                trigger();
-                                imageScrollViewer.current.handleOpenImage(index);
-                            }}>
-                            <Image
-                                source={item}
-                                style={{ width: '100%', height: '100%' }}
-                                contentFit="cover"
-                                placeholder={imagePlaceholder}
-                                placeholderContentFit="cover"
-                                transition={200}
-                            />
-                        </ScalePressable>
-                    )}
-                    itemContainerStyle={{
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                    scrollEnabled={false}
-                />
-
                 {/* 正文 */}
                 <View style={styles.contentContainer}>
                     <RenderHTML
@@ -418,6 +493,7 @@ const NewsDetail = ({ route, navigation }) => {
                         tagsStyles={htmlStyles}
                         // 忽略後台寫死的表格高寬，避免文字被裁切、超出螢幕
                         ignoredStyles={NEWS_IGNORED_STYLES}
+                        renderers={{img: BulletinImageRenderer}}
                         renderersProps={htmlRenderersProps}
                         defaultTextProps={{selectable: true}}
                     />
@@ -426,7 +502,7 @@ const NewsDetail = ({ route, navigation }) => {
                 {/* 彈出層展示圖片查看器 */}
                 <ARKImageView
                     ref={imageScrollViewer}
-                    imageUrls={data.imageUrls}
+                    imageUrls={viewerImageUrls}
                 />
 
                 <View style={{ marginBottom: scale(50) }} />

@@ -45,11 +45,15 @@ describe('本機沙盒 Harbor 環境切換', () => {
     });
 
     // 重新載入 pathMap，讓模組初始化時讀到指定的 __DEV__ 與 EXPO_PUBLIC_HARBOR_ENV。
-    function loadPathMap({dev, harborEnv, platform = 'ios'}) {
+    function loadPathMap({dev, harborEnv, feedEnv, sandbox, platform = 'ios'}) {
         global.__DEV__ = dev;
         jest.resetModules();
         jest.doMock('expo/virtual/env', () => ({
-            env: {EXPO_PUBLIC_HARBOR_ENV: harborEnv},
+            env: {
+                EXPO_PUBLIC_HARBOR_ENV: harborEnv,
+                EXPO_PUBLIC_FEED_ENV: feedEnv,
+                EXPO_PUBLIC_CAMPUS_SANDBOX: sandbox,
+            },
         }));
         const {Platform} = require('react-native');
         Platform.OS = platform;
@@ -124,6 +128,23 @@ describe('本機沙盒 Harbor 環境切換', () => {
         );
     });
 
+    it('原生開發版使用本機模式時統一走 8019', () => {
+        const pathMap = loadPathMap({dev: true, sandbox: '1', harborEnv: 'local'});
+
+        expect(pathMap.BASE_URI).toBe('http://127.0.0.1:8019/api/');
+        expect(pathMap.SCHEDULING_BASE_URI).toBe('http://127.0.0.1:8019/api/v2');
+        expect(pathMap.UM_BUS_LIVE).toBe('http://127.0.0.1:8019/api/v2/bus/live');
+        expect(pathMap.ARK_HARBOR).toBe('http://127.0.0.1:4200');
+    });
+
+    it('原有 FEED_ENV=local 在 Android 改用 8019', () => {
+        const pathMap = loadPathMap({dev: true, feedEnv: 'local', platform: 'android'});
+
+        expect(pathMap.LOCAL_FEED_URL).toBe('http://10.0.2.2:8019/api/v2/feed/recommended/');
+        expect(pathMap.ARK_HARBOR).toBe('http://10.0.2.2:4200');
+        expect(pathMap.UM_EVENT_DISCUSSION_ENV_MISMATCH).toBe(false);
+    });
+
     it('開發版未設定 local 時維持正式站', () => {
         const pathMap = loadPathMap({dev: true, harborEnv: undefined});
 
@@ -139,7 +160,9 @@ describe('本機沙盒 Harbor 環境切換', () => {
     });
 
     it('發行版即使設定 local 仍固定使用正式站', () => {
-        const pathMap = loadPathMap({dev: false, harborEnv: 'local'});
+        const pathMap = loadPathMap({dev: false, harborEnv: 'local', sandbox: '1', feedEnv: 'local'});
+        expect(pathMap.BASE_URI).toBe('https://umall.one/api/');
+        expect(pathMap.CAMPUS_SANDBOX).toBe(false);
 
         expect(pathMap.ARK_HARBOR_LOCAL).toBe(false);
         expect(pathMap.ARK_HARBOR).toBe('https://harbor.umall.one');

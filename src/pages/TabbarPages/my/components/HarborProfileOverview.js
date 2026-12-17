@@ -264,7 +264,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         borderTopWidth: StyleSheet.hairlineWidth,
-        paddingVertical: verticalScale(10),
+        paddingTop: verticalScale(18),
+        paddingBottom: verticalScale(10),
     },
     reviewContent: {
         flex: 1,

@@ -262,6 +262,8 @@ const useCourseFiltering = ({
         offerGEList,
         offerFacultyDepaListObj,
         normalizedFilterOptions,
+        slotsByCourseCode,
+        planCourseCodeSet,
         filterCourseList,
         isTimeFilterActive,
         isRecommendationFilterActive,
