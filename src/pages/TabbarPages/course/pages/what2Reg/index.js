@@ -83,7 +83,7 @@ const CourseCardRow = ({
     columnCount,
     programmeLevel,
     courseMode,
-    isHistoricalPeriod,
+    historicalPeriod,
     sectionInfoByCode,
     facultyFilter,
     letterShakeTarget,
@@ -119,7 +119,7 @@ const CourseCardRow = ({
                         mode={'json'}
                         programmeLevel={programmeLevel}
                         courseMode={courseMode}
-                        isHistoricalPeriod={isHistoricalPeriod}
+                        historicalPeriod={historicalPeriod}
                         cardWidth={getCourseCardWidth(entry.span, availableWidth, COURSE_CARD_GAP, columnCount)}
                         cardHeight={rowHeight}
                         onMeasureHeight={height => handleMeasureHeight(entry.key, height)}
@@ -562,13 +562,13 @@ const What2Reg = ({ isSplitPane = false }) => {
                 columnCount={courseGridColumnCount}
                 programmeLevel={programmeLevel}
                 courseMode={courseMode}
-                isHistoricalPeriod={isHistoricalPeriod}
+                historicalPeriod={isHistoricalPeriod ? activeCoursePeriod : undefined}
                 sectionInfoByCode={sectionInfoByCode}
                 facultyFilter={facultyFilter}
                 letterShakeTarget={letterShakeTarget}
             />
         );
-    }, [activeCoursePeriod?.id, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, programmeLevel, sectionInfoByCode, facultyFilter]);
+    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, programmeLevel, sectionInfoByCode, facultyFilter]);
 
     const handleSearchChromeScroll = useCallback(event => {
         const offsetY = event.nativeEvent.contentOffset.y;

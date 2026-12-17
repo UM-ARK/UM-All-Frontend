@@ -21,9 +21,11 @@ import {
 import { openLink } from '../../../../../../utils/browser';
 import { trigger } from '../../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
+import { hasTimetableSlot } from '../../../utils/resolveCoursePlan';
 import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
 import {
     getCourseCatalog,
+    getHistoricalCourseCatalog,
     getPostgraduateCatalog,
 } from '../../../../../../utils/checkCoursesKits';
 import { getLocalStorage } from '../../../../../../utils/storageKits';
@@ -284,7 +286,8 @@ const LocalCourse = (props) => {
         ? routeParams.programmeLevel
         : preferredProgrammeLevel;
     const requestedCatalogSource = routeParams?.catalogSource;
-    const planStorageKey = getCoursePlanStorageKey(selectedProgrammeLevel);
+    const historicalPeriod = routeParams?.historicalPeriod;
+    const planStorageKey = getCoursePlanStorageKey(selectedProgrammeLevel, historicalPeriod);
     const [courseCode] = useState(() => {
         const rawCode =
             typeof routeParams === 'string'
@@ -320,7 +323,11 @@ const LocalCourse = (props) => {
     const [relateTeacherObj, setRelateTeacherObj] = useState(null);
     const [courseInfo, setCourseInfo] = useState(null);
     const [preenrollCourseInfo, setPreenrollCourseInfo] = useState(null);
-    const [selectedSections, setSelectedSections] = useState([]);
+    const [savedSections, setSavedSections] = useState([]);
+    const selectedSections = useMemo(
+        () => savedSections.filter(section => relateSectionObj?.[section]?.some(hasTimetableSlot)),
+        [savedSections, relateSectionObj],
+    );
 
     const logSectionView = useCallback((section, source) => {
         if (!section || !relateSectionObj?.[section]?.length) {
@@ -345,9 +352,9 @@ const LocalCourse = (props) => {
         logToFirebase('course_detail_view', {
             course_code: courseCode,
             programme_level: selectedProgrammeLevel,
-            catalog_source: preenrollCourseInfo ? 'preenroll' : 'add_drop',
+            catalog_source: historicalPeriod ? 'historical' : preenrollCourseInfo ? 'preenroll' : 'add_drop',
         });
-    }, [courseCode, courseInfo, preenrollCourseInfo, selectedProgrammeLevel]);
+    }, [courseCode, courseInfo, historicalPeriod, preenrollCourseInfo, selectedProgrammeLevel]);
 
     useFocusEffect(
         useCallback(() => {
@@ -355,7 +362,7 @@ const LocalCourse = (props) => {
 
             getLocalStorage(planStorageKey).then(planList => {
                 if (cancelled) {return;}
-                setSelectedSections(
+                setSavedSections(
                     Array.isArray(planList)
                         ? lodash
                             .chain(planList)
@@ -410,7 +417,24 @@ const LocalCourse = (props) => {
     }, [black.main, courseCode, embedded, navigation, shareCourse]);
 
     useEffect(() => {
+        let cancelled = false;
         const init = async () => {
+            if (historicalPeriod) {
+                try {
+                    const { catalog } = await getHistoricalCourseCatalog({
+                        programmeLevel: selectedProgrammeLevel,
+                        year: historicalPeriod.year,
+                        sem: historicalPeriod.sem,
+                    });
+                    if (cancelled) {return;}
+                    setLocalAdddropCatalog(catalog);
+                } catch {
+                    if (cancelled) {return;}
+                    setLocalAdddropCatalog(null);
+                }
+                setIsLoading(false);
+                return;
+            }
             try {
                 if (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
                     const pgCatalog = (await getPostgraduateCatalog()).catalog;
@@ -440,23 +464,24 @@ const LocalCourse = (props) => {
         };
 
         init();
-    }, [courseCode, requestedCatalogSource, selectedProgrammeLevel]);
+        return () => { cancelled = true; };
+    }, [courseCode, historicalPeriod, requestedCatalogSource, selectedProgrammeLevel]);
 
     const adddropSlots = useMemo(() => {
         return localAdddropCatalog?.Courses || [];
     }, [localAdddropCatalog]);
 
     const relateList = useMemo(() => {
-        if (requestedCatalogSource === 'preenroll') {
+        if (!historicalPeriod && requestedCatalogSource === 'preenroll') {
             return [];
         }
         return adddropSlots.filter(itm =>
             String(itm['Course Code'] || '').trim().toUpperCase() === courseCode,
         );
-    }, [adddropSlots, courseCode, requestedCatalogSource]);
+    }, [adddropSlots, courseCode, historicalPeriod, requestedCatalogSource]);
 
     const matchedPreenrollCourse = useMemo(() => {
-        if (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
+        if (historicalPeriod || selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
             return null;
         }
         const preenrollCourses = localPreenrollCatalog?.Courses || [];
@@ -467,12 +492,13 @@ const LocalCourse = (props) => {
                     courseCode,
             ) || null
         );
-    }, [courseCode, localPreenrollCatalog, selectedProgrammeLevel]);
+    }, [courseCode, historicalPeriod, localPreenrollCatalog, selectedProgrammeLevel]);
 
     useEffect(() => {
         if (isLoading) {return;}
         // 預選有、本學期 Add/Drop 尚無課表時間的課程，直接在本地呈現預選資訊卡
         if (relateList.length === 0) {
+            if (historicalPeriod) {return;}
             if (matchedPreenrollCourse) {
                 setPreenrollCourseInfo(matchedPreenrollCourse);
                 setRelateSectionObj(null);
@@ -498,7 +524,7 @@ const LocalCourse = (props) => {
             setCourseInfo(relateList[0]);
             setIsLoading(false);
         }
-    }, [relateList, matchedPreenrollCourse, isLoading, courseCode, embedded, navigation, onClose]);
+    }, [relateList, historicalPeriod, matchedPreenrollCourse, isLoading, courseCode, embedded, navigation, onClose]);
 
     // ClubPage 風格區塊標題（左側主題色豎條 + 粗體標題）
     const renderClubStyleSectionHeader = (title, isFirstSection) => (
@@ -678,6 +704,10 @@ const LocalCourse = (props) => {
                     insets={insets}
                     topInset={overlayHeaderHeight}
                 />
+            ) : historicalPeriod && !relateList.length ? (
+                <Text style={{ ...uiStyle.defaultText, marginTop: overlayHeaderHeight + scale(24), textAlign: 'center', color: black.second }}>
+                    {t('無法載入歷史課表', { ns: 'catalog' })}
+                </Text>
             ) : preenrollCourseInfo ? (
                 <ScrollView
                     contentContainerStyle={{
@@ -893,6 +923,15 @@ const LocalCourse = (props) => {
                     {/* 課程基礎信息 */}
                     {courseInfo ? (
                         <View style={{ alignItems: 'center', paddingTop: scale(4) }}>
+                            {historicalPeriod ? (
+                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), color: themeColor }}>
+                                    {t('{{academicYear}} 第{{sem}}學期', {
+                                        ns: 'catalog',
+                                        academicYear: historicalPeriod.academicYear,
+                                        sem: historicalPeriod.sem,
+                                    })} · {t('歷史課表', { ns: 'catalog' })}
+                                </Text>
+                            ) : null}
                             <Text style={{ ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600', color: black.main, textAlign: 'center' }}>{getCourseDisplayTitle(courseCode, courseInfo['Course Title'])}</Text>
                             <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(12), color: black.third, textAlign: 'center' }}>{getCourseDisplayTitle(courseCode, courseInfo['Course Title Chi'])}</Text>
                             <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.third }}>

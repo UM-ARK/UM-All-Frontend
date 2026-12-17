@@ -16,6 +16,7 @@ import {
     getSectionConflicts as computeSectionConflicts,
     useConflict,
 } from '../hooks/useConflict';
+import { resolveCoursePlan } from '../utils/resolveCoursePlan';
 import parseImportData from '../utils/parseImportData';
 import { buildAdddropCourseList } from '../utils/courseCatalog';
 import { getLocalStorage, setLocalStorage } from '../../../../utils/storageKits';
@@ -29,27 +30,6 @@ import { reconcileCurrentCoursePlan } from '../../../../utils/reconcileCurrentCo
 import { pruneHistoricalCourseData } from '../../../../utils/checkCoursesKits';
 
 const CoursePlanContext = createContext(null);
-
-/**
- * 由選課清單展開為完整課節列表。
- *
- * @param {Array<{'Course Code': string, Section: string}>} planList 選課清單
- * @param {Array<Object>} courseTimeList 該學期所有含時間的課節
- * @returns {Array<Object>} 使用者一週內的所有課節
- */
-const buildPlanSlots = (planList, courseTimeList) =>
-    lodash
-        .chain(planList)
-        .map(codeSection =>
-            lodash.filter(
-                courseTimeList,
-                courseTime =>
-                    courseTime['Course Code'] === codeSection['Course Code'] &&
-                    courseTime.Section === codeSection.Section,
-            ),
-        )
-        .flatten()
-        .value();
 
 /**
  * 整理成首頁「下節課」使用的一週課表結構。
@@ -104,7 +84,7 @@ export const CoursePlanProvider = ({ children }) => {
         refreshCourseData,
     } = useCourseData();
 
-    const [planList, setPlanList] = useState([]);
+    const [savedPlan, setSavedPlan] = useState(null);
     const [planLoadError, setPlanLoadError] = useState(null);
     const [planRolloverNotice, setPlanRolloverNotice] = useState(null);
 
@@ -158,25 +138,18 @@ export const CoursePlanProvider = ({ children }) => {
         [courseTimeList],
     );
 
-    const planSlots = useMemo(
-        () => buildPlanSlots(planList, courseTimeList),
-        [planList, courseTimeList],
-    );
-
-    const planCourseCodes = useMemo(
-        () => planList.map(item => item['Course Code']),
-        [planList],
+    const planScope = `${planStorageKey}:${catalogPeriodKey}`;
+    const { planList, planSlots, planCourseCodes } = useMemo(
+        () => resolveCoursePlan(savedPlan, planScope, sectionsByCourseCode),
+        [savedPlan, planScope, sectionsByCourseCode],
     );
 
     // 同一個事件中可能連續呼叫多次增刪，用 ref 取代 state 閉包避免讀到舊清單
-    const planListRef = useRef(planList);
+    const planListRef = useRef([]);
     const loadedPlanStorageKeyRef = useRef(null);
     const loadedCatalogPeriodRef = useRef(null);
     const courseTimeListRef = useRef(courseTimeList);
     courseTimeListRef.current = courseTimeList;
-    useEffect(() => {
-        planListRef.current = planList;
-    }, [planList]);
 
     const canWritePlan = useCallback(() =>
         loadedPlanStorageKeyRef.current === planStorageKey &&
@@ -194,11 +167,12 @@ export const CoursePlanProvider = ({ children }) => {
                 return [];
             }
             const nextPlanList = typeof nextPlan === 'function' ? nextPlan(planListRef.current) : nextPlan;
-            const nextPlanSlots = buildPlanSlots(nextPlanList, courseTimeList);
+            const snapshot = { scope: planScope, items: nextPlanList };
+            const { planSlots: nextPlanSlots } = resolveCoursePlan(snapshot, planScope, sectionsByCourseCode);
 
             setLocalStorage(weekPlanStorageKey, buildWeekPlan(nextPlanSlots));
             planListRef.current = nextPlanList;
-            setPlanList(nextPlanList);
+            setSavedPlan(snapshot);
             // 課表學期確認後才清理過期歷史資料，避免較舊的目錄移除較新的封存。
             if (!isHistoricalPeriod && currentPeriodAcademicYear && currentPeriodSem) {
                 pruneHistoricalCourseData(programmeLevel, {
@@ -209,7 +183,10 @@ export const CoursePlanProvider = ({ children }) => {
             setLocalStorage(planStorageKey, nextPlanList);
             return nextPlanSlots;
         },
-        [canWritePlan, courseTimeList, planStorageKey, weekPlanStorageKey],
+        [
+            canWritePlan, planScope, sectionsByCourseCode, planStorageKey, weekPlanStorageKey,
+            isHistoricalPeriod, currentPeriodAcademicYear, currentPeriodSem, programmeLevel,
+        ],
     );
 
     const dismissPlanRolloverNotice = useCallback(() => {
@@ -223,7 +200,7 @@ export const CoursePlanProvider = ({ children }) => {
         loadedPlanStorageKeyRef.current = null;
         loadedCatalogPeriodRef.current = null;
         planListRef.current = [];
-        setPlanList([]);
+        setSavedPlan(null);
         setPlanLoadError(null);
 
         // 內置 JSON 只供初始顯示，須等本機目錄載入後才可判斷是否換學期。
@@ -270,7 +247,7 @@ export const CoursePlanProvider = ({ children }) => {
             loadedPlanStorageKeyRef.current = planStorageKey;
             loadedCatalogPeriodRef.current = catalogPeriodKey;
             planListRef.current = nextPlanList;
-            setPlanList(nextPlanList);
+            setSavedPlan({ scope: planScope, items: nextPlanList });
             if (archivedPeriod) {
                 setPlanRolloverNotice(archivedPeriod);
             }
@@ -287,6 +264,7 @@ export const CoursePlanProvider = ({ children }) => {
         };
     }, [
         catalogPeriodKey,
+        planScope,
         catalogReady,
         currentPeriodAcademicYear,
         currentPeriodSem,
@@ -317,10 +295,12 @@ export const CoursePlanProvider = ({ children }) => {
         if (planListRef.current.every(item =>
             catalogKeys.has(`${item['Course Code']}\u0000${item.Section}`),
         )) {
-            const slots = buildPlanSlots(planListRef.current, courseTimeList);
+            const { planSlots: slots } = resolveCoursePlan(
+                { scope: planScope, items: planListRef.current }, planScope, sectionsByCourseCode,
+            );
             setLocalStorage(weekPlanStorageKey, buildWeekPlan(slots));
         }
-    }, [canWritePlan, courseTimeList, weekPlanStorageKey]);
+    }, [canWritePlan, courseTimeList, planScope, sectionsByCourseCode, weekPlanStorageKey]);
 
     /**
      * 加入單一 section，同一 Course Code 的既有選擇會被取代。
@@ -407,7 +387,7 @@ export const CoursePlanProvider = ({ children }) => {
             return;
         }
         planListRef.current = [];
-        setPlanList([]);
+        setSavedPlan(null);
         setLocalStorage(planStorageKey, []);
         setLocalStorage(weekPlanStorageKey, []);
     }, [canWritePlan, planStorageKey, weekPlanStorageKey]);

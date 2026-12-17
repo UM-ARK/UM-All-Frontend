@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
 });
 
 const CourseCard = memo(
-    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', isHistoricalPeriod = false, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, shakeNonce }) => {
+    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, shakeNonce }) => {
         // const { item, mode, prof_info, courseMode = 'ad' } = props;
         const navigation = useContext(NavigationContext);
         const inspector = useLocalCourseInspector();
@@ -225,20 +225,16 @@ const CourseCard = memo(
                         imageColor: black.third,
                         titleColor: black.third,
                     },
-                    ...(!isHistoricalPeriod
-                        ? [
-                            {
-                                id: 'section',
-                                title: 'Section',
-                                image: Platform.select({
-                                    ios: 'list.bullet',
-                                    android: 'ic_menu_sort_by_size',
-                                }),
-                                imageColor: black.third,
-                                titleColor: black.third,
-                            },
-                        ]
-                        : []),
+                    {
+                        id: 'section',
+                        title: 'Section',
+                        image: Platform.select({
+                            ios: 'list.bullet',
+                            android: 'ic_menu_sort_by_size',
+                        }),
+                        imageColor: black.third,
+                        titleColor: black.third,
+                    },
                 ]
                 : []),
         ];
@@ -309,6 +305,7 @@ const CourseCard = memo(
                         params: {
                             courseCode,
                             programmeLevel,
+                            ...(historicalPeriod ? {historicalPeriod} : {}),
                             ...(sectionStatuses ? {sectionStatuses} : {}),
                         },
                     });
