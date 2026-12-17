@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "@expo/material-symbols": "^0.1.1",
-    "@expo/ui": "~58.1.2",
+    "@expo/ui": "~58.2.0",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@native-html/render": "^1.0.4",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -50,9 +50,9 @@
     "@rneui/themed": "^5.0.0",
     "@shopify/flash-list": "2.3.2",
     "axios": "^1.22.0",
-    "expo": "~58.1.3",
+    "expo": "~58.1.4",
     "expo-application": "~58.1.2",
-    "expo-blur": "~58.0.6",
+    "expo-blur": "~58.0.7",
     "expo-build-properties": "~58.0.12",
     "expo-camera": "~58.0.15",
     "expo-clipboard": "~58.0.4",
@@ -69,7 +69,7 @@
     "expo-keep-awake": "~58.0.4",
     "expo-linear-gradient": "~58.0.4",
     "expo-media-library": "~58.0.15",
-    "expo-notifications": "~58.1.11",
+    "expo-notifications": "~58.1.12",
     "expo-quick-actions": "^6.0.2",
     "expo-secure-store": "~58.0.4",
     "expo-sharing": "~58.0.24",
@@ -119,7 +119,7 @@
     "react-native-view-shot": "6.1.1",
     "react-native-web": "~0.21.4",
     "react-native-webview": "14.0.1",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -134,7 +134,7 @@
     "babel-preset-expo": "~58.0.26",
     "eslint": "^8.57.1",
     "jest": "~30.5.2",
-    "jest-expo": "~58.0.16",
+    "jest-expo": "~58.0.17",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3"
   },
