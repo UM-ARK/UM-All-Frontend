@@ -1561,6 +1561,7 @@
         "已修 {{earned}} / {{required}} 學分": "{{earned}} of {{required}} credits earned",
         "/ {{required}} 學分": "/ {{required}} credits",
         "在修 {{credits}}": "In progress · {{credits}}",
+        "{{amount}} 科": "{{amount}} course(s)",
         "歷史排課 {{credits}}": "Past timetable · {{credits}}",
         "開課": "Offered",
         "上學期": "Last term",

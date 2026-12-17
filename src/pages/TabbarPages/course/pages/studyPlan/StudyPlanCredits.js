@@ -13,13 +13,23 @@ export default function StudyPlanCredits({ plan }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
     const { planCredits, isHistoricalPeriod, catalogReady } = useCoursePlan();
-    const { courseCount, knownCount, units, estimated } = planCredits;
-    const creditLabel = estimated
-        ? t('約 {{units}} 學分', { ns: 'timetable', units })
-        : t('{{units}} 學分', { ns: 'catalog', units });
-    const credits = courseCount === knownCount
-        ? creditLabel
-        : t('已知 {{credits}}', { ns: 'timetable', credits: creditLabel });
+    const { courseCount, missingCodes, estimated } = planCredits;
+    // 只為已排入課表的科目補學分，不採用匯入時的在修狀態或總數。
+    let units = planCredits.units;
+    let complete = true;
+    for (const code of missingCodes) {
+        const value = plan.courses[code]?.credits;
+        if (!Number.isFinite(value)) {
+            complete = false;
+            break;
+        }
+        units += value;
+    }
+    const credits = !complete
+        ? t('{{amount}} 科', { amount: courseCount })
+        : estimated
+            ? t('約 {{units}} 學分', { ns: 'timetable', units })
+            : t('{{units}} 學分', { ns: 'catalog', units });
     const total = plan.credits.Total;
     const remaining = total ? Math.max(0, total.required - total.earned) : 0;
     const groups = Object.entries(plan.credits).filter(([key, item]) => key !== 'Total' && item.required > 0);

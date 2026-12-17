@@ -29,7 +29,7 @@ const PlanCapsule = ({ bottom, onPress }) => {
     const borderRadius = scale(20);
 
     const { planSlots, conflictCount, planCredits } = useCoursePlan();
-    const { courseCount, knownCount, units, estimated } = planCredits;
+    const { courseCount, missingCodes, units, estimated } = planCredits;
 
     if (courseCount === 0 || planSlots.length === 0) {
         return null;
@@ -38,9 +38,6 @@ const PlanCapsule = ({ bottom, onPress }) => {
     const creditLabel = estimated
         ? t('約 {{units}} 學分', { ns: 'timetable', units })
         : t('{{units}} 學分', { ns: 'catalog', units });
-    const creditSummary = knownCount === courseCount
-        ? creditLabel
-        : t('已知 {{credits}}', { ns: 'timetable', credits: creditLabel });
 
     return (
         <View
@@ -86,7 +83,7 @@ const PlanCapsule = ({ bottom, onPress }) => {
                             ns: 'timetable',
                             num: courseCount,
                         })}
-                        {knownCount > 0 ? ` · ${creditSummary}` : null}
+                        {!missingCodes.length ? ` · ${creditLabel}` : null}
                     </Text>
 
                     {conflictCount > 0 ? (
