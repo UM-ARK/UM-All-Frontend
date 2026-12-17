@@ -55,6 +55,7 @@ import {
     navigateToCourseTab,
 } from '../../../../../utils/courseNavigation';
 import { isCampusCardRead } from '../../../../../utils/campusSubscription';
+import { useHarborSession } from '../../../../../contexts/HarborSessionContext';
 import { bulletinTitle, openBulletin, searchBulletins } from '../../utils/bulletinDisplay';
 import { searchCampusEvents, openCampusEvent } from './campusEvents';
 import { searchCampusHarbor, openCampusHarbor } from './campusHarbor';
@@ -157,13 +158,14 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     const query = searchQuery ?? localQuery;
     const [scope, setScope] = useState('全部');
     const focused = useIsFocused();
+    const { sessionGeneration } = useHarborSession();
     const all = scope === '全部';
     const keyword = query.trim();
     const forumReady = canRunHarborKeywordSearch(keyword);
     const bulletinsEnabled = all || scope === '公告';
     const bulletins = useCampusSearch(searchBulletins, keyword, bulletinsEnabled, focused);
     const events = useCampusSearch(searchCampusEvents, keyword, all || scope === '活動', focused);
-    const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused);
+    const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused, { sessionGeneration });
     const organizations = useCampusSearch(
         searchCampusOrganizations,
         keyword,
@@ -648,8 +650,11 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
 
     // 遠端群組全部完成後才上報搜尋分母，同一 scope＋關鍵詞只記一次
     React.useEffect(() => {
-        if (!focused || !keyword) {
+        if (!keyword) {
             lastSearchLogKeyRef.current = '';
+            return;
+        }
+        if (!focused) {
             return;
         }
         if (!bulletinsEnabled && !eventsEnabled && !forumEnabled && !organizationsEnabled) {
