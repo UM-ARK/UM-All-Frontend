@@ -1,21 +1,28 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { scale, verticalScale } from 'react-native-size-matters';
+import { scale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
+import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
+import { ArrowSquareOut } from 'phosphor-react-native/src/icons/ArrowSquareOut';
+import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import Text from '../../../../../components/AppText';
 import TextInput from '../../../../../components/AppTextInput';
 import ScalePressable from '../../../../../components/ScalePressable';
-import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
+import { useTheme } from '../../../../../components/ThemeContext';
 import { openLink } from '../../../../../utils/browser';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { UM_ISW_NEW } from '../../../../../utils/pathMap';
 import { trigger } from '../../../../../utils/trigger';
 
+import courseImportStyles from '../../components/courseImportStyles';
+
 export default function StudyPlanImport({ onImport, busy, onCancel }) {
     const { t } = useTranslation('studyPlan');
-    const { black, tonal, themeColor, themeColorUltraLight, trueWhite } = useTheme().theme;
+    const { theme } = useTheme();
+    const { black, tonal, themeColor, success } = theme;
+    const guide = courseImportStyles(theme);
     const [text, setText] = useState('');
     const canImport = Boolean(text.trim()) && !busy;
 
@@ -39,64 +46,76 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             bottomOffset={scale(16)}>
-            <ScalePressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={openStudyPlan}
-                style={[styles.button, { backgroundColor: tonal.primary30 }]}>
-                <Text style={[styles.buttonLabel, { color: themeColor }]}>
-                    {t('開啟 ISW study plan')}
-                </Text>
-            </ScalePressable>
-            <View style={styles.instructions}>
-                <Text style={[styles.body, { color: black.second }]}>
-                    {t('登入後，點右上角的 Print。')}
-                </Text>
-                <Text style={[styles.body, { color: black.second }]}>
-                    {t('在 Print 頁面全選並複製，再貼上下方。')}
-                </Text>
-                {onCancel && (
-                    <Text style={[styles.body, { color: black.third }]}>
-                        {t('匯入後會取代原有 study plan，同一專業仍可保留待修科目的勾選。')}
-                    </Text>
-                )}
-            </View>
-            <TextInput
-                accessibilityLabel={t('貼上 study plan')}
-                accessibilityHint={t('匯入的 study plan 只儲存在此裝置。')}
-                multiline
-                editable={!busy}
-                autoCorrect={false}
-                autoCapitalize="none"
-                numberOfLines={6}
-                placeholder={t('貼上 study plan')}
-                placeholderTextColor={black.third}
-                onChangeText={setText}
-                value={text}
-                style={[styles.input, {
-                    backgroundColor: tonal.primary08,
-                    borderColor: themeColorUltraLight,
-                    color: black.main,
-                }]}
-            />
-            <Text style={[styles.hint, { color: black.second }]}>
-                {t('匯入的 study plan 只儲存在此裝置。')}
+            <Text accessibilityRole="header" style={guide.guideTitle}>
+                {t('如何匯入 Study Plan？')}
             </Text>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={t('一鍵匯入')}
-                accessibilityState={{ disabled: !canImport, busy: Boolean(busy) }}
-                disabled={!canImport}
-                onPress={importStudyPlan}
-                style={[styles.button, { backgroundColor: canImport ? themeColor : tonal.primary30 }]}>
-                {busy ? (
-                    <ActivityIndicator color={themeColor} />
-                ) : (
-                    <Text style={[styles.buttonLabel, { color: canImport ? trueWhite : themeColor }]}>
-                        {t('一鍵匯入')}
+            <View style={guide.methodCard}>
+                <View style={[guide.stepBadge, styles.badge]}>
+                    <Text style={guide.stepBadgeText}>{t('步驟 {{step}}', { step: 1 })}</Text>
+                </View>
+                <View style={styles.instructions}>
+                    <ClipboardText weight="duotone" size={scale(28)} color={themeColor} />
+                    <Text style={guide.cardDescription}>
+                        {t('登入後，點右上角的 Print。')}{'\n'}
+                        {t('在 Print 頁面全選並複製，再貼到下方：')}
+                    </Text>
+                </View>
+                <ScalePressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={openStudyPlan}
+                    style={[guide.stepButton, styles.button]}>
+                    <ArrowSquareOut weight="regular" size={scale(16)} color={themeColor} />
+                    <Text style={guide.stepButtonText}>{t('開啟 ISW Study Plan')}</Text>
+                </ScalePressable>
+            </View>
+            <View style={guide.methodCard}>
+                <View style={styles.heading}>
+                    <View style={guide.stepBadge}>
+                        <Text style={guide.stepBadgeText}>{t('步驟 {{step}}', { step: 2 })}</Text>
+                    </View>
+                    <Text style={[guide.inputLabel, { marginBottom: 0 }]}>{t('貼上 Study Plan')}</Text>
+                </View>
+                <TextInput
+                    accessibilityLabel={t('貼上 Study Plan')}
+                    multiline
+                    editable={!busy}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    numberOfLines={6}
+                    placeholder={t('範例（節錄）') + '\nStudent Information\nMajor Code  FLL-BLD18\n…\nMajor Requirements\n…'}
+                    placeholderTextColor={black.third}
+                    onChangeText={setText}
+                    value={text}
+                    style={[guide.guideTextInput, { textAlignVertical: 'top' }]}
+                />
+                {onCancel && (
+                    <Text style={guide.inputHint}>
+                        {t('匯入後會取代原有 Study Plan，同一專業仍可保留待修科目的勾選。')}
                     </Text>
                 )}
-            </ScalePressable>
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('一鍵匯入')}
+                    accessibilityState={{ disabled: !canImport, busy: Boolean(busy) }}
+                    disabled={!canImport}
+                    onPress={importStudyPlan}
+                    style={[guide.importButton, styles.button, {
+                        marginTop: onCancel ? 0 : scale(12),
+                        backgroundColor: canImport ? tonal.success30 : tonal.primary30,
+                    }]}>
+                    {busy ? (
+                        <ActivityIndicator color={themeColor} />
+                    ) : (
+                        <>
+                            <DownloadSimple weight="duotone" size={scale(18)} color={canImport ? success : themeColor} />
+                            <Text style={[guide.importButtonText, { color: canImport ? success : themeColor }]}>
+                                {t('一鍵匯入')}
+                            </Text>
+                        </>
+                    )}
+                </ScalePressable>
+            </View>
             {onCancel && (
                 <ScalePressable
                     accessibilityRole="button"
@@ -106,8 +125,8 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
                         Keyboard.dismiss();
                         onCancel();
                     }}
-                    style={styles.button}>
-                    <Text style={[styles.buttonLabel, { color: themeColor }]}>
+                    style={[guide.importButton, styles.button]}>
+                    <Text style={guide.stepButtonText}>
                         {t('取消', { ns: 'common' })}
                     </Text>
                 </ScalePressable>
@@ -122,39 +141,26 @@ const styles = StyleSheet.create({
     },
     content: {
         paddingHorizontal: scale(16),
-        gap: scale(12),
+        paddingTop: scale(6),
+    },
+    heading: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(10),
+        marginBottom: scale(10),
+    },
+    badge: {
+        alignSelf: 'flex-start',
     },
     instructions: {
-        gap: scale(4),
-    },
-    body: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        lineHeight: scale(21),
-    },
-    input: {
-        ...uiStyle.defaultText,
-        borderWidth: 1,
-        borderRadius: scale(10),
-        padding: scale(12),
-        height: verticalScale(150),
-        fontSize: scale(14),
-        textAlignVertical: 'top',
-    },
-    hint: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        textAlign: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginVertical: scale(12),
     },
     button: {
-        borderRadius: scale(10),
-        paddingVertical: scale(12),
-        paddingHorizontal: scale(16),
+        flexDirection: 'row',
+        justifyContent: 'center',
         alignItems: 'center',
-    },
-    buttonLabel: {
-        ...uiStyle.defaultText,
-        fontSize: scale(15),
-        fontWeight: '600',
+        gap: scale(6),
     },
 });

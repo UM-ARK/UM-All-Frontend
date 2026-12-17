@@ -49,7 +49,7 @@ export default function StudyPlanCredits({ plan }) {
                             </Text>}
                             {!!total && <Text style={[styles.label, muted]}>{t('/ {{required}} 學分', total)}</Text>}
                             {catalogReady && <Text style={[styles.label, { color: theme.successForeground }]} accessibilityLiveRegion="polite">
-                                {t(isHistoricalPeriod ? '歷史排課 {{credits}}' : '在修 {{credits}}', { credits })}
+                                {t(isHistoricalPeriod ? '歷史排課 {{credits}}' : '課表在修 {{credits}}', { credits })}
                             </Text>}
                             {!!total && <Text style={[styles.label, { color: theme.accentForeground }]}>
                                 {t(plan.inProgress ? '預計還差 {{units}} 學分' : '還差 {{units}} 學分', { units: remaining })}

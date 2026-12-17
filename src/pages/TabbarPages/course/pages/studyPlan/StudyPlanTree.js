@@ -136,6 +136,7 @@ export default function StudyPlanTree({
         };
     }, [focused, reducedMotion, canLookUpSections, historyCode, pulse]);
     const offeringIndex = useStudyPlanOfferings(historyPeriod);
+    const hasSections = code => canLookUpSections && sectionsByCourseCode[code]?.some(row => String(row.Section ?? '').trim());
     const getHistory = code => historyPeriod && getCourseOfferingHistory(offeringIndex, programmeLevel, code, historyPeriod);
     const shownHistory = historyCode ? getHistory(historyCode) : null;
     const openHistoricalSections = ({ courseCode, ...historicalPeriod }) => openLocalCourse({
@@ -211,7 +212,7 @@ export default function StudyPlanTree({
         const { code, course, completed, checked, planned, inProgress } = courseState(node);
         const disabled = completed || busy;
         const boxColor = completed ? theme.featureIconTones.green.foreground : theme.themeColor;
-        const available = canLookUpSections && sectionsByCourseCode[code]?.some(row => String(row.Section ?? '').trim());
+        const available = hasSections(code);
         const historical = activeCoursePeriod?.isHistorical;
         const history = getHistory(code);
         const latestOffering = history?.periods[0];
@@ -386,7 +387,11 @@ export default function StudyPlanTree({
     return (
         <View style={styles.tree}>
             {filtering && !visible.size && (
-                <Text style={[uiStyle.defaultText, styles.empty, muted]}>{t('暫無符合篩選條件的課程')}</Text>
+                <Text style={[uiStyle.defaultText, styles.empty, muted]}>
+                    {filter !== '在修' ? t('暫無符合篩選條件的課程')
+                        : activeCoursePeriod?.isHistorical ? t('請切換至本學期課表查看在修課程。')
+                            : t('將修讀計劃內尚未完成的課程加入本學期模擬課表，就會在這裡顯示。')}
+                </Text>
             )}
             {plan.years.map((node, index) => {
                 // 舊版匯入紀錄仍有學年外層，直接列出其中的課程分類。
@@ -402,9 +407,18 @@ export default function StudyPlanTree({
             <StudyPlanOfferingHistory
                 code={historyCode}
                 history={shownHistory}
+                selectedAvailable={!!historyCode && hasSections(historyCode)}
                 rows={shownHistory ? getOfferingHistoryRows(offeringIndex, historyPeriod, shownHistory) : []}
                 onClose={periodId => {
                     setHistoryCode(null);
+                    if (periodId === 'selected' && historyCode && hasSections(historyCode)) {
+                        handleCourseInfoMenuAction({
+                            actionId: 'section',
+                            course: { 'Course Code': historyCode },
+                            navigation, inspector, programmeLevel, activeCoursePeriod,
+                        });
+                        return;
+                    }
                     const selected = shownHistory?.periods.find(period => period.id === periodId);
                     if (selected) openHistoricalSections(selected);
                 }}
@@ -415,7 +429,7 @@ export default function StudyPlanTree({
 
 const styles = StyleSheet.create({
     tree: { gap: scale(4) },
-    empty: { textAlign: 'center', paddingVertical: scale(24), fontSize: scale(13) },
+    empty: { textAlign: 'center', paddingVertical: scale(24), paddingHorizontal: scale(16), fontSize: scale(13), lineHeight: scale(20) },
     row: {
         flexDirection: 'row',
         alignItems: 'center',

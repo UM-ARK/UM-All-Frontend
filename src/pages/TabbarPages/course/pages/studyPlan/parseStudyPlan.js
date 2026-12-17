@@ -18,7 +18,7 @@ function readField(lines, label) {
     return value || null;
 }
 
-function readRows(lines, lastHeader, plan) {
+function readRows(lines, lastHeader, plan, allowMissingFooter = false) {
     const header = lines.indexOf(lastHeader);
     const footerIndex = lines.findIndex(line => ROWS.test(line.trim()));
     if (header < 0) throw invalidCopy();
@@ -35,6 +35,8 @@ function readRows(lines, lastHeader, plan) {
             rows.push({title: line, details: []});
         }
     }
+
+    if (footerIndex < 0 && allowMissingFooter) return rows;
 
     // SI Web 的行數包括組別、課程和選修空位。
     const [, first, last, total] = lines[footerIndex]?.trim().match(ROWS) ?? [];
@@ -164,10 +166,13 @@ function readCredits(lines) {
     // 只取已修／所需學分。在修科目及學分由模擬課表即時提供。
     const summary = lines.slice(totalHeader + 1).join('\n').split('Total Credits in Progress')[0];
     const amounts = [...summary.matchAll(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g)];
-    if (amounts.length !== CREDIT_TYPES.length) throw invalidCopy();
+    const types = lines.slice(0, totalHeader).includes('DE')
+        ? ['CM', 'GE', 'RE', 'DE', 'FE/MI', 'Additional FE', 'Total']
+        : CREDIT_TYPES;
+    if (amounts.length !== types.length) throw invalidCopy();
 
     const credits = {};
-    CREDIT_TYPES.forEach((type, index) => {
+    types.forEach((type, index) => {
         const [, earned, required] = amounts[index];
         credits[type] = {earned: Number(earned), required: Number(required)};
     });
@@ -186,6 +191,10 @@ export function parseStudyPlan(text) {
 
     const header = lines.slice(0, majorIndex < 0 ? majorEnd : majorIndex);
     const creditLines = lines.slice(creditStart + 1);
+    const majorLabel = header.findIndex(line => line.trim() === 'Major');
+    const degree = readField(header, 'Major') || (majorLabel >= 0 ? header[majorLabel + 1]?.trim() : '');
+    const postgraduate = /^(?:DOCTORAL|MASTER(?:'S)?|PH\.?D\.?)\b/i.test(degree);
+    const undergraduate = /^(?:BACHELOR|UNDERGRADUATE)\b/i.test(degree);
     const headerMajor = normaliseMajor(readField(header, 'Major Code'));
     const creditMajor = normaliseMajor(creditLines.find(line => /\tMajor(?:\t|$)/.test(line))?.split('\t')[0]);
     const creditProgramme = creditMajor.replace(/^[A-Z]+-/, '');
@@ -201,9 +210,13 @@ export function parseStudyPlan(text) {
     });
 
     const courses = {};
-    const plan = {major, term, year, updated, rc, years: [], other: [], credits: {}, courses, partial: !major || missingFaculty(major)};
+    const plan = {major, postgraduate, undergraduate, term, year, updated, rc, years: [], other: [], credits: {}, courses, partial: !major || missingFaculty(major)};
+    const majorLines = lines.slice(Math.max(majorIndex, 0), majorEnd);
+    // 部分研究生列印頁沒有 Rows，改用必修組別和學分總數判斷是否齊全。
+    const noFooter = postgraduate && !majorLines.some(line => ROWS.test(line.trim())) &&
+        !lines.some(line => line.trim() === 'Print');
     try {
-        plan.years = readSections(readRows(lines.slice(Math.max(majorIndex, 0), majorEnd), 'Needs', plan), courses);
+        plan.years = readSections(readRows(majorLines, 'Needs', plan, noFooter), courses);
     } catch {
         // 缺少表頭或組別時只收錄能識別的課程，不猜測所屬學年。
         plan.partial = true;
@@ -226,6 +239,17 @@ export function parseStudyPlan(text) {
     if (!plan.years.length && !plan.other.length) throw invalidCopy();
     try {
         plan.credits = readCredits(creditLines);
+        if (noFooter) {
+            const total = plan.credits.Total;
+            const items = Object.values(courses);
+            const sum = list => list.reduce((value, item) => value + item.credits, 0);
+            if (!total.required || sum(items) !== total.required ||
+                sum(items.filter(item => item.status === 'Complete')) !== total.earned ||
+                plan.years.some(group => group.type !== 'CM') ||
+                plan.years.reduce((value, group) => value + group.required.courses, 0) !== items.length) {
+                plan.partial = true;
+            }
+        }
     } catch {
         plan.partial = true;
     }

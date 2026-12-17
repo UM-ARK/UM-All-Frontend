@@ -19,6 +19,9 @@ function getSummary(history, rows, t) {
 
     const fullYears = rows.filter(row => row.cells.every(cell => ['offered', 'empty'].includes(cell.state))).slice(0, 5);
     const both = fullYears.filter(row => row.cells.every(cell => cell.offering)).length;
+    if (both >= 2 && both === fullYears.length) {
+        return t('過去 {{years}} 個完整學年，每學期都有開課。', { years: both });
+    }
     if (both >= 2 && both > fullYears.length / 2 && latest.year >= fullYears[0].year) {
         return t('最近 {{years}} 個完整學年中，有 {{both}} 年兩個學期均開課。', { years: fullYears.length, both });
     }
@@ -32,7 +35,7 @@ function getSummary(history, rows, t) {
     return t('共 {{years}} 個學年有開課，最近一次為 {{academicYear}} 第 {{sem}} 學期。', { years: years.size, academicYear, sem });
 }
 
-export default function StudyPlanOfferingHistory({ code, history, rows, onClose }) {
+export default function StudyPlanOfferingHistory({ code, history, rows, selectedAvailable, onClose }) {
     const { t } = useTranslation('studyPlan');
     const { theme } = useTheme();
     const reducedMotion = useAppReducedMotion();
@@ -44,12 +47,27 @@ export default function StudyPlanOfferingHistory({ code, history, rows, onClose 
 
     const renderCell = ({ state, offering }, column, academicYear) => {
         const periodLabel = t('{{academicYear}} 第{{sem}}學期', { ns: 'catalog', academicYear, sem: column + 1 });
-        if (!offering) {
-            const status = state === 'unknown' ? t('資料未齊') : state === 'empty' ? t('暫無開課紀錄') : labels[state];
+        const selected = state === 'selected';
+        const available = selected ? selectedAvailable : !!offering;
+        const color = selected ? theme.accentForeground : theme.successForeground;
+        const label = selected ? labels.selected : offering ? t('開課') : labels[state];
+        const status = state === 'unknown' ? t('資料未齊') : state === 'empty' ? t('暫無開課紀錄') : label;
+        const backgroundColor = selected ? theme.tonal.primary30 : offering ? theme.tonal.success15
+            : state === 'empty' ? theme.featuresScreen.divider : undefined;
+        const content = (
+            <View style={[styles.tile, { backgroundColor }]}>
+                <View style={styles.action}>
+                    <Text style={[note, (selected || offering) && { color, fontWeight: '600' }]}>{label}</Text>
+                    {available && <CaretRight size={scale(12)} color={color} weight="regular" />}
+                </View>
+                {offering && offering.courseCode !== code && <Text style={note}>{offering.courseCode}</Text>}
+            </View>
+        );
+        if (!available) {
             return (
-                <View key={column} style={[styles.cell, state === 'empty' && { backgroundColor: theme.featuresScreen.divider }]}
+                <View key={column} style={styles.cell}
                     accessible={state !== 'future'} accessibilityLabel={status && `${periodLabel} · ${status}`}>
-                    <Text style={note}>{labels[state]}</Text>
+                    {content}
                 </View>
             );
         }
@@ -57,23 +75,25 @@ export default function StudyPlanOfferingHistory({ code, history, rows, onClose 
             <ScalePressable
                 key={column}
                 accessibilityRole="button"
-                accessibilityLabel={periodLabel}
-                accessibilityHint={t('查看 {{code}} 班別', { code: offering.courseCode })}
-                style={[styles.cell, { backgroundColor: theme.tonal.success30 }]}
+                accessibilityLabel={`${periodLabel} · ${label}`}
+                accessibilityHint={t('查看 {{code}} 班別', { code: offering?.courseCode ?? code })}
+                style={styles.cell}
                 onPress={() => {
                     if (pendingPeriod.current) return;
                     trigger();
-                    pendingPeriod.current = offering.id;
+                    pendingPeriod.current = selected ? 'selected' : offering.id;
                     sheet.current?.hide();
                 }}>
-                <View style={styles.action}>
-                    <Text style={[uiStyle.defaultText, styles.label, { color: theme.successForeground }]}>{t('開課')}</Text>
-                    <CaretRight size={scale(14)} color={theme.successForeground} weight="regular" />
-                </View>
-                {offering.courseCode !== code && <Text style={note}>{offering.courseCode}</Text>}
+                {content}
             </ScalePressable>
         );
     };
+
+    const legend = [
+        rows.some(row => row.cells.some(cell => cell.state === 'empty')) && t('– 未見開課紀錄'),
+        !history?.complete && t('? 資料未齊'),
+        (selectedAvailable || history?.periods.length > 0) && t('點按有箭嘴的格子查看班別'),
+    ].filter(Boolean).join(' · ');
 
     return (
         <ControlledActionSheet
@@ -108,9 +128,7 @@ export default function StudyPlanOfferingHistory({ code, history, rows, onClose 
                                 </View>
                             ))}
                         </View>
-                        <Text style={[note, styles.legend]}>
-                            {t('– 未見開課紀錄')}{!history.complete && t(' · ? 資料未齊')}{history.periods.length > 0 && t(' · 點按「開課」查看班別')}
-                        </Text>
+                        {!!legend && <Text style={[note, styles.legend]}>{legend}</Text>}
                     </>
                 )}
             </ScrollView>
@@ -123,18 +141,25 @@ const styles = StyleSheet.create({
     content: { paddingHorizontal: scale(16), paddingVertical: scale(14), gap: scale(8) },
     title: { fontSize: scale(16), fontWeight: '700' },
     note: { fontSize: scale(12) },
-    row: { flexDirection: 'row', alignItems: 'center', gap: scale(6), paddingVertical: scale(2) },
+    row: { flexDirection: 'row', alignItems: 'center', gap: scale(4), width: '100%', maxWidth: scale(320), alignSelf: 'center' },
     year: { width: '22%', textAlign: 'center', fontVariant: ['tabular-nums'] },
     heading: { flex: 1, textAlign: 'center' },
     legend: { textAlign: 'center' },
-    action: { flexDirection: 'row', alignItems: 'center', gap: scale(4) },
+    action: { flexDirection: 'row', alignItems: 'center', gap: scale(2) },
     cell: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: scale(44),
-        paddingVertical: scale(4),
-        borderRadius: scale(9),
+        minHeight: 44,
     },
-    label: { fontSize: scale(14) },
+    tile: {
+        width: '100%',
+        maxWidth: scale(94),
+        minHeight: scale(31),
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: scale(4),
+        borderRadius: scale(8),
+    },
+    label: { fontSize: scale(13) },
 });
