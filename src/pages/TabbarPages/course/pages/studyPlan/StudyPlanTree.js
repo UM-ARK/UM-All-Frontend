@@ -222,14 +222,19 @@ export default function StudyPlanTree({
     const filtering = filter !== '全部';
     const visible = new Set();
     // 篩選沿用進入時的勾選及分組狀態，課程列和學分仍即時更新。
-    const collect = (node, original = node) => {
+    const collect = (node, original = node, fulfilled = false) => {
         if (node.code) {
             const { checked, inProgress } = courseState(node, filterSnapshot?.selectedCodes);
-            if (filter === (checked ? '已修' : inProgress ? '在修' : '待修')) visible.add(node);
+            if (
+                (filter === '待修' && (inProgress || (!fulfilled && !checked))) ||
+                (filter === '在修' && inProgress) ||
+                (filter === '已修' && checked)
+            ) visible.add(node);
             return;
         }
-        if (filter === '待修' && (original.manualComplete || node.status === 'Complete' || node.status === 'Fulfilled')) return;
-        node.children?.forEach((child, index) => collect(child, original.children?.[index]));
+        // 已滿足的分組仍保留在修課程，方便在「待修」中對照。
+        const groupFulfilled = fulfilled || original.manualComplete || node.status === 'Complete' || node.status === 'Fulfilled';
+        node.children?.forEach((child, index) => collect(child, original.children?.[index], groupFulfilled));
         if (node.children?.some(child => visible.has(child))) visible.add(node);
     };
     if (filtering) {
