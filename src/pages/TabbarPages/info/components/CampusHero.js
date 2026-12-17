@@ -14,8 +14,8 @@ import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 
-const HERO_BODY_HEIGHT = verticalScale(210);
-const HERO_FADE_HEIGHT = verticalScale(42);
+const HERO_BODY_HEIGHT = verticalScale(158);
+const HERO_FADE_HEIGHT = verticalScale(52);
 
 const CampusHero = ({ news }) => {
     const navigation = useContext(NavigationContext);
@@ -57,8 +57,9 @@ const CampusHero = ({ news }) => {
         },
         photo: { height: HERO_BODY_HEIGHT },
         overlay: {
+            marginTop: -verticalScale(16),
             paddingHorizontal: scale(16),
-            paddingBottom: verticalScale(6),
+            paddingBottom: verticalScale(2),
         },
         chromeFade: {
             position: 'absolute',
@@ -86,7 +87,7 @@ const CampusHero = ({ news }) => {
             fontWeight: '600',
             fontSize: verticalScale(12),
             lineHeight: verticalScale(16),
-            marginBottom: verticalScale(4),
+            marginBottom: verticalScale(2),
         },
     }), [accentForeground, bg_color, black.main]);
 
@@ -107,7 +108,8 @@ const CampusHero = ({ news }) => {
                     <Image
                         source={heroImage ? { uri: heroImage } : null}
                         style={StyleSheet.absoluteFill}
-                        contentFit="contain"
+                        contentFit="cover"
+                        contentPosition="center"
                         cachePolicy="memory-disk"
                         recyclingKey={news._id}
                         placeholder={imagePlaceholder}

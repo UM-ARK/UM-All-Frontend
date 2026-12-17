@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
@@ -42,6 +42,7 @@ const Separator = ({ leadingItem, trailingItem }) => (
 
 const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     active, topHeaderHeight, useNativeLiquidGlassHeader, searchQuery: inputQuery, searching, onSelectQuery,
+    onCollapseSearch, onShowReturn, onShowResultsReturn, chromeTranslateY,
 }, ref) {
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
@@ -121,7 +122,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         const index = list.findIndex(row => row.date === today);
         const previous = groups[groups.findIndex(group => group.date === today) - 1];
         const previousIndex = previous ? list.findIndex(row => row.date === previous.date) : -1;
-        list.splice(index, 0, { key: 'focus', kind: 'focus', previousIndex });
+        list[index].previousIndex = previousIndex;
+        list.splice(index, 0, { key: 'focus', kind: 'focus' });
         return list;
     }, [groups, today]);
     const focusIndex = useMemo(() => rows.findIndex(row => row.kind === 'focus'), [rows]);
@@ -142,8 +144,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     }, [searching, events, news, bulletins, today, searchQuery, scope]);
 
     useEffect(() => {
+        onShowResultsReturn(false);
         if (searching) {results.current?.scrollToOffset({ offset: 0, animated: false });}
-    }, [searching, searchQuery]);
+    }, [searching, searchQuery, scope, onShowResultsReturn]);
 
     // 快取和網絡資料分批插入封面之前，首次排版後仍要跟隨封面，直至使用者自行瀏覽。
     const followFocus = useRef(true);
@@ -166,11 +169,48 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         });
     }, [focusIndex, topHeaderHeight]);
 
+    // 今天前面已有歷史資料，回頂按鈕以封面為基準，搜尋列只跟隨手勢。
+    const dragAnchor = useRef(null);
+    const collapsed = useRef(false);
+    const away = useRef(false);
+    const setCollapsed = useCallback(value => {
+        if (collapsed.current === value) {return;}
+        collapsed.current = value;
+        onCollapseSearch(value);
+    }, [onCollapseSearch]);
+    useEffect(() => {
+        dragAnchor.current = null;
+        setCollapsed(false);
+    }, [active, searching, setCollapsed]);
+
+    const handleScroll = ({ nativeEvent }) => {
+        if (!active || searching || followFocus.current) {return;}
+        const list = timeline.current;
+        const layout = list?.getLayout(focusIndex);
+        if (!layout) {return;}
+        const y = nativeEvent.contentOffset.y;
+        const distance = y - (layout.y + list.getFirstItemOffset() - topHeaderHeight);
+        const show = Math.abs(distance) > verticalScale(140);
+        if (away.current !== show) {
+            away.current = show;
+            onShowReturn(show);
+        }
+        if (dragAnchor.current === null) {return;}
+        if (y <= 0 || Math.abs(distance) < verticalScale(12)) {
+            setCollapsed(false);
+        } else if (collapsed.current ? y < dragAnchor.current - 12 : y > dragAnchor.current + 28) {
+            setCollapsed(!collapsed.current);
+        }
+        dragAnchor.current = collapsed.current ? Math.max(y, dragAnchor.current) : Math.min(y, dragAnchor.current);
+    };
+
     const jump = useCallback((index, offset = 0) => {
         if (index < 0) {return;}
         releaseFocus();
+        dragAnchor.current = null;
+        setCollapsed(false);
         timeline.current?.scrollToIndex({ index, animated: !reduced, viewOffset: -offset });
-    }, [reduced, releaseFocus]);
+    }, [reduced, releaseFocus, setCollapsed]);
     useImperativeHandle(ref, () => ({
         submitSearch: saveQuery,
         scrollToTop: () => searching
@@ -178,52 +218,49 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             : jump(focusIndex, topHeaderHeight),
     }), [saveQuery, searching, reduced, jump, focusIndex, topHeaderHeight]);
 
-    const renderDay = (date, inSearch) => {
+    const renderDay = ({ date, previousIndex }, inSearch) => {
         const day = moment(date, 'YYYY-MM-DD');
         const distance = day.diff(moment(today, 'YYYY-MM-DD'), 'days');
         const label = distance === 0 ? t('今天') : distance === 1 ? t('明天') : distance === -1 ? t('昨天') : '';
         const formatted = date.slice(0, 4) === today.slice(0, 4) ? formatAgendaDate(date, language) : date;
+        const isToday = !inSearch && distance === 0;
         return (
-            <ScalePressable style={styles.day} disabled={inSearch} accessibilityRole={inSearch ? 'header' : 'button'}
-                onPress={() => {trigger(); setPicked(date);}}>
-                <Text style={[styles.title, { color: theme.black.main }]}>{label || formatted}</Text>
-                <Text style={[styles.aside, { color: theme.black.third }]}>
-                    {[label && formatted, formatAgendaWeekday(date, language)].filter(Boolean).join(' ')}
-                </Text>
-                {!inSearch && <Ionicons name="calendar-outline" color={theme.black.third} size={scale(14)} />}
-            </ScalePressable>
+            <View style={[styles.day, isToday && styles.today]}>
+                <ScalePressable style={[styles.date, isToday && styles.todayDate]} disabled={inSearch} accessibilityRole={inSearch ? 'header' : 'button'}
+                    onPress={() => {trigger(); setPicked(date);}}>
+                    <Text style={[styles.title, isToday && styles.todayTitle, { color: theme.black.main }]}>{label || formatted}</Text>
+                    <Text numberOfLines={1} style={[styles.aside, styles.dateText, { color: theme.black.third }]}>
+                        {[label && formatted, formatAgendaWeekday(date, language)].filter(Boolean).join(' ')}
+                    </Text>
+                    {!inSearch && <Ionicons name="calendar-outline" color={theme.black.third} size={scale(14)} />}
+                </ScalePressable>
+                {isToday && previousIndex >= 0 && (
+                    <ScalePressable accessibilityRole="button" style={styles.tool} onPress={() => {
+                        trigger();
+                        jump(previousIndex, topHeaderHeight);
+                    }}>
+                        <Ionicons name="arrow-up" size={scale(13)} color={theme.accentForeground} />
+                        <Text style={[styles.aside, { color: theme.accentForeground }]}>{t('查看較早資訊')}</Text>
+                    </ScalePressable>
+                )}
+                {isToday && (
+                    <ScalePressable accessibilityRole="button" accessibilityLabel={t('重新整理')}
+                        style={styles.refresh} onPress={() => {trigger(); refresh();}} disabled={refreshing}>
+                        {refreshing ? <ActivityIndicator size="small" color={theme.themeColor} /> :
+                            <Ionicons name="refresh" size={scale(17)} color={theme.accentForeground} />}
+                    </ScalePressable>
+                )}
+            </View>
         );
     };
 
     const renderRow = (row, inSearch) => {
-        if (row.kind === 'focus') {
-            return (
-                <View>
-                    {hero ? <CampusHero news={hero} /> : null}
-                    <View style={styles.tools}>
-                        {row.previousIndex >= 0 && (
-                            <ScalePressable accessibilityRole="button" style={styles.tool} onPress={() => {
-                                trigger();
-                                jump(row.previousIndex, topHeaderHeight);
-                            }}>
-                                <Ionicons name="arrow-up" size={scale(13)} color={theme.accentForeground} />
-                                <Text style={[styles.aside, { color: theme.accentForeground }]}>{t('查看較早資訊')}</Text>
-                            </ScalePressable>
-                        )}
-                        <ScalePressable accessibilityRole="button" accessibilityLabel={t('重新整理')}
-                            hitSlop={scale(8)} onPress={() => {trigger(); refresh();}} disabled={refreshing}>
-                            {refreshing ? <ActivityIndicator size="small" color={theme.themeColor} /> :
-                                <Ionicons name="refresh" size={scale(17)} color={theme.accentForeground} />}
-                        </ScalePressable>
-                    </View>
-                </View>
-            );
-        }
-        if (row.kind === 'day') {return renderDay(row.date, inSearch);}
+        if (row.kind === 'focus') {return hero ? <CampusHero news={hero} /> : <View />;}
+        if (row.kind === 'day') {return renderDay(row, inSearch);}
         const query = inSearch ? searchQuery : '';
         if (row.kind === 'event') {
             const entry = meta?.[String(row.item.itemId)];
-            return <EventAgendaRow {...row.agenda} language={language} searchQuery={query}
+            return <EventAgendaRow {...row.agenda} compact language={language} searchQuery={query}
                 onSearchResultPress={inSearch ? saveQuery : undefined}
                 arkEventId={entry?.id} discussion={entry?.discussion} />;
         }
@@ -241,7 +278,12 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         <View style={styles.page}>
             {loading ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : (
                 <FlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
-                    onCommitLayoutEffect={alignFocus} onScrollBeginDrag={releaseFocus}
+                    onCommitLayoutEffect={alignFocus} onScroll={handleScroll} scrollEventThrottle={16}
+                    onScrollBeginDrag={event => {
+                        releaseFocus();
+                        dragAnchor.current = event.nativeEvent.contentOffset.y;
+                    }}
+                    onScrollEndDrag={() => {dragAnchor.current = null;}}
                     initialScrollIndexParams={{ viewOffset: -topHeaderHeight }}
                     contentContainerStyle={{ ...listProps.contentContainerStyle, paddingTop: topHeaderHeight }}
                     renderItem={({ item }) => renderRow(item, false)}
@@ -250,7 +292,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight} />
             )}
             {!useNativeLiquidGlassHeader && (
-                <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight, backgroundColor: theme.bg_color }]} />
+                <Animated.View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight,
+                    backgroundColor: theme.bg_color, transform: [{ translateY: chromeTranslateY }] }]} />
             )}
             {searching && (
                 <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
@@ -287,6 +330,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                         </KeyboardAwareScrollView>
                     ) : searchQuery ? (
                         <FlashList {...listProps} ref={results} key={scope} data={matches}
+                            onScroll={event => onShowResultsReturn(event.nativeEvent.contentOffset.y > verticalScale(140))}
                             maintainVisibleContentPosition={{ disabled: true }}
                             renderItem={({ item }) => renderRow(item, true)}
                             ListEmptyComponent={loading ? <ActivityIndicator color={theme.themeColor} /> :
@@ -324,9 +368,14 @@ const styles = StyleSheet.create({
     chip: { maxWidth: '100%', paddingHorizontal: scale(12), paddingVertical: scale(9), borderRadius: scale(16) },
     chipText: { ...uiStyle.defaultText, fontSize: scale(14) },
     filters: { marginHorizontal: scale(16), marginVertical: scale(8) },
-    tools: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: scale(16), marginTop: scale(8) },
-    tool: { flexDirection: 'row', gap: scale(4), alignItems: 'center' },
+    tool: { flexDirection: 'row', gap: scale(3), alignItems: 'center', minHeight: 44 },
     day: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(16), gap: scale(5), paddingTop: verticalScale(14), paddingBottom: verticalScale(2) },
+    today: { paddingTop: 0, paddingBottom: 0, paddingRight: scale(6) },
+    date: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: scale(5) },
+    todayDate: { minHeight: 44 },
+    todayTitle: { flex: 0 },
+    dateText: { flexShrink: 1 },
+    refresh: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     title: { ...uiStyle.defaultText, fontSize: scale(17), fontWeight: '700', flex: 1 },
     aside: { ...uiStyle.defaultText, fontSize: scale(12) },
     empty: { ...uiStyle.defaultText, textAlign: 'center', padding: scale(24) },
