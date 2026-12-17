@@ -132,13 +132,7 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 
 #### Harbor 本機測試
 
-預設連接正式站 `https://harbor.umall.one`。使用本機 Harbor 時，在專案根目錄的 `.env.local` 加入以下設定，不用修改原始碼。
-
-```dotenv
-EXPO_PUBLIC_HARBOR_ENV=local
-```
-
-測試澳大活動評論時，同時設定 `EXPO_PUBLIC_FEED_ENV=local`，使用日常活動後端（8018）。如有開啟正式推薦流，先設 `EXPO_PUBLIC_CAMPUS_FEED_ENABLED=0`。切回正式站時移除兩個 local 設定並還原推薦流設定。每次切換後重啟 Metro 並重新載入 App。
+日常 `pnpm start` 連接正式站 `https://harbor.umall.one`。AI Agent 聯測澳大活動評論時用 `pnpm start:sandbox`，真機用 `pnpm start:lan:sandbox`。兩者均使用本機 Harbor 和校園沙盒，毋須改動 `.env.local`。
 
 1. 啟動本機 Harbor（`http://localhost:4200`），讓站台接受 `one.umall://auth/discourse` 回調及 read、write 授權。活動後端須配置本機建立話題的 system 金鑰，切勿放到 App 或 Expo 環境變數。
 2. 在 iOS 模擬器用 ARK ALL 開發版開啟澳大活動，點「發起首則討論」，用本機普通帳號登入及授權。App 自動完成密鑰交換，本機與正式站分開保存憑證。本機不申請推送權限或使用 Harbor 憑證換取正式排課登入。
@@ -263,14 +257,13 @@ npx expo prebuild --clean --platform android # 僅生成 Android
 
 #### 校園動態沙盒模式
 
-日常畫面開發用 `pnpm start`（配合 `.env.local` 的 `EXPO_PUBLIC_FEED_ENV=local` 連本機 8018）。需要測試推薦頁更新提示、手機摘要推送、已讀去重或前景暫緩時才用沙盒，兩套互不影響：
+日常畫面開發用 `pnpm start`。AI Agent 需要模擬推送、測試已讀去重或建立測試資料時，另開沙盒 Metro，使用本機測試帳號。
 
-| 項目 | 日常本機開發 | 校園動態沙盒 |
+| 項目 | 日常開發 | AI Agent 校園動態沙盒 |
 | --- | --- | --- |
 | 前端啟動 | `pnpm start` | `pnpm run start:sandbox` |
-| 後端啟動（UM-All-Backend 根目錄） | `sh api/um_events/local.sh runserver 127.0.0.1:8018 --noreload` | `sh api/um_events/sandbox.sh`（不帶參數預設 `serve`，啟動時印出控制檯網址） |
-| MongoDB 庫 | `ark_events_local` | `ark_campus_sandbox` |
-| 用途 | 改畫面、推薦流排版、活動詳情與討論區，資料乾淨真實 | 隨時造假資料與模擬推送，附 HTML 控制檯 `http://127.0.0.1:8019/api/v2/sandbox/console/` |
+| 後端啟動（UM-All-Backend 根目錄） | 使用正式服務，毋須啟動本機後端 | `sh api/um_events/sandbox.sh`（不帶參數預設 `serve`，啟動時印出控制檯網址） |
+| 用途 | 查看正式資料，互動可能寫入正式站 | 建立測試資料與模擬推送，控制檯 `http://127.0.0.1:8019/api/v2/sandbox/console/` |
 
 沙盒操作指令與驗證流程見 UM-All-Backend 的 `deploy/push/campus-digest.md`。
 

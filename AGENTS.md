@@ -23,6 +23,8 @@
 
 ## 驗證與自動化守門
 
+- 日常 `pnpm start` 使用正式資料。AI Agent 聯測校園動態、組織和 Harbor 時用 `pnpm start:sandbox`（真機用 `pnpm start:lan:sandbox`）及本機測試帳號，不要改寫日常 `.env.local` 或沿用連正式站的 Metro 做測試。沙盒只切換測試服務，不應用來決定一般功能是否顯示。
+
 - 常用腳本見 `package.json`；執行 Jest 須加 `--watchman=false`：`pnpm exec jest <測試檔> --watchman=false`。
 - 元件、匯入、硬編碼色值、`Dimensions.get`、`zh-hk.js` identity map、埋點與設定守門均由 `.eslintrc.js`、`src/utils/__tests__/codeConventions.test.js` 與 `src/utils/__tests__/analyticsConventions.test.js` 強制驗證。
 

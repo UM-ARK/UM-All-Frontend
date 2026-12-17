@@ -50,6 +50,8 @@
         "無效的活動連結": "Invalid event link",
         "無效的組織連結": "Invalid club link",
         "組織資料載入失敗，請檢查網絡後再試": "Couldn't load club details. Check your connection and try again.",
+        "組織列表載入失敗，請下拉重試。": "Couldn't load the organisations list. Pull down to retry.",
+        "組織列表更新失敗，請下拉重試。": "Couldn't refresh the organisations list. Pull down to retry.",
         "日期": "Date",
         "時間": "Time",
         "地點": "Location",
