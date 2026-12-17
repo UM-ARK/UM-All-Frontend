@@ -590,6 +590,8 @@ const styles = StyleSheet.create({
     },
     androidSegmentWrap: {
         width: '100%',
+        maxWidth: scale(258),
+        alignSelf: 'center',
         paddingTop: SEGMENT_BAR_PADDING_TOP,
     },
     pager: {
