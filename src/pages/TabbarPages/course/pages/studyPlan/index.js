@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, View } from 'react-native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
-import { getLocalStorage, removeLocalStorageItems, setLocalStorage } from '../../../../../utils/storageKits';
+import { getLocalStorage, removeLocalStorageItems, setLocalStorage, setLocalStorageSilently } from '../../../../../utils/storageKits';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { getCourseCodeCandidates, getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
 import { trigger } from '../../../../../utils/trigger';
@@ -32,6 +32,7 @@ import { missingFaculty } from '../../utils/majorCode';
 import { getStudyPlanProgress } from './studyPlanProgress';
 
 const STORAGE_KEY = 'ARK_StudyPlan_v1';
+const VIEW_KEY = 'ARK_StudyPlan_view_v1';
 const FILTERS = ['全部', '待修', '在修', '已修'];
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const normalizeCode = code => code.replace(/\s+/g, '').toUpperCase();
@@ -78,7 +79,8 @@ export default function StudyPlan() {
     const { topChromeHeight } = useCourseChrome();
     const insets = useSafeAreaInsets();
     const bottom = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    const listRef = useRef(null);
+    const view = useRef({});
+    const writeTimer = useRef(null);
     const [filter, setFilter] = useState('全部');
     const [filterSnapshot, setFilterSnapshot] = useState(null);
     const [record, setRecord] = useState(null);
@@ -109,6 +111,33 @@ export default function StudyPlan() {
         [plan, selectedCodes, activeCredits, geSections],
     );
     const timetable = useStudyTimetable(plan);
+
+    // 瀏覽狀態獨立儲存，捲動時不用重寫整份修讀計劃。
+    const flushView = () => {
+        if (writeTimer.current === null) return;
+        clearTimeout(writeTimer.current);
+        writeTimer.current = null;
+        setLocalStorageSilently(VIEW_KEY, view.current).then(result => {
+            if (result !== 'ok') setError('未能儲存變更，請再試一次。');
+        });
+    };
+
+    const rememberView = (changes, delay = 0) => {
+        view.current = { ...view.current, ...changes };
+        clearTimeout(writeTimer.current);
+        writeTimer.current = setTimeout(flushView, delay);
+    };
+
+    useEffect(() => {
+        if (!focused) return;
+        const subscription = AppState.addEventListener('change', state => {
+            if (state !== 'active') flushView();
+        });
+        return () => {
+            subscription.remove();
+            flushView();
+        };
+    }, [focused]);
 
     useEffect(() => {
         if (!focused) {
@@ -151,12 +180,16 @@ export default function StudyPlan() {
 
     useEffect(() => {
         let cancelled = false;
-        getLocalStorage(STORAGE_KEY).then(data => {
+        Promise.all([getLocalStorage(STORAGE_KEY), getLocalStorage(VIEW_KEY)]).then(([data, savedView]) => {
             if (cancelled) return;
             if (data instanceof Error) {
                 setLoadFailed(true);
                 setError('未能載入 study plan，請稍後再試。');
             } else {
+                if (data?.plan && FILTERS.includes(savedView?.filter)) {
+                    view.current = savedView;
+                    setFilter(savedView.filter);
+                }
                 setRecord(data);
             }
             setLoading(false);
@@ -168,7 +201,7 @@ export default function StudyPlan() {
         if (saving.current) return false;
         saving.current = true;
         setBusy(true);
-        const result = next ? await setLocalStorage(STORAGE_KEY, next) : await removeLocalStorageItems([STORAGE_KEY]);
+        const result = next ? await setLocalStorage(STORAGE_KEY, next) : await removeLocalStorageItems([STORAGE_KEY, VIEW_KEY]);
         saving.current = false;
         setBusy(false);
         if (result !== 'ok') {
@@ -176,7 +209,14 @@ export default function StudyPlan() {
             return false;
         }
         setError('');
-        if (next?.plan !== plan) setFilter('全部');
+        if (next?.plan !== plan) {
+            clearTimeout(writeTimer.current);
+            writeTimer.current = null;
+            view.current = {};
+            if (next) removeLocalStorageItems([VIEW_KEY]);
+            setFilter('全部');
+            setFilterSnapshot(null);
+        }
         setLoadFailed(false);
         setRecord(next);
         setEditing(false);
@@ -218,6 +258,9 @@ export default function StudyPlan() {
     };
 
     const toggle = async code => {
+        if (filter !== '全部' && !filterSnapshot) {
+            setFilterSnapshot({ plan, selectedCodes, years: progress.years });
+        }
         const next = new Set(selectedCodes);
         if (next.has(code)) next.delete(code);
         else next.add(code);
@@ -290,7 +333,7 @@ export default function StudyPlan() {
                                 logToFirebase('study_plan_filter', { filter_type: ['all', 'pending', 'ongoing', 'completed'][index] });
                                 setFilterSnapshot(next === '全部' ? null : { plan, selectedCodes, years: progress.years });
                                 setFilter(next);
-                                listRef.current?.scrollToOffset({ offset: 0, animated: false });
+                                rememberView({ filter: next });
                             }}
                             inset
                             medium
@@ -306,7 +349,13 @@ export default function StudyPlan() {
                 } : undefined} />
             ) : (
                 <StudyPlanTree
-                    listRef={listRef}
+                    key={filter}
+                    initialView={view.current[filter]}
+                    onViewChange={(changes, delay) => {
+                        if (view.current.filter && view.current.filter !== filter) return;
+                        rememberView({ filter, [filter]: { ...view.current[filter], ...changes } }, delay);
+                    }}
+                    planReady={coursePlan.planReady || !!coursePlan.planLoadError}
                     filter={filter}
                     filterSnapshot={filterSnapshot?.plan === plan ? filterSnapshot : null}
                     plan={progress}

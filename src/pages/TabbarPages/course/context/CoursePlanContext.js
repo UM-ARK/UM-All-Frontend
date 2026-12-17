@@ -140,6 +140,7 @@ export const CoursePlanProvider = ({ children }) => {
     );
 
     const planScope = `${planStorageKey}:${catalogPeriodKey}`;
+    const planReady = savedPlan?.scope === planScope;
     // 與搵課的學期清單同源，手動選取歷史學期時只看該學期。
     const previousCoursePeriod = catalogReady && !isHistoricalPeriod
         ? coursePeriodOptions[1] ?? null
@@ -468,6 +469,7 @@ export const CoursePlanProvider = ({ children }) => {
             programmeLevel,
             catalogReady,
             planScope,
+            planReady,
             previousCoursePeriod,
             courseMode,
             setCourseMode,
@@ -513,6 +515,7 @@ export const CoursePlanProvider = ({ children }) => {
             programmeLevel,
             catalogReady,
             planScope,
+            planReady,
             previousCoursePeriod,
             courseMode,
             setCourseMode,

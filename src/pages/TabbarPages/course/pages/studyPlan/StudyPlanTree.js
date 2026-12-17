@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { MenuView } from '@react-native-menu/menu';
@@ -120,12 +120,18 @@ function getOfferingHint(history, period, t) {
 }
 
 export default function StudyPlanTree({
-    listRef, listHeader, listFooter,
+    initialView, onViewChange, planReady = true, listHeader, listFooter,
     plan, selectedCodes, filterSnapshot, onToggle, currentCodes, alignedCredits, offeringIndex, historyPeriod, busy, filter = '全部',
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
-    const [expanded, setExpanded] = useState({});
+    const listRef = useRef(null);
+    const [expanded, setExpanded] = useState(() => initialView?.expanded ?? {});
+    const [position] = useState(() => initialView?.position);
+    const [waitingForPlan, setWaitingForPlan] = useState(() => !!position && filter !== '全部' && !planReady);
+    useEffect(() => {
+        if (planReady) setWaitingForPlan(false);
+    }, [planReady]);
     const [historyCode, setHistoryCode] = useState(null);
     const focused = useIsFocused();
     const reducedMotion = useAppReducedMotion();
@@ -427,10 +433,9 @@ export default function StudyPlanTree({
                                     ? node.type : path.startsWith('rc.') ? 'rc' : 'other',
                                 depth: Math.min(depth, 4),
                             });
-                            setExpanded(previous => ({
-                                ...previous,
-                                [expansionKey]: !open,
-                            }));
+                            const next = { ...expanded, [expansionKey]: !open };
+                            setExpanded(next);
+                            onViewChange?.({ expanded: next });
                         }}
                         style={rowStyle}
                     >
@@ -443,6 +448,21 @@ export default function StudyPlanTree({
         );
     };
 
+    // 按樹狀路徑還原，避免上方課程增減或換行後捲到另一組。
+    const index = position && !waitingForPlan ? rows.findIndex(row => row.path === position.path) : -1;
+    const rememberPosition = event => {
+        const list = listRef.current;
+        if (!list || waitingForPlan) return;
+        const offset = event.nativeEvent.contentOffset.y;
+        const first = list.getFirstVisibleIndex();
+        const layout = rows[first] && list.getLayout(first);
+        if (!layout) return;
+        const withinRow = offset - list.getFirstItemOffset() - layout.y;
+        onViewChange?.({
+            position: offset > 0 ? { path: rows[first].path, offset: withinRow } : null,
+        }, 250);
+    };
+
     const renderItem = ({ item }) => (
         <View style={{ marginStart: item.indent * scale(12), paddingTop: item.spaced ? scale(4) : 0 }}>
             {item.node.code ? renderCourse(item.node) : renderGroup(item)}
@@ -452,8 +472,13 @@ export default function StudyPlanTree({
     return (
         <View style={[styles.tree, { backgroundColor: theme.white }]}>
             <FlashList
+                key={waitingForPlan ? 'loading' : 'ready'}
                 ref={listRef}
                 data={rows}
+                initialScrollIndex={index >= 0 ? index : undefined}
+                initialScrollIndexParams={index >= 0 ? { viewOffset: position.offset } : undefined}
+                onScroll={rememberPosition}
+                scrollEventThrottle={100}
                 keyExtractor={item => item.path}
                 getItemType={item => item.node.code ? 'course' : 'group'}
                 renderItem={renderItem}
