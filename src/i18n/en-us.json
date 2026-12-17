@@ -1572,6 +1572,8 @@
         "如何匯入 Study Plan？": "How do I import my Study Plan?",
         "步驟 {{step}}": "Step {{step}}",
         "開啟 ISW Study Plan": "Open Study Plan in ISW",
+        "此為模擬Study Plan，請時常檢查<plan>官方頁面</plan>更新。": "This is a simulated Study Plan. Check the <plan>official page</plan> regularly for updates.",
+        "勾選課程僅供個人規劃，不會同步至校方系統。": "Courses you tick are for personal planning only. Your selections are not sent to the University.",
         "登入後，點右上角的 Print。": "Sign in and tap Print in the top-right corner.",
         "在 Print 頁面全選並複製，再貼到下方：": "On the Print page, select all, copy and paste below:",
         "貼上 Study Plan": "Paste your Study Plan",

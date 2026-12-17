@@ -1,11 +1,14 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
 
+import { Info } from 'phosphor-react-native/src/icons/Info';
 import Text from '../../../../../components/AppText';
+import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useCoursePlan } from '../../context/CoursePlanContext';
+import openStudyPlan from './openStudyPlan';
 
 const fraction = item => Math.min(1, item.earned / item.required);
 
@@ -41,7 +44,16 @@ export default function StudyPlanCredits({ plan }) {
         <View style={[styles.summary, { backgroundColor: theme.white }]}>
             <View style={styles.overview}>
                 <View style={styles.copy}>
-                    <Text style={[styles.title, primary]}>{plan.major || 'study plan'}</Text>
+                    <View style={styles.heading}>
+                        <Text style={[styles.title, primary]}>{plan.major || 'study plan'}</Text>
+                        <ScalePressable
+                            accessibilityRole="link"
+                            accessibilityLabel={t('開啟 ISW Study Plan')}
+                            hitSlop={scale(10)}
+                            onPress={() => openStudyPlan('summary')}>
+                            <Info size={scale(19)} color={theme.accentForeground} />
+                        </ScalePressable>
+                    </View>
                     {(!!total || catalogReady) && (
                         <View style={styles.numbers}>
                             {!!total && <Text style={[styles.earned, { color: theme.accentForeground }]} accessibilityLiveRegion="polite">
@@ -84,6 +96,15 @@ export default function StudyPlanCredits({ plan }) {
                     {t('含手動勾選的 {{units}} 學分', { units: plan.manualCredits })}
                 </Text>
             )}
+            <Text style={[styles.notice, muted]}>
+                <Trans
+                    t={t}
+                    i18nKey="此為模擬Study Plan，請時常檢查<plan>官方頁面</plan>更新。"
+                    components={{
+                        plan: <Text accessibilityRole="link" style={{ color: theme.accentForeground }} onPress={() => openStudyPlan('summary')} />,
+                    }}
+                />
+            </Text>
         </View>
     );
 }
@@ -92,7 +113,9 @@ const styles = StyleSheet.create({
     summary: { padding: scale(10), borderRadius: scale(14) },
     overview: { flexDirection: 'row', alignItems: 'center', gap: scale(10) },
     copy: { flex: 1, gap: scale(4) },
-    title: { ...uiStyle.defaultText, fontSize: scale(16), fontWeight: '700' },
+    notice: { ...uiStyle.defaultText, fontSize: scale(11), lineHeight: scale(16), marginTop: scale(8) },
+    heading: { flexDirection: 'row', alignItems: 'center', gap: scale(8) },
+    title: { ...uiStyle.defaultText, flex: 1, fontSize: scale(16), fontWeight: '700' },
     numbers: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: scale(7) },
     earned: { ...uiStyle.defaultText, fontSize: scale(27), fontWeight: '700' },
     date: { ...uiStyle.defaultText, fontSize: scale(11), marginTop: scale(3), textAlign: 'right' },

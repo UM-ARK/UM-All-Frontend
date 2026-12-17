@@ -10,13 +10,12 @@ import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import Text from '../../../../../components/AppText';
 import TextInput from '../../../../../components/AppTextInput';
 import ScalePressable from '../../../../../components/ScalePressable';
-import { useTheme } from '../../../../../components/ThemeContext';
-import { openLink } from '../../../../../utils/browser';
+import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { UM_ISW_NEW } from '../../../../../utils/pathMap';
 import { trigger } from '../../../../../utils/trigger';
 
 import courseImportStyles from '../../components/courseImportStyles';
+import openStudyPlan from './openStudyPlan';
 
 export default function StudyPlanImport({ onImport, busy, onCancel }) {
     const { t } = useTranslation('studyPlan');
@@ -27,12 +26,6 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
     const inputLogged = useRef(false);
     const mode = onCancel ? 'reimport' : 'first';
     const canImport = Boolean(text.trim()) && !busy;
-
-    const openStudyPlan = () => {
-        trigger();
-        logToFirebase('funcUse', { funcName: 'studyPlan_isw', mode });
-        openLink(`${UM_ISW_NEW}/faces/external_link/studyplan`);
-    };
 
     const importStudyPlan = async () => {
         trigger();
@@ -65,7 +58,7 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
                 <ScalePressable
                     accessibilityRole="button"
                     disabled={busy}
-                    onPress={openStudyPlan}
+                    onPress={() => openStudyPlan(mode)}
                     style={[guide.stepButton, styles.button]}>
                     <ArrowSquareOut weight="regular" size={scale(16)} color={themeColor} />
                     <Text style={guide.stepButtonText}>{t('開啟 ISW Study Plan')}</Text>
@@ -123,6 +116,11 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
                         </>
                     )}
                 </ScalePressable>
+                {!onCancel && (
+                    <Text style={[styles.notice, { color: black.third }]}>
+                        {t('勾選課程僅供個人規劃，不會同步至校方系統。')}
+                    </Text>
+                )}
             </View>
             {onCancel && (
                 <ScalePressable
@@ -165,6 +163,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginVertical: scale(12),
     },
+    notice: { ...uiStyle.defaultText, fontSize: scale(11), lineHeight: scale(16), marginTop: scale(8), textAlign: 'center' },
     button: {
         flexDirection: 'row',
         justifyContent: 'center',
