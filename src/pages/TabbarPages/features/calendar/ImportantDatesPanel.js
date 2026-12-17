@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,8 @@ import moment from 'moment';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import ControlledActionSheet, { ScrollView } from '../../../../components/ControlledActionSheet';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { WIDE_CONTENT_MAX_WIDTH, useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import { trigger } from '../../../../utils/trigger';
@@ -154,11 +156,11 @@ function DateCell({ event, term, isTc, wide, single, now, query, onJump }) {
                     <SearchMatch text={dateText(event, isTc, t, now)} query={query} />
                 </Text>
             </View>
-            {target ? <Ionicons name="chevron-forward" size={scale(13)} color={theme.black.third} /> : null}
+            {target && onJump ? <Ionicons name="chevron-forward" size={scale(13)} color={theme.black.third} /> : null}
         </>
     );
     const style = [styles.cell, wide && styles.fill, single && styles.singleCell];
-    return target ? (
+    return target && onJump ? (
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={[termLabel(term, isTc), event.title[isTc ? 'zh' : 'en'], ended ? t('已結束') : status, event.raw[isTc ? 'zh' : 'en']].filter(Boolean).join(' ')}
@@ -169,7 +171,72 @@ function DateCell({ event, term, isTc, wide, single, now, query, onJump }) {
     ) : <View style={style}>{content}</View>;
 }
 
-export default function ImportantDates({ listRef, bottomInset, data, groups, termFilter, query, onJump }) {
+export function DateDetailSheet({ group, academicYear, onClose, onJump, onViewAll }) {
+    const sheet = useRef(null);
+    const { theme } = useTheme();
+    const { t, i18n } = useTranslation('features');
+    const isTc = i18n.language === 'tc';
+    const reducedMotion = useAppReducedMotion();
+    const { height } = useWindowDimensions();
+    const now = Date.now();
+    const jump = event => sheet.current?.hide({ event });
+    return (
+        <ControlledActionSheet
+            ref={sheet}
+            visible={!!group}
+            animated={!reducedMotion}
+            gestureEnabled
+            containerStyle={{ backgroundColor: theme.white }}
+            indicatorStyle={{ backgroundColor: theme.black.third }}
+            onClose={action => {
+                onClose();
+                if (action?.event) {
+                    onJump(action.event);
+                } else if (action?.viewAll) {
+                    onViewAll?.();
+                }
+            }}>
+            {group ? (
+                <ScrollView style={{ maxHeight: height * 0.8 }} contentContainerStyle={styles.detail}>
+                    <View style={styles.header}>
+                        <View style={styles.fill}>
+                            <Text accessibilityRole="header" style={[styles.heading, { color: theme.black.main }]}>
+                                {group.title[isTc ? 'zh' : 'en']}
+                            </Text>
+                            <Text style={[styles.value, { color: theme.black.second }]}>{group.title[isTc ? 'en' : 'zh']}</Text>
+                        </View>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('關閉', { ns: 'common' })}
+                            style={styles.close}
+                            onPress={() => {
+                                trigger('tap');
+                                sheet.current?.hide();
+                            }}>
+                            <Ionicons name="close" size={scale(21)} color={theme.black.second} />
+                        </ScalePressable>
+                    </View>
+                    <Text style={[styles.title, { color: theme.black.second, marginVertical: verticalScale(10) }]}>
+                        {t('{{year}} 學年', { year: academicYear })}
+                    </Text>
+                    {Array.from(group.cells, ([term, event]) => (
+                        <View key={term.en} style={[styles.item, { borderColor: theme.featuresScreen.divider }]}>
+                            <DateCell term={term} event={event} isTc={isTc} now={now} query="" onJump={jump} />
+                        </View>
+                    ))}
+                    {onViewAll ? (
+                        <ScalePressable accessibilityRole="button" style={styles.link} onPress={() => sheet.current?.hide({ viewAll: true })}>
+                            <Text style={[styles.title, styles.fill, { color: theme.accentForeground }]}>{t('查看全部重要日期')}</Text>
+                            <Ionicons name="chevron-forward" size={scale(15)} color={theme.accentForeground} />
+                        </ScalePressable>
+                    ) : null}
+                </ScrollView>
+            ) : null}
+        </ControlledActionSheet>
+    );
+}
+
+export default function ImportantDates({ listRef, bottomInset, data, groups, termFilter, query, onOpenDetail }) {
     const { theme } = useTheme();
     const { black, featuresScreen, accentForeground } = theme;
     const { t, i18n } = useTranslation('features');
@@ -206,6 +273,7 @@ export default function ImportantDates({ listRef, bottomInset, data, groups, ter
                     {terms.map(term => (
                         <Text key={term.en} style={[styles.column, { color: black.second }]}><SearchMatch text={termLabel(term, isTc)} query={query} /></Text>
                     ))}
+                    <View style={{ width: scale(13) }} />
                 </View>
             ) : null}
         </View>
@@ -251,14 +319,20 @@ export default function ImportantDates({ listRef, bottomInset, data, groups, ter
                                 {sections[group.rank]}
                             </Text>
                         ) : null}
-                        <View style={[styles.item, (wide || selected) && styles.row, { borderColor: featuresScreen.divider }]}>
-                            <Text style={[styles.title, wide && styles.fill, selected && styles.singleTitle, { color: group.rank === 3 ? black.third : black.main }]}>
-                                <SearchMatch text={group.title[isTc ? 'zh' : 'en']} query={query} title={group.title} />
-                            </Text>
-                            {terms.map(term => !wide && !group.cells.has(term) ? null : (
-                                <DateCell key={term.en} term={term} event={group.cells.get(term)} wide={wide} single={!!selected} now={now} isTc={isTc} onJump={onJump} />
-                            ))}
-                        </View>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            onPress={() => onOpenDetail(group)}
+                            style={[styles.item, styles.row, { borderColor: featuresScreen.divider }]}>
+                            <View style={[styles.fill, (wide || selected) && styles.row]}>
+                                <Text style={[styles.title, wide && styles.fill, selected && styles.singleTitle, { color: group.rank === 3 ? black.third : black.main }]}>
+                                    <SearchMatch text={group.title[isTc ? 'zh' : 'en']} query={query} title={group.title} />
+                                </Text>
+                                {terms.map(term => !wide && !group.cells.has(term) ? null : (
+                                    <DateCell key={term.en} term={term} event={group.cells.get(term)} wide={wide} single={!!selected} now={now} isTc={isTc} query={query} />
+                                ))}
+                            </View>
+                            <Ionicons name="chevron-forward" size={scale(13)} color={black.third} />
+                        </ScalePressable>
                     </View>
                 )}
             />
@@ -267,6 +341,8 @@ export default function ImportantDates({ listRef, bottomInset, data, groups, ter
 }
 
 const styles = StyleSheet.create({
+    detail: { width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: scale(20), paddingVertical: verticalScale(14) },
+    close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     list: { flex: 1, width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: scale(12) },
     card: { paddingHorizontal: scale(15) },
     cardTop: { borderTopLeftRadius: scale(16), borderTopRightRadius: scale(16), paddingTop: verticalScale(10) },

@@ -29,24 +29,28 @@ export default function FeatureSearchBar({
     hasQuery,
     matchCount,
     liquidGlass = false,
+    nightSky = false,
 }) {
     const { theme } = useTheme();
     const { black, white, themeColor } = theme;
     const { t } = useTranslation(['features', 'common', 'home']);
     const [isFocused, setIsFocused] = useState(false);
     const searchLabel = datesOpen ? t('搜尋重要日期') : t('搜尋服務或校曆');
+    const hintColor = liquidGlass && theme.isLight && !datesOpen ? black.second : black.third;
 
     return (
         <View style={styles.root}>
             <SearchFieldContainer
                 liquidGlass={liquidGlass}
-                containerStyle={liquidGlass ? undefined : styles.pillWrap}
+                containerStyle={liquidGlass
+                    ? nightSky && theme.isLight && [styles.pillWrap, { backgroundColor: theme.coastCalendar.searchBg }]
+                    : styles.pillWrap}
                 fieldStyle={
                     liquidGlass
                         ? undefined
                         : [styles.pillField, { backgroundColor: white }]
                 }>
-                <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={isFocused ? themeColor : black.third} />
+                <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={isFocused ? themeColor : hintColor} />
                 <TextInput
                     ref={inputRef}
                     value={query}
@@ -58,7 +62,7 @@ export default function FeatureSearchBar({
                     }}
                     onBlur={() => setIsFocused(false)}
                     placeholder={searchLabel}
-                    placeholderTextColor={black.third}
+                    placeholderTextColor={hintColor}
                     selectionColor={themeColor}
                     returnKeyType="search"
                     autoCapitalize="none"
