@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, FlatList, LayoutAnimation, Platform, Switch, View } from 'react-native';
+import { ActivityIndicator, FlatList, LayoutAnimation, Switch, View } from 'react-native';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { t } from 'i18next';
 import PhosphorFeatureIcon from '../../../../info/home/search/components/PhosphorFeatureIcon';
@@ -394,30 +394,17 @@ const FilterPanel = ({
         </TouchableScale>
     );
 
-    // 學系列表：原生端橫向滾動；web 端鼠標難以橫向滾動，改為與學院列表一致的換行居中排版
     const renderDepaSwitch = offerDepaList => (
-        Platform.OS === 'web' ? (
-            <View style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                justifyContent: 'center',
-                alignItems: 'center',
-                width: '100%',
-                marginTop: scale(5),
-            }}>
-                {offerDepaList.map(renderDepaItem)}
-            </View>
-        ) : (
-            <FlatList
-                data={offerDepaList}
-                keyExtractor={item => item}
-                horizontal
-                scrollEnabled
-                style={{ ...FLAT_LIST_STYLE, marginTop: scale(5) }}
-                contentContainerStyle={{ alignItems: 'center' }}
-                renderItem={({ item }) => renderDepaItem(item)}
-            />
-        )
+        <View style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            alignItems: 'center',
+            width: '100%',
+            marginTop: scale(5),
+        }}>
+            {offerDepaList.map(renderDepaItem)}
+        </View>
     );
 
     const isTimeRangeDefault = timeFilter.from === DEFAULT_TIME_FROM && timeFilter.to === DEFAULT_TIME_TO;
