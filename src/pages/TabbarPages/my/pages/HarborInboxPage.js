@@ -1,6 +1,7 @@
 import React from 'react';
 import {
     ActivityIndicator,
+    Animated,
     Alert,
     Pressable,
     RefreshControl,
@@ -11,6 +12,7 @@ import {
 import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
 import {FlashList} from '@shopify/flash-list';
+import PagerView from 'react-native-pager-view';
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
 import Toast from 'react-native-simple-toast';
@@ -21,6 +23,7 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
+import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../../utils/harbor/harborAnalytics';
 import {openLink} from '../../../../utils/browser';
@@ -145,30 +148,19 @@ const createHarborInboxMarkAllButton = props => () => (
     <HarborInboxMarkAllButton {...props} />
 );
 
-const HarborInboxPage = ({
-    navigation,
-    embedded = false,
-    contentBottomInset = verticalScale(32),
-    contentTopInset = 0,
-    onProfileRefresh,
-    onUnreadCountChange,
-    onScroll,
+const useInboxList = ({
+    username,
+    notificationFilter,
+    active,
+    publishUnreadCount,
+    unreadCountRequestRef,
+    setUnreadNotificationCount,
 }) => {
-    const {theme} = useTheme();
-    const {t, i18n} = useTranslation('my');
-    const {
-        user,
-        inboxUnreadCount,
-        patchInboxUnreadCount,
-    } = useHarborSession();
-    const headerHeight = React.useContext(HeaderHeightContext) || 0;
-    const username = user?.username || '';
+    const listRef = React.useRef(null);
     const initialCachedPageRef = React.useRef(
-        readHarborInboxFirstPage(username),
+        readHarborInboxFirstPage(username, notificationFilter),
     );
     const initialCachedPage = initialCachedPageRef.current;
-    const [notificationFilterIndex, setNotificationFilterIndex] =
-        React.useState(0);
     const [items, setItems] = React.useState(
         () => initialCachedPage?.items || [],
     );
@@ -179,58 +171,15 @@ const HarborInboxPage = ({
     const [hasMore, setHasMore] = React.useState(
         Boolean(initialCachedPage?.hasMore),
     );
-    const [unreadNotificationCount, setUnreadNotificationCount] =
-        React.useState(initialCachedPage?.unreadNotificationCount || 0);
     const controllerRef = React.useRef(null);
-    const loadingMoreRef = React.useRef(false);
     const nextPageRef = React.useRef(initialCachedPage?.nextPage ?? null);
-    const markingIdsRef = React.useRef(new Set());
-    const markingAllRef = React.useRef(false);
-    const unreadCountRef = React.useRef(inboxUnreadCount);
-    const unreadCountRequestRef = React.useRef(0);
-    const itemsRef = React.useRef(items);
-    itemsRef.current = items;
-    const filterOptions = [
-        {key: 'all', label: t('全部消息')},
-        {
-            key: 'unread',
-            label: t('未讀'),
-            badge:
-                inboxUnreadCount > 0 ? (
-                    <View
-                        pointerEvents="none"
-                        style={[
-                            styles.filterDot,
-                            {backgroundColor: theme.unread},
-                        ]}
-                    />
-                ) : null,
-        },
-    ];
-    const notificationFilter =
-        notificationFilterIndex === 1 ? 'unread' : undefined;
-    const publishUnreadCount = React.useCallback(
-        count => {
-            const normalizedCount = Math.max(0, Number(count) || 0);
-            unreadCountRef.current = normalizedCount;
-            patchInboxUnreadCount(normalizedCount, username);
-            onUnreadCountChange?.(normalizedCount);
-        },
-        [onUnreadCountChange, patchInboxUnreadCount, username],
-    );
-
-    React.useEffect(() => {
-        unreadCountRef.current = inboxUnreadCount;
-    }, [inboxUnreadCount]);
-
     const loadItems = React.useCallback(
         async ({refresh = false, append = false} = {}) => {
-            if (append && (loadingMoreRef.current || !nextPageRef.current)) {
+            if (append && (controllerRef.current || !nextPageRef.current)) {
                 return;
             }
             if (!append) {
                 controllerRef.current?.abort();
-                loadingMoreRef.current = false;
                 setIsLoadingMore(false);
             }
             const controller = new AbortController();
@@ -244,7 +193,6 @@ const HarborInboxPage = ({
                 unreadCountRequestRef.current = unreadCountRequestId;
             }
             if (append) {
-                loadingMoreRef.current = true;
                 setIsLoadingMore(true);
             } else if (refresh) {
                 setIsRefreshing(true);
@@ -411,7 +359,6 @@ const HarborInboxPage = ({
                 if (!controller.signal.aborted) {
                     setIsLoading(false);
                     setIsRefreshing(false);
-                    loadingMoreRef.current = false;
                     setIsLoadingMore(false);
                     controllerRef.current = null;
                 }
@@ -425,13 +372,110 @@ const HarborInboxPage = ({
     );
 
     React.useEffect(() => {
-        if (!username) {
-            navigation.goBack();
+        if (!username || !active) {
             return undefined;
         }
         loadItems();
-        return () => controllerRef.current?.abort();
-    }, [loadItems, navigation, username]);
+        return () => {
+            controllerRef.current?.abort();
+            controllerRef.current = null;
+        };
+    }, [active, loadItems, username]);
+
+    React.useEffect(() => {
+        if (!active) {
+            listRef.current?.scrollToOffset({offset: 0, animated: false});
+            setIsLoadingMore(false);
+            setIsRefreshing(false);
+        }
+    }, [active]);
+
+    return {
+        listRef, items, setItems, isLoading, isRefreshing, isLoadingMore,
+        loadError, hasMore, setHasMore, loadItems,
+    };
+};
+
+const HarborInboxPage = ({
+    navigation,
+    embedded = false,
+    contentBottomInset = verticalScale(32),
+    contentTopInset = 0,
+    onProfileRefresh,
+    onUnreadCountChange,
+    onScroll,
+}) => {
+    const {theme} = useTheme();
+    const {t, i18n} = useTranslation('my');
+    const {
+        user,
+        inboxUnreadCount,
+        patchInboxUnreadCount,
+    } = useHarborSession();
+    const headerHeight = React.useContext(HeaderHeightContext) || 0;
+    const username = user?.username || '';
+    const [notificationFilterIndex, setNotificationFilterIndex] =
+        React.useState(0);
+    const [unreadNotificationCount, setUnreadNotificationCount] =
+        React.useState(() => readHarborInboxFirstPage(username)?.unreadNotificationCount || 0);
+    const pagerRef = React.useRef(null);
+    const reducedMotion = useAppReducedMotion();
+    const position = React.useRef(new Animated.Value(0)).current;
+    const markingIdsRef = React.useRef(new Set());
+    const markingAllRef = React.useRef(false);
+    const unreadCountRef = React.useRef(inboxUnreadCount);
+    const unreadCountRequestRef = React.useRef(0);
+    const filterOptions = [
+        {key: 'all', label: t('全部消息')},
+        {
+            key: 'unread',
+            label: t('未讀'),
+            badge:
+                inboxUnreadCount > 0 ? (
+                    <View
+                        pointerEvents="none"
+                        style={[
+                            styles.filterDot,
+                            {backgroundColor: theme.unread},
+                        ]}
+                    />
+                ) : null,
+        },
+    ];
+    const publishUnreadCount = React.useCallback(
+        count => {
+            const normalizedCount = Math.max(0, Number(count) || 0);
+            unreadCountRef.current = normalizedCount;
+            patchInboxUnreadCount(normalizedCount, username);
+            onUnreadCountChange?.(normalizedCount);
+        },
+        [onUnreadCountChange, patchInboxUnreadCount, username],
+    );
+
+    React.useEffect(() => {
+        unreadCountRef.current = inboxUnreadCount;
+    }, [inboxUnreadCount]);
+
+    React.useEffect(() => {
+        if (!username) {
+            navigation.goBack();
+        }
+    }, [navigation, username]);
+
+    const listOptions = {
+        username, publishUnreadCount, unreadCountRequestRef, setUnreadNotificationCount,
+    };
+    const all = useInboxList({...listOptions, active: notificationFilterIndex === 0});
+    const unread = useInboxList({
+        ...listOptions,
+        notificationFilter: 'unread',
+        active: notificationFilterIndex === 1,
+    });
+    const {setItems: setAllItems} = all;
+    const {setItems: setUnreadItems, setHasMore: setUnreadHasMore} = unread;
+    const {items, isLoading} = notificationFilterIndex === 1 ? unread : all;
+    const itemsRef = React.useRef(items);
+    itemsRef.current = items;
 
     const markAllNotificationsRead = React.useCallback(async () => {
         if (markingAllRef.current) {
@@ -443,19 +487,16 @@ const HarborInboxPage = ({
             patchHarborInboxNotificationsReadAll(username);
             unreadCountRequestRef.current += 1;
             setUnreadNotificationCount(0);
-            if (notificationFilter) {
-                setHasMore(false);
-            }
-            setItems(currentItems =>
-                notificationFilter
-                    ? currentItems.filter(
-                        item => item.inboxType !== 'notification',
-                    )
-                    : currentItems.map(item =>
-                        item.inboxType === 'notification'
-                            ? {...item, isRead: true}
-                            : item,
-                    ),
+            setUnreadHasMore(false);
+            setUnreadItems(currentItems =>
+                currentItems.filter(item => item.inboxType !== 'notification'),
+            );
+            setAllItems(currentItems =>
+                currentItems.map(item =>
+                    item.inboxType === 'notification'
+                        ? {...item, isRead: true}
+                        : item,
+                ),
             );
             publishUnreadCount(
                 itemsRef.current.filter(
@@ -478,7 +519,7 @@ const HarborInboxPage = ({
         } finally {
             markingAllRef.current = false;
         }
-    }, [notificationFilter, publishUnreadCount, t, username]);
+    }, [publishUnreadCount, setAllItems, setUnreadHasMore, setUnreadItems, t, username]);
 
     const handleMarkAllRead = React.useCallback(() => {
         if (unreadNotificationCount <= 0 || markingAllRef.current) {
@@ -551,6 +592,11 @@ const HarborInboxPage = ({
         theme.black.main,
     ]);
 
+    const updateBothLists = updater => {
+        setAllItems(updater);
+        setUnreadItems(updater);
+    };
+
     const handlePress = async item => {
         trigger();
         const isNotification = item.inboxType === 'notification';
@@ -563,7 +609,7 @@ const HarborInboxPage = ({
             !markingIdsRef.current.has(item.id)
         ) {
             markingIdsRef.current.add(item.id);
-            setItems(currentItems =>
+            updateBothLists(currentItems =>
                 currentItems.map(currentItem =>
                     currentItem.inboxType === 'notification' &&
                     currentItem.id === item.id
@@ -574,15 +620,9 @@ const HarborInboxPage = ({
             markHarborNotificationRead(item.id)
                 .then(() => {
                     patchHarborInboxNotificationRead(username, item.id);
-                    if (notificationFilter) {
-                        setItems(currentItems =>
-                            currentItems.filter(
-                                currentItem =>
-                                    currentItem.inboxType !== 'notification' ||
-                                    currentItem.id !== item.id,
-                            ),
-                        );
-                    }
+                    setUnreadItems(currentItems =>
+                        currentItems.filter(currentItem => currentItem.listId !== item.listId),
+                    );
                     unreadCountRequestRef.current += 1;
                     publishUnreadCount(unreadCountRef.current - 1);
                     setUnreadNotificationCount(count =>
@@ -590,7 +630,7 @@ const HarborInboxPage = ({
                     );
                 })
                 .catch(() => {
-                    setItems(currentItems =>
+                    updateBothLists(currentItems =>
                         currentItems.map(currentItem =>
                             currentItem.inboxType === 'notification' &&
                             currentItem.id === item.id
@@ -610,7 +650,10 @@ const HarborInboxPage = ({
         if (!isNotification) {
             if (item.unreadCount > 0) {
                 patchHarborInboxMessageRead(username, item.id);
-                setItems(currentItems =>
+                setUnreadItems(currentItems =>
+                    currentItems.filter(currentItem => currentItem.listId !== item.listId),
+                );
+                setAllItems(currentItems =>
                     currentItems.map(currentItem =>
                         currentItem.listId === item.listId
                             ? {...currentItem, unreadCount: 0}
@@ -813,15 +856,132 @@ const HarborInboxPage = ({
         );
     };
 
-    const handleRefresh = () => {
-        trigger();
-        loadItems({refresh: true});
-        onProfileRefresh?.();
+    const renderList = (list, index) => {
+        const {
+            listRef, items, isLoading, isRefreshing, isLoadingMore,
+            loadError, hasMore, loadItems,
+        } = list;
+        const active = index === notificationFilterIndex;
+        const handleRefresh = () => {
+            trigger();
+            loadItems({refresh: true});
+            onProfileRefresh?.();
+        };
+        const handleLoadMore = () => {
+            if (active && hasMore && !isLoadingMore && !isRefreshing) {
+                loadItems({append: true});
+            }
+        };
+
+        return isLoading ? (
+            <View style={styles.loading}>
+                <ActivityIndicator size="large" color={theme.themeColor} />
+            </View>
+        ) : (
+            <FlashList
+                ref={listRef}
+                data={items}
+                scrollsToTop={active}
+                maintainVisibleContentPosition={{disabled: true}}
+                keyExtractor={item => item.listId || item.id}
+                contentInsetAdjustmentBehavior={
+                    embedded || isLiquidGlassSupported
+                        ? 'never'
+                        : 'automatic'
+                }
+                contentContainerStyle={[
+                    styles.content,
+                    {
+                        paddingBottom: contentBottomInset,
+                        paddingTop: 0,
+                    },
+                ]}
+                showsVerticalScrollIndicator={false}
+                onScroll={active ? onScroll : undefined}
+                scrollEventThrottle={16}
+                onEndReached={handleLoadMore}
+                onEndReachedThreshold={0.35}
+                renderItem={renderItem}
+                ItemSeparatorComponent={ListSeparator}
+                ListHeaderComponent={
+                    loadError && items.length > 0 ? (
+                        <HarborInlineRetry
+                            message={t('無法取得 Harbor 消息，請檢查網絡後再試。')}
+                            actionLabel={t('重試')}
+                            onRetry={() => loadItems({refresh: true})}
+                        />
+                    ) : null
+                }
+                ListEmptyComponent={
+                    <HarborEmptyState
+                        icon={
+                            loadError
+                                ? 'cloud-offline-outline'
+                                : 'notifications-off-outline'
+                        }
+                        title={
+                            loadError
+                                ? t('收件匣載入失敗')
+                                : index === 1
+                                ? t('目前沒有未讀消息')
+                                : t('目前沒有消息')
+                        }
+                        description={
+                            loadError
+                                ? t(
+                                    '無法取得 Harbor 消息，請檢查網絡後再試。',
+                                )
+                                : t(
+                                    'Harbor 的通知與站內訊息會集中顯示在這裡。',
+                                )
+                        }
+                        actionLabel={loadError ? t('重試') : undefined}
+                        onAction={
+                            loadError ? () => loadItems() : undefined
+                        }
+                    />
+                }
+                refreshControl={
+                    <RefreshControl
+                        refreshing={isRefreshing}
+                        tintColor={theme.themeColor}
+                        colors={[theme.themeColor]}
+                        onRefresh={handleRefresh}
+                    />
+                }
+                ListFooterComponent={
+                    isLoadingMore ? (
+                        <ActivityIndicator
+                            style={styles.loadingMore}
+                            color={theme.themeColor}
+                        />
+                    ) : null
+                }
+            />
+        );
     };
 
-    const handleLoadMore = () => {
-        if (hasMore && !isLoadingMore) {
-            loadItems({append: true});
+    const selectFilter = index => {
+        if (index === notificationFilterIndex) {
+            return;
+        }
+        trigger('selection');
+        logToFirebase('harbor_inbox_action', {
+            action: 'filter_change',
+            filter: index === 1 ? 'unread' : 'all',
+        });
+        setNotificationFilterIndex(index);
+    };
+
+    const handleFilterPress = index => {
+        if (index === notificationFilterIndex) {
+            trigger('tap');
+            return;
+        }
+        if (reducedMotion) {
+            pagerRef.current?.setPageWithoutAnimation(index);
+        } else {
+            pagerRef.current?.setPage(index);
         }
     };
 
@@ -837,124 +997,30 @@ const HarborInboxPage = ({
                 !embedded &&
                 isLiquidGlassSupported && {paddingTop: headerHeight},
             ]}>
-            {isLoading ? (
-                <View style={styles.loading}>
-                    <ActivityIndicator size="large" color={theme.themeColor} />
-                </View>
-            ) : (
-                <FlashList
-                    data={items}
-                    keyExtractor={item => item.listId || item.id}
-                    contentInsetAdjustmentBehavior={
-                        embedded || isLiquidGlassSupported
-                            ? 'never'
-                            : 'automatic'
-                    }
-                    contentContainerStyle={[
-                        styles.content,
-                        {
-                            paddingBottom: contentBottomInset,
-                            paddingTop:
-                                contentTopInset + verticalScale(8),
-                        },
-                    ]}
-                    showsVerticalScrollIndicator={false}
-                    onScroll={onScroll}
-                    scrollEventThrottle={16}
-                    onEndReached={handleLoadMore}
-                    onEndReachedThreshold={0.35}
-                    renderItem={renderItem}
-                    ItemSeparatorComponent={ListSeparator}
-                    ListHeaderComponent={
-                        <View style={styles.listHeader}>
-                            <View style={styles.filterSegment}>
-                                <SegmentedTabControl
-                                    options={filterOptions}
-                                    selectedIndex={
-                                        notificationFilterIndex
-                                    }
-                                    onChange={index => {
-                                        trigger(
-                                            notificationFilterIndex ===
-                                                index
-                                                ? 'tap'
-                                                : 'selection',
-                                        );
-                                        logToFirebase('harbor_inbox_action', {
-                                            action: 'filter_change',
-                                            filter:
-                                                index === 1
-                                                    ? 'unread'
-                                                    : 'all',
-                                        });
-                                        setNotificationFilterIndex(
-                                            index,
-                                        );
-                                    }}
-                                    raisedTrack
-                                />
-                            </View>
-                            {loadError && items.length > 0 ? (
-                                <HarborInlineRetry
-                                    message={t(
-                                        '無法取得 Harbor 消息，請檢查網絡後再試。',
-                                    )}
-                                    actionLabel={t('重試')}
-                                    onRetry={() =>
-                                        loadItems({refresh: true})
-                                    }
-                                />
-                            ) : null}
-                        </View>
-                    }
-                    ListEmptyComponent={
-                        <HarborEmptyState
-                            icon={
-                                loadError
-                                    ? 'cloud-offline-outline'
-                                    : 'notifications-off-outline'
-                            }
-                            title={
-                                loadError
-                                    ? t('收件匣載入失敗')
-                                    : notificationFilterIndex === 1
-                                    ? t('目前沒有未讀消息')
-                                    : t('目前沒有消息')
-                            }
-                            description={
-                                loadError
-                                    ? t(
-                                        '無法取得 Harbor 消息，請檢查網絡後再試。',
-                                    )
-                                    : t(
-                                        'Harbor 的通知與站內訊息會集中顯示在這裡。',
-                                    )
-                            }
-                            actionLabel={loadError ? t('重試') : undefined}
-                            onAction={
-                                loadError ? () => loadItems() : undefined
-                            }
-                        />
-                    }
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={contentTopInset}
-                            onRefresh={handleRefresh}
-                        />
-                    }
-                    ListFooterComponent={
-                        isLoadingMore ? (
-                            <ActivityIndicator
-                                style={styles.loadingMore}
-                                color={theme.themeColor}
-                            />
-                        ) : null
-                    }
+            <View style={[styles.listHeader, {paddingTop: contentTopInset + verticalScale(8)}]}>
+                <SegmentedTabControl
+                    options={filterOptions}
+                    selectedIndex={notificationFilterIndex}
+                    position={position}
+                    onChange={handleFilterPress}
+                    raisedTrack
                 />
-            )}
+            </View>
+            <PagerView
+                ref={pagerRef}
+                style={styles.container}
+                initialPage={0}
+                onPageScroll={({nativeEvent}) =>
+                    position.setValue(nativeEvent.position + nativeEvent.offset)
+                }
+                onPageSelected={({nativeEvent}) => selectFilter(nativeEvent.position)}>
+                <View key="all" collapsable={false} style={styles.container}>
+                    {renderList(all, 0)}
+                </View>
+                <View key="unread" collapsable={false} style={styles.container}>
+                    {renderList(unread, 1)}
+                </View>
+            </PagerView>
         </View>
     );
 };
@@ -965,11 +1031,7 @@ const styles = StyleSheet.create({
     },
     listHeader: {
         alignItems: 'center',
-        gap: verticalScale(8),
         paddingBottom: verticalScale(8),
-    },
-    filterSegment: {
-        alignSelf: 'center',
     },
     filterDot: {
         width: scale(5),
