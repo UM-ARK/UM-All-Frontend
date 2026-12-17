@@ -25,6 +25,7 @@ export default function FeatureSearchBar({
     query,
     onChangeQuery,
     onWebSearch,
+    datesOpen,
     hasQuery,
     matchCount,
     liquidGlass = false,
@@ -33,7 +34,7 @@ export default function FeatureSearchBar({
     const { black, white, themeColor } = theme;
     const { t } = useTranslation(['features', 'common', 'home']);
     const [isFocused, setIsFocused] = useState(false);
-    const searchLabel = t('搜尋服務或校曆');
+    const searchLabel = datesOpen ? t('搜尋重要日期') : t('搜尋服務或校曆');
 
     return (
         <View style={styles.root}>

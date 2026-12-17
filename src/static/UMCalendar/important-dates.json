@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 1,
+  "academicYear": "2026/2027",
+  "sources": {
+    "zh": "https://reg.um.edu.mo/current-students/important-dates/?lang=zh-hant",
+    "en": "https://reg.um.edu.mo/current-students/important-dates/"
+  },
+  "terms": [
+    {
+      "zh": "第一學期",
+      "en": "First Semester",
+      "events": [
+        {
+          "title": {
+            "zh": "學期開始",
+            "en": "First Day of Classes"
+          },
+          "raw": {
+            "zh": "2026年8月17日",
+            "en": "17 August 2026"
+          },
+          "kind": "date",
+          "date": "2026-08-17"
+        },
+        {
+          "title": {
+            "zh": "復學",
+            "en": "Resumption of study"
+          },
+          "raw": {
+            "zh": "2026年8月16日或之前",
+            "en": "By 16 August 2026"
+          },
+          "kind": "deadline",
+          "date": "2026-08-16"
+        },
+        {
+          "title": {
+            "zh": "學分增修",
+            "en": "Extra Course Load"
+          },
+          "raw": {
+            "zh": "2026年5月3日或之前",
+            "en": "By 3 May 2026"
+          },
+          "kind": "deadline",
+          "date": "2026-05-03"
+        },
+        {
+          "title": {
+            "zh": "預選科目",
+            "en": "Pre-Enrolment"
+          },
+          "raw": {
+            "zh": "2026年4月27日 – 5月3日",
+            "en": "27 April – 3 May 2026"
+          },
+          "kind": "range",
+          "start": "2026-04-27",
+          "end": "2026-05-03"
+        },
+        {
+          "title": {
+            "zh": "增選／退選科目",
+            "en": "Course Add/Drop"
+          },
+          "raw": {
+            "zh": "2026年8月10日16:00 – 2026年8月26日10:00",
+            "en": "10 August 2026 16:00 – 26 August 2026 10:00"
+          },
+          "kind": "range",
+          "start": "2026-08-10T16:00:00+08:00",
+          "end": "2026-08-26T10:00:00+08:00"
+        },
+        {
+          "title": {
+            "zh": "退修科目",
+            "en": "Withdrawal from Individual Courses"
+          },
+          "raw": {
+            "zh": "2026年8月27日 – 10月31日",
+            "en": "27 August – 31 October 2026"
+          },
+          "kind": "range",
+          "start": "2026-08-27",
+          "end": "2026-10-31"
+        },
+        {
+          "title": {
+            "zh": "豁免修讀語言科目",
+            "en": "Testing Out of Language Courses"
+          },
+          "raw": {
+            "zh": "2026年5月6日 – 8月26日",
+            "en": "6 May – 26 August 2026"
+          },
+          "kind": "range",
+          "start": "2026-05-06",
+          "end": "2026-08-26"
+        },
+        {
+          "title": {
+            "zh": "免修/轉修科目",
+            "en": "Course Exemption/Waiver"
+          },
+          "raw": {
+            "zh": "2026年6月8日 – 10月16日",
+            "en": "8 June – 16 October 2026"
+          },
+          "kind": "range",
+          "start": "2026-06-08",
+          "end": "2026-10-16"
+        },
+        {
+          "title": {
+            "zh": "退修副修計劃",
+            "en": "Withdrawal from Minor Programme"
+          },
+          "raw": {
+            "zh": "2026年5月6日 – 8月26日",
+            "en": "6 May – 26 August 2026"
+          },
+          "kind": "range",
+          "start": "2026-05-06",
+          "end": "2026-08-26"
+        },
+        {
+          "title": {
+            "zh": "副修計劃 轉修副修計劃",
+            "en": "Minor Programme Transfer of Minor Programme"
+          },
+          "raw": {
+            "zh": "2026年9月21日 – 28日",
+            "en": "21 – 28 September 2026"
+          },
+          "kind": "range",
+          "start": "2026-09-21",
+          "end": "2026-09-28"
+        },
+        {
+          "title": {
+            "zh": "期末考試",
+            "en": "Final Examinations"
+          },
+          "raw": {
+            "zh": "2026年12月4日 – 17日",
+            "en": "4 – 17 December 2026"
+          },
+          "kind": "range",
+          "start": "2026-12-04",
+          "end": "2026-12-17"
+        },
+        {
+          "title": {
+            "zh": "成績表發出",
+            "en": "Release of Academic Reports"
+          },
+          "raw": {
+            "zh": "2027年1月4日",
+            "en": "4 January 2027"
+          },
+          "kind": "date",
+          "date": "2027-01-04"
+        },
+        {
+          "title": {
+            "zh": "補考",
+            "en": "Supplementary Examination"
+          },
+          "raw": {
+            "zh": "2027年1月4日 – 6日",
+            "en": "4 – 6 January 2027"
+          },
+          "kind": "range",
+          "start": "2027-01-04",
+          "end": "2027-01-06"
+        }
+      ]
+    },
+    {
+      "zh": "第二學期",
+      "en": "Second Semester",
+      "events": [
+        {
+          "title": {
+            "zh": "學期開始",
+            "en": "First Day of Classes"
+          },
+          "raw": {
+            "zh": "2027年1月4日",
+            "en": "4 January 2027"
+          },
+          "kind": "date",
+          "date": "2027-01-04"
+        },
+        {
+          "title": {
+            "zh": "復學",
+            "en": "Resumption of study"
+          },
+          "raw": {
+            "zh": "2027年1月3日或之前",
+            "en": "By 3 January 2027"
+          },
+          "kind": "deadline",
+          "date": "2027-01-03"
+        },
+        {
+          "title": {
+            "zh": "學分增修",
+            "en": "Extra Course Load"
+          },
+          "raw": {
+            "zh": "2026年 11月2日或之前",
+            "en": "By 2 November 2026"
+          },
+          "kind": "deadline",
+          "date": "2026-11-02"
+        },
+        {
+          "title": {
+            "zh": "預選科目",
+            "en": "Pre-Enrolment"
+          },
+          "raw": {
+            "zh": "2026年10月26日 – 11月2日",
+            "en": "26 October – 2 November 2026"
+          },
+          "kind": "range",
+          "start": "2026-10-26",
+          "end": "2026-11-02"
+        },
+        {
+          "title": {
+            "zh": "增選／退選科目",
+            "en": "Course Add/Drop"
+          },
+          "raw": {
+            "zh": "2026年12月18日16:00 – 2027年1月13日10:00",
+            "en": "18 December 2026 16:00 – 13 January 2027 10:00"
+          },
+          "kind": "range",
+          "start": "2026-12-18T16:00:00+08:00",
+          "end": "2027-01-13T10:00:00+08:00"
+        },
+        {
+          "title": {
+            "zh": "退修科目",
+            "en": "Withdrawal from Individual Courses"
+          },
+          "raw": {
+            "zh": "2027年1月14日 – 4月3日",
+            "en": "14 January – 3 April 2027"
+          },
+          "kind": "range",
+          "start": "2027-01-14",
+          "end": "2027-04-03"
+        },
+        {
+          "title": {
+            "zh": "豁免修讀語言科目",
+            "en": "Testing Out of Language Courses"
+          },
+          "raw": {
+            "zh": "2026年12月1日 – 2027年1月13日",
+            "en": "1 December 2026 – 13 January 2027"
+          },
+          "kind": "range",
+          "start": "2026-12-01",
+          "end": "2027-01-13"
+        },
+        {
+          "title": {
+            "zh": "免修/轉修科目",
+            "en": "Course Exemption/Waiver"
+          },
+          "raw": {
+            "zh": "2027年1月4日 – 2027年4月16日",
+            "en": "4 January – 16 April 2027"
+          },
+          "kind": "range",
+          "start": "2027-01-04",
+          "end": "2027-04-16"
+        },
+        {
+          "title": {
+            "zh": "退修副修計劃",
+            "en": "Withdrawal from Minor Programme"
+          },
+          "raw": {
+            "zh": "2026年12月1日 – 2027年1月13日",
+            "en": "1 December 2026 – 13 January 2027"
+          },
+          "kind": "range",
+          "start": "2026-12-01",
+          "end": "2027-01-13"
+        },
+        {
+          "title": {
+            "zh": "轉修課程",
+            "en": "Transfer of Programme"
+          },
+          "raw": {
+            "zh": "2027年4月19日 – 30日",
+            "en": "19 – 30 April 2027"
+          },
+          "kind": "range",
+          "start": "2027-04-19",
+          "end": "2027-04-30"
+        },
+        {
+          "title": {
+            "zh": "副修計劃 轉修副修計劃",
+            "en": "Minor Programme Transfer of Minor Programme"
+          },
+          "raw": {
+            "zh": "稍後公佈",
+            "en": "To be announced"
+          },
+          "kind": "pending"
+        },
+        {
+          "title": {
+            "zh": "期末考試",
+            "en": "Final Examinations"
+          },
+          "raw": {
+            "zh": "2027年5月5日 – 18日",
+            "en": "5 – 18 May 2027"
+          },
+          "kind": "range",
+          "start": "2027-05-05",
+          "end": "2027-05-18"
+        },
+        {
+          "title": {
+            "zh": "成績表發出",
+            "en": "Release of Academic Reports"
+          },
+          "raw": {
+            "zh": "2027年6月1日",
+            "en": "1 June 2027"
+          },
+          "kind": "date",
+          "date": "2027-06-01"
+        },
+        {
+          "title": {
+            "zh": "補考",
+            "en": "Supplementary Examination"
+          },
+          "raw": {
+            "zh": "2027年6月3日 – 7日",
+            "en": "3 – 7 June 2027"
+          },
+          "kind": "range",
+          "start": "2027-06-03",
+          "end": "2027-06-07"
+        }
+      ]
+    },
+    {
+      "zh": "2026夏季學期",
+      "en": "2027 Summer Term",
+      "events": [
+        {
+          "title": {
+            "zh": "學期開始",
+            "en": "First Day of Classes"
+          },
+          "raw": {
+            "zh": "2027年6月7日",
+            "en": "7 June 2027"
+          },
+          "kind": "date",
+          "date": "2027-06-07"
+        },
+        {
+          "title": {
+            "zh": "增選／退選科目",
+            "en": "Course Add/Drop"
+          },
+          "raw": {
+            "zh": "稍後公佈",
+            "en": "To be announced"
+          },
+          "kind": "pending"
+        },
+        {
+          "title": {
+            "zh": "退修科目",
+            "en": "Withdrawal from Individual Courses"
+          },
+          "raw": {
+            "zh": "學生應於相關科目最後上課日前至少五個工作天提交網上申請。",
+            "en": "Students should submit an online application at least 5 working days before the last class of the course concerned."
+          },
+          "kind": "note"
+        },
+        {
+          "title": {
+            "zh": "成績表發出",
+            "en": "Release of Academic Reports"
+          },
+          "raw": {
+            "zh": "稍後公佈",
+            "en": "To be announced"
+          },
+          "kind": "pending"
+        },
+        {
+          "title": {
+            "zh": "暑期研究項目",
+            "en": "Summer Research Programme"
+          },
+          "raw": {
+            "zh": "稍後公佈",
+            "en": "To be announced"
+          },
+          "kind": "pending"
+        }
+      ],
+      "yearConflict": true
+    }
+  ],
+  "updatedAt": "2026-12-18"
+}
