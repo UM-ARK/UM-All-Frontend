@@ -85,7 +85,7 @@ export function parseArkEventExternalId(externalId) {
     if (typeof externalId !== 'string') {
         return null;
     }
-    const clubId = externalId.trim().match(/^ark-club-([0-9a-f-]{36})(?:-[0-9a-f]{8})?$/i)?.[1];
+    const clubId = externalId.trim().match(/^ark-club-([0-9a-f-]{36})(?:-(?:[0-9a-f]{4}|[0-9a-f]{8}))?$/i)?.[1];
     if (isClubEventId(clubId)) {
         return clubId.toLowerCase();
     }

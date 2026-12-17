@@ -25,7 +25,7 @@ import {
     useTheme,
 } from '../../../../components/ThemeContext';
 import {
-    fetchHarborTopic,
+    harborApi,
     stripHtml,
 } from '../../../../utils/harbor/harborApi';
 import {
@@ -82,6 +82,7 @@ export function useUmEventDiscussion({
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
     const [published, setPublished] = useState(null);
     const metaGeneration = useRef(0);
+    const unavailableTopic = useRef(null);
 
     const refreshMeta = useCallback(async () => {
         const generation = ++metaGeneration.current;
@@ -96,7 +97,8 @@ export function useUmEventDiscussion({
             setArkEventId(meta.id);
         }
         if (meta.discussion !== undefined) {
-            setDiscussion(current => meta.discussion || (current?.topic_id ? current : null));
+            const next = meta.discussion;
+            setDiscussion(next && Number(next.topic_id) !== unavailableTopic.current ? next : null);
         }
         return meta;
     }, [eventData?.itemId, initialArkEventId]);
@@ -114,11 +116,13 @@ export function useUmEventDiscussion({
             return;
         }
         metaGeneration.current += 1;
+        unavailableTopic.current = null;
         setDiscussion(current => ({...current, topic_id: reply.topicId}));
         setPublished(reply);
         setPreview(current => ({
-            replyCount: (current?.replyCount || 0) + 1,
-            replies: [...(current?.replies || []), {
+            topicId: reply.topicId,
+            replyCount: (current?.topicId === reply.topicId ? current.replyCount : 0) + 1,
+            replies: [...(current?.topicId === reply.topicId ? current.replies : []), {
                 username: reply.post?.username || reply.post?.display_username || '',
                 createdAt: reply.post?.created_at || '',
                 text: stripHtml(reply.post?.cooked || reply.post?.raw || '').trim(),
@@ -135,25 +139,32 @@ export function useUmEventDiscussion({
         let cancelled = false;
         setIsPreviewLoading(true);
         const postNumber = published?.topicId === topicId ? published.postNumber : undefined;
-        fetchHarborTopic(topicId, { postNumber })
-            .then(topic => {
+        const clearUnavailable = () => {
+            unavailableTopic.current = topicId;
+            setDiscussion(current => discussionAfterTopicLoadError(current, topicId, 404));
+            setPublished(current => current?.topicId === topicId ? null : current);
+            setPreview(current => current?.topicId === topicId ? null : current);
+        };
+        // 活動頁只展示公開內容，管理員憑證會令已刪話題仍回傳 200。
+        const path = postNumber ? `/t/${topicId}/${postNumber}.json` : `/t/${topicId}.json`;
+        harborApi.get(path, { skipHarborCredentials: true, params: { forceLoad: true } })
+            .then(({ data: topic }) => {
                 if (cancelled) {
+                    return;
+                }
+                if (topic?.deleted || topic?.deleted_at) {
+                    clearUnavailable();
                     return;
                 }
                 const posts = Array.isArray(topic?.post_stream?.posts)
                     ? topic.post_stream.posts
                     : [];
                 const replies = posts.filter(
-                    post => Number(post?.post_number) >= 2,
+                    post => Number(post?.post_number) >= 2 && !post.deleted && !post.deleted_at,
                 );
-                if (postNumber && !replies.some(post => Number(post.post_number) === postNumber)) {
-                    return;
-                }
                 setPreview({
-                    replyCount: Math.max(
-                        0,
-                        (Number(topic?.posts_count) || 1) - 1,
-                    ),
+                    topicId,
+                    replyCount: Math.max(replies.length, (Number(topic?.posts_count) || 1) - 1),
                     replies: replies.slice(-2).map(post => ({
                         username:
                             post?.username ||
@@ -168,14 +179,8 @@ export function useUmEventDiscussion({
                 });
             })
             .catch(error => {
-                if (!cancelled) {
-                    setDiscussion(current =>
-                        discussionAfterTopicLoadError(
-                            current,
-                            topicId,
-                            error?.response?.status,
-                        ),
-                    );
+                if (!cancelled && [403, 404, 410].includes(error?.response?.status)) {
+                    clearUnavailable();
                 }
                 return null;
             })
@@ -193,7 +198,7 @@ export function useUmEventDiscussion({
         arkEventId,
         discussion,
         isPreviewLoading,
-        preview,
+        preview: preview?.topicId === topicId ? preview : null,
         refreshMeta,
         topicId,
     };
