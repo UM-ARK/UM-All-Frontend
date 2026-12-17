@@ -61,7 +61,6 @@ function addGroup(parent, title, properties) {
 function courseStatus(rawTitle, details) {
     const status = details[0]?.match(STATUS)?.[1];
     if (status === 'Complete' || rawTitle.endsWith('Completed')) return 'Complete';
-    if (status === 'In Progress' || rawTitle.endsWith('In Progress')) return 'In Progress';
     return null;
 }
 
@@ -92,7 +91,7 @@ function readYears(rows, courses) {
             section = base = current = compulsory = undefined;
         } else if (type && STATUS.test(status)) {
             section = addGroup(year, name, {
-                status,
+                status: status === 'In Progress' ? null : status,
                 type,
                 items: count ? Number(count) : null,
                 required: units(required),
@@ -143,7 +142,7 @@ function readOther(rows, courses) {
 
         const [status, requiredItems, earnedItems] = details[0]?.split('\t').map(field => field.trim()) ?? [];
         if (!STATUS.test(status) || !requiredItems || !earnedItems) throw invalidCopy();
-        const properties = {status, requiredItems, earnedItems};
+        const properties = {status: status === 'In Progress' ? null : status, requiredItems, earnedItems};
         if (name.startsWith('Complete One')) {
             options = addGroup(root, name, properties);
             option = bucket = options;
@@ -161,18 +160,16 @@ function readOther(rows, courses) {
 
 function readCredits(lines) {
     const totalHeader = lines.indexOf('Total');
-    const inProgressHeader = lines.findIndex(line => line.trim() === 'Total Credits in Progress');
-    if (totalHeader < 0 || inProgressHeader <= totalHeader) throw invalidCopy();
-
-    const amounts = [...lines.slice(totalHeader + 1, inProgressHeader).join('\n').matchAll(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g)];
-    const progress = (lines.slice(inProgressHeader + 1).join('\n').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-    if (progress.length === CREDIT_TYPES.length - 1) progress.splice(4, 0, null);
-    if (amounts.length !== CREDIT_TYPES.length || progress.length !== CREDIT_TYPES.length) throw invalidCopy();
+    if (totalHeader < 0) throw invalidCopy();
+    // 只取已修／所需學分。在修科目及學分由模擬課表即時提供。
+    const summary = lines.slice(totalHeader + 1).join('\n').split('Total Credits in Progress')[0];
+    const amounts = [...summary.matchAll(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g)];
+    if (amounts.length !== CREDIT_TYPES.length) throw invalidCopy();
 
     const credits = {};
     CREDIT_TYPES.forEach((type, index) => {
         const [, earned, required] = amounts[index];
-        credits[type] = {earned: Number(earned), required: Number(required), inProgress: progress[index]};
+        credits[type] = {earned: Number(earned), required: Number(required)};
     });
     return credits;
 }

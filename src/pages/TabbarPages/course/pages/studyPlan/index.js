@@ -26,36 +26,32 @@ const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const normalizeCode = code => code.replace(/\s+/g, '').toUpperCase();
 
 function useStudyTimetable(plan) {
-    const { planSlots, isHistoricalPeriod, activeCoursePeriod } = useCoursePlan();
+    const { planSlots, isHistoricalPeriod } = useCoursePlan();
     const focused = useIsFocused();
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
-        if (!focused || !plan || !planSlots.length) return;
+        if (!focused || !plan || isHistoricalPeriod || !planSlots.length) return;
         setNow(Date.now());
         const timer = setInterval(() => setNow(Date.now()), 30000);
         return () => clearInterval(timer);
-    }, [focused, plan, planSlots]);
+    }, [focused, isHistoricalPeriod, plan, planSlots]);
 
     return useMemo(() => {
-        const timetableCodes = new Set();
         const currentCodes = new Set();
         // 課表按澳門時間排課，歷史學期不標示為正在上課。
         const date = new Date(now + 8 * 3600000);
         const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
-        const sameTerm = activeCoursePeriod && plan?.term === `${activeCoursePeriod.year}/${activeCoursePeriod.sem}`;
         if (!isHistoricalPeriod) {
             for (const slot of planSlots) {
-                const code = normalizeCode(slot['Course Code']);
-                timetableCodes.add(code);
-                if (sameTerm && slot.Day === DAYS[date.getUTCDay()] &&
+                if (slot.Day === DAYS[date.getUTCDay()] &&
                     minutes >= parseTimeToMinutes(slot['Time From']) &&
                     minutes < parseTimeToMinutes(slot['Time To'])) {
-                    currentCodes.add(code);
+                    currentCodes.add(normalizeCode(slot['Course Code']));
                 }
             }
         }
-        return { timetableCodes, currentCodes };
-    }, [activeCoursePeriod, isHistoricalPeriod, now, plan, planSlots]);
+        return { currentCodes };
+    }, [isHistoricalPeriod, now, planSlots]);
 }
 
 export default function StudyPlan() {

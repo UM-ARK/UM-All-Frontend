@@ -17,6 +17,7 @@ import { PROGRAMME_LEVELS } from '../../../../../utils/courseProgramme';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import { getCourseInfoMenuActions, handleCourseInfoMenuAction } from '../../utils/courseInfoMenu';
+import usePreviousSections, { hasSections } from './usePreviousSections';
 
 const TITLE_KEYS = {
     '已識別課程': '已識別課程',
@@ -33,7 +34,6 @@ const TITLE_KEYS = {
 const STATUS_KEYS = {
     Complete: '已完成',
     Incomplete: '未完成',
-    'In Progress': '在修',
     Fulfilled: '已達標',
     'Not Fulfilled': '未達標',
 };
@@ -77,7 +77,7 @@ function getRequirementDetails(node, t) {
 }
 
 export default function StudyPlanTree({
-    plan, selectedCodes, onToggle, timetableCodes, currentCodes, busy,
+    plan, selectedCodes, onToggle, currentCodes, busy,
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
@@ -85,14 +85,29 @@ export default function StudyPlanTree({
 
     const navigation = useNavigation();
     const inspector = useLocalCourseInspector();
-    const { programmeLevel, courseMode, sectionsByCourseCode, activeCoursePeriod, historicalCatalogStatus } = useCoursePlan();
-    const canLookUpSections = (programmeLevel === PROGRAMME_LEVELS.postgraduate || courseMode === 'ad') &&
-        (!activeCoursePeriod?.isHistorical || historicalCatalogStatus === 'idle');
-    const menuActions = includeSection => getCourseInfoMenuActions({
-        t, secondaryColor: theme.black.third, includeSection,
+    const {
+        programmeLevel, courseMode, sectionsByCourseCode, activeCoursePeriod,
+        previousCoursePeriod, catalogReady, historicalCatalogStatus, planCredits,
+    } = useCoursePlan();
+    const canLookUpSections = catalogReady && historicalCatalogStatus !== 'loading' &&
+        (programmeLevel === PROGRAMME_LEVELS.postgraduate || courseMode === 'ad');
+    const previous = usePreviousSections(
+        plan.courses, sectionsByCourseCode, programmeLevel, canLookUpSections ? previousCoursePeriod : null,
+    );
+    const menuActions = (includeSection, previousSemester = false) => getCourseInfoMenuActions({
+        t, secondaryColor: theme.black.third, includeSection, previousSemester,
     });
     const basicActions = menuActions(false);
     const sectionActions = menuActions(true);
+    const previousActions = menuActions(true, true);
+    const unavailableActions = previous.failed || previous.loading ? [
+        ...basicActions,
+        {
+            id: 'previous-status',
+            title: previous.failed ? t('上學期資料載入失敗，點按重試') : t('正在查詢上學期班別…'),
+            attributes: { disabled: previous.loading },
+        },
+    ] : basicActions;
 
     const muted = { color: theme.black.third };
     const foreground = { color: theme.black.second };
@@ -117,13 +132,16 @@ export default function StudyPlanTree({
         const checked = completed || selectedCodes.has(code);
         const disabled = completed || busy;
         const boxColor = completed ? theme.featureIconTones.green.foreground : theme.themeColor;
+        const available = canLookUpSections && hasSections(sectionsByCourseCode[code]);
+        const fromPrevious = !available && previous.codes?.has(code);
+        const historical = activeCoursePeriod?.isHistorical;
         const statuses = [
             checked && [t('已完成'), completed ? 'success' : 'primary'],
-            !checked && course?.status === 'In Progress' && [t('在修'), 'primary'],
-            timetableCodes.has(code) && [t('已排課'), 'neutral'],
+            planCredits.codes.has(code) && [t(historical ? '已排課' : '在修'), 'primary'],
             currentCodes.has(code) && [t('上課時段'), 'primary'],
+            available && [t(historical ? '該學期開課' : '開課'), 'success'],
+            fromPrevious && [t('上學期'), 'neutral'],
         ].filter(Boolean);
-        const hasSections = canLookUpSections && sectionsByCourseCode[code]?.some(slot => slot.Section);
         return (
             <View key={path} style={[
                 styles.courseRow,
@@ -149,15 +167,24 @@ export default function StudyPlanTree({
                 </ScalePressable>
                 <MenuView
                     style={styles.menu}
-                    actions={hasSections ? sectionActions : basicActions}
+                    actions={available ? sectionActions : fromPrevious ? previousActions : unavailableActions}
                     shouldOpenOnLongPress={false}
                     onOpenMenu={() => trigger('context')}
                     onPressAction={({ nativeEvent }) => {
+                        if (nativeEvent.event === 'previous-status') {
+                            if (previous.failed) {
+                                trigger();
+                                previous.retry();
+                            }
+                            return;
+                        }
+                        if (nativeEvent.event === 'section' && !available) return;
                         trigger();
                         handleCourseInfoMenuAction({
                             actionId: nativeEvent.event,
                             course: { 'Course Code': code },
                             navigation, inspector, programmeLevel, activeCoursePeriod,
+                            previousCoursePeriod: fromPrevious ? previousCoursePeriod : null,
                         });
                     }}>
                     <View style={styles.courseContent} accessibilityRole="button"
@@ -193,7 +220,7 @@ export default function StudyPlanTree({
         const Caret = open ? CaretDown : CaretRight;
         const title = TITLE_KEYS[node.title] ? t(TITLE_KEYS[node.title]) : node.title;
         const details = getRequirementDetails(node, t);
-        const status = STATUS_KEYS[node.status] ? t(STATUS_KEYS[node.status]) : node.status;
+        const status = node.status === 'In Progress' ? null : STATUS_KEYS[node.status] ? t(STATUS_KEYS[node.status]) : node.status;
         const complete = node.status === 'Complete' || node.status === 'Fulfilled';
         const header = (
             <>

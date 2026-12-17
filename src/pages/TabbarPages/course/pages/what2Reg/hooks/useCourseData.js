@@ -11,6 +11,7 @@ import {
     getRecentCoursePeriods,
     refreshCourseCatalogs,
     refreshPostgraduateCatalog,
+    subscribeCourseCatalogUpdate,
 } from '../../../../../../utils/checkCoursesKits';
 import { getLocalStorage } from '../../../../../../utils/storageKits';
 import { useProgrammeLevel } from '../../../../../../contexts/ProgrammeLevelContext';
@@ -74,6 +75,8 @@ const useCourseData = () => {
     const [historicalCatalog, setHistoricalCatalog] = useState(null);
     const [historicalCatalogStatus, setHistoricalCatalogStatus] = useState('idle');
     const historicalRequestIdRef = useRef(0);
+    const catalogGeneration = useRef(0);
+    const initRequestIdRef = useRef(0);
     const currentCatalog = programmeLevel === PROGRAMME_LEVELS.postgraduate
         ? postgraduateCatalog
         : adddropCatalog;
@@ -83,16 +86,15 @@ const useCourseData = () => {
     );
     const currentCoursePeriod = coursePeriodOptions[0] || null;
     const hasActiveHistoricalPeriod = selectedCoursePeriod?.isHistorical &&
-        selectedCoursePeriod.programmeLevel === programmeLevel;
+        selectedCoursePeriod.programmeLevel === programmeLevel &&
+        coursePeriodOptions.some(period => period.id === selectedCoursePeriod.id) &&
+        historicalCatalog?.programmeLevel === programmeLevel &&
+        historicalCatalog.year === selectedCoursePeriod.year &&
+        String(historicalCatalog.sem) === selectedCoursePeriod.sem;
     const activeCoursePeriod = hasActiveHistoricalPeriod
         ? selectedCoursePeriod
         : currentCoursePeriod;
-    const activeCatalog = hasActiveHistoricalPeriod &&
-        historicalCatalog?.programmeLevel === programmeLevel &&
-        historicalCatalog?.year === selectedCoursePeriod.year &&
-        String(historicalCatalog?.sem) === selectedCoursePeriod.sem
-        ? historicalCatalog
-        : currentCatalog;
+    const activeCatalog = hasActiveHistoricalPeriod ? historicalCatalog : currentCatalog;
     const catalogMetadata = useMemo(
         () => getCatalogMetadata(
             preenrollCatalog,
@@ -108,12 +110,18 @@ const useCourseData = () => {
         ],
     );
 
+    // 「current」跨學期不改名。以實際學期取消舊請求，仍在可選範圍的歷史學期可繼續查看。
     useEffect(() => {
         historicalRequestIdRef.current += 1;
-        setSelectedCoursePeriod(null);
-        setHistoricalCatalog(null);
         setHistoricalCatalogStatus('idle');
-    }, [programmeLevel]);
+    }, [programmeLevel, currentCoursePeriod?.year, currentCoursePeriod?.sem]);
+
+    useEffect(() => {
+        if (selectedCoursePeriod && !hasActiveHistoricalPeriod) {
+            setSelectedCoursePeriod(null);
+            setHistoricalCatalog(null);
+        }
+    }, [selectedCoursePeriod, hasActiveHistoricalPeriod]);
 
     const applyCatalogs = useCallback(catalogs => {
         setPreenrollCatalog(catalogs.preenrollCatalog);
@@ -124,42 +132,57 @@ const useCourseData = () => {
         setPostgraduateCatalog(result.catalog);
     }, []);
 
+    useEffect(() => {
+        const unsubscribe = subscribeCourseCatalogUpdate((version, catalogs) => {
+            if (programmeLevel === PROGRAMME_LEVELS.postgraduate) {
+                if (!catalogs.postgraduateCatalog) return;
+                setPostgraduateCatalog(catalogs.postgraduateCatalog);
+            } else {
+                if (!catalogs.adddropCatalog) return;
+                applyCatalogs(catalogs);
+            }
+            // 防止較早開始的本機讀取把剛更新的目錄蓋回去。
+            catalogGeneration.current += 1;
+        }, { includeCatalogs: true });
+        return () => {
+            initRequestIdRef.current += 1;
+            catalogGeneration.current += 1;
+            unsubscribe();
+        };
+    }, [programmeLevel, applyCatalogs]);
+
     const initCourseData = useCallback(async () => {
+        const requestId = ++initRequestIdRef.current;
         const localFilterOptions = await getLocalStorage(
             getCourseFilterStorageKey(PROGRAMME_LEVELS.undergraduate),
         );
-        const nextFilterOptions = localFilterOptions || defaultFilterOptions;
+        if (requestId !== initRequestIdRef.current) return;
+        const nextFilterOptions = localFilterOptions?.mode ? localFilterOptions : defaultFilterOptions;
         setCourseMode(nextFilterOptions.mode);
 
+        const localGeneration = catalogGeneration.current;
         if (programmeLevel === PROGRAMME_LEVELS.postgraduate) {
             const result = await getPostgraduateCatalog();
-            applyPostgraduateCatalog(result);
-            refreshPostgraduateCatalog()
-                .then(applyPostgraduateCatalog)
-                .catch(() => undefined);
+            if (localGeneration === catalogGeneration.current) applyPostgraduateCatalog(result);
         } else {
             const catalogs = await getCourseCatalogs();
-            applyCatalogs(catalogs);
-            refreshCourseCatalogs()
-                .then(applyCatalogs)
-                .catch(() => undefined);
+            if (localGeneration === catalogGeneration.current) applyCatalogs(catalogs);
         }
+        if (requestId !== initRequestIdRef.current) return;
         setLoadedProgrammes(current => ({ ...current, [programmeLevel]: true }));
         return nextFilterOptions;
     }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel]);
 
     const refreshCourseData = useCallback(async ({ force = false } = {}) => {
-        if (hasActiveHistoricalPeriod) {
-            return;
-        }
+        const generation = catalogGeneration.current;
         if (programmeLevel === PROGRAMME_LEVELS.postgraduate) {
             const result = await refreshPostgraduateCatalog({ force });
-            applyPostgraduateCatalog(result);
+            if (generation === catalogGeneration.current) applyPostgraduateCatalog(result);
             return;
         }
         const catalogs = await refreshCourseCatalogs({ force });
-        applyCatalogs(catalogs);
-    }, [applyCatalogs, applyPostgraduateCatalog, hasActiveHistoricalPeriod, programmeLevel]);
+        if (generation === catalogGeneration.current) applyCatalogs(catalogs);
+    }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel]);
 
     const selectCoursePeriod = useCallback(async periodId => {
         const period = coursePeriodOptions.find(option => option.id === periodId);

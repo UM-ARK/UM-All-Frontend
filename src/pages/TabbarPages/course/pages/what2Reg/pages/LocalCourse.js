@@ -288,6 +288,7 @@ const LocalCourse = (props) => {
         : preferredProgrammeLevel;
     const requestedCatalogSource = routeParams?.catalogSource;
     const historicalPeriod = routeParams?.historicalPeriod;
+    const referenceOnly = Boolean(historicalPeriod && routeParams?.referenceOnly);
     const planStorageKey = getCoursePlanStorageKey(selectedProgrammeLevel, historicalPeriod);
     const [courseCode] = useState(() => {
         const rawCode =
@@ -359,6 +360,10 @@ const LocalCourse = (props) => {
 
     useFocusEffect(
         useCallback(() => {
+            if (referenceOnly) {
+                setSavedSections([]);
+                return;
+            }
             let cancelled = false;
 
             getLocalStorage(planStorageKey).then(planList => {
@@ -379,7 +384,7 @@ const LocalCourse = (props) => {
             return () => {
                 cancelled = true;
             };
-        }, [courseCode, planStorageKey]),
+        }, [courseCode, planStorageKey, referenceOnly]),
     );
 
     const selectedSectionSummary = useMemo(
@@ -620,6 +625,7 @@ const LocalCourse = (props) => {
                                     navigation={navigation}
                                     slots={slots}
                                     variant="section"
+                                    referenceOnly={referenceOnly}
                                     paneWidth={paneWidth}
                                     stayInPlace={embedded}
                                     onMenuOpen={() => logSectionView(itm, 'section_menu')}
@@ -664,6 +670,7 @@ const LocalCourse = (props) => {
                                             navigation={navigation}
                                             slots={slots}
                                             variant="teacher"
+                                            referenceOnly={referenceOnly}
                                             teacherName={teacherName}
                                             paneWidth={paneWidth}
                                             stayInPlace={embedded}
@@ -943,7 +950,7 @@ const LocalCourse = (props) => {
                                         ns: 'catalog',
                                         academicYear: historicalPeriod.academicYear,
                                         sem: historicalPeriod.sem,
-                                    })} · {t('歷史課表', { ns: 'catalog' })}
+                                    })} · {t(referenceOnly ? '非本學期，僅供參考' : '歷史課表', { ns: 'catalog' })}
                                 </Text>
                             ) : null}
                             <Text style={{ ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600', color: black.main, textAlign: 'center' }}>{getCourseDisplayTitle(courseCode, courseInfo['Course Title'])}</Text>

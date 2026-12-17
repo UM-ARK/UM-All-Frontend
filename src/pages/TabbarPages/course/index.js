@@ -7,7 +7,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { DotsThree } from 'phosphor-react-native/src/icons/DotsThree';
@@ -160,11 +160,15 @@ const CourseTabContent = () => {
         });
     }, [initCourseData]);
 
-    // 整個選課 Tab 回到前景時才同步版本，兩個段落不必各自檢查一次
+    // 三個分頁共用一次版本檢查；停留在選課頁切回 App 時也走原有的刷新間隔。
     useEffect(() => {
-        if (isFocused) {
-            refreshCourseData();
-        }
+        if (!isFocused) return;
+        const refresh = () => refreshCourseData().catch(() => undefined);
+        refresh();
+        const subscription = AppState.addEventListener('change', state => {
+            if (state === 'active') refresh();
+        });
+        return () => subscription.remove();
     }, [isFocused, refreshCourseData]);
 
     useEffect(() => {

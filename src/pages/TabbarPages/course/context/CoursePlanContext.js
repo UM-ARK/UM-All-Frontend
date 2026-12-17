@@ -12,6 +12,7 @@ import lodash from 'lodash';
 import moment from 'moment';
 
 import useCourseData from '../pages/what2Reg/hooks/useCourseData';
+import usePlanCredits from '../hooks/usePlanCredits';
 import {
     getSectionConflicts as computeSectionConflicts,
     useConflict,
@@ -139,10 +140,17 @@ export const CoursePlanProvider = ({ children }) => {
     );
 
     const planScope = `${planStorageKey}:${catalogPeriodKey}`;
+    // 與搵課的學期清單同源，手動選取歷史學期時只看該學期。
+    const previousCoursePeriod = catalogReady && !isHistoricalPeriod
+        ? coursePeriodOptions[1] ?? null
+        : null;
     const { planList, planSlots, planCourseCodes } = useMemo(
         () => resolveCoursePlan(savedPlan, planScope, sectionsByCourseCode),
         [savedPlan, planScope, sectionsByCourseCode],
     );
+    const planCredits = usePlanCredits({
+        planCourseCodes, planSlots, programmeLevel, preenrollCatalog, activeCatalog,
+    });
 
     // 同一個事件中可能連續呼叫多次增刪，用 ref 取代 state 閉包避免讀到舊清單
     const planListRef = useRef([]);
@@ -458,6 +466,9 @@ export const CoursePlanProvider = ({ children }) => {
     const value = useMemo(
         () => ({
             programmeLevel,
+            catalogReady,
+            planScope,
+            previousCoursePeriod,
             courseMode,
             setCourseMode,
             preenrollCatalog,
@@ -480,6 +491,7 @@ export const CoursePlanProvider = ({ children }) => {
             planList,
             planSlots,
             planCourseCodes,
+            planCredits,
             commitPlan,
             addCourse,
             addAllSections,
@@ -499,6 +511,9 @@ export const CoursePlanProvider = ({ children }) => {
         }),
         [
             programmeLevel,
+            catalogReady,
+            planScope,
+            previousCoursePeriod,
             courseMode,
             setCourseMode,
             preenrollCatalog,
@@ -521,6 +536,7 @@ export const CoursePlanProvider = ({ children }) => {
             planList,
             planSlots,
             planCourseCodes,
+            planCredits,
             commitPlan,
             addCourse,
             addAllSections,

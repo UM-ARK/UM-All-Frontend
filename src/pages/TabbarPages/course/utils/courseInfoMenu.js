@@ -25,6 +25,7 @@ export function getCourseInfoMenuActions({
     themeColor,
     secondaryColor,
     includeSection = true,
+    previousSemester = false,
 }) {
     return [
         {
@@ -60,8 +61,8 @@ export function getCourseInfoMenuActions({
         ...(includeSection
             ? [
                 {
-                    id: 'section',
-                    title: t('Section / 老師', {ns: 'catalog'}),
+                    id: previousSemester ? 'previous-section' : 'section',
+                    title: t(previousSemester ? 'Section / 老師（上學期）' : 'Section / 老師', {ns: 'catalog'}),
                     image: Platform.select({
                         ios: 'list.bullet',
                         android: 'ic_menu_sort_by_size',
@@ -79,6 +80,7 @@ export function handleCourseInfoMenuAction({
     actionId,
     programmeLevel,
     activeCoursePeriod,
+    previousCoursePeriod,
     course,
     navigation,
     inspector,
@@ -110,6 +112,18 @@ export function handleCourseInfoMenuAction({
             logToFirebase('funcUse', {funcName: 'official_course_search'});
             openLink(getOfficialCourseSearchUrl(courseCode, programmeLevel === PROGRAMME_LEVELS.postgraduate));
             return true;
+        case 'previous-section':
+            if (!previousCoursePeriod?.isHistorical) return false;
+            return openLocalCourse({
+                navigation,
+                inspector,
+                params: {
+                    courseCode,
+                    programmeLevel,
+                    historicalPeriod: previousCoursePeriod,
+                    referenceOnly: true,
+                },
+            });
         case 'section':
             return openLocalCourse({
                 navigation,

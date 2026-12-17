@@ -205,6 +205,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const {
         catalogMetadata,
         programmeLevel,
+        planScope: timetableScope,
         activeCoursePeriod,
         isHistoricalPeriod,
         courseTimeList,
@@ -274,7 +275,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const [courseRemoval, setCourseRemoval] = useState(null);
     const removalProgress = useSharedValue(0);
     const reducedMotion = useAppReducedMotion();
-    const timetableScope = `${programmeLevel}-${activeCoursePeriod?.id}`;
     const courseChange = useTimetableCourseChange({
         scope: timetableScope,
         view: timetableView,

@@ -51,6 +51,7 @@ const LocalCourseOfferingMenuCard = ({
     onMenuOpen,
     paneWidth,
     stayInPlace = false,
+    referenceOnly = false,
 }) => {
     const { width: windowWidth } = useWindowDimensions();
     // 嵌入懸浮窗時用父層寬度；全頁時退回視窗寬，保持原卡片尺寸
@@ -144,7 +145,7 @@ const LocalCourseOfferingMenuCard = ({
             titleColor: black.third,
             ...(teacherActions.length > 1 ? { subactions: teacherActions } : {}),
         }] : []),
-        {
+        ...(referenceOnly ? [] : [{
             id: `${keyPrefix}-coursesim`,
             title: t('模擬課表預覽', { ns: 'catalog' }),
             image: Platform.select({
@@ -163,7 +164,7 @@ const LocalCourseOfferingMenuCard = ({
             }),
             imageColor: black.third,
             titleColor: black.third,
-        },
+        }]),
     ];
 
     const handleMenuAction = event => {
@@ -216,6 +217,7 @@ const LocalCourseOfferingMenuCard = ({
                 break;
             }
             case `${keyPrefix}-coursesim`: {
+                if (referenceOnly) return;
                 logToFirebase('checkCourse', {
                     courseCode: courseRow['Course Code'],
                     action: 'coursesim',
@@ -230,6 +232,7 @@ const LocalCourseOfferingMenuCard = ({
                 break;
             }
             case `${keyPrefix}-add-coursesim`: {
+                if (referenceOnly) return;
                 // 加課後直接落在課表段落即為可見回饋，故不再多一層 Alert 確認
                 if (!stayInPlace && navigation.canGoBack()) {
                     navigation.goBack();

@@ -5,7 +5,6 @@ export function getStudyPlanProgress(plan, selectedCodes) {
     const credits = { ...plan.credits };
     const counted = new Set();
     let extra = 0;
-    let finished = 0;
 
     // 個人預估按課號計一次，與下方分組的選修名額分開處理。
     function addCredits(code, type) {
@@ -14,15 +13,12 @@ export function getStudyPlanProgress(plan, selectedCodes) {
         if (!category || counted.has(code) || course?.status === 'Complete' || !course?.credits) return;
         counted.add(code);
         const added = Math.max(0, Math.min(course.credits, category.required - category.earned));
-        const moved = course.status === 'In Progress' ? Math.min(added, category.inProgress ?? 0) : 0;
         credits[type] = {
             ...category,
             earned: category.earned + added,
-            inProgress: (category.inProgress ?? 0) - moved,
             manual: category.manual || added > 0,
         };
         extra += added;
-        finished += moved;
     }
 
     function visit(node, batch, type) {
@@ -70,7 +66,6 @@ export function getStudyPlanProgress(plan, selectedCodes) {
         credits.Total = {
             ...credits.Total,
             earned: credits.Total.earned + extra,
-            inProgress: Math.max(0, credits.Total.inProgress - finished),
         };
     }
     return { ...plan, years, credits, manualCredits: extra };

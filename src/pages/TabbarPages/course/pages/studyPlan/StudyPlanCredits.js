@@ -5,12 +5,21 @@ import { scale } from 'react-native-size-matters';
 
 import Text from '../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
+import { useCoursePlan } from '../../context/CoursePlanContext';
 
 const fraction = item => Math.min(1, item.earned / item.required);
 
 export default function StudyPlanCredits({ plan }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
+    const { planCredits, isHistoricalPeriod, catalogReady } = useCoursePlan();
+    const { courseCount, knownCount, units, estimated } = planCredits;
+    const creditLabel = estimated
+        ? t('約 {{units}} 學分', { ns: 'timetable', units })
+        : t('{{units}} 學分', { ns: 'catalog', units });
+    const credits = courseCount === knownCount
+        ? creditLabel
+        : t('已知 {{credits}}', { ns: 'timetable', credits: creditLabel });
     const total = plan.credits.Total;
     const remaining = total ? Math.max(0, total.required - total.earned) : 0;
     const groups = Object.entries(plan.credits).filter(([key, item]) => key !== 'Total' && item.required > 0);
@@ -22,17 +31,19 @@ export default function StudyPlanCredits({ plan }) {
         <View style={styles.summary}>
             <View style={styles.overview}>
                 <View style={styles.copy}>
-                    <Text style={[styles.title, primary]}>{[plan.major, plan.term].filter(Boolean).join(' · ') || 'study plan'}</Text>
-                    {!!total && (
+                    <Text style={[styles.title, primary]}>{plan.major || 'study plan'}</Text>
+                    {(!!total || catalogReady) && (
                         <View style={styles.numbers}>
-                            <Text style={[styles.earned, { color: theme.accentForeground }]} accessibilityLiveRegion="polite">
+                            {!!total && <Text style={[styles.earned, { color: theme.accentForeground }]} accessibilityLiveRegion="polite">
                                 {total.earned}
-                            </Text>
-                            <Text style={[styles.label, muted]}>{t('/ {{required}} 學分', total)}</Text>
-                            <Text style={[styles.label, { color: theme.successForeground }]}>{t('在修 {{inProgress}} 學分', total)}</Text>
-                            <Text style={[styles.label, { color: theme.accentForeground }]}>
+                            </Text>}
+                            {!!total && <Text style={[styles.label, muted]}>{t('/ {{required}} 學分', total)}</Text>}
+                            {catalogReady && <Text style={[styles.label, { color: theme.successForeground }]} accessibilityLiveRegion="polite">
+                                {t(isHistoricalPeriod ? '歷史排課 {{credits}}' : '在修 {{credits}}', { credits })}
+                            </Text>}
+                            {!!total && <Text style={[styles.label, { color: theme.accentForeground }]}>
                                 {t('還差 {{units}} 學分', { units: remaining })}
-                            </Text>
+                            </Text>}
                         </View>
                     )}
                 </View>
@@ -53,11 +64,9 @@ export default function StudyPlanCredits({ plan }) {
                     ))}
                 </View>
             )}
-            {!!total && (plan.manualCredits > 0 || !!plan.updated) && (
-                <Text style={[styles.date, plan.manualCredits > 0 ? { color: theme.accentForeground } : muted]}>
-                    {plan.manualCredits > 0
-                        ? t('預估進度含手動勾選的 {{units}} 學分', { units: plan.manualCredits })
-                        : t('校方更新時間 {{date}}', { date: plan.updated })}
+            {!!total && plan.manualCredits > 0 && (
+                <Text style={[styles.date, { color: theme.accentForeground }]}>
+                    {t('含手動勾選的 {{units}} 學分', { units: plan.manualCredits })}
                 </Text>
             )}
         </View>

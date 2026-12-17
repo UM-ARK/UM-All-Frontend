@@ -200,6 +200,7 @@ const What2Reg = ({ isSplitPane = false }) => {
         programmeLevel,
         courseMode,
         setCourseMode,
+        planScope,
         preenrollCatalog,
         adddropCourseList,
         postgraduateCourseList,
@@ -556,7 +557,7 @@ const What2Reg = ({ isSplitPane = false }) => {
         }).join('_');
         return (
             <CourseCardRow
-                key={`${programmeLevel}-${courseMode}-${activeCoursePeriod?.id}-${entries[0].item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${facultyFilter?.depaName}-${rowKey}`}
+                key={`${planScope}-${courseMode}-${entries[0].item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${facultyFilter?.depaName}-${rowKey}`}
                 entries={entries}
                 availableWidth={courseGridWidth}
                 columnCount={courseGridColumnCount}
@@ -568,7 +569,7 @@ const What2Reg = ({ isSplitPane = false }) => {
                 letterShakeTarget={letterShakeTarget}
             />
         );
-    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, programmeLevel, sectionInfoByCode, facultyFilter]);
+    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, planScope, programmeLevel, sectionInfoByCode, facultyFilter]);
 
     const handleSearchChromeScroll = useCallback(event => {
         const offsetY = event.nativeEvent.contentOffset.y;
