@@ -947,29 +947,27 @@ const LocalCourse = (props) => {
                         </View>
                     ) : null}
 
-                    <View
-                        style={{
-                            alignSelf: 'center',
-                            marginTop: scale(8),
-                            borderRadius: scale(999),
-                            backgroundColor: tonal.primary08,
-                            paddingHorizontal: scale(10),
-                            paddingVertical: scale(4),
-                        }}>
-                        <Text
+                    {selectedSections.length > 0 ? (
+                        <View
                             style={{
-                                ...uiStyle.defaultText,
-                                fontSize: scale(11),
-                                fontWeight: '600',
-                                color: selectedSections.length > 0
-                                    ? themeColor
-                                    : black.third,
+                                alignSelf: 'center',
+                                marginTop: scale(8),
+                                borderRadius: scale(999),
+                                backgroundColor: tonal.primary08,
+                                paddingHorizontal: scale(10),
+                                paddingVertical: scale(4),
                             }}>
-                            {selectedSections.length > 0
-                                ? `目前模擬課表：${selectedSectionSummary}`
-                                : '目前模擬課表尚未選擇此課程的 Section'}
-                        </Text>
-                    </View>
+                            <Text
+                                style={{
+                                    ...uiStyle.defaultText,
+                                    fontSize: scale(11),
+                                    fontWeight: '600',
+                                    color: themeColor,
+                                }}>
+                                {`目前模擬課表：${selectedSectionSummary}`}
+                            </Text>
+                        </View>
+                    ) : null}
 
                     {/* 按班別／教師切換 */}
                     <View style={{ alignSelf: 'center', marginVertical: scale(10) }}>
