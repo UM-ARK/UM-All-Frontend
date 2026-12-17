@@ -37,8 +37,8 @@ jest.mock('../../../../../../components/AppText', () => 'Text');
 jest.mock('../../../../../../components/ScalePressable', () => props => {
     if (props.accessibilityRole === 'checkbox') {
         mockButtons.set(props.accessibilityLabel, props);
-    } else if (Array.isArray(props.children) && typeof props.children[0]?.props?.children === 'string') {
-        mockButtons.set(props.children[0].props.children, props);
+    } else if (props.accessibilityRole === 'button' && props.accessibilityLabel) {
+        mockButtons.set(props.accessibilityLabel, props);
     }
     return props.children;
 });
@@ -56,6 +56,7 @@ jest.mock('../../../../../../components/ThemeContext', () => ({
     useTheme: () => ({
         theme: {
             black: {},
+            tonal: {},
             featuresScreen: {},
             featureIconTones: { green: {}, orange: {} },
         },
@@ -68,8 +69,8 @@ jest.mock('../../../../../../utils/storageKits', () => ({}));
 jest.mock('../../../../../../utils/pathMap', () => ({}));
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('../../../../../../utils/courseOfferings', () => {
-    const { getCourseOfferingHistory } = jest.requireActual('../../../../../../utils/courseOfferings');
-    return { getCourseOfferingHistory, getBundledCourseOfferings: jest.fn(), loadCourseOfferings: jest.fn() };
+    const actual = jest.requireActual('../../../../../../utils/courseOfferings');
+    return { ...actual, getBundledCourseOfferings: jest.fn(), loadCourseOfferings: jest.fn() };
 });
 jest.mock('../../../context/CoursePlanContext', () => ({ useCoursePlan: () => mockCoursePlan }));
 jest.mock('../../../context/LocalCourseInspectorContext', () => ({ useLocalCourseInspector: () => null }));

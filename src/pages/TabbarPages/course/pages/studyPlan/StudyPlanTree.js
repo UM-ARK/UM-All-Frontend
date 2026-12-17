@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { MenuView } from '@react-native-menu/menu';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { trigger } from '../../../../../utils/trigger';
 
-import { getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
+import { getCourseOfferingHistory, getOfferingHistoryRows } from '../../../../../utils/courseOfferings';
 import { PROGRAMME_LEVELS } from '../../../../../utils/courseProgramme';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
@@ -106,7 +106,16 @@ export default function StudyPlanTree({
         ...getCourseInfoMenuActions({
             t, secondaryColor: theme.black.third, includeSection, previousSemester,
         }),
-        ...(historyPeriod ? [{ id: 'offering-history', title: t('歷年開課紀錄') }] : []),
+        ...(historyPeriod ? [{
+            id: 'offering-history',
+            title: t('歷年開課紀錄'),
+            image: Platform.select({
+                ios: 'clock.arrow.circlepath',
+                android: 'ic_menu_recent_history',
+            }),
+            imageColor: theme.black.third,
+            titleColor: theme.black.third,
+        }] : []),
     ];
     const basicActions = menuActions(false);
     const sectionActions = menuActions(true);
@@ -322,6 +331,7 @@ export default function StudyPlanTree({
             <StudyPlanOfferingHistory
                 code={historyCode}
                 history={shownHistory}
+                rows={shownHistory ? getOfferingHistoryRows(offeringIndex, historyPeriod, shownHistory) : []}
                 onClose={periodId => {
                     setHistoryCode(null);
                     const selected = shownHistory?.periods.find(period => period.id === periodId);

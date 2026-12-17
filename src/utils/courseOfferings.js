@@ -155,6 +155,29 @@ export async function loadCourseOfferings(period, onLocal) {
     return latestRecord.index;
 }
 
+// 只在展開紀錄時建立表格，未收錄的學期不能當作沒有開課。
+export function getOfferingHistoryRows(index, period, history) {
+    const required = getRequiredPeriodCount(period);
+    if (!history || required === null || !required) return [];
+
+    const covered = prepareIndex(index)?.periods.length ?? 0;
+    const matches = new Map(history.periods.map(item => [item.id, item]));
+    const rows = [];
+    for (let year = Number(period.year); year >= FIRST_YEAR; year--) {
+        const academicYear = `${String(year).slice(-2)}/${String(year + 1).slice(-2)}`;
+        const cells = [1, 2].map(sem => {
+            const offset = (year - FIRST_YEAR) * 2 + sem - 1;
+            if (offset > required) return {state: 'future'};
+            if (offset === required) return {state: 'selected'};
+            if (offset >= covered) return {state: 'unknown'};
+            const offering = matches.get(`${year}-${sem}`);
+            return {state: offering ? 'offered' : 'empty', offering};
+        });
+        rows.push({year, academicYear, cells});
+    }
+    return rows;
+}
+
 export function getCourseOfferingHistory(index, programmeLevel, code, period) {
     const key = PROGRAMME_KEYS.get(programmeLevel);
     const requiredPeriodCount = getRequiredPeriodCount(period);
