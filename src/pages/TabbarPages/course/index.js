@@ -421,6 +421,7 @@ const CourseTabContent = () => {
     ]);
 
     const menuProps = {
+        segment: isLarge ? COURSE_TIMETABLE_SEGMENT : activeSegment,
         programmeLevel,
         catalogMetadata,
         onManualUpdate: handleManualUpdate,

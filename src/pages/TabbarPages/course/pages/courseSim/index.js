@@ -225,7 +225,10 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const academicYear = catalogMetadata?.active?.academicYear;
     const semester = catalogMetadata?.active?.sem;
-    const logAddedCourseSections = useCallback((courseCode, nextSlots, source) => {
+    const searchEntry = useRef(null);
+    const logAddedCourseSections = useCallback((courseCode, nextSlots, source, entrySource) => {
+        const origin = source === 'navigation' ? entrySource
+            : searchEntry.current?.code === courseCode ? searchEntry.current.entrySource : undefined;
         const selectedSections = new Set(planList
             .filter(item => item['Course Code'] === courseCode)
             .map(item => item.Section));
@@ -244,13 +247,14 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 section_code: `Section ${section}`,
                 section_count: 1,
                 source,
+                ...(['study_plan', 'course_search'].includes(origin) && { entry_source: origin }),
             });
         }
     }, [academicYear, planList, programmeLevel, semester]);
 
-    const addCourseToTimetable = useCallback((courseRow, source) => {
+    const addCourseToTimetable = useCallback((courseRow, source, entrySource) => {
         const nextSlots = addCourse(courseRow);
-        logAddedCourseSections(courseRow['Course Code'], nextSlots, source);
+        logAddedCourseSections(courseRow['Course Code'], nextSlots, source, entrySource);
         return nextSlots;
     }, [addCourse, logAddedCourseSections]);
 
@@ -594,16 +598,17 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         useCallback(() => {
             // 當頁面聚焦時執行，如存在add課傳參
             if (route.params?.add) {
-                const { add } = route.params;
+                const { add, entrySource } = route.params;
                 trigger();
-                playCourseChange(() => addCourseToTimetable(add, 'navigation'));
+                playCourseChange(() => addCourseToTimetable(add, 'navigation', entrySource));
                 // 執行任務後，重置參數
-                navigation.setParams({ add: undefined });
+                navigation.setParams({ add: undefined, entrySource: undefined });
             }
 
             // 如果有check傳參（頁面已掛載後再次帶入；首次掛載靠初始 sheetIndex）
             if (route.params?.check) {
-                const { check } = route.params;
+                const { check, entrySource } = route.params;
+                searchEntry.current = { code: check, entrySource };
                 setBottomSheetMode('search');
                 setReplacementTarget(null);
                 setReplacementCourseCode(null);
@@ -612,7 +617,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 }
                 setHasOpenCourseSearch(true);
                 // 執行任務後，重置參數
-                navigation.setParams({ check: undefined });
+                navigation.setParams({ check: undefined, entrySource: undefined });
 
                 if (appliedInitialCheckRef.current) {
                     // 首次掛載已用 index=1 交給 animateOnMount，勿再 remount
@@ -2400,6 +2405,7 @@ E11-0000
                     inputRef: textSearchRef,
                     value: searchText,
                     onChangeText: text => {
+                        searchEntry.current = null;
                         setSearchText(text);
                         if (text.length === 0) {
                             setPerSearchText(null);
@@ -3129,6 +3135,7 @@ E11-0000
                     }
                 }}
                 setHasOpenFalse={() => {
+                    searchEntry.current = null;
                     if (hasOpenCourseSearch) {
                         setHasOpenCourseSearch(false);
                     }

@@ -53,6 +53,7 @@ const LocalCourseOfferingMenuCard = ({
     onMenuOpen,
     paneWidth,
     stayInPlace = false,
+    entrySource,
     referenceOnly = false,
 }) => {
     const { width: windowWidth } = useWindowDimensions();
@@ -233,6 +234,7 @@ const LocalCourseOfferingMenuCard = ({
                 }
                 navigateToCourseTab(navigation, {
                     segment: 'timetable',
+                    entrySource,
                     courseCode: courseRow['Course Code'],
                 });
                 break;
@@ -245,6 +247,7 @@ const LocalCourseOfferingMenuCard = ({
                 }
                 navigateToCourseTab(navigation, {
                     segment: 'timetable',
+                    entrySource,
                     add: courseRow,
                 });
                 break;

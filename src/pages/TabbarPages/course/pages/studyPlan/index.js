@@ -15,6 +15,8 @@ import ScalePressable from '../../../../../components/ScalePressable';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage } from '../../../../../utils/storageKits';
+import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
+import { getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
 import { trigger } from '../../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../../utils/windowSizeClass';
 import { useCourseChrome } from '../../context/CourseChromeContext';
@@ -23,6 +25,7 @@ import { parseTimeToMinutes } from '../../hooks/useConflict';
 import StudyPlanCredits from './StudyPlanCredits';
 import StudyPlanImport from './StudyPlanImport';
 import StudyPlanTree from './StudyPlanTree';
+import useStudyPlanOfferings from './useStudyPlanOfferings';
 import { parseStudyPlan } from './parseStudyPlan';
 import { missingFaculty } from '../../utils/majorCode';
 import { getStudyPlanProgress } from './studyPlanProgress';
@@ -31,6 +34,12 @@ const STORAGE_KEY = 'ARK_StudyPlan_v1';
 const FILTERS = ['全部', '待修', '在修', '已修'];
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const normalizeCode = code => code.replace(/\s+/g, '').toUpperCase();
+
+function getPlanLevel(plan) {
+    if (plan?.postgraduate) return PROGRAMME_LEVELS.postgraduate;
+    if (plan?.undergraduate || plan?.credits?.GE?.required > 0) return PROGRAMME_LEVELS.undergraduate;
+    return null;
+}
 
 function useStudyTimetable(plan) {
     const { planSlots, isHistoricalPeriod } = useCoursePlan();
@@ -79,13 +88,53 @@ export default function StudyPlan() {
     const [error, setError] = useState('');
     const plan = record?.plan;
     // 部分本科計劃由主修要求開始，沒有學位名稱。舊紀錄也可按通識要求識別。
-    const planLevel = plan?.postgraduate ? PROGRAMME_LEVELS.postgraduate
-        : plan?.undergraduate || plan?.credits?.GE?.required > 0 ? PROGRAMME_LEVELS.undergraduate : null;
+    const planLevel = getPlanLevel(plan);
+    const focused = useIsFocused();
+    const viewed = useRef(false);
+    const coveragePlan = useRef(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const selectedCodes = useMemo(() => new Set(record?.selected), [record]);
-    const { planCredits, isHistoricalPeriod, catalogReady } = useCoursePlan();
+    const {
+        planCredits, isHistoricalPeriod, catalogReady, sectionsByCourseCode, activeCoursePeriod, historicalCatalogStatus, courseMode,
+    } = useCoursePlan();
+    const historyPeriod = plan && catalogReady && historicalCatalogStatus !== 'loading' &&
+        (programmeLevel === PROGRAMME_LEVELS.postgraduate || courseMode === 'ad') ? activeCoursePeriod : null;
+    const offeringIndex = useStudyPlanOfferings(historyPeriod);
     const activeCredits = catalogReady && !isHistoricalPeriod ? planCredits : null;
     const progress = useMemo(() => getStudyPlanProgress(plan, selectedCodes, activeCredits), [plan, selectedCodes, activeCredits]);
     const timetable = useStudyTimetable(plan);
+
+    useEffect(() => {
+        if (!focused) {
+            viewed.current = false;
+            return;
+        }
+        if (loading || viewed.current) return;
+        viewed.current = true;
+        logToFirebase('study_plan_view', {
+            state: plan ? 'imported' : loadFailed ? 'load_failed' : 'empty',
+            ...(plan && { programme_level: planLevel || 'unknown', partial: plan.partial ? 1 : 0 }),
+        });
+    }, [focused, loading, plan, planLevel, loadFailed]);
+
+    // 只記錄可查到班別或歷年開課紀錄的比例區間，不傳送修讀計劃課號。
+    useEffect(() => {
+        if (!focused || !plan || !historyPeriod || !offeringIndex || coveragePlan.current === plan ||
+            (planLevel && planLevel !== programmeLevel)) return;
+        const codes = Object.keys(plan.courses);
+        if (!codes.length) return;
+        let matched = 0;
+        for (const code of codes) {
+            const available = sectionsByCourseCode[code]?.some(row => String(row.Section ?? '').trim());
+            if (available || getCourseOfferingHistory(offeringIndex, programmeLevel, code, historyPeriod).periods.length) matched++;
+        }
+        coveragePlan.current = plan;
+        const ratio = matched / codes.length;
+        logToFirebase('study_plan_coverage', {
+            programme_level: programmeLevel,
+            coverage_band: ratio === 1 ? 'full' : ratio >= 0.9 ? '90_99' : ratio >= 0.5 ? '50_89' : ratio ? 'under_50' : 'none',
+        });
+    }, [focused, plan, historyPeriod, offeringIndex, planLevel, programmeLevel, sectionsByCourseCode]);
 
     const reportError = message => {
         setError(message);
@@ -98,6 +147,7 @@ export default function StudyPlan() {
         getLocalStorage(STORAGE_KEY).then(data => {
             if (cancelled) return;
             if (data instanceof Error) {
+                setLoadFailed(true);
                 setError('未能載入 study plan，請稍後再試。');
             } else {
                 setRecord(data);
@@ -120,20 +170,27 @@ export default function StudyPlan() {
         }
         setError('');
         if (next?.plan !== plan) setFilter('全部');
+        setLoadFailed(false);
         setRecord(next);
         setEditing(false);
         return true;
     };
 
     const importPlan = async text => {
+        if (saving.current) return false;
+        const mode = plan ? 'reimport' : 'first';
+        logToFirebase('study_plan_import', { mode });
         let next;
         try {
             next = parseStudyPlan(text);
         } catch {
             if (/^Print\s*$/im.test(text) && text.includes('Student Information')) {
+                logToFirebase('study_plan_import_result', { mode, result: 'failed', reason: 'wrong_page' });
                 reportError('你複製了普通頁面，部分課程可能未載入。請點右上角的 Print，再於列印頁面全選複製。');
             } else {
-                reportError(/(?:Major Requirements|Student Information|Credits Requirements)/i.test(text)
+                const incomplete = /(?:Major Requirements|Student Information|Credits Requirements)/i.test(text);
+                logToFirebase('study_plan_import_result', { mode, result: 'failed', reason: incomplete ? 'incomplete' : 'unrecognized' });
+                reportError(incomplete
                     ? 'study plan 似乎不完整。請在 ISW 右上角點 Print，再於列印頁面全選、複製並重新貼上。'
                     : '未能識別 study plan，請貼上 ISW study plan 的列印頁面內容。');
             }
@@ -143,15 +200,23 @@ export default function StudyPlan() {
             ? [...selectedCodes].filter(code => next.courses[code] && next.courses[code].status !== 'Complete')
             : [];
         const saved = await save({ plan: next, selected });
+        logToFirebase('study_plan_import_result', {
+            mode,
+            programme_level: getPlanLevel(next) || 'unknown',
+            result: saved ? (next.partial ? 'partial' : 'success') : 'failed',
+            ...(!saved && { reason: 'storage' }),
+        });
         if (saved) trigger('success');
         return saved;
     };
 
-    const toggle = code => {
+    const toggle = async code => {
         const next = new Set(selectedCodes);
         if (next.has(code)) next.delete(code);
         else next.add(code);
-        save({ plan, selected: [...next] });
+        if (await save({ plan, selected: [...next] })) {
+            logToFirebase('study_plan_toggle', { action: next.has(code) ? 'check' : 'uncheck' });
+        }
     };
 
     const confirmDelete = () => {
@@ -159,7 +224,10 @@ export default function StudyPlan() {
         const message = t('此裝置上的 study plan 和勾選紀錄將一併刪除。');
         const onConfirm = async () => {
             trigger();
-            if (await save(null)) trigger('success');
+            if (await save(null)) {
+                logToFirebase('study_plan_manage', { action: 'delete' });
+                trigger('success');
+            }
         };
         if (Platform.OS === 'web') {
             if (window.confirm(`${title}\n\n${message}`)) onConfirm();
@@ -175,6 +243,7 @@ export default function StudyPlan() {
         setBusy(true);
         try {
             await setProgrammeLevel(planLevel);
+            logToFirebase('study_plan_manage', { action: 'switch_level' });
             trigger('success');
         } catch {
             reportError('未能切換課表，請再試一次。');
@@ -211,6 +280,7 @@ export default function StudyPlan() {
                                 const next = FILTERS[index];
                                 if (next === filter) return;
                                 trigger('selection');
+                                logToFirebase('study_plan_filter', { filter_type: ['all', 'pending', 'ongoing', 'completed'][index] });
                                 setFilterSnapshot(next === '全部' ? null : { plan, selectedCodes, years: progress.years });
                                 setFilter(next);
                                 listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -233,6 +303,8 @@ export default function StudyPlan() {
                     filter={filter}
                     filterSnapshot={filterSnapshot?.plan === plan ? filterSnapshot : null}
                     plan={progress}
+                    offeringIndex={offeringIndex}
+                    historyPeriod={historyPeriod}
                     selectedCodes={selectedCodes}
                     onToggle={toggle}
                     busy={busy}
@@ -284,6 +356,7 @@ export default function StudyPlan() {
                                 onPress={() => {
                                     trigger();
                                     setError('');
+                                    logToFirebase('study_plan_manage', { action: 'reimport' });
                                     setEditing(true);
                                 }}>
                                 <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>

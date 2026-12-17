@@ -118,6 +118,7 @@ const CourseTabBar = ({
                 )}
                 <View pointerEvents="box-none" style={styles.menu}>
                     <CourseMoreMenu
+                        segment={state.routes[state.index]?.name}
                         programmeLevel={programmeLevel}
                         catalogMetadata={catalogMetadata}
                         onManualUpdate={onManualUpdate}

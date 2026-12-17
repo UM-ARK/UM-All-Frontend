@@ -284,6 +284,8 @@ const LocalCourse = (props) => {
 
     // 狀態管理
     const routeParams = props.route.params;
+    const entrySource = ['study_plan', 'course_search'].includes(routeParams?.entrySource)
+        ? routeParams.entrySource : undefined;
     const selectedProgrammeLevel = isProgrammeLevel(routeParams?.programmeLevel)
         ? routeParams.programmeLevel
         : preferredProgrammeLevel;
@@ -357,20 +359,22 @@ const LocalCourse = (props) => {
             ...(sem ? { semester: String(sem) } : {}),
             section_code: `Section ${section}`,
             source,
+            ...(entrySource && { entry_source: entrySource }),
         });
-    }, [courseCode, localAdddropCatalog, relateSectionObj, selectedProgrammeLevel]);
+    }, [courseCode, localAdddropCatalog, relateSectionObj, selectedProgrammeLevel, entrySource]);
 
     useEffect(() => {
-        if (courseViewLoggedRef.current || (!courseInfo && !preenrollCourseInfo)) {
+        if (courseViewLoggedRef.current === (entrySource || 'other') || (!courseInfo && !preenrollCourseInfo)) {
             return;
         }
-        courseViewLoggedRef.current = true;
+        courseViewLoggedRef.current = entrySource || 'other';
         logToFirebase('course_detail_view', {
             course_code: courseCode,
             programme_level: selectedProgrammeLevel,
+            ...(entrySource && { entry_source: entrySource }),
             catalog_source: historicalPeriod ? 'historical' : preenrollCourseInfo ? 'preenroll' : 'add_drop',
         });
-    }, [courseCode, courseInfo, historicalPeriod, preenrollCourseInfo, selectedProgrammeLevel]);
+    }, [courseCode, courseInfo, historicalPeriod, preenrollCourseInfo, selectedProgrammeLevel, entrySource]);
 
     useFocusEffect(
         useCallback(() => {
@@ -642,6 +646,7 @@ const LocalCourse = (props) => {
                                 <LocalCourseOfferingMenuCard
                                     navigation={navigation}
                                     slots={slots}
+                                    entrySource={entrySource}
                                     variant="section"
                                     studyPlan={studyPlan}
                                     referenceOnly={referenceOnly}
@@ -688,6 +693,7 @@ const LocalCourse = (props) => {
                                         <LocalCourseOfferingMenuCard
                                             navigation={navigation}
                                             slots={slots}
+                                            entrySource={entrySource}
                                             variant="teacher"
                                             studyPlan={studyPlan}
                                             referenceOnly={referenceOnly}

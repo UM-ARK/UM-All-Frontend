@@ -78,6 +78,7 @@ export function getCourseInfoMenuActions({
 /** 處理課程卡片共用的查詢選項。 */
 export function handleCourseInfoMenuAction({
     actionId,
+    entrySource,
     programmeLevel,
     activeCoursePeriod,
     previousCoursePeriod,
@@ -130,6 +131,7 @@ export function handleCourseInfoMenuAction({
                 inspector,
                 params: {
                     courseCode,
+                    ...(entrySource && {entrySource}),
                     ...(programmeLevel ? {programmeLevel} : {}),
                     ...(activeCoursePeriod?.isHistorical
                         ? {historicalPeriod: activeCoursePeriod}

@@ -286,6 +286,7 @@ const CourseCard = memo(
                 case 'coursesim': {
                     navigateToCourseTab(navigation, {
                         segment: 'timetable',
+                        entrySource: 'course_search',
                         courseCode,
                     });
                     logToFirebase('checkCourse', {
@@ -304,6 +305,7 @@ const CourseCard = memo(
                         inspector,
                         params: {
                             courseCode,
+                            entrySource: 'course_search',
                             programmeLevel,
                             ...(historicalPeriod ? {historicalPeriod} : {}),
                             ...(sectionStatuses ? {sectionStatuses} : {}),

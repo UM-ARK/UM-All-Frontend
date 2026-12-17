@@ -19,6 +19,8 @@ import { Trash } from 'phosphor-react-native/src/icons/Trash';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import { COURSE_STUDY_PLAN_SEGMENT, COURSE_SEARCH_SEGMENT } from '../../../../utils/courseNavigation';
 import { trigger } from '../../../../utils/trigger';
 import TimetableShareSheet from './TimetableShareSheet';
 import { PROGRAMME_LEVELS } from '../../../../utils/courseProgramme';
@@ -43,6 +45,7 @@ const CourseMoreMenu = forwardRef(({
     onOpenSharePoint,
     canClear,
     onClearPress,
+    segment,
     hideTrigger = false,
 }, ref) => {
     const { theme } = useTheme();
@@ -215,10 +218,15 @@ const CourseMoreMenu = forwardRef(({
         ];
     }, [catalogMetadata, programmeLevel]);
 
+    const entrySource = segment === COURSE_STUDY_PLAN_SEGMENT ? 'study_plan'
+        : segment === COURSE_SEARCH_SEGMENT ? 'course_search' : 'timetable';
+    const openedFrom = useRef(entrySource);
     const handleOpenSheet = useCallback(() => {
+        openedFrom.current = entrySource;
+        logToFirebase('course_more_menu_open', { entry_source: entrySource });
         trigger('context');
         actionSheetRef.current?.show();
-    }, []);
+    }, [entrySource]);
 
     useImperativeHandle(
         ref,
@@ -229,7 +237,8 @@ const CourseMoreMenu = forwardRef(({
     );
 
     // 先收起 sheet，等 onClose 再執行，避免與 WebBrowser PAGE_SHEET / 另一個 sheet 搶 present
-    const runAction = useCallback(action => {
+    const runAction = useCallback((action, name) => {
+        logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: name });
         trigger();
         pendingActionRef.current = action ?? null;
         actionSheetRef.current?.hide();
@@ -301,7 +310,7 @@ const CourseMoreMenu = forwardRef(({
                     <View style={styles.groupCard}>
                         <ScalePressable
                             style={styles.rowItem}
-                            onPress={() => runAction(onManualUpdate)}>
+                            onPress={() => runAction(onManualUpdate, 'update')}>
                             <View style={styles.rowLeft}>
                                 <ArrowsClockwise
                                     size={scale(18)}
@@ -319,7 +328,7 @@ const CourseMoreMenu = forwardRef(({
                                 <View style={styles.rowDivider} />
                                 <ScalePressable
                                     style={styles.rowItem}
-                                    onPress={() => runAction(onOpenSharePoint)}>
+                                    onPress={() => runAction(onOpenSharePoint, 'sharepoint')}>
                                     <View style={styles.rowLeft}>
                                         <Cloud
                                             size={scale(18)}
@@ -346,7 +355,7 @@ const CourseMoreMenu = forwardRef(({
                                 style={styles.rowItem}
                                 onPress={() =>
                                     runAction(() =>
-                                        shareSheetRef.current?.show(),
+                                        shareSheetRef.current?.show(), 'share',
                                     )
                                 }>
                                 <View style={styles.rowLeft}>
@@ -368,7 +377,7 @@ const CourseMoreMenu = forwardRef(({
                             <View style={styles.rowDivider} />
                             <ScalePressable
                                 style={styles.rowItem}
-                                onPress={() => runAction(onClearPress)}>
+                                onPress={() => runAction(onClearPress, 'clear')}>
                                 <View style={styles.rowLeft}>
                                     <Trash
                                         size={scale(18)}
@@ -387,6 +396,7 @@ const CourseMoreMenu = forwardRef(({
                         style={styles.cancelButton}
                         onPress={() => {
                             trigger();
+                            logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: 'cancel' });
                             pendingActionRef.current = null;
                             actionSheetRef.current?.hide();
                         }}>

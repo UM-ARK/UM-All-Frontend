@@ -40,6 +40,7 @@ export const isCourseSegment = name =>
  * @param {object} [options]
  * @param {'studyPlan'|'search'|'timetable'} [options.segment] 目標段落；未指定時由 courseCode／add 推導，預設為課表
  * @param {string} [options.courseCode] 要查詢的課號，對應課表段落的 check 參數
+ * @param {'study_plan'|'course_search'} [options.entrySource] 課程查詢入口
  * @param {object} [options.add] 要直接加入課表的課節資料列
  */
 export const navigateToCourseTab = (navigation, options = {}) => {
@@ -51,6 +52,9 @@ export const navigateToCourseTab = (navigation, options = {}) => {
     const segmentRoute = SEGMENT_ROUTES[segment] ?? COURSE_TIMETABLE_SEGMENT;
 
     const segmentParams = {};
+    if ((courseCode || add) && ['study_plan', 'course_search'].includes(options.entrySource)) {
+        segmentParams.entrySource = options.entrySource;
+    }
     if (courseCode) {
         segmentParams.check = courseCode;
     }

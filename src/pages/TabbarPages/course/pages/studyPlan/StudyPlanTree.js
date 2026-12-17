@@ -13,15 +13,14 @@ import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
+import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
 
 import { getCourseOfferingHistory, getOfferingHistoryRows } from '../../../../../utils/courseOfferings';
-import { PROGRAMME_LEVELS } from '../../../../../utils/courseProgramme';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import { getCourseInfoMenuActions, handleCourseInfoMenuAction, openLocalCourse } from '../../utils/courseInfoMenu';
 import StudyPlanOfferingHistory from './StudyPlanOfferingHistory';
-import useStudyPlanOfferings from './useStudyPlanOfferings';
 
 const TITLE_KEYS = {
     '已識別課程': '已識別課程',
@@ -122,7 +121,7 @@ function getOfferingHint(history, period, t) {
 
 export default function StudyPlanTree({
     listRef, listHeader, listFooter,
-    plan, selectedCodes, filterSnapshot, onToggle, currentCodes, busy, filter = '全部',
+    plan, selectedCodes, filterSnapshot, onToggle, currentCodes, offeringIndex, historyPeriod, busy, filter = '全部',
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
@@ -139,12 +138,9 @@ export default function StudyPlanTree({
     const navigation = useNavigation();
     const inspector = useLocalCourseInspector();
     const {
-        programmeLevel, courseMode, sectionsByCourseCode, activeCoursePeriod,
-        previousCoursePeriod, catalogReady, historicalCatalogStatus, planCredits,
+        programmeLevel, sectionsByCourseCode, activeCoursePeriod, previousCoursePeriod, planCredits,
     } = useCoursePlan();
-    const canLookUpSections = catalogReady && historicalCatalogStatus !== 'loading' &&
-        (programmeLevel === PROGRAMME_LEVELS.postgraduate || courseMode === 'ad');
-    const historyPeriod = canLookUpSections ? activeCoursePeriod : null;
+    const canLookUpSections = !!historyPeriod;
     useEffect(() => {
         if (!focused || reducedMotion || !canLookUpSections || historyCode) return;
         const animation = Animated.loop(Animated.timing(pulse, {
@@ -160,13 +156,12 @@ export default function StudyPlanTree({
             pulse.setValue(0);
         };
     }, [focused, reducedMotion, canLookUpSections, historyCode, pulse]);
-    const offeringIndex = useStudyPlanOfferings(historyPeriod);
     const hasSections = code => canLookUpSections && sectionsByCourseCode[code]?.some(row => String(row.Section ?? '').trim());
     const getHistory = code => historyPeriod && getCourseOfferingHistory(offeringIndex, programmeLevel, code, historyPeriod);
     const shownHistory = historyCode ? getHistory(historyCode) : null;
     const openHistoricalSections = ({ courseCode, ...historicalPeriod }) => openLocalCourse({
         navigation, inspector,
-        params: { courseCode, programmeLevel, historicalPeriod, referenceOnly: true },
+        params: { courseCode, programmeLevel, historicalPeriod, referenceOnly: true, entrySource: 'study_plan' },
     });
     const menuActions = (includeSection, previousSemester = false) => [
         ...getCourseInfoMenuActions({
@@ -241,6 +236,11 @@ export default function StudyPlanTree({
         const history = getHistory(code);
         const latestOffering = history?.periods[0];
         const fromPrevious = !available && latestOffering?.id && latestOffering.id === previousCoursePeriod?.id;
+        const menuContext = {
+            availability: available ? 'selected' : fromPrevious ? 'previous' : latestOffering ? 'history' : history?.complete ? 'none' : 'unknown',
+            history_enabled: historyPeriod ? 1 : 0,
+            historical: historical ? 1 : 0,
+        };
         const titleStyle = inProgress ? { color: theme.accentForeground } : foreground;
         const statuses = [
             planned && historical && t('已排課'),
@@ -276,9 +276,15 @@ export default function StudyPlanTree({
                     style={styles.menu}
                     actions={available ? sectionActions : fromPrevious ? previousActions : basicActions}
                     shouldOpenOnLongPress={false}
-                    onOpenMenu={() => trigger('context')}
+                    onOpenMenu={() => {
+                        trigger('context');
+                        logToFirebase('study_plan_menu_open', menuContext);
+                    }}
                     onPressAction={({ nativeEvent }) => {
                         const actionId = nativeEvent.event;
+                        const actions = available ? sectionActions : fromPrevious ? previousActions : basicActions;
+                        if (!actions.some(action => action.id === actionId)) return;
+                        logToFirebase('study_plan_menu_action', { ...menuContext, action: actionId.replace(/-/g, '_') });
                         if (actionId === 'offering-history' && history) {
                             trigger();
                             setHistoryCode(code);
@@ -294,7 +300,7 @@ export default function StudyPlanTree({
                         handleCourseInfoMenuAction({
                             actionId,
                             course: { 'Course Code': code },
-                            navigation, inspector, programmeLevel, activeCoursePeriod,
+                            navigation, inspector, programmeLevel, activeCoursePeriod, entrySource: 'study_plan',
                         });
                     }}>
                     <View style={styles.courseContent} accessibilityRole="button"
@@ -365,7 +371,7 @@ export default function StudyPlanTree({
     if (!filtering) plan.rc?.forEach((requirement, index) =>
         appendNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false));
 
-    const renderGroup = ({ node, depth, mergedTitle, expandable, expansionKey, open }) => {
+    const renderGroup = ({ node, path, depth, mergedTitle, expandable, expansionKey, open }) => {
         const Caret = open ? CaretDown : CaretRight;
         const name = mergedTitle ?? node.title;
         const title = TITLE_KEYS[name] ? t(TITLE_KEYS[name]) : name;
@@ -408,6 +414,12 @@ export default function StudyPlanTree({
                         accessibilityState={{ expanded: open }}
                         onPress={() => {
                             trigger();
+                            logToFirebase('study_plan_group', {
+                                action: open ? 'collapse' : 'expand',
+                                category: ['CM', 'GE', 'RE', 'DE', 'FE/MI', 'Additional FE'].includes(node.type)
+                                    ? node.type : path.startsWith('rc.') ? 'rc' : 'other',
+                                depth: Math.min(depth, 4),
+                            });
                             setExpanded(previous => ({
                                 ...previous,
                                 [expansionKey]: !open,
@@ -458,15 +470,19 @@ export default function StudyPlanTree({
                 onClose={periodId => {
                     setHistoryCode(null);
                     if (periodId === 'selected' && historyCode && hasSections(historyCode)) {
+                        logToFirebase('study_plan_history_select', { period_type: 'selected' });
                         handleCourseInfoMenuAction({
                             actionId: 'section',
                             course: { 'Course Code': historyCode },
-                            navigation, inspector, programmeLevel, activeCoursePeriod,
+                            navigation, inspector, programmeLevel, activeCoursePeriod, entrySource: 'study_plan',
                         });
                         return;
                     }
                     const selected = shownHistory?.periods.find(period => period.id === periodId);
-                    if (selected) openHistoricalSections(selected);
+                    if (selected) {
+                        logToFirebase('study_plan_history_select', { period_type: 'past' });
+                        openHistoricalSections(selected);
+                    }
                 }}
             />
         </View>
