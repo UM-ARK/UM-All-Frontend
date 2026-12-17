@@ -431,7 +431,7 @@ export default function StudyPlanTree({
     );
 
     return (
-        <View style={styles.tree}>
+        <View style={[styles.tree, { backgroundColor: theme.white }]}>
             <FlashList
                 ref={listRef}
                 data={rows}
@@ -474,8 +474,8 @@ export default function StudyPlanTree({
 }
 
 const styles = StyleSheet.create({
-    tree: { flex: 1 },
-    content: { paddingHorizontal: scale(14), paddingBottom: scale(16) },
+    tree: { flex: 1, marginHorizontal: scale(10), borderRadius: scale(14), overflow: 'hidden' },
+    content: { paddingHorizontal: scale(4), paddingBottom: scale(16) },
     empty: { textAlign: 'center', paddingVertical: scale(24), paddingHorizontal: scale(16), fontSize: scale(13), lineHeight: scale(20) },
     row: {
         flexDirection: 'row',

@@ -201,7 +201,7 @@ export default function StudyPlan() {
                 </Text>
             )}
             {!loading && plan && !editing && (
-                <View style={[styles.fixedSummary, { borderBottomColor: theme.featuresScreen.divider }]}>
+                <View style={styles.fixedSummary}>
                     <StudyPlanCredits plan={progress} />
                     <View style={styles.filters}>
                         <SegmentedTabControl
@@ -301,7 +301,7 @@ export default function StudyPlan() {
 
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center' },
-    fixedSummary: { paddingHorizontal: scale(14), paddingBottom: scale(6), borderBottomWidth: StyleSheet.hairlineWidth },
+    fixedSummary: { paddingHorizontal: scale(10), paddingBottom: scale(8) },
     filters: { marginTop: scale(8) },
     listHeader: { paddingBottom: scale(12), gap: scale(12) },
     listFooter: { paddingTop: scale(12), gap: scale(12) },

@@ -38,7 +38,7 @@ export default function StudyPlanCredits({ plan }) {
     const green = theme.featureIconTones.green.foreground;
 
     return (
-        <View style={styles.summary}>
+        <View style={[styles.summary, { backgroundColor: theme.white }]}>
             <View style={styles.overview}>
                 <View style={styles.copy}>
                     <Text style={[styles.title, primary]}>{plan.major || 'study plan'}</Text>
@@ -89,7 +89,7 @@ export default function StudyPlanCredits({ plan }) {
 }
 
 const styles = StyleSheet.create({
-    summary: { paddingHorizontal: scale(4), paddingTop: scale(5) },
+    summary: { padding: scale(10), borderRadius: scale(14) },
     overview: { flexDirection: 'row', alignItems: 'center', gap: scale(10) },
     copy: { flex: 1, gap: scale(4) },
     title: { ...uiStyle.defaultText, fontSize: scale(16), fontWeight: '700' },
