@@ -7,7 +7,7 @@ const { expo } = require('../app.json');
 
 const android = path.resolve(__dirname, '../android');
 const bundle = path.join(android, 'app/build/outputs/bundle/release/app-release.aab');
-const output = path.join(android, 'app/build/outputs/play');
+const output = path.join(require('node:os').homedir(), 'Desktop');
 const { package: app, versionCode } = expo.android;
 const base = '/androidpublisher/v3/applications/' + app;
 const scope = 'https://www.googleapis.com/auth/androidpublisher';
@@ -29,7 +29,11 @@ function inspectBundle() {
 function playClient() {
     let token;
     try {
-        token = run('gcloud', ['auth', 'application-default', 'print-access-token', '--scopes=' + scope, '--quiet']);
+        const credentials = path.join(require('node:os').homedir(), '.config/ark-all/google-play.json');
+        const env = fs.existsSync(credentials) ? { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: credentials } : process.env;
+        token = execFileSync('gcloud', ['auth', 'application-default', 'print-access-token', '--scopes=' + scope, '--quiet'], {
+            encoding: 'utf8', env,
+        }).trim();
     } catch {
         throw Error('未取得 Google Play 授權。請配置具 androidpublisher 權限的 ADC，詳見 README。');
     }
@@ -86,8 +90,10 @@ async function download(play, code, poll) {
         const version = info.match(/versionName='([\w.+-]+)'/)?.[1];
         if (!info.startsWith("package: name='" + app + "' versionCode='" + code + "'") || !version) throw Error('APK 套件或版本不符。');
         const cert = run(path.join(tools, latest, 'apksigner'), ['verify', '--print-certs', apk]);
-        const digest = cert.match(/Signer #1 certificate SHA-256 digest: ([a-f0-9]+)/i)?.[1];
-        if (!digest || digest.toLowerCase() !== item.certificateSha256Hash?.replaceAll(':', '').toLowerCase()) throw Error('APK 簽名與 Play 回傳的憑證不符。');
+        // Build Tools 37 使用 V3.0 Signer 等標籤，Source Stamp Signer 並非應用程式簽名。
+        const signers = [...cert.matchAll(/^(?:V[\d.]+ )?Signer(?: #\d+)?:? certificate SHA-256 digest: ([a-f0-9]{64})$/gim)];
+        const expected = item.certificateSha256Hash?.replaceAll(':', '').toLowerCase();
+        if (!signers.length || signers.some(match => match[1].toLowerCase() !== expected)) throw Error('無法確認 APK 簽名與 Play 回傳的憑證一致。');
         const target = path.join(output, 'ARK-ALL-' + version + '-' + code + '-universal.apk');
         fs.linkSync(apk, target);
         console.log(target);

@@ -370,9 +370,15 @@ cd android
 
 #### Google Play 通用 APK
 
+**已在 Play Console 上傳 AAB** 時，在專案根目錄或 `android/` 執行 `pnpm play:download` 即可。下載歷史版本則指定版本碼，例如 `pnpm play:download 101`。兩個指令都只讀取 Google Play，毋須重新建置或上傳。
+
+**首次設定**
+
 在專案根目錄或 `android/` 執行。需 Node.js 22+、JDK、Android SDK Build Tools 及 [Google bundletool](https://github.com/google/bundletool/releases)。可設定 `BUNDLETOOL_JAR` 指向官方 all.jar，或放在專案的 `build/tools/bundletool-all-1.18.3.jar`，亦可用 PATH 上的 `bundletool`。
 
-連線需安裝 gcloud、啟用 Google Play Android Developer API，並為具備 `one.umall` 對應權限的帳戶配置 [Application Default Credentials](https://cloud.google.com/docs/authentication/provide-credentials-adc)。使用者 OAuth 須以自己的 Desktop OAuth client 授予 `https://www.googleapis.com/auth/androidpublisher` scope。亦可用 `GOOGLE_APPLICATION_CREDENTIALS` 指向已獲 Play 授權的服務帳戶 JSON。認證檔放在倉庫外，勿提交。
+連線需安裝 gcloud、啟用 Google Play Android Developer API，並為具備 `one.umall` 對應權限的帳戶配置 [Application Default Credentials](https://cloud.google.com/docs/authentication/provide-credentials-adc)。腳本優先使用 `~/.config/ark-all/google-play.json` 的服務帳戶認證（檔案權限 `600`），只套用於此次 gcloud 呼叫。沒有該檔案時沿用 `GOOGLE_APPLICATION_CREDENTIALS` 或預設認證。使用者 OAuth 須以自己的 Desktop OAuth client 授予 `https://www.googleapis.com/auth/androidpublisher` scope。認證檔放在倉庫外，勿提交。
+
+使用服務帳戶時，在 Google Cloud 建立服務帳戶，再到 Play Console「使用者和權限」邀請該帳戶的電郵地址，只授予 ARK ALL 所需的應用程式權限。將下載的 JSON 移至上述專用路徑，執行 `chmod 600 ~/.config/ark-all/google-play.json`。已有相同版本的本機 AAB 和 Play 通用 APK 時，可執行以下預檢。
 
 ```console
 pnpm play:smoke                # 用 bundletool 驗證現有 AAB，核對套件及版本，無網絡請求
@@ -383,14 +389,20 @@ pnpm play:upload               # 預演，不寫入 Play
 pnpm release:androidAAB        # 預演，不建置或上傳
 ```
 
+**從本機上傳新版本**
+
 正式操作只選一項，將 `<versionCode>` 換成 app.json 中尚未上傳的新版本碼。
 
-- 已手動執行 `./gradlew bundleRelease` 時用 `pnpm play:upload --upload <versionCode>`。
+- 已手動執行 `./gradlew bundleRelease` 時用 `pnpm play:upload --upload <versionCode>`，待 Google 處理完成後執行 `pnpm play:download`。
 - 一次過建置、上傳及等候下載用 `pnpm release:androidAAB --upload <versionCode>`。
 
 正式操作會建立及提交 Play edit，要求暫不送審，遇到審核中或 Google 拒絕該選項時停止，不會修改發佈渠道。請勿與其他 Play 編輯同時操作。Google 接收 AAB 後即使後續失敗，版本碼亦可能已使用，請先查看 Play Console，勿直接重傳。下載逾時可單獨重跑 `play:download`。
 
-下載會讀取 APK 內的版本名稱，核對套件、版本碼及 Play 回傳的簽名憑證，儲存至 `android/app/build/outputs/play/ARK-ALL-27.1.2-101-universal.apk`（以 101 為例），不覆蓋同名檔。Gradle clean 或重新生成 android 目錄前，請將要保留的檔案另存。
+**從桌面上傳至 GitHub Release**
+
+1. 下載完成後，腳本會核對套件、版本碼及 Play 回傳的簽名憑證，以 APK 內的版本名稱命名並存到桌面，例如 `~/Desktop/ARK-ALL-27.1.2-101-universal.apk`。如有同名檔會停止，不會覆蓋。
+2. 將桌面上的通用 APK 原名附加至 GitHub Pre-release，建議每版只附一個 APK。
+3. 雙端過審上架後，取消 Pre-release 並設為 Latest。後端會自動同步到[官網固定下載地址](https://umall.one/static/release/app-release.apk)，毋須手動改名。詳見[發版指南](README/release_notes_guide.md)。
 
 #### 本機 Release 簽名設定
 
