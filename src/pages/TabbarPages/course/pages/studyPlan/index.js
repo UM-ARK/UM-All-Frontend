@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -213,7 +213,7 @@ export default function StudyPlan() {
                                 trigger('selection');
                                 setFilterSnapshot(next === '全部' ? null : { plan, selectedCodes, years: progress.years });
                                 setFilter(next);
-                                listRef.current?.scrollTo({ y: 0, animated: false });
+                                listRef.current?.scrollToOffset({ offset: 0, animated: false });
                             }}
                             inset
                             medium
@@ -228,57 +228,72 @@ export default function StudyPlan() {
                     setError('');
                 } : undefined} />
             ) : (
-                <ScrollView ref={listRef} style={styles.list} contentContainerStyle={styles.content}>
-                    {plan.partial && (
-                        <View style={[styles.notice, { backgroundColor: theme.featureIconTones.orange.background }]}>
-                            <Info weight="duotone" size={scale(18)} color={theme.featureIconTones.orange.foreground} />
-                            <View style={styles.noticeCopy}>
-                                <Text style={[styles.noticeTitle, { color: theme.black.main }]}>
-                                    {t('已匯入 {{amount}} 科', { amount: Object.keys(plan.courses).length })}
-                                </Text>
-                                <Text style={[styles.caption, { color: theme.black.second }]}>
-                                    {t(!plan.major ? '缺少主修代碼，暫時無法配對班別。'
-                                        : missingFaculty(plan.major) ? '缺少學院代碼，班別提示只按專業代碼配對。'
-                                            : '部分資料可能缺漏。如要補齊，請在 ISW 點選 Print，複製整個列印頁面後重新匯入。')}
-                                </Text>
+                <StudyPlanTree
+                    listRef={listRef}
+                    filter={filter}
+                    filterSnapshot={filterSnapshot?.plan === plan ? filterSnapshot : null}
+                    plan={progress}
+                    selectedCodes={selectedCodes}
+                    onToggle={toggle}
+                    busy={busy}
+                    {...timetable}
+                    listHeader={(plan.partial || (planLevel && programmeLevel !== planLevel)) ? (
+                        <View style={styles.listHeader}>
+                            {plan.partial && (
+                                <View style={[styles.notice, { backgroundColor: theme.featureIconTones.orange.background }]}>
+                                    <Info weight="duotone" size={scale(18)} color={theme.featureIconTones.orange.foreground} />
+                                    <View style={styles.noticeCopy}>
+                                        <Text style={[styles.noticeTitle, { color: theme.black.main }]}>
+                                            {t('已匯入 {{amount}} 科', { amount: Object.keys(plan.courses).length })}
+                                        </Text>
+                                        <Text style={[styles.caption, { color: theme.black.second }]}>
+                                            {t(!plan.major ? '缺少主修代碼，暫時無法配對班別。'
+                                                : missingFaculty(plan.major) ? '缺少學院代碼，班別提示只按專業代碼配對。'
+                                                    : '部分資料可能缺漏。如要補齊，請在 ISW 點選 Print，複製整個列印頁面後重新匯入。')}
+                                        </Text>
+                                    </View>
+                                </View>
+                            )}
+                            {planLevel && programmeLevel !== planLevel && (
+                                <ScalePressable
+                                    accessibilityRole="button"
+                                    disabled={busy}
+                                    style={[styles.notice, { backgroundColor: theme.tonal.primary15 }]}
+                                    onPress={() => { trigger(); setError(''); switchToPlanLevel(); }}>
+                                    <Info weight="duotone" size={scale(18)} color={theme.accentForeground} />
+                                    <View style={styles.noticeCopy}>
+                                        <Text style={[styles.caption, { color: theme.black.second }]}>
+                                            {t(planLevel === PROGRAMME_LEVELS.postgraduate
+                                                ? '這是研究生修讀計劃，目前使用本科課表。'
+                                                : '這是本科修讀計劃，目前使用研究生課表。')}
+                                        </Text>
+                                        <Text style={[styles.noticeTitle, { color: theme.accentForeground }]}>
+                                            {t(planLevel === PROGRAMME_LEVELS.postgraduate ? '切換至研究生課表' : '切換至本科課表')}
+                                        </Text>
+                                    </View>
+                                </ScalePressable>
+                            )}
+                        </View>
+                    ) : null}
+                    listFooter={(
+                        <View style={styles.listFooter}>
+                            <ScalePressable
+                                accessibilityRole="button"
+                                disabled={busy}
+                                style={[styles.reimport, { backgroundColor: theme.tonal.primary15 }]}
+                                onPress={() => {
+                                    trigger();
+                                    setError('');
+                                    setEditing(true);
+                                }}>
+                                <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>
+                            </ScalePressable>
+                            <View style={styles.row}>
+                                {action('刪除 study plan', confirmDelete, theme.unreadForeground)}
                             </View>
                         </View>
                     )}
-                    {planLevel && programmeLevel !== planLevel && (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            disabled={busy}
-                            style={[styles.notice, { backgroundColor: theme.tonal.primary15 }]}
-                            onPress={() => { trigger(); setError(''); switchToPlanLevel(); }}>
-                            <Info weight="duotone" size={scale(18)} color={theme.accentForeground} />
-                            <View style={styles.noticeCopy}>
-                                <Text style={[styles.caption, { color: theme.black.second }]}>
-                                    {t(planLevel === PROGRAMME_LEVELS.postgraduate
-                                        ? '這是研究生修讀計劃，目前使用本科課表。'
-                                        : '這是本科修讀計劃，目前使用研究生課表。')}
-                                </Text>
-                                <Text style={[styles.noticeTitle, { color: theme.accentForeground }]}>
-                                    {t(planLevel === PROGRAMME_LEVELS.postgraduate ? '切換至研究生課表' : '切換至本科課表')}
-                                </Text>
-                            </View>
-                        </ScalePressable>
-                    )}
-                    <StudyPlanTree filter={filter} filterSnapshot={filterSnapshot?.plan === plan ? filterSnapshot : null} plan={progress} selectedCodes={selectedCodes} onToggle={toggle} busy={busy} {...timetable} />
-                    <ScalePressable
-                        accessibilityRole="button"
-                        disabled={busy}
-                        style={[styles.reimport, { backgroundColor: theme.tonal.primary15 }]}
-                        onPress={() => {
-                            trigger();
-                            setError('');
-                            setEditing(true);
-                        }}>
-                        <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>
-                    </ScalePressable>
-                    <View style={styles.row}>
-                        {action('刪除 study plan', confirmDelete, theme.unreadForeground)}
-                    </View>
-                </ScrollView>
+                />
             )}
         </View>
     );
@@ -288,8 +303,8 @@ const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center' },
     fixedSummary: { paddingHorizontal: scale(14), paddingBottom: scale(6), borderBottomWidth: StyleSheet.hairlineWidth },
     filters: { marginTop: scale(8) },
-    list: { flex: 1 },
-    content: { paddingHorizontal: scale(14), paddingBottom: scale(16), gap: scale(12) },
+    listHeader: { paddingBottom: scale(12), gap: scale(12) },
+    listFooter: { paddingTop: scale(12), gap: scale(12) },
     notice: { flexDirection: 'row', marginTop: scale(8), padding: scale(12), borderRadius: scale(12), gap: scale(8) },
     noticeCopy: { flex: 1, gap: scale(4) },
     noticeTitle: { ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600' },

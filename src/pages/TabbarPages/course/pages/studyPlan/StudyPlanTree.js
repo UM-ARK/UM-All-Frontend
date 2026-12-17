@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { MenuView } from '@react-native-menu/menu';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -120,6 +121,7 @@ function getOfferingHint(history, period, t) {
 }
 
 export default function StudyPlanTree({
+    listRef, listHeader, listFooter,
     plan, selectedCodes, filterSnapshot, onToggle, currentCodes, busy, filter = '全部',
 }) {
     const { theme } = useTheme();
@@ -230,7 +232,7 @@ export default function StudyPlanTree({
         plan.other?.forEach(requirement => collect(requirement));
     }
 
-    const renderCourse = (node, path) => {
+    const renderCourse = node => {
         const { code, course, completed, checked, planned, inProgress } = courseState(node);
         const disabled = completed || busy;
         const boxColor = completed ? theme.featureIconTones.green.foreground : theme.themeColor;
@@ -247,7 +249,7 @@ export default function StudyPlanTree({
         const hint = !checked && !available && getOfferingHint(history, historyPeriod, t);
         const offering = checked ? null : available ? t(historical ? '該學期開課' : '開課') : hint?.label;
         return (
-            <View key={path} style={[
+            <View style={[
                 styles.courseRow,
                 divider,
             ]}>
@@ -327,16 +329,43 @@ export default function StudyPlanTree({
         );
     };
 
-    const renderNode = (node, path, depth, openByDefault) => {
-        if (filtering && !visible.has(node)) return null;
+    // 只攤開可見的分支。同一科可出現在不同選修組，沿用原有路徑識別每一列。
+    const rows = [];
+    const appendNode = (node, path, depth, openByDefault, indent = 0, topLevel = true) => {
+        if (filtering && !visible.has(node)) return;
         if (node.code) {
-            return renderCourse(node, path);
+            rows.push({ node, path, indent });
+            return;
         }
         const mergedTitle = mergedGroupTitle(node);
         const children = mergedTitle ? node.children[0].children : node.children;
         const expandable = !!children?.length;
         const expansionKey = filter + '.' + path;
         const open = expanded[expansionKey] ?? (filtering || openByDefault);
+        rows.push({
+            node, path, depth, indent, mergedTitle, expandable, expansionKey, open,
+            spaced: topLevel && rows.length > 0,
+        });
+        if (!expandable || !open) return;
+        const childIndent = depth > 0 && depth < 3 ? indent + 1 : indent;
+        children.forEach((child, index) => appendNode(
+            child, `${path}.${index}`, depth + 1, depth < 2 && path.startsWith('year.'), childIndent, false,
+        ));
+    };
+    plan.years.forEach((node, index) => {
+        // 舊版匯入紀錄仍有學年外層，直接列出其中的課程分類。
+        if (!node.type && node.title?.endsWith(' YEAR') && node.children) {
+            node.children.forEach((section, childIndex) =>
+                appendNode(section, `year.${index}.${childIndex}`, 1, false));
+            return;
+        }
+        appendNode(node, `year.${index}`, node.type ? 1 : 0, !node.type && !plan.year && index === 0);
+    });
+    plan.other?.forEach((requirement, index) => appendNode(requirement, `other.${index}`, 1, false));
+    if (!filtering) plan.rc?.forEach((requirement, index) =>
+        appendNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false));
+
+    const renderGroup = ({ node, depth, mergedTitle, expandable, expansionKey, open }) => {
         const Caret = open ? CaretDown : CaretRight;
         const name = mergedTitle ?? node.title;
         const title = TITLE_KEYS[name] ? t(TITLE_KEYS[name]) : name;
@@ -372,7 +401,7 @@ export default function StudyPlanTree({
             divider,
         ];
         return (
-            <View key={path}>
+            <>
                 {expandable ? (
                     <ScalePressable
                         accessibilityRole="button"
@@ -391,40 +420,36 @@ export default function StudyPlanTree({
                 ) : (
                     <View style={rowStyle}>{header}</View>
                 )}
-                {expandable && open && (
-                    <View style={depth > 0 && depth < 3 && [styles.branch, divider]}>
-                        {children.map((child, index) => renderNode(
-                            child,
-                            `${path}.${index}`,
-                            depth + 1,
-                            depth < 2 && path.startsWith('year.'),
-                        ))}
-                    </View>
-                )}
-            </View>
+            </>
         );
     };
 
+    const renderItem = ({ item }) => (
+        <View style={{ marginStart: item.indent * scale(12), paddingTop: item.spaced ? scale(4) : 0 }}>
+            {item.node.code ? renderCourse(item.node) : renderGroup(item)}
+        </View>
+    );
+
     return (
         <View style={styles.tree}>
-            {filtering && !visible.size && (
-                <Text style={[uiStyle.defaultText, styles.empty, muted]}>
-                    {filter !== '在修' ? t('暫無符合篩選條件的課程')
-                        : activeCoursePeriod?.isHistorical ? t('請切換至本學期課表查看在修課程。')
-                            : t('將修讀計劃內尚未完成的課程加入本學期模擬課表，就會在這裡顯示。')}
-                </Text>
-            )}
-            {plan.years.map((node, index) => {
-                // 舊版匯入紀錄仍有學年外層，直接列出其中的課程分類。
-                if (!node.type && node.title?.endsWith(' YEAR') && node.children) {
-                    return node.children.map((section, childIndex) =>
-                        renderNode(section, `year.${index}.${childIndex}`, 1, false));
-                }
-                return renderNode(node, `year.${index}`, node.type ? 1 : 0, !node.type && !plan.year && index === 0);
-            })}
-            {plan.other?.map((requirement, index) => renderNode(requirement, `other.${index}`, 1, false))}
-            {!filtering && plan.rc?.map((requirement, index) =>
-                renderNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false))}
+            <FlashList
+                ref={listRef}
+                data={rows}
+                keyExtractor={item => item.path}
+                getItemType={item => item.node.code ? 'course' : 'group'}
+                renderItem={renderItem}
+                maintainVisibleContentPosition={{ disabled: true }}
+                contentContainerStyle={styles.content}
+                ListHeaderComponent={listHeader}
+                ListEmptyComponent={filtering ? (
+                    <Text style={[uiStyle.defaultText, styles.empty, muted]}>
+                        {filter !== '在修' ? t('暫無符合篩選條件的課程')
+                            : activeCoursePeriod?.isHistorical ? t('請切換至本學期課表查看在修課程。')
+                                : t('將修讀計劃內尚未完成的課程加入本學期模擬課表，就會在這裡顯示。')}
+                    </Text>
+                ) : null}
+                ListFooterComponent={listFooter}
+            />
             <StudyPlanOfferingHistory
                 code={historyCode}
                 history={shownHistory}
@@ -449,7 +474,8 @@ export default function StudyPlanTree({
 }
 
 const styles = StyleSheet.create({
-    tree: { gap: scale(4) },
+    tree: { flex: 1 },
+    content: { paddingHorizontal: scale(14), paddingBottom: scale(16) },
     empty: { textAlign: 'center', paddingVertical: scale(24), paddingHorizontal: scale(16), fontSize: scale(13), lineHeight: scale(20) },
     row: {
         flexDirection: 'row',
@@ -460,9 +486,6 @@ const styles = StyleSheet.create({
         paddingVertical: scale(8),
     },
     innerRow: { borderTopWidth: StyleSheet.hairlineWidth },
-    branch: {
-        marginStart: scale(12),
-    },
     copy: { flex: 1, gap: scale(3) },
     nodeTitle: { fontSize: scale(13), fontWeight: '600' },
     rootTitle: { fontSize: scale(16), fontWeight: '700' },
