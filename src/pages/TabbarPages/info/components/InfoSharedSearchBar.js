@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
     },
     placeholderWrap: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         justifyContent: 'center',
     },
     cancelWrap: {
