@@ -20,8 +20,10 @@
     "doctor:metro": "node scripts/metroRuntime.js",
     "start": "node scripts/runWithAndroidEmulatorMetro.js npx expo start",
     "start:lan": "node scripts/startLan.js",
-    "start:lan:sandbox": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 node scripts/startLan.js",
-    "start:sandbox": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 EXPO_PUBLIC_HARBOR_ENV=local EXPO_PUBLIC_FEED_ENV=local EXPO_PUBLIC_CAMPUS_FEED_ENABLED=0 node scripts/runWithAndroidEmulatorMetro.js npx expo start",
+    "start:lan:local": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 node scripts/startLan.js",
+    "start:local": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 EXPO_PUBLIC_HARBOR_ENV=local EXPO_PUBLIC_FEED_ENV=local EXPO_PUBLIC_CAMPUS_FEED_ENABLED=0 node scripts/runWithAndroidEmulatorMetro.js npx expo start",
+    "start:lan:sandbox": "pnpm run start:lan:local",
+    "start:sandbox": "pnpm run start:local",
     "test": "jest"
   },
   "dependencies": {

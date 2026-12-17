@@ -44,8 +44,8 @@ if (!host) {
     process.exit(1);
 }
 
-const sandbox = process.env.EXPO_PUBLIC_CAMPUS_SANDBOX === '1';
-const port = sandbox ? '8019' : '8018';
+process.env.EXPO_PUBLIC_CAMPUS_SANDBOX = '1';
+const port = '8019';
 const children = new Set();
 let stopping = false;
 function stop(code) {
@@ -77,7 +77,7 @@ process.on('SIGTERM', () => stop(0));
 const args = ['start', '--lan', '--dev-client', ...process.argv.slice(2)];
 prepareMetro(args, {lan: true}).then(() => {
     if (stopping) {return;}
-    console.log(`局域網測試使用 ${host}，開放 Harbor 4200 及活動 ${port}。只限可信網絡，按 Ctrl+C 關閉。`);
+    console.log(`局域網測試使用 ${host}，開放 Harbor 4200 及後端 ${port}。只限可信網絡，按 Ctrl+C 關閉。`);
     start('bash', ['scripts/sandbox/lan.sh', host], resolve(root, '../harbor-local'));
     start('sh', ['api/um_events/lan.sh', host, port], resolve(root, '../UM-All-Backend'));
     start('expo', args, root, {
@@ -87,7 +87,7 @@ prepareMetro(args, {lan: true}).then(() => {
         EXPO_PUBLIC_HARBOR_ENV: 'local',
         EXPO_PUBLIC_FEED_ENV: 'local',
         EXPO_PUBLIC_CAMPUS_FEED_ENABLED: '0',
-        EXPO_PUBLIC_CAMPUS_SANDBOX: sandbox ? '1' : '0',
+        EXPO_PUBLIC_CAMPUS_SANDBOX: '1',
     });
 }).catch(error => {
     console.error(error.message);

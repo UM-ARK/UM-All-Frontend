@@ -16,7 +16,7 @@ try:
         raise SystemExit(f'通知偏好 API 未就緒，HTTP {response.status}，請確認已重啟 8019 沙盒。')
     data = json.load(response)
 except (OSError, ValueError) as error:
-    raise SystemExit(f'無法讀取 8019 沙盒，請先執行 sh api/um_events/sandbox.sh serve。{error}')
+    raise SystemExit(f'無法讀取 8019 沙盒，請先執行 sh dev.sh。{error}')
 finally:
     conn.close()
 

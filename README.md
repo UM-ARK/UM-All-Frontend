@@ -124,15 +124,15 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 
 #### 真機連接本機 Harbor 和活動後端
 
-在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。保留本機 Harbor（4200）和活動後端（8018）運行，在前端目錄用 `pnpm start:lan` 取代 `pnpm start`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。要用 8019 沙盒，先啟動該後端，再用 `pnpm start:lan:sandbox`。
+在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。在 UM-All-Backend 根目錄執行 `sh dev.sh` 啟動本機後端（8019），並啟動本機 Harbor（4200）。在前端目錄執行 `pnpm start:lan:local`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。
 
-指令自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和所選活動服務的局域網入口。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:lan` 指定本機地址，此覆寫亦適用於模擬器。
+指令自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和後端的局域網入口。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:lan:local` 指定本機地址，此覆寫亦適用於模擬器。
 
-局域網入口使用 HTTP，同網絡的其他裝置也可能存取，請只用本機測試帳號，避免在校園或公共 Wi-Fi 開啟。按 Ctrl+C 會關閉 Metro 和局域網入口，保留原有本機服務。一般 `pnpm start` 不會開放這些入口。
+局域網入口使用 HTTP，同網絡的其他裝置也可能存取，請只用本機測試帳號，避免在校園或公共 Wi-Fi 開啟。按 Ctrl+C 會關閉 Metro 和局域網入口，保留原有本機服務。局域網代理只提供活動、推薦、組織和討論等指定路由。通知偏好、控制檯和組隊等請用模擬器。一般 `pnpm start` 不會開放這些入口。
 
 #### Harbor 本機測試
 
-日常 `pnpm start` 連接正式站 `https://harbor.umall.one`。AI Agent 聯測澳大活動評論時用 `pnpm start:sandbox`，真機用 `pnpm start:lan:sandbox`。兩者均使用本機 Harbor 和校園沙盒，毋須改動 `.env.local`。
+未設定本機開關時，`pnpm start` 連接正式站 `https://harbor.umall.one`。本機聯測用 `pnpm start:local`，真機用 `pnpm start:lan:local`。兩者均使用本機後端 8019 和 Harbor 4200，毋須改動 `.env.local`。舊指令 `pnpm start:sandbox` 和 `pnpm start:lan:sandbox` 仍可使用。
 
 1. 啟動本機 Harbor（`http://localhost:4200`），讓站台接受 `one.umall://auth/discourse` 回調及 read、write 授權。活動後端須配置本機建立話題的 system 金鑰，切勿放到 App 或 Expo 環境變數。
 2. 在 iOS 模擬器用 ARK ALL 開發版開啟澳大活動，點「發起首則討論」，用本機普通帳號登入及授權。App 自動完成密鑰交換，本機與正式站分開保存憑證。本機不申請推送權限或使用 Harbor 憑證換取正式排課登入。
@@ -247,7 +247,7 @@ npx expo prebuild --clean --platform android # 僅生成 Android
 | 操作 | 指令 | 說明 |
 | --- | --- | --- |
 | 啟動 Metro | `pnpm start` | 預設 8081，按工作區、分支和編譯版本重用快取。需要清快取時加 `--clear` |
-| 啟動沙盒 Metro | `pnpm start:sandbox` | 預設 8082，連本機 8019，快取與日常版分開。可加 `--port 8095` |
+| 啟動本機 Metro | `pnpm start:local` | 預設 8082，連本機 8019，快取與日常版分開。可加 `--port 8095` |
 | 診斷 Metro | `pnpm doctor:metro` | 沙盒加 `--sandbox`，局域網加 `--lan`，檢視版本、快取目錄及指定埠的進程狀態 |
 | 運行 iOS（選擇裝置） | `pnpm ios` / `pnpm iosTrue` | 互動選擇模擬器或已連線真機 |
 | 運行指定 iOS 模擬器 | `pnpm iosNew` / `pnpm iosBig` | iPhone 17 Pro / iPad Pro 13-inch (M5) |
@@ -256,14 +256,14 @@ npx expo prebuild --clean --platform android # 僅生成 Android
 | 程式碼檢查 | `pnpm lint` | 執行 ESLint |
 | 單元測試 | `pnpm test` | 若遇 Watchman 權限錯誤請加 `-- --watchman=false` |
 
-#### 校園動態沙盒模式
+#### 本機開發與正式資料
 
-日常畫面開發用 `pnpm start`。AI Agent 需要模擬推送、測試已讀去重或建立測試資料時，另開沙盒 Metro，使用本機測試帳號。
+日常本機開發先在後端執行 `sh dev.sh`，再於前端執行 `pnpm start:local`。模擬推送和測試資料都在同一個環境。舊的 `EXPO_PUBLIC_FEED_ENV=local` 或 `EXPO_PUBLIC_HARBOR_ENV=local` 也會把原生開發版整組切到本機。
 
-| 項目 | 日常開發 | AI Agent 校園動態沙盒 |
+| 項目 | 正式資料（未設定本機開關） | 本機開發 |
 | --- | --- | --- |
-| 前端啟動 | `pnpm start` | `pnpm run start:sandbox` |
-| 後端啟動（UM-All-Backend 根目錄） | 使用正式服務，毋須啟動本機後端 | `sh api/um_events/sandbox.sh`（不帶參數預設 `serve`，啟動時印出控制檯網址） |
+| 前端啟動 | `pnpm start` | `pnpm start:local` |
+| 後端啟動（UM-All-Backend 根目錄） | 使用正式服務，毋須啟動本機後端 | `sh dev.sh` |
 | 用途 | 查看正式資料，互動可能寫入正式站 | 建立測試資料與模擬推送，控制檯 `http://127.0.0.1:8019/api/v2/sandbox/console/` |
 
 沙盒操作指令與驗證流程見 UM-All-Backend 的 `deploy/push/campus-digest.md`。
