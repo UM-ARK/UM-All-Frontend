@@ -1454,7 +1454,7 @@ describe('Harbor API 資料正規化', () => {
 
         const page = await fetchHarborNotificationPage({
             filter: 'unread',
-            offset: 30,
+            page: {offset: 30},
             limit: 30,
             signal: controller.signal,
         });
@@ -1471,7 +1471,7 @@ describe('Harbor API 資料正規化', () => {
             ],
             totalCount: 62,
             hasMore: true,
-            nextOffset: 31,
+            nextPage: {offset: 31},
         });
         expect(unreadCount).toBe(7);
         expect(getSpy).toHaveBeenNthCalledWith(1, '/notifications.json', {
@@ -1484,11 +1484,45 @@ describe('Harbor API 資料正規化', () => {
         });
         expect(getSpy).toHaveBeenNthCalledWith(2, '/notifications.json', {
             params: {
-                offset: 0,
-                limit: 1,
+                limit: 60,
                 filter: 'unread',
             },
             signal: controller.signal,
+        });
+    });
+
+    it('只將新版通知連結的游標傳到原本端點並停止重複游標', async () => {
+        const cursorLink =
+            'https://example.test/notifications?username=someone&before_created_at=2026-12-17T10%3A00%3A00.123456Z&before_id=99999999999999999';
+        getSpy.mockResolvedValue({
+            data: {
+                notifications: [{id: 31, read: false}],
+                load_more_notifications: cursorLink,
+            },
+        });
+
+        const first = await fetchHarborNotificationPage({filter: 'unread'});
+        const second = await fetchHarborNotificationPage({
+            filter: 'unread',
+            page: first.nextPage,
+        });
+
+        expect(first.totalCount).toBe(1);
+        expect(first.hasMore).toBe(true);
+        expect(second.nextPage).toBeNull();
+        expect(second.hasMore).toBe(false);
+        expect(getSpy).toHaveBeenNthCalledWith(1, '/notifications.json', {
+            params: {limit: 60, filter: 'unread'},
+            signal: undefined,
+        });
+        expect(getSpy).toHaveBeenNthCalledWith(2, '/notifications.json', {
+            params: {
+                limit: 60,
+                filter: 'unread',
+                before_created_at: '2026-12-17T10:00:00.123456Z',
+                before_id: '99999999999999999',
+            },
+            signal: undefined,
         });
     });
 

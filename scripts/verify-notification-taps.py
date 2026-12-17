@@ -95,6 +95,7 @@ def main():
             if args.id is not None:
                 data['reviewableId'] = int(args.id)
         payload = {
+            'tapFixture': True,
             'title': f'本機通知 · {args.case}',
             'body': f'點擊開啟 {expected} · {args.id or "收件匣"} · {uuid4().hex[:8]}',
             'data': data,

@@ -183,7 +183,7 @@ const HarborInboxPage = ({
         React.useState(initialCachedPage?.unreadNotificationCount || 0);
     const controllerRef = React.useRef(null);
     const loadingMoreRef = React.useRef(false);
-    const nextOffsetRef = React.useRef(initialCachedPage?.nextOffset || 0);
+    const nextPageRef = React.useRef(initialCachedPage?.nextPage ?? null);
     const markingIdsRef = React.useRef(new Set());
     const markingAllRef = React.useRef(false);
     const unreadCountRef = React.useRef(inboxUnreadCount);
@@ -225,7 +225,7 @@ const HarborInboxPage = ({
 
     const loadItems = React.useCallback(
         async ({refresh = false, append = false} = {}) => {
-            if (append && loadingMoreRef.current) {
+            if (append && (loadingMoreRef.current || !nextPageRef.current)) {
                 return;
             }
             if (!append) {
@@ -259,15 +259,18 @@ const HarborInboxPage = ({
                 if (append) {
                     const page = await fetchHarborNotificationPage({
                         filter: notificationFilter,
-                        offset: nextOffsetRef.current,
+                        page: nextPageRef.current,
                         signal: controller.signal,
                     });
+                    if (controller.signal.aborted) {
+                        return;
+                    }
                     nextItems = page.items.map(item => ({
                         ...item,
                         inboxType: 'notification',
                         listId: `notification:${item.id}`,
                     }));
-                    nextOffsetRef.current = page.nextOffset;
+                    nextPageRef.current = page.nextPage;
                     setHasMore(page.hasMore);
                 } else {
                     const {cachedResult, request} =
@@ -288,7 +291,6 @@ const HarborInboxPage = ({
                                 ] = await Promise.allSettled([
                                     fetchHarborNotificationPage({
                                         filter: notificationFilter,
-                                        offset: 0,
                                         signal,
                                     }),
                                     fetchHarborMessages(username, {signal}),
@@ -329,7 +331,7 @@ const HarborInboxPage = ({
                                         ...messages,
                                     ]),
                                     hasMore: page.hasMore,
-                                    nextOffset: page.nextOffset,
+                                    nextPage: page.nextPage,
                                     unreadNotificationCount:
                                         nextUnreadNotificationCount,
                                     partialError:
@@ -343,7 +345,7 @@ const HarborInboxPage = ({
                             return false;
                         }
                         nextItems = payload.items;
-                        nextOffsetRef.current = payload.nextOffset;
+                        nextPageRef.current = payload.nextPage;
                         setHasMore(payload.hasMore);
                         setLoadError(payload.partialError);
                         if (payload.unreadNotificationCount != null) {

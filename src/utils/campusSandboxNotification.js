@@ -43,6 +43,13 @@ export async function showSandboxNotification(notification, { force = false } = 
         setPendingCampusDigest(data.keys, 'foreground');
     }
     try {
+        // 只為手動放入的點擊案例申請本機通知權限，不註冊遠端推送。
+        if (notification.tapFixture === true) {
+            const permission = await Notifications.getPermissionsAsync();
+            if (permission.status === 'undetermined') {
+                await Notifications.requestPermissionsAsync();
+            }
+        }
         await Notifications.scheduleNotificationAsync({
             content: {
                 title: notification.title || '',

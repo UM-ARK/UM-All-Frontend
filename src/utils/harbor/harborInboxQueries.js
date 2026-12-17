@@ -90,7 +90,7 @@ export function patchHarborInboxNotificationsReadAll(username) {
                             : item,
                     ),
             hasMore: key[2] === 'unread' ? false : payload.hasMore,
-            nextOffset: key[2] === 'unread' ? null : payload.nextOffset,
+            nextPage: key[2] === 'unread' ? null : payload.nextPage,
             unreadNotificationCount: 0,
         }),
         {namespace: INBOX_NAMESPACE, preserveUpdatedAt: true},
