@@ -4,6 +4,9 @@ import React, { act } from 'react';
 import { getBundledCourseOfferings, loadCourseOfferings } from '../../../../../../utils/courseOfferings';
 import { openLocalCourse, handleCourseInfoMenuAction } from '../../../utils/courseInfoMenu';
 import StudyPlanTree from '../StudyPlanTree';
+import useStudyPlanOfferings from '../useStudyPlanOfferings';
+import { alignStudyPlanCredits } from '../studyPlanCourseCodes';
+import { getStudyPlanProgress } from '../studyPlanProgress';
 
 const { createRoot } = require(require.resolve('test-renderer', {
     paths: [dirname(require.resolve('jest-expo/package.json'))],
@@ -18,6 +21,10 @@ const mockHideSheet = jest.fn();
 jest.mock('@react-navigation/native', () => ({
     useIsFocused: () => true,
     useNavigation: () => ({}),
+}));
+jest.mock('@shopify/flash-list', () => ({
+    FlashList: ({ data, renderItem }) => data.map(item =>
+        jest.requireActual('react').cloneElement(renderItem({ item }), { key: item.path })),
 }));
 jest.mock('@react-native-menu/menu', () => ({
     MenuView: props => {
@@ -64,6 +71,7 @@ jest.mock('../../../../../../components/ThemeContext', () => ({
 }));
 jest.mock('../../../../../../contexts/ReducedMotionContext', () => ({ useAppReducedMotion: () => false }));
 jest.mock('../../../../../../utils/trigger', () => ({ trigger: jest.fn() }));
+jest.mock('../../../../../../utils/firebaseAnalytics', () => ({ logToFirebase: jest.fn() }));
 jest.mock('../../../../../../utils/checkCoursesKits', () => ({ getBundledCourseOfferings: jest.fn() }));
 jest.mock('../../../../../../utils/storageKits', () => ({}));
 jest.mock('../../../../../../utils/pathMap', () => ({}));
@@ -83,7 +91,7 @@ jest.mock('../../../utils/courseInfoMenu', () => ({
 }));
 
 const codes = ['COMP1000', 'COMP2000', 'COMP3000', 'COMP4000'];
-const plan = { courses: {}, years: codes.map(code => ({ code })) };
+const plan = { courses: Object.fromEntries(codes.map(code => [code, {}])), years: codes.map(code => ({ code })) };
 const current = { year: 2026, sem: '1', id: 'current', isHistorical: false };
 const previous = { year: 2025, sem: '2', id: '2025-2', isHistorical: true };
 const index = {
@@ -102,8 +110,16 @@ const originalActEnvironment = global.IS_REACT_ACT_ENVIRONMENT;
 let root;
 let onToggle;
 
+function Tree({ selectedCodes = new Set(), currentCodes = new Set() }) {
+    const { programmeLevel, planCredits } = mockCoursePlan;
+    const { offeringIndex, historyPeriod } = useStudyPlanOfferings(mockCoursePlan);
+    const alignedCredits = alignStudyPlanCredits(plan, selectedCodes, planCredits, offeringIndex, programmeLevel);
+    return <StudyPlanTree plan={plan} selectedCodes={selectedCodes} currentCodes={currentCodes}
+        alignedCredits={alignedCredits} offeringIndex={offeringIndex} historyPeriod={historyPeriod} onToggle={onToggle} />;
+}
+
 const mount = () => act(async () => {
-    root.render(<StudyPlanTree plan={plan} selectedCodes={new Set()} currentCodes={new Set()} onToggle={onToggle} />);
+    root.render(<Tree />);
 });
 const label = code => mockMenus.get(code).children.props.accessibilityLabel;
 const actions = code => mockMenus.get(code).actions.map(action => action.id);
@@ -127,7 +143,7 @@ beforeEach(() => {
         previousCoursePeriod: previous,
         catalogReady: true,
         historicalCatalogStatus: 'idle',
-        planCredits: { codes: new Set() },
+        planCredits: { codes: new Set(), unitsByCode: new Map() },
     };
     getBundledCourseOfferings.mockReturnValue(index);
     loadCourseOfferings.mockResolvedValue(index);
@@ -162,11 +178,50 @@ test('本學期開課優先，簡短標籤保留上學期實際課號的班別�
             programmeLevel: 'undergraduate',
             historicalPeriod: { ...previous, academicYear: '25/26' },
             referenceOnly: true,
+            entrySource: 'study_plan',
         },
     }));
 
     await act(async () => mockButtons.get('COMP2000').onPress());
     expect(onToggle).toHaveBeenCalledWith('COMP2000');
+});
+
+test('保留計劃課號，以改名後的課號對應在修、上課時段和班別', async () => {
+    mockCoursePlan.sectionsByCourseCode.COMP2001 = [{ Section: '001' }];
+    mockCoursePlan.planCredits.codes.add('COMP2001');
+    await act(async () => root.render(<Tree currentCodes={new Set(['COMP2001'])} />));
+    expect(label('COMP2000')).toBe('COMP2000 · 在修 · 上課時段 · 開課');
+    await pressMenu('COMP2000', 'section');
+    expect(handleCourseInfoMenuAction).toHaveBeenCalledWith(expect.objectContaining({
+        course: { 'Course Code': 'COMP2001' }, activeCoursePeriod: current,
+    }));
+    await pressMenu('COMP2000', 'offering-history');
+    const selected = mockButtons.get('26/27 第1學期 · 所選學期');
+    expect(selected.accessibilityHint).toBe('查看 COMP2001 班別');
+    await act(async () => selected.onPress());
+    await act(async () => mockSheet.onClose());
+    expect(handleCourseInfoMenuAction).toHaveBeenCalledTimes(2);
+    expect(handleCourseInfoMenuAction).toHaveBeenLastCalledWith(expect.objectContaining({
+        course: { 'Course Code': 'COMP2001' }, activeCoursePeriod: current,
+    }));
+});
+
+test('新舊課號同時排課只計一次，已勾選的舊課號不再抵扣，研究生不套用本科別名', () => {
+    const source = {
+        courses: { COMP2000: { credits: 3 } },
+        years: [{ type: 'CM', children: [{ code: 'COMP2000' }] }],
+        credits: { CM: { required: 6, earned: 0 } },
+    };
+    const timetable = {
+        codes: new Set(['COMP2001', 'COMP2000', 'TEST1000']),
+        unitsByCode: new Map([['COMP2001', 2], ['COMP2000', 3], ['TEST1000', 1]]),
+    };
+    const aligned = alignStudyPlanCredits(source, new Set(), timetable, index, 'undergraduate');
+    const progress = getStudyPlanProgress(source, new Set(), aligned);
+    expect(progress.inProgress).toMatchObject({ count: 2, units: 4 });
+    expect(progress.projectedUnits).toBe(3);
+    expect(getStudyPlanProgress(source, new Set(['COMP2000']), aligned).projectedUnits).toBe(0);
+    expect(alignStudyPlanCredits(source, new Set(), timetable, index, 'postgraduate').codes).toEqual(timetable.codes);
 });
 
 test('以三個完整學年判斷常開學期，已完成的課仍可查看班別', async () => {
@@ -180,7 +235,7 @@ test('以三個完整學年判斷常開學期，已完成的課仍可查看班�
     expect(label('COMP2000')).toBe('COMP2000 · 通常Sem1');
     expect(label('COMP3000')).toBe('COMP3000 · 通常Sem2');
     expect(label('COMP4000')).toBe('COMP4000 · 不定期');
-    await act(async () => root.render(<StudyPlanTree plan={plan} selectedCodes={new Set(['COMP1000'])} currentCodes={new Set()} onToggle={onToggle} />));
+    await act(async () => root.render(<Tree selectedCodes={new Set(['COMP1000'])} />));
     expect(label('COMP1000')).toBe('COMP1000 · 已完成');
     expect(actions('COMP1000')).toEqual(['section', 'offering-history']);
 });
@@ -195,10 +250,10 @@ test('歷史模式只列所選學期之前的紀錄，選學期後待清單收�
     expect(label('COMP2000')).toBe('COMP2000 · 不定期');
     await pressMenu('COMP2000', 'offering-history');
     expect(mockSheet.visible).toBe(true);
-    expect([...mockButtons.keys()].filter(key => key.includes('學期'))).toEqual(['25/26 第1學期', '18/19 第2學期']);
+    expect([...mockButtons.keys()].filter(key => key.includes('學期'))).toEqual(['25/26 第1學期 · 開課', '18/19 第2學期 · 開課']);
     expect(openLocalCourse).not.toHaveBeenCalled();
 
-    await act(async () => mockButtons.get('18/19 第2學期').onPress());
+    await act(async () => mockButtons.get('18/19 第2學期 · 開課').onPress());
     expect(mockHideSheet).toHaveBeenCalledTimes(1);
     expect(openLocalCourse).not.toHaveBeenCalled();
 
@@ -209,6 +264,7 @@ test('歷史模式只列所選學期之前的紀錄，選學期後待清單收�
             programmeLevel: 'undergraduate',
             historicalPeriod: { year: 2018, sem: '2', id: '2018-2', academicYear: '18/19', isHistorical: true },
             referenceOnly: true,
+            entrySource: 'study_plan',
         },
     }));
 });
@@ -226,7 +282,7 @@ test('索引未齊而背景更新失敗時，保留已知紀錄及避免顯示�
     expect(label('COMP4000')).toBe('COMP4000');
     expect(actions('COMP4000')).toEqual(['offering-history']);
     await pressMenu('COMP2000', 'offering-history');
-    expect(mockButtons.has('25/26 第1學期')).toBe(true);
+    expect(mockButtons.has('25/26 第1學期 · 開課')).toBe(true);
 });
 
 test('本科預選保留原有選單界限', async () => {
@@ -235,5 +291,6 @@ test('本科預選保留原有選單界限', async () => {
 
     expect(label('COMP1000')).toBe('COMP1000');
     expect(actions('COMP1000')).toEqual([]);
+    expect(actions('COMP2000')).toEqual([]);
     expect(loadCourseOfferings).not.toHaveBeenCalled();
 });

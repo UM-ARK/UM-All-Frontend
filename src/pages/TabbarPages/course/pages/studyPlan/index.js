@@ -16,7 +16,7 @@ import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage } from '../../../../../utils/storageKits';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
+import { getCourseCodeCandidates, getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
 import { trigger } from '../../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../../utils/windowSizeClass';
 import { useCourseChrome } from '../../context/CourseChromeContext';
@@ -26,6 +26,7 @@ import StudyPlanCredits from './StudyPlanCredits';
 import StudyPlanImport from './StudyPlanImport';
 import StudyPlanTree from './StudyPlanTree';
 import useStudyPlanOfferings from './useStudyPlanOfferings';
+import { alignStudyPlanCredits } from './studyPlanCourseCodes';
 import { parseStudyPlan } from './parseStudyPlan';
 import { missingFaculty } from '../../utils/majorCode';
 import { getStudyPlanProgress } from './studyPlanProgress';
@@ -94,14 +95,19 @@ export default function StudyPlan() {
     const coveragePlan = useRef(null);
     const [loadFailed, setLoadFailed] = useState(false);
     const selectedCodes = useMemo(() => new Set(record?.selected), [record]);
-    const {
-        planCredits, isHistoricalPeriod, catalogReady, sectionsByCourseCode, activeCoursePeriod, historicalCatalogStatus, courseMode,
-    } = useCoursePlan();
-    const historyPeriod = plan && catalogReady && historicalCatalogStatus !== 'loading' &&
-        (programmeLevel === PROGRAMME_LEVELS.postgraduate || courseMode === 'ad') ? activeCoursePeriod : null;
-    const offeringIndex = useStudyPlanOfferings(historyPeriod);
-    const activeCredits = catalogReady && !isHistoricalPeriod ? planCredits : null;
-    const progress = useMemo(() => getStudyPlanProgress(plan, selectedCodes, activeCredits), [plan, selectedCodes, activeCredits]);
+    const coursePlan = useCoursePlan();
+    const { planCredits, isHistoricalPeriod, catalogReady, sectionsByCourseCode } = coursePlan;
+    const { offeringIndex, historyPeriod } = useStudyPlanOfferings(plan && coursePlan);
+    const alignedCredits = useMemo(
+        () => alignStudyPlanCredits(plan, selectedCodes, planCredits, offeringIndex, programmeLevel),
+        [plan, selectedCodes, planCredits, offeringIndex, programmeLevel],
+    );
+    const activeCredits = catalogReady && !isHistoricalPeriod ? alignedCredits : null;
+    const geSections = programmeLevel === PROGRAMME_LEVELS.undergraduate ? sectionsByCourseCode : null;
+    const progress = useMemo(
+        () => getStudyPlanProgress(plan, selectedCodes, activeCredits, geSections),
+        [plan, selectedCodes, activeCredits, geSections],
+    );
     const timetable = useStudyTimetable(plan);
 
     useEffect(() => {
@@ -125,7 +131,8 @@ export default function StudyPlan() {
         if (!codes.length) return;
         let matched = 0;
         for (const code of codes) {
-            const available = sectionsByCourseCode[code]?.some(row => String(row.Section ?? '').trim());
+            const available = [...getCourseCodeCandidates(offeringIndex, programmeLevel, code)]
+                .some(candidate => sectionsByCourseCode[candidate]?.some(row => String(row.Section ?? '').trim()));
             if (available || getCourseOfferingHistory(offeringIndex, programmeLevel, code, historyPeriod).periods.length) matched++;
         }
         coveragePlan.current = plan;
@@ -303,6 +310,7 @@ export default function StudyPlan() {
                     filter={filter}
                     filterSnapshot={filterSnapshot?.plan === plan ? filterSnapshot : null}
                     plan={progress}
+                    alignedCredits={alignedCredits}
                     offeringIndex={offeringIndex}
                     historyPeriod={historyPeriod}
                     selectedCodes={selectedCodes}

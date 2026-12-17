@@ -7,6 +7,7 @@ import { getLocalStorage, setLocalStorageSilently } from './storageKits';
 
 const FIRST_YEAR = 2018;
 const STORAGE_KEY = 'ARK_CourseOfferings_v1';
+const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const RETRY_INTERVAL_MS = 5 * 60 * 1000;
 const PROGRAMME_KEYS = new Map([
     [PROGRAMME_LEVELS.undergraduate, 'UG'],
@@ -93,9 +94,10 @@ function prepareIndex(index) {
 
 export { getBundledCourseOfferings };
 
-// 先比較收錄範圍，同樣齊全才比較更新日期。
+// 同日補發的內置索引可能新增了歷史別名，避免被較早的快取蓋過。
 const compareIndexes = (left, right) =>
-    left.periods.length - right.periods.length || left.updatedAt.localeCompare(right.updatedAt);
+    left.periods.length - right.periods.length || left.updatedAt.localeCompare(right.updatedAt) ||
+    Object.keys(left.aliases).length - Object.keys(right.aliases).length;
 
 async function loadLocalIndex() {
     const bundled = getBundledCourseOfferings();
@@ -116,27 +118,41 @@ async function refreshIndex() {
             timeout: 10000,
             validateStatus: status => status === 200 || status === 304,
         });
-        if (response.status !== 200 || !prepareIndex(response.data) ||
-            (prepareIndex(index) && compareIndexes(response.data, index) < 0)) {
-            return;
+        if (response.status === 304 && etag) {
+            latestRecord = {...latestRecord, lastCheckedAt: Date.now()};
+        } else {
+            if (response.status !== 200 || !prepareIndex(response.data) ||
+                (prepareIndex(index) && compareIndexes(response.data, index) < 0)) {
+                return;
+            }
+            latestRecord = {
+                index: response.data,
+                etag: response.headers?.etag || response.headers?.get?.('etag') || null,
+                lastCheckedAt: Date.now(),
+            };
         }
-
-        latestRecord = {
-            index: response.data,
-            etag: response.headers?.etag || response.headers?.get?.('etag') || null,
-        };
         await setLocalStorageSilently(STORAGE_KEY, latestRecord);
+        return true;
     } catch {
         // 離線時沿用已有紀錄，等下次載入再試。
     }
 }
 
-function finishRefresh() {
-    if ((prepareIndex(latestRecord.index)?.periods.length ?? 0) < requestedPeriodCount) {
-        retryAfter = Date.now() + RETRY_INTERVAL_MS;
-    }
+function finishRefresh(succeeded) {
+    const incomplete = (prepareIndex(latestRecord.index)?.periods.length ?? 0) < requestedPeriodCount;
+    retryAfter = !succeeded || incomplete ? Date.now() + RETRY_INTERVAL_MS : 0;
     requestedPeriodCount = 0;
     refreshPromise = null;
+}
+
+// 舊快取沒有檢查時間，首次使用便更新。裝置時鐘回撥時也重新確認。
+export function getCourseOfferingsRefreshDelay(missingPeriods = false) {
+    const now = Date.now();
+    const retryDelay = retryAfter - now;
+    if (retryDelay > 0 && retryDelay <= RETRY_INTERVAL_MS) return retryDelay;
+    if (missingPeriods) return 0;
+    const elapsed = now - latestRecord?.lastCheckedAt;
+    return Number.isFinite(elapsed) && elapsed >= 0 ? Math.max(0, REFRESH_INTERVAL_MS - elapsed) : 0;
 }
 
 export async function loadCourseOfferings(period, onLocal) {
@@ -145,11 +161,12 @@ export async function loadCourseOfferings(period, onLocal) {
 
     const requiredPeriodCount = getRequiredPeriodCount(period);
     const availablePeriodCount = prepareIndex(latestRecord.index)?.periods.length ?? 0;
-    if (requiredPeriodCount > availablePeriodCount && Date.now() >= retryAfter) {
+    const missingPeriods = requiredPeriodCount > availablePeriodCount;
+    if (requiredPeriodCount !== null && getCourseOfferingsRefreshDelay(missingPeriods) === 0) {
         // 磁碟可能比內置資料多幾個學期，先顯示已有紀錄，不等網絡。
         onLocal?.(latestRecord.index);
         requestedPeriodCount = Math.max(requestedPeriodCount, requiredPeriodCount);
-        refreshPromise ??= refreshIndex().finally(finishRefresh);
+        refreshPromise ??= refreshIndex().then(finishRefresh);
         await refreshPromise;
     }
     return latestRecord.index;
@@ -178,6 +195,18 @@ export function getOfferingHistoryRows(index, period, history) {
     return rows;
 }
 
+export function getCourseCodeCandidates(index, programmeLevel, code) {
+    const codes = new Set([code]);
+    if (programmeLevel !== PROGRAMME_LEVELS.undergraduate) return codes;
+    const aliases = prepareIndex(index)?.aliases;
+    for (const candidate of codes) {
+        for (const alias of aliases?.get(candidate) || []) {
+            codes.add(alias);
+        }
+    }
+    return codes;
+}
+
 export function getCourseOfferingHistory(index, programmeLevel, code, period) {
     const key = PROGRAMME_KEYS.get(programmeLevel);
     const requiredPeriodCount = getRequiredPeriodCount(period);
@@ -189,7 +218,7 @@ export function getCourseOfferingHistory(index, programmeLevel, code, period) {
 
     const offerings = index.courses[key];
     const matches = new Map();
-    const codes = new Set([courseCode]);
+    const codes = getCourseCodeCandidates(index, programmeLevel, courseCode);
     // 先查原課號，同一學期也有改名課號時優先保留原課號。
     for (const candidate of codes) {
         for (const offset of offerings[candidate] || []) {
@@ -201,11 +230,6 @@ export function getCourseOfferingHistory(index, programmeLevel, code, period) {
             for (const offset of index.courses.unclassified[candidate] || []) {
                 if (offset >= requiredPeriodCount) break;
                 if (!matches.has(offset)) matches.set(offset, {courseCode: candidate, unclassified: true});
-            }
-        }
-        if (key === 'UG') {
-            for (const alias of prepared.aliases.get(candidate) || []) {
-                codes.add(alias);
             }
         }
     }

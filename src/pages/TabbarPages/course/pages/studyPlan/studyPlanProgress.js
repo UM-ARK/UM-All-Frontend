@@ -1,5 +1,7 @@
+import { withStudyPlanElectives } from './studyPlanElectives';
+
 // 校方數字保持原樣，每次從匯入紀錄和目前勾選重新推算。
-export function getStudyPlanProgress(plan, selectedCodes, activeCredits) {
+export function getStudyPlanProgress(plan, selectedCodes, activeCredits, sectionsByCourseCode) {
     if (!plan || (!selectedCodes.size && !activeCredits)) return plan;
 
     const completed = selectedCodes.size ? applyCourses(plan, selectedCodes) : plan;
@@ -17,7 +19,8 @@ export function getStudyPlanProgress(plan, selectedCodes, activeCredits) {
         if (Number.isFinite(value)) units += value;
         else missing = true;
     }
-    const projected = applyCourses(completed, codes, activeCredits.unitsByCode);
+    const explicit = applyCourses(completed, codes, activeCredits.unitsByCode);
+    const projected = withStudyPlanElectives(explicit, activeCredits, sectionsByCourseCode);
     return { ...projected, inProgress: { units, missing, count: codes.size } };
 }
 
@@ -68,7 +71,7 @@ function applyCourses(plan, codes, timetableUnits) {
             credits[node.type] = { ...category, earned: category.earned + added, manual: true };
             extra += added;
         }
-        if (timetableUnits) return { ...node, children, inProgressUnits: added };
+        if (timetableUnits) return { ...node, children, inProgressUnits: added, inProgressCourses: accepted.length };
         const estimate = {
             credits: (earned.credits ?? 0) + units,
             courses: (earned.courses ?? 0) + accepted.length,

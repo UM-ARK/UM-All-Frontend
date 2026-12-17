@@ -35,7 +35,7 @@ function getSummary(history, rows, t) {
     return t('共 {{years}} 個學年有開課，最近一次為 {{academicYear}} 第 {{sem}} 學期。', { years: years.size, academicYear, sem });
 }
 
-export default function StudyPlanOfferingHistory({ code, history, rows, selectedAvailable, onClose }) {
+export default function StudyPlanOfferingHistory({ code, history, rows, selectedCode, onClose }) {
     const { t } = useTranslation('studyPlan');
     const { theme } = useTheme();
     const reducedMotion = useAppReducedMotion();
@@ -48,7 +48,8 @@ export default function StudyPlanOfferingHistory({ code, history, rows, selected
     const renderCell = ({ state, offering }, column, academicYear) => {
         const periodLabel = t('{{academicYear}} 第{{sem}}學期', { ns: 'catalog', academicYear, sem: column + 1 });
         const selected = state === 'selected';
-        const available = selected ? selectedAvailable : !!offering;
+        const courseCode = selected ? selectedCode : offering?.courseCode;
+        const available = !!courseCode;
         const color = selected ? theme.accentForeground : theme.successForeground;
         const label = selected ? labels.selected : offering ? t('開課') : labels[state];
         const status = state === 'unknown' ? t('資料未齊') : state === 'empty' ? t('暫無開課紀錄') : label;
@@ -60,7 +61,7 @@ export default function StudyPlanOfferingHistory({ code, history, rows, selected
                     <Text style={[note, (selected || offering) && { color, fontWeight: '600' }]}>{label}</Text>
                     {available && <CaretRight size={scale(12)} color={color} weight="regular" />}
                 </View>
-                {offering && offering.courseCode !== code && <Text style={note}>{offering.courseCode}</Text>}
+                {courseCode && courseCode !== code && <Text style={note}>{courseCode}</Text>}
             </View>
         );
         if (!available) {
@@ -76,7 +77,7 @@ export default function StudyPlanOfferingHistory({ code, history, rows, selected
                 key={column}
                 accessibilityRole="button"
                 accessibilityLabel={`${periodLabel} · ${label}`}
-                accessibilityHint={t('查看 {{code}} 班別', { code: offering?.courseCode ?? code })}
+                accessibilityHint={t('查看 {{code}} 班別', { code: courseCode })}
                 style={styles.cell}
                 onPress={() => {
                     if (pendingPeriod.current) return;
@@ -92,7 +93,7 @@ export default function StudyPlanOfferingHistory({ code, history, rows, selected
     const legend = [
         rows.some(row => row.cells.some(cell => cell.state === 'empty')) && t('– 未見開課紀錄'),
         !history?.complete && t('? 資料未齊'),
-        (selectedAvailable || history?.periods.length > 0) && t('點按有箭嘴的格子查看班別'),
+        (selectedCode || history?.periods.length > 0) && t('點按有箭嘴的格子查看班別'),
     ].filter(Boolean).join(' · ');
 
     return (

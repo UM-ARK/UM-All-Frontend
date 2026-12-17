@@ -24,6 +24,7 @@ jest.mock('../../static/UMCourses/courseOfferings.json', () => ({
 }));
 
 const STORAGE_KEY = 'ARK_CourseOfferings_v1';
+const DAY = 24 * 60 * 60 * 1000;
 const CURRENT = {year: 2026, sem: '2', isHistorical: false};
 const PREVIOUS = {year: 2026, sem: '1', isHistorical: true};
 const NEXT = {year: 2027, sem: '1', isHistorical: false};
@@ -103,14 +104,56 @@ test('同一份索引只準備一次，查不同課號時毋須再掃其他課�
     expect(unrelated).toHaveBeenCalledTimes(1);
 });
 
-test('同樣收錄範圍時採用日期較新的本地索引，齊全時略過 API', async () => {
+test('同樣收錄範圍時採用日期較新的本地索引，24 小時內略過 API', async () => {
     const cached = makeIndex();
-    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"'});
+    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"', lastCheckedAt: Date.now()});
 
     expect(getBundledCourseOfferings()).toBe(bundled);
     expect(await loadCourseOfferings(PREVIOUS)).toBe(cached);
     expect(storage.getLocalStorage).toHaveBeenCalledWith(STORAGE_KEY);
     expect(axios.get).not.toHaveBeenCalled();
+});
+
+test('同一天補入的歷史別名不受舊快取影響', async () => {
+    storage.getLocalStorage.mockResolvedValue({index: {...bundled, aliases: {}}});
+    axios.get.mockResolvedValue({status: 200, data: {...bundled, aliases: {}}});
+    expect(await loadCourseOfferings(PREVIOUS)).toBe(bundled);
+    expect(axios.get.mock.calls[0][1].headers).toBeUndefined();
+});
+
+test('學期齊全時先顯示舊索引，僅別名更新也會在 24 小時後生效', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const cached = makeIndex();
+    const fresh = {...cached, aliases: {...cached.aliases, CISC2005: 'CSCI2005'}};
+    storage.getLocalStorage.mockResolvedValue({index: cached, etag: '"cached"'});
+    axios.get.mockResolvedValueOnce({status: 304});
+    expect(await loadCourseOfferings(PREVIOUS)).toBe(cached);
+    now.mockReturnValue(1000 + DAY - 1);
+    expect(await loadCourseOfferings(PREVIOUS)).toBe(cached);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(1000 + DAY);
+    const showLocal = jest.fn();
+    axios.get.mockImplementationOnce(async () => {
+        expect(showLocal).toHaveBeenCalledWith(cached);
+        return {status: 200, data: fresh, headers: {etag: '"fresh"'}};
+    });
+    expect(await loadCourseOfferings(PREVIOUS, showLocal)).toBe(fresh);
+    expect(axios.get.mock.calls[1][1].headers).toEqual({'If-None-Match': '"cached"'});
+    expect(await loadCourseOfferings(PREVIOUS)).toBe(fresh);
+    expect(axios.get).toHaveBeenCalledTimes(2);
+});
+
+test('每日檢查失敗不推遲至明天，短暫退避後可以重試', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    axios.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({status: 200, data: bundled});
+    expect(await loadCourseOfferings(PREVIOUS)).toBe(bundled);
+    expect(await loadCourseOfferings(PREVIOUS)).toBe(bundled);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(storage.setLocalStorageSilently).not.toHaveBeenCalled();
+    now.mockReturnValue(1000 + 5 * 60 * 1000);
+    await loadCourseOfferings(PREVIOUS);
+    expect(axios.get).toHaveBeenCalledTimes(2);
 });
 
 test('打包索引範圍較廣時優先採用，刷新不會帶上舊快取的 ETag', async () => {
@@ -135,7 +178,9 @@ test('並發載入共用本地讀取及刷新，保存新版索引與 ETag', asy
     expect(axios.get).toHaveBeenCalledWith('https://course-api.test/v2/course-offerings', expect.objectContaining({
         headers: {'If-None-Match': '"cached"'},
     }));
-    expect(storage.setLocalStorageSilently).toHaveBeenCalledWith(STORAGE_KEY, {index: fresh, etag: '"fresh"'});
+    expect(storage.setLocalStorageSilently).toHaveBeenCalledWith(STORAGE_KEY, {
+        index: fresh, etag: '"fresh"', lastCheckedAt: expect.any(Number),
+    });
     expect(await loadCourseOfferings(CURRENT)).toBe(fresh);
     expect(axios.get).toHaveBeenCalledTimes(1);
 });
@@ -143,7 +188,7 @@ test('並發載入共用本地讀取及刷新，保存新版索引與 ETag', asy
 test('跨多學期先呈現磁碟可用紀錄，再等網絡補齊', async () => {
     const cached = makeIndex('2026-1');
     const fresh = makeIndex('2026-1', '2026-2');
-    storage.getLocalStorage.mockResolvedValue({index: cached});
+    storage.getLocalStorage.mockResolvedValue({index: cached, lastCheckedAt: Date.now()});
     const showLocal = jest.fn();
     axios.get.mockImplementation(async () => {
         expect(showLocal).toHaveBeenCalledWith(cached);
@@ -161,7 +206,9 @@ test('304 保留本地索引並退避，下次可刷新時沿用同一 ETag', as
     expect(await loadCourseOfferings(CURRENT)).toBe(cached);
     expect(await loadCourseOfferings(CURRENT)).toBe(cached);
     expect(axios.get).toHaveBeenCalledTimes(1);
-    expect(storage.setLocalStorageSilently).not.toHaveBeenCalled();
+    expect(storage.setLocalStorageSilently).toHaveBeenCalledWith(STORAGE_KEY, {
+        index: cached, etag: '"cached"', lastCheckedAt: 1000,
+    });
 
     now.mockReturnValue(1000 + 5 * 60 * 1000);
     await loadCourseOfferings(CURRENT);
