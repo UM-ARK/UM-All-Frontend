@@ -1,6 +1,9 @@
 jest.mock('../../../utils/clubDirectory', () => ({
     loadClubDirectory: jest.fn(),
 }));
+jest.mock('../../../utils/departmentDirectory', () => ({
+    loadDepartmentDirectory: jest.fn(() => Promise.resolve([])),
+}));
 jest.mock('../../../../../../utils/pathMap', () => ({
     BASE_HOST: 'https://umall.one',
 }));
@@ -15,6 +18,7 @@ jest.mock('../../../../../../navigation/modalNavigation', () => ({
 }));
 
 import { loadClubDirectory } from '../../../utils/clubDirectory';
+import { loadDepartmentDirectory } from '../../../utils/departmentDirectory';
 import { navigateAfterDismissingModals } from '../../../../../../navigation/modalNavigation';
 import {
     openCampusOrganization,
@@ -74,9 +78,10 @@ describe('campusOrganizations 校園組織搜尋', () => {
         expect(last.hasMore).toBe(false);
     });
 
-    it('清單載入失敗時向上拋出錯誤', async () => {
+    it('兩份清單均載入失敗時向上拋出錯誤', async () => {
         const error = new Error('network');
         loadClubDirectory.mockRejectedValueOnce(error);
+        loadDepartmentDirectory.mockRejectedValueOnce(error);
         await expect(searchCampusOrganizations({ query: '茶' })).rejects.toBe(error);
     });
 

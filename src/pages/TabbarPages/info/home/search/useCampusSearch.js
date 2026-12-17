@@ -34,9 +34,14 @@ export function useCampusSearch(search, query, enabled, focused, { local = false
         const { signal } = controller;
         const timer = setTimeout(async () => {
             try {
-                const onRefresh = ({ items, hasMore }) => {
+                const onRefresh = ({ items, hasMore, partial }) => {
                     if (signal.aborted) { return; }
-                    const next = { key, items, hasMore, page, time: Date.now() };
+                    const next = { key, items, hasMore, page, partial, time: Date.now() };
+                    if (partial) {
+                        cache.current.delete(key);
+                        setResult(next);
+                        return;
+                    }
                     if (!cache.current.has(key) && cache.current.size >= 10) {
                         cache.current.delete(cache.current.keys().next().value);
                     }

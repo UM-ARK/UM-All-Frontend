@@ -1,4 +1,5 @@
 import { loadClubDirectory } from '../../utils/clubDirectory';
+import { loadDepartmentDirectory } from '../../utils/departmentDirectory';
 
 import { BASE_HOST } from '../../../../../utils/pathMap';
 import { normalizeSearchText } from '../../../../../utils/featureSearch';
@@ -49,7 +50,48 @@ function getIndex(clubs) {
     return indexes.get(clubs);
 }
 
-function scoreToken({ title, tag }, token) {
+function getDepartmentIndex(units) {
+    if (!indexes.has(units)) {
+        const rows = [];
+        const seen = new Set();
+        const add = (name, english, code, parent) => {
+            const title = [name || english, code].filter(Boolean).join(' ');
+            const id = `unit:${parent?.unitCode || ''}:${code || english || name}`;
+            if (!title || seen.has(id)) { return; }
+            seen.add(id);
+            const names = [code, name, english].filter(Boolean).map(normalize);
+            const parentNames = parent ? [parent.chinUnitName, parent.unitCode, parent.unitName] : [];
+            rows.push({
+                names,
+                text: [...names, ...parentNames.map(normalize)].join(' '),
+                item: {
+                    id,
+                    source: 'department',
+                    title,
+                    subtitle: parent ? [parent.chinUnitName || parent.unitName, parent.unitCode].filter(Boolean).join(' · ') : english,
+                    searchName: english || name || code,
+                },
+            });
+        };
+        for (const unit of units) {
+            if (!unit) { continue; }
+            add(unit.chinUnitName, unit.unitName, unit.unitCode);
+            for (const child of unit.subUnit || []) {
+                if (!child || (child.subUnitCode && child.subUnitCode === unit.unitCode)) { continue; }
+                add(child.chinSubUnitName, child.subUnitName, child.subUnitCode, unit);
+            }
+        }
+        indexes.set(units, rows);
+    }
+    return indexes.get(units);
+}
+
+function scoreToken({ title, tag, names }, token) {
+    if (names) {
+        if (names.includes(token)) { return 0; }
+        if (names.some(name => name.startsWith(token))) { return 10; }
+        return names.some(name => name.includes(token)) ? 20 : 30;
+    }
     if (title === token) { return 0; }
     if (title.startsWith(token)) { return 10; }
     if (title.includes(token)) { return 20; }
@@ -57,21 +99,25 @@ function scoreToken({ title, tag }, token) {
 }
 
 export async function searchCampusOrganizations({ query, page = 1, signal, onRefresh } = {}) {
-    const tokens = normalize(query).split(/\s+/).filter(Boolean).slice(0, 5);
+    const keyword = normalize(query);
+    const tokens = keyword.split(/\s+/).filter(Boolean);
     if (!tokens.length) { return { items: [], hasMore: false }; }
 
+    let departments;
+    let refreshedClubs;
     const search = clubs => {
         const matches = [];
-        for (const row of getIndex(clubs)) {
+        for (const row of [...getIndex(clubs), ...getDepartmentIndex(departments)]) {
             if (tokens.every(token => row.text.includes(token))) {
-                const score = tokens.reduce((sum, token) => sum + scoreToken(row, token), 0);
-                matches.push({ club: row.club, score });
+                const exact = row.names?.includes(keyword) || row.title === keyword;
+                const score = exact ? -1 : tokens.reduce((sum, token) => sum + scoreToken(row, token), 0);
+                matches.push({ club: row.club, item: row.item, score });
             }
         }
-        matches.sort((a, b) => a.score - b.score || a.club.club_num - b.club.club_num);
+        matches.sort((a, b) => a.score - b.score || (a.club?.club_num ?? 0) - (b.club?.club_num ?? 0));
         const offset = (page - 1) * SEARCH_LIMIT;
-        const items = matches.slice(offset, offset + SEARCH_LIMIT).map(({ club }) =>
-            transformOrganization({
+        const items = matches.slice(offset, offset + SEARCH_LIMIT).map(({ club, item }) =>
+            item || transformOrganization({
                 id: `club:${club.club_num}`,
                 source: 'club',
                 title: club.name,
@@ -82,15 +128,23 @@ export async function searchCampusOrganizations({ query, page = 1, signal, onRef
                 club: { ...club, logo_url: normalizeImage(club.logo_url) },
             }),
         );
-        return { items, hasMore: offset + items.length < matches.length };
+        return { items, hasMore: offset + items.length < matches.length, partial };
     };
 
-    const clubs = await loadClubDirectory({
-        onRefresh: rows => {
-            if (!signal?.aborted && onRefresh) { onRefresh(search(rows)); }
-        },
-    });
-    return signal?.aborted ? { items: [], hasMore: false } : search(clubs);
+    const [clubs, units] = await Promise.allSettled([
+        loadClubDirectory({
+            onRefresh: rows => {
+                refreshedClubs = rows;
+                if (departments && !signal?.aborted && onRefresh) { onRefresh(search(rows)); }
+            },
+        }),
+        loadDepartmentDirectory(),
+    ]);
+    if (signal?.aborted) { return { items: [], hasMore: false }; }
+    if (clubs.status === 'rejected' && units.status === 'rejected') { throw clubs.reason; }
+    const partial = clubs.status === 'rejected' || units.status === 'rejected';
+    departments = units.value || [];
+    return search(refreshedClubs || clubs.value || []);
 }
 
 /** 開啟 ARK 組織詳情。 */
