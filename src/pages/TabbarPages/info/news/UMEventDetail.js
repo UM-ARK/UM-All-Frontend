@@ -9,20 +9,14 @@ import React, {
 import {
     ActivityIndicator,
     Platform,
-    Pressable,
     StyleSheet,
     View,
 } from 'react-native';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import moment from 'moment-timezone';
 import Toast from 'react-native-simple-toast';
 import Animated, {
-    Extrapolation,
     FadeInUp,
-    interpolate,
     useAnimatedScrollHandler,
-    useAnimatedStyle,
     useSharedValue,
 } from 'react-native-reanimated';
 import {
@@ -49,14 +43,16 @@ import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../utils/trigger';
 import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
 import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
-import { useImmersiveHeroChrome } from '../components/DetailHeroLayout';
+import {
+    DetailHeroSection,
+    useEventHeroLayout,
+    useImmersiveHeroChrome,
+} from '../components/DetailHeroLayout';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import UMEventDiscussionSection, {
     UMEventDiscussionBar,
     useUmEventDiscussion,
 } from './UMEventDiscussionSection';
-
-const HERO_HEIGHT = verticalScale(340);
 
 const EMPTY_PLACEHOLDER_PATTERN = /^[\s\-–—/\\|.·•_]+$/;
 const PLACEHOLDER_TEXTS = new Set(['n/a', 'na', 'nil', 'null']);
@@ -168,7 +164,6 @@ const createStyles = theme => {
         black,
         themeColor,
         tonal,
-        trueBlack,
         viewShadow,
         white,
     } = theme;
@@ -177,38 +172,6 @@ const createStyles = theme => {
         page: {
             flex: 1,
             backgroundColor: theme.bg_color,
-        },
-        heroContainer: {
-            height: HERO_HEIGHT,
-            overflow: 'hidden',
-            backgroundColor: tonal.primary15,
-        },
-        heroImageWrapper: {
-            ...StyleSheet.absoluteFillObject,
-        },
-        heroPressable: {
-            width: '100%',
-            height: '100%',
-        },
-        heroImage: {
-            width: '100%',
-            height: '100%',
-        },
-        heroShade: {
-            ...StyleSheet.absoluteFillObject,
-            backgroundColor: `${trueBlack}18`,
-        },
-        heroTopFade: {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-        },
-        heroLoadingOverlay: {
-            ...StyleSheet.absoluteFillObject,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: `${trueBlack}30`,
         },
         contentWrapper: {
             marginTop: verticalScale(-30),
@@ -372,81 +335,6 @@ const SurfaceCard = React.memo(({ children, style }) => {
 
     return <View style={[styles.surfaceCard, style]}>{children}</View>;
 });
-
-const HeroSection = React.memo(
-    ({
-        imageUrl,
-        imageLoading,
-        onImagePress,
-        scrollY,
-        setImageLoading,
-        topFadeHeight,
-    }) => {
-        const { theme } = useTheme();
-        const styles = useMemo(() => createStyles(theme), [theme]);
-
-        const parallaxStyle = useAnimatedStyle(() => {
-            const translateY = interpolate(
-                scrollY.value,
-                [0, HERO_HEIGHT],
-                [0, HERO_HEIGHT * 0.32],
-                Extrapolation.CLAMP,
-            );
-
-            return {
-                transform: [{ translateY }],
-            };
-        });
-
-        return (
-            <View style={styles.heroContainer}>
-                <Animated.View
-                    style={[styles.heroImageWrapper, parallaxStyle]}>
-                    <Pressable
-                        onPress={onImagePress}
-                        style={styles.heroPressable}>
-                        <Image
-                            source={imageUrl}
-                            style={styles.heroImage}
-                            contentFit="cover"
-                            placeholder={theme.imagePlaceholder}
-                            placeholderContentFit="cover"
-                            onLoadStart={() => setImageLoading(true)}
-                            onLoad={() => setImageLoading(false)}
-                            transition={350}
-                        />
-                        <View
-                            pointerEvents="none"
-                            style={styles.heroShade}
-                        />
-                        {imageLoading ? (
-                            <View style={styles.heroLoadingOverlay}>
-                                <ActivityIndicator
-                                    color={theme.trueWhite}
-                                    size="large"
-                                />
-                            </View>
-                        ) : null}
-                    </Pressable>
-                </Animated.View>
-                {topFadeHeight > 0 ? (
-                    <LinearGradient
-                        pointerEvents="none"
-                        colors={[
-                            `${theme.trueBlack}A8`,
-                            `${theme.trueBlack}00`,
-                        ]}
-                        locations={[0, 1]}
-                        style={[
-                            styles.heroTopFade,
-                            { height: topFadeHeight },
-                        ]}
-                    />
-                ) : null}
-            </View>
-        );
-    },
-);
 
 const ScheduleCard = React.memo(
     ({ dateFrom, dateTo, mode, timeFrom, timeTo }) => {
@@ -670,11 +558,6 @@ const UMEventContent = ({ navigation, route }) => {
     const scrollViewRef = useRef(null);
     const reducedMotion = useAppReducedMotion();
     const scrollY = useSharedValue(0);
-    const { topFadeHeight } = useImmersiveHeroChrome({
-        heroHeight: HERO_HEIGHT,
-        navigation,
-        scrollY,
-    });
     const eventData = route.params.data;
     const initialArkEventId = useMemo(
         () => extractArkEventId(eventData, route.params),
@@ -758,6 +641,14 @@ const UMEventContent = ({ navigation, route }) => {
         return result;
     }, [eventData]);
 
+    const eventLayout = useEventHeroLayout(parsedData.imageUrls);
+    const { topFadeHeight } = useImmersiveHeroChrome({
+        clearPosterTop: eventLayout.clearPosterTop,
+        heroHeight: eventLayout.heroHeight,
+        navigation,
+        scrollY,
+    });
+
     const languageMode = useMemo(() => [
         {
             locale: 'cn',
@@ -799,7 +690,6 @@ const UMEventContent = ({ navigation, route }) => {
     const [selectedLanguage, setSelectedLanguage] = useState(
         () => defaultLanguage,
     );
-    const [imageLoading, setImageLoading] = useState(true);
     const locale = languageMode[selectedLanguage]?.locale || 'cn';
 
     const languageSegmentSelectedIndex = useMemo(() => {
@@ -986,12 +876,14 @@ const UMEventContent = ({ navigation, route }) => {
                 onScroll={scrollHandler}
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}>
-                <HeroSection
-                    imageLoading={imageLoading}
+                <DetailHeroSection
+                    accessibilityLabel={t('查看活動海報大圖', { ns: 'common' })}
+                    eventLayout={eventLayout}
+                    heroHeight={eventLayout.heroHeight}
+                    reducedMotion={reducedMotion}
                     imageUrl={parsedData.imageUrls}
                     onImagePress={handleImagePress}
                     scrollY={scrollY}
-                    setImageLoading={setImageLoading}
                     topFadeHeight={topFadeHeight}
                 />
 

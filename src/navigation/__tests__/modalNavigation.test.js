@@ -25,10 +25,10 @@ const IPHONE_MODAL_ROUTES = [
     'EatingSchedule',
     'UMOrg',
     'AllEvents',
-    'ArkEvents',
 ];
 
 const CARD_ROUTES = [
+    'ArkEvents',
     'HarborTopicDetail',
     'EventDetail',
     'UMEventDetail',
@@ -128,7 +128,7 @@ describe('Modal 導航處理', () => {
                     { name: 'Tabbar' },
                     { name: 'ClubDetail' },
                     { name: 'AllEvents' },
-                    { name: 'ArkEvents' },
+                    { name: 'UMOrg' },
                 ],
             })).toBe(1);
         });
@@ -151,7 +151,7 @@ describe('Modal 導航處理', () => {
                 routes: [
                     { name: 'Tabbar' },
                     { name: 'AllEvents' },
-                    { name: 'ArkEvents' },
+                    { name: 'UMOrg' },
                 ],
             })).toBe(1);
             expect(getTrailingModalPopCount({
@@ -196,7 +196,7 @@ describe('Modal 導航處理', () => {
             expect(getTrailingModalPopCount({
                 routes: [
                     { name: 'AllEvents' },
-                    { name: 'ArkEvents' },
+                    { name: 'UMOrg' },
                     { name: 'ClubDetail' },
                 ],
             })).toBe(2);
@@ -255,7 +255,7 @@ describe('Modal 導航處理', () => {
 
             const handled = navigateAfterDismissingModals(
                 navigation,
-                'ArkEvents',
+                'UMOrg',
                 { eventId: 'event/1' },
             );
 
@@ -263,7 +263,7 @@ describe('Modal 導航處理', () => {
             expect(navigation.dispatch).not.toHaveBeenCalled();
             expect(navigation.navigate).toHaveBeenCalledTimes(1);
             expect(navigation.navigate).toHaveBeenCalledWith(
-                'ArkEvents',
+                'UMOrg',
                 { eventId: 'event/1' },
             );
             expect(jest.getTimerCount()).toBe(0);
@@ -428,7 +428,7 @@ describe('Modal 導航處理', () => {
             const callback = jest.fn();
 
             expect(dismissModalsAndRun(navigation, callback, {
-                targetRouteName: 'ArkEvents',
+                targetRouteName: 'UMOrg',
             })).toBe(false);
             expect(callback).toHaveBeenCalledTimes(1);
 
@@ -436,7 +436,7 @@ describe('Modal 導航處理', () => {
             navigation.dispatch.mockClear();
 
             expect(dismissModalsAndRun(navigation, callback, {
-                targetRouteName: 'ArkEvents',
+                targetRouteName: 'UMOrg',
                 force: true,
                 delayMs: 0,
             })).toBe(true);

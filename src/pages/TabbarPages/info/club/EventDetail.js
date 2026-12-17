@@ -47,13 +47,13 @@ import {
 import { trigger } from '../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../utils/windowSizeClass';
 import {
-    DETAIL_HERO_HEIGHT,
     DetailHeroSection,
     DetailInfoRow,
     DetailReportButton,
     DetailSectionCard,
     DetailSurfaceCard,
     resolveDetailMediaUrl,
+    useEventHeroLayout,
     useImmersiveHeroChrome,
 } from '../components/DetailHeroLayout';
 import { EventDetailSkeleton } from '../components/DetailPageSkeleton';
@@ -319,9 +319,12 @@ const EventDetail = ({ navigation, route }) => {
         });
     }, [eventId, eventTitle, openShare]);
 
+    const coverImgUrl = eventData?.cover_image_url || '';
+    const eventLayout = useEventHeroLayout(coverImgUrl);
     const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
         canShare: Boolean(eventId && eventTitle),
-        heroHeight: DETAIL_HERO_HEIGHT,
+        clearPosterTop: eventLayout.clearPosterTop,
+        heroHeight: eventLayout.heroHeight,
         navigation,
         onShare: shareEvent,
         scrollY,
@@ -448,7 +451,6 @@ const EventDetail = ({ navigation, route }) => {
         },
     });
 
-    const coverImgUrl = eventData?.cover_image_url || '';
     const relateImgUrl = useMemo(
         () => (Array.isArray(eventData?.relate_image_url) ? eventData.relate_image_url : []),
         [eventData?.relate_image_url],
@@ -622,6 +624,8 @@ const EventDetail = ({ navigation, route }) => {
                 }>
                 <DetailHeroSection
                     accessibilityLabel={t('查看活動海報大圖')}
+                    eventLayout={eventLayout}
+                    heroHeight={eventLayout.heroHeight}
                     imageUrl={coverImgUrl}
                     onImagePress={handleOpenCover}
                     reducedMotion={reducedMotion}

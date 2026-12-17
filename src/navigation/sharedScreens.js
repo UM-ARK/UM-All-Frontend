@@ -135,7 +135,6 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 options={{ headerTitle: t('澳大部門') }}
             />
             <Stack.Screen name="AllEvents" component={AllEvents} />
-            <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
         </Stack.Group>
 
         {/* 標準左右推入堆疊頁：iOS 一律沿用原生返回鈕（含 Liquid Glass 膠囊） */}
@@ -144,6 +143,7 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 headerTitle: '',
                 presentation: 'card',
             }}>
+            <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
             <Stack.Screen
                 name="Bus"
                 component={Bus}

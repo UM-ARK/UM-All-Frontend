@@ -57,7 +57,7 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
     const allLabel = searchQuery ? t('全部 {{count}} 項', { count: total }) : t('全部');
     const handlePressAll = useCallback(() => {
         trigger();
-        navigation.navigate('ArkEvents', { searchQuery });
+        navigation.push('ArkEvents', { searchQuery });
     }, [navigation, searchQuery]);
 
     const renderBody = () => {

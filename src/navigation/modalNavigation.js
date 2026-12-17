@@ -7,7 +7,6 @@ export const IPHONE_MODAL_ROUTE_NAMES = new Set([
     'EatingSchedule',
     'UMOrg',
     'AllEvents',
-    'ArkEvents',
 ]);
 
 // 等待 iOS native modal 退場動畫結束後再推入 card，避免 UIKit 轉場衝突
