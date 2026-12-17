@@ -4,7 +4,7 @@
     "updateTime": "2026-10-29",
     "academicYear": "26/27",
     "sem": "2",
-    "revision": "preenroll-2026-10-29-2e648496777943e8",
+    "revision": "preenroll-2026-10-29-8d2bf478b40dbb94",
     "Courses": [
         {
             "Offering Unit": "FBA",
@@ -8052,19 +8052,6 @@
             "Enrolled Year Level (on or above)": "1",
             "Remarks": "",
             "Course Title Chi": "刑法二（法律實務）"
-        },
-        {
-            "Offering Unit": "FIC",
-            "Offering Department": "CSC",
-            "Course Code": "CISC1000",
-            "Course Title": "Information Technology Fundamentals and Practices",
-            "Credit Units": "3.0",
-            "Course Type": "",
-            "For Incoming Exchange Students": "",
-            "Course For Info": "",
-            "Enrolled Year Level (on or above)": "1",
-            "Remarks": "",
-            "Course Title Chi": "信息技術基礎與實踐"
         }
     ]
 }

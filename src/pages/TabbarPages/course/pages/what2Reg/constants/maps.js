@@ -28,6 +28,7 @@ export const unitMap = {
 // 部門/學系名中文參考
 export const depaMap = {
     // FAH
+    'ART': '人文學院美術系',
     'CCHC': '中國歷史文化中心',
     'DAD': '藝術與設計系',
     'DCH': '中國語言文學系',
