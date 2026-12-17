@@ -46,6 +46,7 @@ import Bus from '../pages/Features/Bus';
 import CarPark from '../pages/Features/CarPark';
 import EatingSchedule from '../pages/Features/EatingSchedule';
 import NotificationSettingsPage from '../pages/Features/NotificationSettingsPage';
+import ContentPreferencesPage from '../pages/Features/ContentPreferencesPage';
 import UMOrg from '../pages/Features/UMOrg';
 import SettingPage from '../pages/Features/SettingPage';
 
@@ -163,13 +164,11 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                     getImmersiveHeroRouteOptions(navigation, theme)
                 }
             />
-            {CAMPUS_SANDBOX ? (
-                <Stack.Screen
-                    name="BulletinDetail"
-                    component={BulletinDetail}
-                    options={{ headerTitle: t('公告') }}
-                />
-            ) : null}
+            <Stack.Screen
+                name="BulletinDetail"
+                component={BulletinDetail}
+                options={{ headerTitle: t('公告') }}
+            />
             <Stack.Screen
                 name="NewsDetail"
                 component={NewsDetail}
@@ -248,6 +247,11 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                     options={{ headerTitle: t('通知設定') }}
                 />
             ) : null}
+            <Stack.Screen
+                name="ContentPreferences"
+                component={ContentPreferencesPage}
+                options={{ headerTitle: t('內容偏好') }}
+            />
             <Stack.Screen
                 name="HarborActivity"
                 component={HarborActivityPage}

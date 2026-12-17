@@ -1,5 +1,11 @@
 {
     "common": {
+        "內容與通知": "Content & Notifications",
+        "內容偏好": "Content Preferences",
+        "澳大公告": "UM Notices",
+        "顯示學生公告": "Show student notices",
+        "顯示教職員公告": "Show staff notices",
+        "只影響首頁推薦及校園資訊，不影響通知訂閱。": "Applies to Home recommendations and Campus Info. Notification subscriptions stay unchanged.",
         "通知設定": "Notification settings",
         "無法載入通知設定，請稍後再試。": "Couldn’t load notification settings. Please try again later.",
         "通知設定儲存失敗": "Notification settings not saved",

@@ -15,7 +15,7 @@ import { useCampusCardRead } from '../../../utils/campusSubscription';
 import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import { filterBulletins, filterBulletinsByAudience, loadBulletins, readCachedBulletins } from './utils/umBulletins';
-import { useBulletinAudience } from './utils/bulletinAudience';
+import { usePageBulletinAudience } from './utils/bulletinAudience';
 import { bulletinTitle, openBulletin } from './utils/bulletinDisplay';
 
 const AUDIENCE_FILTERS = [
@@ -24,10 +24,9 @@ const AUDIENCE_FILTERS = [
     { value: 'staff', label: '教職員' },
 ];
 
-export function BulletinAudienceFilter() {
+export function BulletinAudienceFilter({ audience, setAudience }) {
     const { t } = useTranslation('common');
     const { theme } = useTheme();
-    const [audience, setAudience] = useBulletinAudience();
     return (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: scale(8) }}>
             <Text style={[uiStyle.defaultText, { color: theme.black.third }]}>{t('公告')}</Text>
@@ -140,7 +139,7 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
-    const [audience] = useBulletinAudience();
+    const [audience, setAudience] = usePageBulletinAudience(active);
     const results = useMemo(
         () => filterBulletins(filterBulletinsByAudience(items, audience || 'all'), searchQuery),
         [items, audience, searchQuery],
@@ -196,7 +195,7 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
             ListHeaderComponentStyle={{ paddingBottom: scale(8) }}
             ListHeaderComponent={
                 <View>
-                    <BulletinAudienceFilter />
+                    {audience !== 'none' && <BulletinAudienceFilter audience={audience} setAudience={setAudience} />}
                     {failed ? (
                         <ScalePressable accessibilityRole="button" onPress={() => {trigger(); refresh(true);}}>
                             <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>

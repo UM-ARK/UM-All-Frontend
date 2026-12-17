@@ -1,6 +1,6 @@
 ---
 name: verify-ark-all
-description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
+description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒、通知設定及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
 ---
 
 # 驗收 ARK ALL 行動端
@@ -9,6 +9,7 @@ description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與�
 
 ## 啟動
 
+- 通知設定聯測先用 `sh scripts/verify-notification-preferences.sh doctor` 讀取 8019 沙盒狀態，再按[通知流程](features/notification-preferences.md)測試。不要用正式推送測試開關。
 - 優先沿用 Device Hub 已開的模擬器和對應工作分支的 App。記下平台、機型、系統版本及 build 來源。若同一平台開了多台，指定 UDID 或 Android 裝置 ID。
 - 需要本地建置時，iPhone 用 `pnpm iosNew`，iPad 用 `pnpm iosBig`，Android 用 `pnpm android`。若已安裝的開發版需要 Metro，沿用相同 checkout 的 Metro，或從該 checkout 執行 `pnpm start`。
 - 先看 App 是否已到資訊首頁或指定流程的入口。若畫面是開發者啟動畫面或連線錯誤，先修正 build 或 Metro 來源，再執行流程。

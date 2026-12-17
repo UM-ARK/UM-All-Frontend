@@ -26,7 +26,7 @@ import { NewsRowSeparator } from './components/NewsCard';
 import { buildCampusTimeline } from './utils/campusTimeline';
 import { formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
 import { BulletinAudienceFilter } from './BulletinPage';
-import { useBulletinAudience } from './utils/bulletinAudience';
+import { usePageBulletinAudience } from './utils/bulletinAudience';
 import { filterBulletinsByAudience } from './utils/umBulletins';
 import { useCampusSources } from './utils/useCampusSources';
 
@@ -93,8 +93,13 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const [picked, setPicked] = useState(null);
     const [scope, setScope] = useState('all');
     const { events, news, bulletins: notices, meta, loading, refreshing, refresh, errors } = useCampusSources(active);
-    const [audience] = useBulletinAudience();
-    const bulletins = useMemo(() => filterBulletinsByAudience(notices, audience || 'all'), [notices, audience]);
+    const [audience, setAudience] = usePageBulletinAudience(active);
+    const bulletins = useMemo(() => filterBulletinsByAudience(notices, audience), [notices, audience]);
+    const audienceFilter = audience !== 'none' && (
+        <View style={styles.filters}>
+            <BulletinAudienceFilter audience={audience} setAudience={setAudience} />
+        </View>
+    );
     const options = [
         { key: 'all', label: t('全部', { ns: 'home' }) },
         { key: 'event', label: t('活動') },
@@ -179,7 +184,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             return (
                 <View>
                     {hero ? <CampusHero news={hero} /> : null}
-                    <View style={styles.filters}><BulletinAudienceFilter /></View>
+                    {audienceFilter}
                     <View style={styles.tools}>
                         {row.previousIndex >= 0 && (
                             <ScalePressable accessibilityRole="button" style={styles.tool} onPress={() => {
@@ -237,7 +242,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                         <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
                             onChange={index => {trigger('selection'); setScope(scopes[index]);}} />
                     </View>
-                    {scope === 'bulletin' && <View style={styles.filters}><BulletinAudienceFilter /></View>}
+                    {scope === 'bulletin' && audienceFilter}
                     {!keyword ? (
                         <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
                             contentContainerStyle={[styles.history, { paddingBottom: bottom + verticalScale(48) }]}>

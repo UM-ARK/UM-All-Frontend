@@ -379,26 +379,33 @@ const SettingPage = ({ navigation }) => {
                     />
                 </SettingSectionCard>
 
-                {CAMPUS_SANDBOX ? (
-                    <>
-                        <SettingSection
-                            title={t('通知', { ns: 'my' })}
-                            icon="bell"
-                        />
+                <SettingSection
+                    title={t(CAMPUS_SANDBOX ? '內容與通知' : '內容偏好', { ns: 'common' })}
+                    icon="sliders-horizontal"
+                />
 
-                        <SettingSectionCard>
-                            <SettingItem
-                                grouped
-                                icon="bell"
-                                iconColor={themeColor}
-                                title={t('通知設定', { ns: 'common' })}
-                                onPress={() =>
-                                    navigation.navigate('NotificationSettings')
-                                }
-                            />
-                        </SettingSectionCard>
-                    </>
-                ) : null}
+                <SettingSectionCard>
+                    <SettingItem
+                        grouped
+                        icon="funnel"
+                        iconColor={themeColor}
+                        title={t('內容偏好', { ns: 'common' })}
+                        onPress={() =>
+                            navigation.navigate('ContentPreferences')
+                        }
+                    />
+                    {CAMPUS_SANDBOX ? (
+                        <SettingItem
+                            grouped
+                            icon="bell"
+                            iconColor={themeColor}
+                            title={t('通知設定', { ns: 'common' })}
+                            onPress={() =>
+                                navigation.navigate('NotificationSettings')
+                            }
+                        />
+                    ) : null}
+                </SettingSectionCard>
 
                 {/* 應用設置分區 */}
                 <SettingSection title={t('setting:Application')} icon="grid" />

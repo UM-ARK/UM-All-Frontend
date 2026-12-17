@@ -54,7 +54,6 @@ import {
     navigateToCourseTab,
 } from '../../../../../utils/courseNavigation';
 import { isCampusCardRead } from '../../../../../utils/campusSubscription';
-import { CAMPUS_SANDBOX } from '../../../../../utils/pathMap';
 import { bulletinTitle, openBulletin, searchBulletins } from '../../utils/bulletinDisplay';
 import { searchCampusEvents, openCampusEvent } from './campusEvents';
 import { searchCampusHarbor, openCampusHarbor } from './campusHarbor';
@@ -66,7 +65,7 @@ import { useCampusSearch } from './useCampusSearch';
 import { canRunHarborKeywordSearch } from '../../../../../utils/harbor/harborSearch';
 
 const PREVIEW_LIMIT = 3;
-const SCOPES = ['全部', '活動', ...(CAMPUS_SANDBOX ? ['公告'] : []), '論壇', '組織', '服務'];
+const SCOPES = ['全部', '活動', '公告', '論壇', '組織', '服務'];
 const SCOPE_NAMESPACES = {
     全部: 'home',
     服務: 'home',
@@ -160,7 +159,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     const all = scope === '全部';
     const keyword = query.trim();
     const forumReady = canRunHarborKeywordSearch(keyword);
-    const bulletinsEnabled = CAMPUS_SANDBOX && (all || scope === '公告');
+    const bulletinsEnabled = all || scope === '公告';
     const bulletins = useCampusSearch(searchBulletins, keyword, bulletinsEnabled, focused);
     const events = useCampusSearch(searchCampusEvents, keyword, all || scope === '活動', focused);
     const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused);
@@ -873,7 +872,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         <>
             {servicesFirst && services}
             {renderGroup('活動', events, 'event')}
-            {CAMPUS_SANDBOX && renderGroup('公告', bulletins, 'bulletin')}
+            {renderGroup('公告', bulletins, 'bulletin')}
             {renderGroup('組織', organizations, 'organization')}
             {renderGroup('論壇', forum, 'forum')}
             {!servicesFirst && services}
