@@ -21,6 +21,8 @@ import {
     setNotificationPreference,
 } from '../../utils/notificationPreferences';
 import { trigger } from '../../utils/trigger';
+import { CAMPUS_SANDBOX } from '../../utils/pathMap';
+import { campusRequest } from '../../utils/campusSubscription';
 import {
     WIDE_CONTENT_MAX_WIDTH,
     useWindowSizeClass,
@@ -31,11 +33,6 @@ import {
     SettingSectionCard,
 } from './components/SettingPrimitives';
 
-/**
- * 通知設定頁（校園沙盒本機聯測）：渲染 API 回傳的分組與開關。
- * 沙盒即便未登入 Harbor 都用沙盒測試帳戶，所有開關均可操作；
- * 不會呼叫真正的裝置推送註冊。
- */
 const NotificationSettingsPage = () => {
     const { theme } = useTheme();
     const { bg_color, black, themeColor } = theme;
@@ -111,6 +108,23 @@ const NotificationSettingsPage = () => {
         [t],
     );
 
+    const transferNotifications = async () => {
+        if (savingRef.current) {return;}
+        savingRef.current = true;
+        setSavingId('transfer');
+        try {
+            const result = await campusRequest('transfer');
+            if (!result.current) {throw new Error('通知設定尚未生效');}
+            setPreferences(previous => ({...previous, current: true}));
+            trigger('success');
+        } catch {
+            Alert.alert(t('通知設定儲存失敗'), t('無法儲存通知設定，請稍後再試。'));
+        } finally {
+            savingRef.current = false;
+            setSavingId(null);
+        }
+    };
+
     const language = i18n.language;
 
     return (
@@ -133,9 +147,18 @@ const NotificationSettingsPage = () => {
                     }>
                     {!isLoading && !loadFailed && !preferences?.current && (
                         <Text style={[uiStyle.defaultText, { margin: scale(16), color: black.third }]}>
-                            {t('尚未連接沙盒測試帳戶，暫時只能查看通知類型。')}
+                            {CAMPUS_SANDBOX ? t('尚未連接沙盒測試帳戶，暫時只能查看通知類型。')
+                                : preferences?.bound ? t('校園通知目前由其他裝置接收。')
+                                    : t('請先在 Harbor 帳號開啟推送通知。')}
                         </Text>
                     )}
+                    {!isLoading && !loadFailed && !CAMPUS_SANDBOX && preferences?.bound && !preferences.current ? (
+                        <SettingSectionCard>
+                            <SettingItem grouped icon="bell" iconColor={themeColor}
+                                title={t('在此裝置接收', {ns: 'my'})}
+                                onPress={transferNotifications} />
+                        </SettingSectionCard>
+                    ) : null}
                     {isLoading ? (
                         <View
                             style={{
@@ -213,7 +236,7 @@ const NotificationSettingsPage = () => {
                         fontSize: scale(12), lineHeight: scale(18), color: black.third,
                     }]}>
                         {t('每日最多兩則校園通知。關閉通知不影響已讀狀態。')}
-                        {'\n'}{t('本機沙盒使用測試帳戶，不會發送真實推送。')}
+                        {CAMPUS_SANDBOX ? '\n' + t('本機沙盒使用測試帳戶，不會發送真實推送。') : null}
                     </Text>
                 </View>
             </ScrollView>

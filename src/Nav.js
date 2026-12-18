@@ -172,7 +172,9 @@ const Nav = () => {
         const data = pendingNotificationResponse.notification?.request?.content
             ?.data;
         if (data?.source === 'activity' && data.type === 'campus_event') {
-            const target = getCampusPushNavigationTarget(data);
+            const target = getCampusPushNavigationTarget(
+                data, pendingNotificationResponse.notification.request.content.body,
+            );
             consumePendingNotificationResponse();
             logPushEvent('notification.response.handled', {
                 result: target?.kind || 'invalid_campus_event',

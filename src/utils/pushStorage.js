@@ -14,6 +14,7 @@ export const DEFAULT_PUSH_REGISTRATION_STATE = Object.freeze({
     retryAt: null,
     errorCode: null,
     registeredLocale: null,
+    registeredAppVersion: null,
     localeSyncPending: false,
 });
 

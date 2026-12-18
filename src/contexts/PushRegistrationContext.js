@@ -10,6 +10,7 @@ import React, {
 import {AppState, Platform} from 'react-native';
 
 import * as Notifications from 'expo-notifications';
+import * as Application from 'expo-application';
 
 import {useHarborSession} from './HarborSessionContext';
 import i18n from '../i18n/i18n';
@@ -498,6 +499,8 @@ export const PushRegistrationProvider = ({children}) => {
                     onStateChange: patch => {
                         updateRegistration({
                             ...patch,
+                            ...(patch.status === 'registered'
+                                ? {registeredAppVersion: Application.nativeApplicationVersion} : {}),
                             retryAt: null,
                             errorCode: null,
                         }).catch(() => {});
@@ -853,6 +856,27 @@ export const PushRegistrationProvider = ({children}) => {
         registrationRestored,
         sessionFromLogin,
         user,
+    ]);
+
+    // 升級後更新裝置版本，讓後端只發送此版本能直達的通知。
+    const versionSyncAccount = useRef(null);
+    useEffect(() => {
+        if (
+            harborSessionStatus !== 'signedIn' || !accountKey || !registrationRestored ||
+            !harborCredentialPush || !permission?.usable || !harborState.desiredEnabled ||
+            harborState.pendingAction || registration.status !== 'registered' ||
+            !Application.nativeApplicationVersion ||
+            registration.registeredAppVersion === Application.nativeApplicationVersion ||
+            versionSyncAccount.current === accountKey
+        ) {
+            return;
+        }
+        versionSyncAccount.current = accountKey;
+        reconcileHarborPush({requestPermission: false, expectedAccountKey: accountKey}).catch(() => {});
+    }, [
+        accountKey, harborCredentialPush, harborSessionStatus, harborState.desiredEnabled,
+        harborState.pendingAction, permission?.usable, reconcileHarborPush,
+        registration.registeredAppVersion, registration.status, registrationRestored,
     ]);
 
     const disableHarborPush = useCallback(async ({automatic = false} = {}) => {

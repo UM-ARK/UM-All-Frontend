@@ -1,5 +1,7 @@
 import axios from 'axios';
 import { CAMPUS_SANDBOX, SANDBOX_BASE } from './pathMap';
+import { getSchedulingDeviceId } from './scheduling/schedulingAuthStorage';
+import { requestSchedulingWithAuth } from './scheduling/schedulingApi';
 
 const PREFERENCES_URL = SANDBOX_BASE + '/push/preferences';
 const REQUEST_OPTIONS = { timeout: 5000, withCredentials: false };
@@ -10,12 +12,6 @@ function isRecord(value) {
 
 function isNonEmptyString(value) {
     return typeof value === 'string' && value.trim().length > 0;
-}
-
-function assertSandbox() {
-    if (!CAMPUS_SANDBOX) {
-        throw new Error('通知偏好只在校園沙盒開啟時可用');
-    }
 }
 
 function validateTitle(title, label) {
@@ -78,18 +74,28 @@ export function preferenceTitle(title, language) {
 }
 
 export async function getNotificationPreferences() {
-    assertSandbox();
+    if (!CAMPUS_SANDBOX) {
+        return validateNotificationPreferences(await requestSchedulingWithAuth({
+            method: 'get', url: '/push/preferences',
+            params: { installationId: await getSchedulingDeviceId() },
+        }));
+    }
     const response = await axios.get(PREFERENCES_URL, REQUEST_OPTIONS);
     return validateNotificationPreferences(response?.data);
 }
 
 export async function setNotificationPreference(id, enabled) {
-    assertSandbox();
     if (!isNonEmptyString(id)) {
         throw new Error('通知偏好項目編號不正確');
     }
     if (typeof enabled !== 'boolean') {
         throw new Error('通知偏好開關狀態不正確');
+    }
+    if (!CAMPUS_SANDBOX) {
+        return validateNotificationPreferences(await requestSchedulingWithAuth({
+            method: 'patch', url: '/push/preferences',
+            data: { installationId: await getSchedulingDeviceId(), [id]: enabled },
+        }));
     }
     const response = await axios.patch(PREFERENCES_URL, {[id]: enabled}, REQUEST_OPTIONS);
     return validateNotificationPreferences(response?.data);

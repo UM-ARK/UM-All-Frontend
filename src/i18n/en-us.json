@@ -11,6 +11,8 @@
         "通知設定儲存失敗": "Notification settings not saved",
         "無法儲存通知設定，請稍後再試。": "Couldn’t save notification settings. Please try again later.",
         "尚未連接沙盒測試帳戶，暫時只能查看通知類型。": "Connect a sandbox test account to change notification settings.",
+        "校園通知目前由其他裝置接收。": "Another device currently receives campus notifications.",
+        "請先在 Harbor 帳號開啟推送通知。": "Enable push notifications in your Harbor account first.",
         "每日最多兩則校園通知。關閉通知不影響已讀狀態。": "Up to two campus notifications a day. Turning off notifications won’t affect read status.",
         "本機沙盒使用測試帳戶，不會發送真實推送。": "The local sandbox uses a test account and doesn’t send real push notifications.",
         "學生": "Students",

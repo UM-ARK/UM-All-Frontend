@@ -15,7 +15,7 @@ export function getNotificationResponseId(response) {
     return `${identifier}:${actionIdentifier || 'default'}`;
 }
 
-export function getCampusPushNavigationTarget(data) {
+export function getCampusPushNavigationTarget(data, body) {
     if (data?.source !== 'activity' || data.type !== 'campus_event' || typeof data.key !== 'string') {
         return null;
     }
@@ -27,7 +27,10 @@ export function getCampusPushNavigationTarget(data) {
         const id = positiveInteger(key.slice('um_bulletin:'.length));
         return id ? {
             routeName: 'BulletinDetail',
-            params: {bulletin: {id, url: `https://e-bulletin.um.edu.mo/notice/${id}/`}},
+            params: {bulletin: {
+                id, url: `https://e-bulletin.um.edu.mo/notice/${id}/`,
+                ...(typeof body === 'string' && body.trim() ? {titleZh: body.trim()} : {}),
+            }},
             kind: 'um_bulletin',
         } : null;
     }
