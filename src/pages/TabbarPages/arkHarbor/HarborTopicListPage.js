@@ -51,6 +51,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
     const tag = route.params?.tag;
     const isTagPage = Boolean(tag);
     const isRecentReadsPage = route.name === 'HarborRecentReads';
+    const isUnseenPage = route.name === 'HarborUnseenTopics';
     // 僅分類話題頁顯示發帖入口，並預選當前分類
     const canCompose =
         !isTagPage && Number.isFinite(categoryId) && categoryId > 0;
@@ -60,6 +61,8 @@ const HarborTopicListPage = ({ route, navigation }) => {
         () =>
             isRecentReadsPage
                 ? { view: 'read' }
+                : isUnseenPage
+                ? { view: 'latest', filter: 'unseen' }
                 : isTagPage
                 ? { view: 'latest', tag }
                 : {
@@ -67,7 +70,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
                     categoryId,
                     categorySlug,
                 },
-        [categoryId, categorySlug, isRecentReadsPage, isTagPage, tag],
+        [categoryId, categorySlug, isRecentReadsPage, isTagPage, isUnseenPage, tag],
     );
 
     const handleComposePress = useCallback(() => {
@@ -81,6 +84,8 @@ const HarborTopicListPage = ({ route, navigation }) => {
         navigation.setOptions({
             headerTitle: isRecentReadsPage
                 ? t('最近閱讀', {ns: 'my'})
+                : isUnseenPage
+                    ? t('未看帖子')
                 : isTagPage
                     ? `#${typeof tag === 'string' ? tag : tag?.name || ''}`
                     : categoryName || t('分類話題'),
@@ -120,6 +125,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
         handleComposePress,
         isRecentReadsPage,
         isTagPage,
+        isUnseenPage,
         navigation,
         t,
         tag,
@@ -187,6 +193,8 @@ const HarborTopicListPage = ({ route, navigation }) => {
                 emptyTitle={
                     isRecentReadsPage
                         ? t('暫時沒有閱讀紀錄', {ns: 'my'})
+                        : isUnseenPage
+                        ? t('暫時沒有未看帖子')
                         : isTagPage
                         ? t('這個標籤暫時沒有話題')
                         : t('這個分類暫時沒有話題')

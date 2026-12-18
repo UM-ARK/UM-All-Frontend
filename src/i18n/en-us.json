@@ -680,6 +680,8 @@
         "每篇新回覆都會通知你": "Notify you about every new reply.",
         "只在這個話題的第一篇有活動時通知": "Notify only about activity on the first post.",
         "不顯示這個話題的通知與未讀提示": "Hide notifications and unread indicators for this topic.",
+        "未看帖子": "Unseen Posts",
+        "暫時沒有未看帖子": "No Unseen Posts",
         "草稿箱": "Drafts",
         "新話題草稿": "New Topic Draft",
         "回覆草稿": "Reply Draft",

@@ -219,6 +219,10 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                         }
                 }
             />
+            <Stack.Screen
+                name="HarborUnseenTopics"
+                component={HarborTopicListPage}
+            />
             <Stack.Screen name="HarborDrafts" component={HarborDraftsPage} />
             <Stack.Screen
                 name="HarborPendingPosts"
