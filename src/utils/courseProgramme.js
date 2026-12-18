@@ -54,6 +54,9 @@ export const getCoursePlanStorageKey = (level, period) =>
     (PLAN_STORAGE_KEYS[level] || PLAN_STORAGE_KEYS.undergraduate) +
     getHistoricalPeriodSuffix(period);
 
+export const getCoursePlanBackupStorageKey = (level, period) =>
+    `${getCoursePlanStorageKey(level, period)}_backup`;
+
 export const getCourseWeekPlanStorageKey = (level, period) =>
     (WEEK_PLAN_STORAGE_KEYS[level] || WEEK_PLAN_STORAGE_KEYS.undergraduate) +
     getHistoricalPeriodSuffix(period);

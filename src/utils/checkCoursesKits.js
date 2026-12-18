@@ -14,6 +14,7 @@ import {
 } from './pathMap';
 import { getLocalAppVersion } from './appUpdateKits';
 import {
+    getCoursePlanBackupStorageKey,
     getCoursePlanStorageKey,
     getCourseProgrammeLevel,
     getCourseWeekPlanStorageKey,
@@ -169,6 +170,7 @@ export async function pruneHistoricalCourseData(programmeLevel, currentCatalog) 
             period.sem,
         ));
         allowedStorageKeys.add(getCoursePlanStorageKey(programmeLevel, period));
+        allowedStorageKeys.add(getCoursePlanBackupStorageKey(programmeLevel, period));
         allowedStorageKeys.add(getCourseWeekPlanStorageKey(programmeLevel, period));
     });
 

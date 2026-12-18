@@ -165,6 +165,24 @@ export const CoursePlanProvider = ({ children }) => {
         loadedCatalogPeriodRef.current === catalogPeriodKey,
     [planStorageKey, catalogPeriodKey]);
 
+    const savePlan = useCallback((items, slots) => {
+        const writes = Promise.all([
+            setLocalStorage(planStorageKey, items),
+            setLocalStorage(weekPlanStorageKey, buildWeekPlan(slots)),
+        ]);
+        // 課表學期確認後才清理過期歷史資料，避免較舊的目錄移除較新的封存。
+        if (!isHistoricalPeriod && currentPeriodAcademicYear && currentPeriodSem) {
+            pruneHistoricalCourseData(programmeLevel, {
+                academicYear: currentPeriodAcademicYear,
+                sem: currentPeriodSem,
+            }).catch(() => undefined);
+        }
+        return writes;
+    }, [
+        planStorageKey, weekPlanStorageKey, isHistoricalPeriod,
+        currentPeriodAcademicYear, currentPeriodSem, programmeLevel,
+    ]);
+
     /**
      * 套用新的選課清單並寫回儲存（對應舊 courseSim 的 handleCourseList）。
      *
@@ -179,23 +197,12 @@ export const CoursePlanProvider = ({ children }) => {
             const snapshot = { scope: planScope, items: nextPlanList };
             const { planSlots: nextPlanSlots } = resolveCoursePlan(snapshot, planScope, sectionsByCourseCode);
 
-            setLocalStorage(weekPlanStorageKey, buildWeekPlan(nextPlanSlots));
+            savePlan(nextPlanList, nextPlanSlots);
             planListRef.current = nextPlanList;
             setSavedPlan(snapshot);
-            // 課表學期確認後才清理過期歷史資料，避免較舊的目錄移除較新的封存。
-            if (!isHistoricalPeriod && currentPeriodAcademicYear && currentPeriodSem) {
-                pruneHistoricalCourseData(programmeLevel, {
-                    academicYear: currentPeriodAcademicYear,
-                    sem: currentPeriodSem,
-                }).catch(() => undefined);
-            }
-            setLocalStorage(planStorageKey, nextPlanList);
             return nextPlanSlots;
         },
-        [
-            canWritePlan, planScope, sectionsByCourseCode, planStorageKey, weekPlanStorageKey,
-            isHistoricalPeriod, currentPeriodAcademicYear, currentPeriodSem, programmeLevel,
-        ],
+        [canWritePlan, planScope, sectionsByCourseCode, savePlan],
     );
 
     const dismissPlanRolloverNotice = useCallback(() => {
@@ -236,7 +243,7 @@ export const CoursePlanProvider = ({ children }) => {
                     catalogCourses: courseTimeListRef.current,
                 });
                 nextPlanList = result.planList;
-                if (result.didArchive) {
+                if (result.didArchive && !result.archivedPeriod?.hasBackup) {
                     archivedPeriod = result.archivedPeriod;
                 }
             } else {
@@ -401,23 +408,53 @@ export const CoursePlanProvider = ({ children }) => {
         setLocalStorage(weekPlanStorageKey, []);
     }, [canWritePlan, planStorageKey, weekPlanStorageKey]);
 
+    const importingRef = useRef(false);
     /**
      * 匯入 UM ISW 課表文字。
      *
      * @param {string} text ISW 課表原始文字
-     * @returns {boolean} 是否解析成功並已套用
+     * @returns {Promise<'invalid'|'unavailable'|'unmatched'|'failed'|'saved'>}
      */
     const importFromISW = useCallback(
-        text => {
+        async text => {
+            if (!canWritePlan() || importingRef.current) {
+                return 'unavailable';
+            }
             const parseRes = parseImportData(text);
             if (!parseRes) {
-                return false;
+                return 'invalid';
             }
 
-            commitPlan(parseRes);
-            return true;
+            const snapshot = { scope: planScope, items: parseRes };
+            const { planSlots: slots } = resolveCoursePlan(snapshot, planScope, sectionsByCourseCode);
+            if (!slots.length) {
+                return 'unmatched';
+            }
+
+            const previous = planListRef.current;
+            importingRef.current = true;
+            try {
+                const [planResult, weekResult] = await savePlan(parseRes, slots);
+                // 等待寫入期間可能已切換學期或手動加課，不可覆蓋較新的操作。
+                if (!canWritePlan() || planListRef.current !== previous) {
+                    return 'unavailable';
+                }
+                if (planResult !== 'ok' || weekResult !== 'ok') {
+                    if (planResult === 'ok') {
+                        await setLocalStorage(planStorageKey, previous);
+                    } else if (weekResult === 'ok') {
+                        await setLocalStorage(weekPlanStorageKey, buildWeekPlan(planSlots));
+                    }
+                    return 'failed';
+                }
+                planListRef.current = parseRes;
+                setSavedPlan(snapshot);
+                return 'saved';
+            } finally {
+                importingRef.current = false;
+            }
         },
-        [commitPlan],
+        [canWritePlan, planScope, sectionsByCourseCode, savePlan, planStorageKey, weekPlanStorageKey, planSlots],
     );
 
     const { conflictPairs, conflictCount, hasConflict, conflictSlotKeys } =

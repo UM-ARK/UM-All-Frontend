@@ -1362,8 +1362,15 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             return;
         }
 
-        if (!importFromISW(text)) {
-            Alert.alert('', t('導入格式錯誤', { ns: 'timetable' }));
+        const result = await importFromISW(text);
+        if (result !== 'saved') {
+            const messages = {
+                invalid: t('導入格式錯誤', { ns: 'timetable' }),
+                unavailable: t('課表尚未就緒，請稍後再導入。', { ns: 'timetable' }),
+                unmatched: t('找不到可顯示的課節，請確認學期及課程資料。', { ns: 'timetable' }),
+                failed: t('未能儲存課表，請再試一次。', { ns: 'timetable' }),
+            };
+            Alert.alert('', messages[result]);
             return;
         }
 
