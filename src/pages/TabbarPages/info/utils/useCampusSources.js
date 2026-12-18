@@ -28,6 +28,7 @@ export function useCampusSources(active) {
     const [meta, setMeta] = useState(null);
     const [errors, setErrors] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [bulletinsLoading, setBulletinsLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
     const mountedRef = useRef(true);
@@ -40,6 +41,7 @@ export function useCampusSources(active) {
         const hasVisible = SOURCE_ORDER.some(source => hasVisibleDataRef.current[source]);
         const hasPending = SOURCE_ORDER.some(source => pendingRef.current[source]);
         setLoading(hasPending && !hasVisible);
+        setBulletinsLoading(pendingRef.current.bulletin && !hasVisibleDataRef.current.bulletin);
     }, []);
 
     const setSourcePending = useCallback((source, pending) => {
@@ -262,5 +264,5 @@ export function useCampusSources(active) {
         mountedRef.current = false;
     }, []);
 
-    return { events, news, bulletins, meta, loading, refreshing, refresh, errors };
+    return { events, news, bulletins, meta, loading, bulletinsLoading, refreshing, refresh, errors };
 }

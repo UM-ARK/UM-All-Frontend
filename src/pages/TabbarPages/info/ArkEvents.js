@@ -12,11 +12,12 @@ import { useArkEvents } from './useArkEvents';
 import { useIsFocused } from '@react-navigation/native';
 import { useForeground } from '../../../utils/useForeground';
 
-const ArkEvents = () => {
+const ArkEvents = ({ route }) => {
+    const searchQuery = route.params?.searchQuery || '';
     const { t } = useTranslation();
     const { theme } = useTheme();
     const active = useForeground(useIsFocused());
-    const { groups, loading, error, refresh } = useArkEvents(false, active);
+    const { groups, loading, error, refresh } = useArkEvents(false, active, searchQuery);
     const sections = [
         { key: 'ongoing', title: t('進行中'), data: groups.ongoing },
         { key: 'upcoming', title: t('即將開始'), data: groups.upcoming },
@@ -30,6 +31,11 @@ const ArkEvents = () => {
                 contentContainerStyle={{ paddingHorizontal: scale(12), paddingBottom: scale(36) }}
                 contentInsetAdjustmentBehavior="automatic"
                 sections={sections}
+                ListHeaderComponent={searchQuery ? (
+                    <Text style={[uiStyle.defaultText, { color: theme.black.third, marginTop: scale(12) }]}>
+                        {searchQuery}
+                    </Text>
+                ) : null}
                 keyExtractor={item => item._id}
                 refreshing={loading && sections.length > 0}
                 onRefresh={refresh}
@@ -47,7 +53,7 @@ const ArkEvents = () => {
                     ? <ActivityIndicator style={{ marginTop: scale(30) }} color={theme.themeColor} />
                     : <View style={{ alignItems: 'center', marginTop: scale(30) }}>
                         <Text style={[uiStyle.defaultText, { color: theme.black.main }]}>
-                            {error ? t('活動資料載入失敗，請檢查網絡後再試') : t('暫無活動')}
+                            {error ? t('活動資料載入失敗，請檢查網絡後再試') : searchQuery ? t('沒有相關結果', { ns: 'home' }) : t('暫無活動')}
                         </Text>
                         {error && (
                             <ScalePressable accessibilityRole="button" onPress={() => {

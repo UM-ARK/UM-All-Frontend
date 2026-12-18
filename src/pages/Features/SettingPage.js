@@ -550,14 +550,18 @@ const SettingPage = ({ navigation }) => {
                             {
                                 id: 'harbor',
                                 title: t('setting:Forum Feedback'),
-                                image: 'bubble.left.and.bubble.right',
+                                image: Platform.OS === 'android'
+                                    ? require('../../static/img/tabbar/forum-regular.png')
+                                    : 'bubble.left.and.bubble.right',
                                 imageColor: themeColor,
                                 titleColor: themeColor,
                             },
                             {
                                 id: 'github',
                                 title: t('setting:GitHub Issues'),
-                                image: 'chevron.left.forwardslash.chevron.right',
+                                image: Platform.OS === 'android'
+                                    ? require('../../static/img/feedback-code.png')
+                                    : 'chevron.left.forwardslash.chevron.right',
                                 imageColor: themeColor,
                                 titleColor: themeColor,
                             },

@@ -12,7 +12,7 @@ env:
 - inputText: ${COURSE_CODE}
 - tapOn: ${COURSE_RESULT}
 - tapOn: Section
-- assertVisible: 目前模擬課表尚未選擇此課程的 Section
+- assertNotVisible: '目前模擬課表：.*'
 - tapOn: 'Section ${COURSE_SECTION},.*'
 - tapOn: 添加至模擬課表
 - assertVisible: 概覽

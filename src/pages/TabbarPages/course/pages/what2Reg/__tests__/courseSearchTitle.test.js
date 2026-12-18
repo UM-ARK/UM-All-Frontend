@@ -58,6 +58,12 @@ describe('What2Reg 體育課搜尋與顯示', () => {
             {
                 'Course Code': 'TEST1000',
                 'Course Title': 'Test Course',
+                searchMatch: {
+                    query: 'TEST TEACHER',
+                    teacher: 'Test Teacher',
+                    title: null,
+                    titleChi: null,
+                },
             },
         ]);
         expect(result[0]).not.toHaveProperty('Section');

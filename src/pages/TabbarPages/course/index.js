@@ -7,7 +7,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { DotsThree } from 'phosphor-react-native/src/icons/DotsThree';
@@ -30,6 +30,7 @@ import { trigger } from '../../../utils/trigger';
 import { openLink } from '../../../utils/browser';
 import { UM_PRE_ENROLMENT_EXCEL } from '../../../utils/pathMap';
 import {
+    COURSE_STUDY_PLAN_SEGMENT,
     COURSE_SEARCH_SEGMENT,
     COURSE_TIMETABLE_SEGMENT,
     COURSE_TOP_TAB_STORAGE_KEY,
@@ -38,6 +39,7 @@ import {
 import { getLocalStorage, setLocalStorage } from '../../../utils/storageKits';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import { SEGMENTED_TOP_TAB_BAR_HEIGHT } from '../../../components/SegmentedTopTabBar';
+import StudyPlan from './pages/studyPlan';
 import What2Reg from './pages/what2Reg';
 import CourseSim from './pages/courseSim';
 import CourseMoreMenu from './components/CourseMoreMenu';
@@ -60,6 +62,7 @@ import {
 } from './constants';
 
 const Tab = createMaterialTopTabNavigator();
+const SEGMENTS = [COURSE_STUDY_PLAN_SEGMENT, COURSE_SEARCH_SEGMENT, COURSE_TIMETABLE_SEGMENT];
 
 const CourseNativeSegmentTitle = ({
     values,
@@ -97,7 +100,7 @@ const CourseNativeMoreButton = ({ color, label, onPress }) => (
 );
 
 /**
- * 選課頁內容：頂欄（段落 Tab + ⋯）+ 兩個段落。
+ * 選課頁內容：頂欄（段落 Tab + ⋯）+ 三個段落。
  *
  * 必須是 CoursePlanProvider 的子層，因為頂欄的版本操作與衝突角標都讀共享排課狀態。
  */
@@ -157,11 +160,15 @@ const CourseTabContent = () => {
         });
     }, [initCourseData]);
 
-    // 整個選課 Tab 回到前景時才同步版本，兩個段落不必各自檢查一次
+    // 三個分頁共用一次版本檢查；停留在選課頁切回 App 時也走原有的刷新間隔。
     useEffect(() => {
-        if (isFocused) {
-            refreshCourseData();
-        }
+        if (!isFocused) return;
+        const refresh = () => refreshCourseData().catch(() => undefined);
+        refresh();
+        const subscription = AppState.addEventListener('change', state => {
+            if (state === 'active') refresh();
+        });
+        return () => subscription.remove();
     }, [isFocused, refreshCourseData]);
 
     useEffect(() => {
@@ -313,12 +320,12 @@ const CourseTabContent = () => {
         }
     }, []);
 
-    const activeSegmentIndex =
-        activeSegment === COURSE_TIMETABLE_SEGMENT ? 1 : 0;
-    const segmentValues = useMemo(() => [t('搵課'), t('課表')], [t]);
+    const activeSegmentIndex = SEGMENTS.indexOf(activeSegment);
+    const segmentValues = useMemo(() => [t('計劃'), t('搵課'), t('課表')], [t]);
     const planCount = planSlots.length > 0 ? planList.length : 0;
     const segmentOptions = useMemo(
         () => [
+            { key: COURSE_STUDY_PLAN_SEGMENT, label: t('計劃') },
             { key: COURSE_SEARCH_SEGMENT, label: t('搵課') },
             {
                 key: COURSE_TIMETABLE_SEGMENT,
@@ -335,8 +342,7 @@ const CourseTabContent = () => {
     );
     const handleSelectNativeSegment = useCallback(
         index => {
-            const targetRoute =
-                index === 1 ? COURSE_TIMETABLE_SEGMENT : COURSE_SEARCH_SEGMENT;
+            const targetRoute = SEGMENTS[index];
             if (activeSegmentIndex === index) {
                 trigger();
                 return;
@@ -347,6 +353,21 @@ const CourseTabContent = () => {
         },
         [activeSegmentIndex],
     );
+    const handlePaneSelect = useCallback(index => {
+        trigger('selection');
+        setActiveSegment(SEGMENTS[index]);
+        setInitialSegment(SEGMENTS[index]);
+        setLocalStorage(COURSE_TOP_TAB_STORAGE_KEY, SEGMENTS[index]);
+    }, []);
+
+    useEffect(() => {
+        const target = route.params?.screen;
+        if (isLarge && initialSegment && (target === COURSE_SEARCH_SEGMENT || target === COURSE_STUDY_PLAN_SEGMENT)) {
+            setActiveSegment(target);
+            navigation.setParams({ screen: undefined });
+        }
+    }, [initialSegment, isLarge, navigation, route.params?.screen]);
+
     const handleOpenNativeMoreMenu = useCallback(() => {
         moreMenuRef.current?.open();
     }, []);
@@ -400,6 +421,7 @@ const CourseTabContent = () => {
     ]);
 
     const menuProps = {
+        segment: isLarge ? COURSE_TIMETABLE_SEGMENT : activeSegment,
         programmeLevel,
         catalogMetadata,
         onManualUpdate: handleManualUpdate,
@@ -476,7 +498,7 @@ const CourseTabContent = () => {
                 topChromeHeight={topChromeHeight}
                 useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}>
                 {isLarge ? (
-                    // 寬屏：左挑右看。兩個段落同時掛載，共用 CoursePlanProvider，
+                    // 寬屏：左欄切換修讀計劃和搵課，右欄常駐課表，共用 CoursePlanProvider，
                     // 左邊加課右邊課表即時重繪，不需要另外的同步機制。
                     // 左欄寬度由用戶拖分隔線決定，課表吃剩下的；頂欄浮於欄頂，內容可上滑穿過
                     <View
@@ -485,9 +507,12 @@ const CourseTabContent = () => {
                             setSplitContainerWidth(nativeEvent.layout.width)
                         }>
                         <View style={{ width: clampSearchPaneWidth(searchPaneWidth) }}>
-                            <What2Reg isSplitPane />
+                            {activeSegment === COURSE_STUDY_PLAN_SEGMENT ? <StudyPlan /> : <What2Reg isSplitPane />}
                             <CoursePaneHeader
                                 segment="search"
+                                options={segmentOptions.slice(0, 2)}
+                                selectedIndex={activeSegment === COURSE_STUDY_PLAN_SEGMENT ? 0 : 1}
+                                onSelect={handlePaneSelect}
                                 floating
                                 topInset={insets.top}
                             />
@@ -525,7 +550,13 @@ const CourseTabContent = () => {
                         screenOptions={{
                             lazy: true,
                         }}
+                        backBehavior="initialRoute"
                         initialRouteName={initialSegment}>
+                        <Tab.Screen
+                            name={COURSE_STUDY_PLAN_SEGMENT}
+                            component={StudyPlan}
+                            options={{ title: t('計劃') }}
+                        />
                         <Tab.Screen
                             name={COURSE_SEARCH_SEGMENT}
                             component={What2Reg}
@@ -566,7 +597,6 @@ const nativeHeaderStyles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    // 2 項原生分段每格 scale(68)。「課表」約 2 字寬，文字右緣距膠囊右約 scale(16–20)。
     // 錨在文字右上，讓小紅點壓在「課表」右上角，而不是整顆膠囊外側。
     timetableBadgeAnchor: {
         top: scale(6),
@@ -575,7 +605,7 @@ const nativeHeaderStyles = StyleSheet.create({
 });
 
 /**
- * 選課頁容器：把「搵課」與「課表」收成同一個底部 Tab 的兩個段落，
+ * 選課頁容器：整合修讀計劃、搵課與課表，
  * 並在此掛上兩段落共用的排課狀態。
  */
 export default function CourseTab() {

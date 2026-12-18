@@ -1,16 +1,14 @@
 import React, { useMemo } from 'react';
 import { View } from 'react-native';
-import { useTranslation } from 'react-i18next';
 
-import Text from '../../../../components/AppText';
+import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
 import { SEGMENTED_TOP_TAB_BAR_HEIGHT } from '../../../../components/SegmentedTopTabBar';
-import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import { TAB_LABEL_FONT_SIZE } from '../constants';
+import { useTheme } from '../../../../components/ThemeContext';
 import CourseMoreMenu from './CourseMoreMenu';
 import TimetableTabLabel from './TimetableTabLabel';
 
 /**
- * 寬屏分屏時每一欄自己的頂欄：段落 Tab 退化成靜態標題，隨所在欄的寬度居中；
+ * 寬屏分屏時左欄顯示分段切換器，右欄顯示課表標題；
  * 給了 menuProps 的那一欄在右側放 ⋯ 選單。
  *
  * 高度、底色與 CourseTabBar 一致，讓瀏覽器拖窗口跨過斷點時頂欄不跳動。
@@ -20,13 +18,15 @@ import TimetableTabLabel from './TimetableTabLabel';
  */
 const CoursePaneHeader = ({
     segment,
+    options,
+    selectedIndex,
+    onSelect,
     menuProps,
     topInset = 0,
     floating = false,
 }) => {
     const { theme } = useTheme();
     const { bg_color, themeColor } = theme;
-    const { t } = useTranslation('common');
 
     const styles = useMemo(
         () => ({
@@ -48,23 +48,23 @@ const CoursePaneHeader = ({
                 flex: 1,
                 alignItems: 'center',
             },
-            label: {
-                ...uiStyle.defaultText,
-                color: themeColor,
-                fontSize: TAB_LABEL_FONT_SIZE,
-                fontWeight: 'bold',
-            },
         }),
-        [bg_color, floating, themeColor, topInset],
+        [bg_color, floating, topInset],
     );
 
     return (
         <View pointerEvents={floating ? 'box-none' : 'auto'} style={styles.wrapper}>
-            <View pointerEvents="none" style={styles.labelCell}>
+            <View pointerEvents={options ? 'box-none' : 'none'} style={styles.labelCell}>
                 {segment === 'timetable' ? (
                     <TimetableTabLabel color={themeColor} />
                 ) : (
-                    <Text style={styles.label}>{t('搵課')}</Text>
+                    <NativeHeaderSegmentControl
+                        values={options.map(option => option.label)}
+                        options={options}
+                        selectedIndex={selectedIndex}
+                        onChange={onSelect}
+                        compact
+                    />
                 )}
             </View>
             {menuProps ? <CourseMoreMenu {...menuProps} /> : null}

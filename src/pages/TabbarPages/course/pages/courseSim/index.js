@@ -89,6 +89,7 @@ import {
     handleCourseInfoMenuAction,
 } from '../../utils/courseInfoMenu';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
+import courseImportStyles from '../../components/courseImportStyles';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { COURSE_SEARCH_SEGMENT } from '../../../../../utils/courseNavigation';
 import {
@@ -205,6 +206,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const {
         catalogMetadata,
         programmeLevel,
+        planScope: timetableScope,
         activeCoursePeriod,
         isHistoricalPeriod,
         courseTimeList,
@@ -223,7 +225,10 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const academicYear = catalogMetadata?.active?.academicYear;
     const semester = catalogMetadata?.active?.sem;
-    const logAddedCourseSections = useCallback((courseCode, nextSlots, source) => {
+    const searchEntry = useRef(null);
+    const logAddedCourseSections = useCallback((courseCode, nextSlots, source, entrySource) => {
+        const origin = source === 'navigation' ? entrySource
+            : searchEntry.current?.code === courseCode ? searchEntry.current.entrySource : undefined;
         const selectedSections = new Set(planList
             .filter(item => item['Course Code'] === courseCode)
             .map(item => item.Section));
@@ -242,13 +247,14 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 section_code: `Section ${section}`,
                 section_count: 1,
                 source,
+                ...(['study_plan', 'course_search'].includes(origin) && { entry_source: origin }),
             });
         }
     }, [academicYear, planList, programmeLevel, semester]);
 
-    const addCourseToTimetable = useCallback((courseRow, source) => {
+    const addCourseToTimetable = useCallback((courseRow, source, entrySource) => {
         const nextSlots = addCourse(courseRow);
-        logAddedCourseSections(courseRow['Course Code'], nextSlots, source);
+        logAddedCourseSections(courseRow['Course Code'], nextSlots, source, entrySource);
         return nextSlots;
     }, [addCourse, logAddedCourseSections]);
 
@@ -274,7 +280,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const [courseRemoval, setCourseRemoval] = useState(null);
     const removalProgress = useSharedValue(0);
     const reducedMotion = useAppReducedMotion();
-    const timetableScope = `${programmeLevel}-${activeCoursePeriod?.id}`;
     const courseChange = useTimetableCourseChange({
         scope: timetableScope,
         view: timetableView,
@@ -427,97 +432,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             margin: scale(10),
         },
         // 引導頁面樣式
-        guideTitle: {
-            ...uiStyle.defaultText,
-            color: black.main,
-            fontWeight: 'bold',
-            fontSize: scale(22),
-            textAlign: 'center',
-            marginBottom: scale(16),
-        },
-        methodCard: {
-            backgroundColor: white,
-            borderRadius: scale(12),
-            padding: scale(16),
-            marginBottom: scale(12),
-            borderWidth: 1,
-            borderColor: themeColorUltraLight,
-        },
-        stepBadge: {
-            backgroundColor: tonal.primary15,
-            borderRadius: scale(8),
-            paddingHorizontal: scale(10),
-            paddingVertical: scale(4),
-        },
-        stepBadgeText: {
-            ...uiStyle.defaultText,
-            color: themeColor,
-            fontWeight: 'bold',
-            fontSize: scale(14),
-        },
-        cardDescription: {
-            ...uiStyle.defaultText,
-            color: black.second,
-            fontSize: scale(15),
-            marginLeft: scale(10),
-            flex: 1,
-        },
-        stepButton: {
-            backgroundColor: tonal.primary30,
-            borderRadius: scale(10),
-            paddingVertical: scale(10),
-            paddingHorizontal: scale(16),
-            marginBottom: scale(4),
-        },
-        stepButtonText: {
-            ...uiStyle.defaultText,
-            color: themeColor,
-            fontWeight: 'bold',
-            fontSize: scale(15),
-        },
-        guideDivider: {
-            height: 1,
-            backgroundColor: themeColorUltraLight,
-            marginVertical: scale(12),
-        },
-        inputLabel: {
-            ...uiStyle.defaultText,
-            color: black.second,
-            fontWeight: '600',
-            fontSize: scale(14),
-            marginBottom: scale(8),
-        },
-        guideTextInput: {
-            ...uiStyle.defaultText,
-            backgroundColor: tonal.primary08,
-            borderWidth: 1,
-            borderColor: themeColorUltraLight,
-            padding: scale(12),
-            borderRadius: scale(10),
-            width: '100%',
-            height: verticalScale(150),
-            color: themeColor,
-            fontSize: scale(12),
-        },
-        inputHint: {
-            ...uiStyle.defaultText,
-            color: black.third,
-            fontSize: scale(11),
-            textAlign: 'center',
-            marginTop: scale(6),
-            marginBottom: scale(10),
-        },
-        importButton: {
-            borderRadius: scale(10),
-            paddingVertical: scale(12),
-            paddingHorizontal: scale(20),
-            alignItems: 'center',
-        },
-        importButtonText: {
-            ...uiStyle.defaultText,
-            fontWeight: 'bold',
-            fontSize: scale(16),
-        },
+        ...courseImportStyles({ black, white, themeColor, themeColorUltraLight, tonal }),
         footerText: {
             ...uiStyle.defaultText,
             color: black.third,
@@ -683,16 +598,17 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         useCallback(() => {
             // 當頁面聚焦時執行，如存在add課傳參
             if (route.params?.add) {
-                const { add } = route.params;
+                const { add, entrySource } = route.params;
                 trigger();
-                playCourseChange(() => addCourseToTimetable(add, 'navigation'));
+                playCourseChange(() => addCourseToTimetable(add, 'navigation', entrySource));
                 // 執行任務後，重置參數
-                navigation.setParams({ add: undefined });
+                navigation.setParams({ add: undefined, entrySource: undefined });
             }
 
             // 如果有check傳參（頁面已掛載後再次帶入；首次掛載靠初始 sheetIndex）
             if (route.params?.check) {
-                const { check } = route.params;
+                const { check, entrySource } = route.params;
+                searchEntry.current = { code: check, entrySource };
                 setBottomSheetMode('search');
                 setReplacementTarget(null);
                 setReplacementCourseCode(null);
@@ -701,7 +617,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 }
                 setHasOpenCourseSearch(true);
                 // 執行任務後，重置參數
-                navigation.setParams({ check: undefined });
+                navigation.setParams({ check: undefined, entrySource: undefined });
 
                 if (appliedInitialCheckRef.current) {
                     // 首次掛載已用 index=1 交給 animateOnMount，勿再 remount
@@ -2489,6 +2405,7 @@ E11-0000
                     inputRef: textSearchRef,
                     value: searchText,
                     onChangeText: text => {
+                        searchEntry.current = null;
                         setSearchText(text);
                         if (text.length === 0) {
                             setPerSearchText(null);
@@ -3218,6 +3135,7 @@ E11-0000
                     }
                 }}
                 setHasOpenFalse={() => {
+                    searchEntry.current = null;
                     if (hasOpenCourseSearch) {
                         setHasOpenCourseSearch(false);
                     }

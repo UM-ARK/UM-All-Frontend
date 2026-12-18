@@ -22,6 +22,8 @@ import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
 import { getCourseSectionDisplayTitle } from '../utils/courseTitle';
+import { getSectionClassFor } from '../utils/classFor';
+import { canSearchTeacher, getTeacherNames, openTeacherSearch } from '../utils/teacherSearch';
 
 /** 與 LocalCourse 列表左右內距一致 */
 const TEACHER_LIST_SIDE_INSET = scale(10);
@@ -44,11 +46,15 @@ const LocalCourseOfferingMenuCard = ({
     navigation,
     slots,
     variant,
+    teacherName,
     highlightStatus,
     isSelected = false,
+    studyPlan,
     onMenuOpen,
     paneWidth,
     stayInPlace = false,
+    entrySource,
+    referenceOnly = false,
 }) => {
     const { width: windowWidth } = useWindowDimensions();
     // 嵌入懸浮窗時用父層寬度；全頁時退回視窗寬，保持原卡片尺寸
@@ -92,10 +98,27 @@ const LocalCourseOfferingMenuCard = ({
     const isPE =
         courseRow['Course Code'] === 'CPED1001' ||
         courseRow['Course Code'] === 'CPED1002';
-    const showTeacherInCard =
-        variant === 'section' && courseRow['Teacher Information'];
+    const teachers = variant === 'section' ? getTeacherNames(slots) : [];
+    const searchableTeachers = teachers.filter(canSearchTeacher);
 
     const keyPrefix = variant;
+    const classFor = getSectionClassFor(slots, studyPlan);
+    const classForLabel = classFor.blocked
+        ? (classFor.tentative ? '可能不適用於你的專業' : '不適用於你的專業')
+        : (classFor.tentative ? '可能符合你的專業' : '符合你的專業');
+    const searchId = `${keyPrefix}-search-teacher`;
+    const reviewId = `${keyPrefix}-what2reg`;
+    const reviewTitle = t('選咩課', { ns: 'catalog' });
+    const reviewActions = searchableTeachers.map((name, index) => ({
+        id: `${reviewId}-${index}`,
+        title: Platform.OS === 'web' ? `${reviewTitle} · ${name}` : name,
+    }));
+    const teacherActions = searchableTeachers.map((name, index) => ({
+        id: `${searchId}-${index}`,
+        title: Platform.OS === 'web'
+            ? t('在澳大網頁搜索「{{name}}」', { ns: 'catalog', name })
+            : name,
+    }));
     // @react-native-menu/menu：iOS 用 SF Symbol；Android 用系統 drawable 名稱
     const offeringActions = [
         {
@@ -109,8 +132,9 @@ const LocalCourseOfferingMenuCard = ({
             titleColor: black.third,
         },
         {
-            id: `${keyPrefix}-what2reg`,
-            title: t('選咩課', { ns: 'catalog' }),
+            id: reviewId,
+            title: reviewTitle,
+            ...(reviewActions.length > 1 ? { subactions: reviewActions } : {}),
             image: Platform.select({
                 ios: 'star',
                 android: 'btn_star_big_on',
@@ -118,9 +142,19 @@ const LocalCourseOfferingMenuCard = ({
             imageColor: black.third,
             titleColor: black.third,
         },
-        {
+        ...(teacherActions.length ? [{
+            id: searchId,
+            title: teacherActions.length === 1
+                ? t('在澳大網頁搜索「{{name}}」', { ns: 'catalog', name: searchableTeachers[0] })
+                : t('搜索教師', { ns: 'catalog' }),
+            image: Platform.select({ ios: 'magnifyingglass', android: 'ic_menu_search' }),
+            imageColor: black.third,
+            titleColor: black.third,
+            ...(teacherActions.length > 1 ? { subactions: teacherActions } : {}),
+        }] : []),
+        ...(referenceOnly ? [] : [{
             id: `${keyPrefix}-coursesim`,
-            title: t('模擬課表', { ns: 'catalog' }),
+            title: t('模擬課表預覽', { ns: 'catalog' }),
             image: Platform.select({
                 ios: 'calendar',
                 android: 'ic_menu_my_calendar',
@@ -137,12 +171,21 @@ const LocalCourseOfferingMenuCard = ({
             }),
             imageColor: black.third,
             titleColor: black.third,
-        },
+        }]),
     ];
 
     const handleMenuAction = event => {
         trigger();
-        switch (event.nativeEvent.event) {
+        const actionId = event.nativeEvent.event;
+        const teacherIndex = actionId === searchId && searchableTeachers.length === 1
+            ? 0
+            : teacherActions.findIndex(action => action.id === actionId);
+        if (teacherIndex >= 0) {
+            openTeacherSearch(searchableTeachers[teacherIndex]);
+            return;
+        }
+        const reviewIndex = reviewActions.findIndex(action => action.id === actionId);
+        switch (reviewIndex >= 0 ? reviewId : actionId) {
             case `${keyPrefix}-harbor-discuss`: {
                 const cc = courseRow['Course Code'];
                 logToFirebase('checkCourse', {
@@ -152,10 +195,12 @@ const LocalCourseOfferingMenuCard = ({
                 navigation.navigate('HarborSearch', {query: cc});
                 break;
             }
-            case `${keyPrefix}-what2reg`: {
+            case reviewId: {
                 const courseCode_ = courseRow['Course Code'];
-                const profName = courseRow['Teacher Information'];
-                if (profName) {
+                const profName = variant === 'teacher'
+                    ? teacherName
+                    : searchableTeachers[searchableTeachers.length === 1 ? 0 : reviewIndex];
+                if (canSearchTeacher(profName)) {
                     const URI =
                         WHAT_2_REG +
                         '/reviews/' +
@@ -179,6 +224,7 @@ const LocalCourseOfferingMenuCard = ({
                 break;
             }
             case `${keyPrefix}-coursesim`: {
+                if (referenceOnly) return;
                 logToFirebase('checkCourse', {
                     courseCode: courseRow['Course Code'],
                     action: 'coursesim',
@@ -188,17 +234,20 @@ const LocalCourseOfferingMenuCard = ({
                 }
                 navigateToCourseTab(navigation, {
                     segment: 'timetable',
+                    entrySource,
                     courseCode: courseRow['Course Code'],
                 });
                 break;
             }
             case `${keyPrefix}-add-coursesim`: {
+                if (referenceOnly) return;
                 // 加課後直接落在課表段落即為可見回饋，故不再多一層 Alert 確認
                 if (!stayInPlace && navigation.canGoBack()) {
                     navigation.goBack();
                 }
                 navigateToCourseTab(navigation, {
                     segment: 'timetable',
+                    entrySource,
                     add: courseRow,
                 });
                 break;
@@ -403,7 +452,7 @@ const LocalCourseOfferingMenuCard = ({
                         </Text>
                     </View>
                 )}
-                {showTeacherInCard && (
+                {teachers.length > 0 && (
                     <View
                         style={{ alignItems: 'center', flexDirection: 'row' }}>
                         <Text
@@ -412,7 +461,7 @@ const LocalCourseOfferingMenuCard = ({
                                 fontSize: scale(13),
                                 color: themeColor,
                             }}>
-                            {courseRow['Teacher Information']}
+                            {teachers.join(' / ')}
                         </Text>
                     </View>
                 )}
@@ -510,6 +559,32 @@ const LocalCourseOfferingMenuCard = ({
                             ))}
                         </View>
                     )}
+                {classFor.text ? (
+                    <View style={{
+                        alignSelf: 'stretch',
+                        marginTop: scale(5),
+                        paddingHorizontal: scale(8),
+                        paddingVertical: scale(5),
+                        borderRadius: scale(9),
+                        backgroundColor: classFor.blocked ? tonal.unread15 : classFor.matches ? tonal.primary15 : tonal.primary08,
+                    }}>
+                        {classFor.blocked || classFor.matches ? (
+                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), fontWeight: '700', color: classFor.blocked ? theme.unreadForeground : themeColor, marginBottom: scale(2) }}>
+                                {t(classForLabel, { ns: 'catalog' })}
+                            </Text>
+                        ) : null}
+                        <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.main }}>
+                            {classFor.fragments.map((part, index) => typeof part === 'string' ? part : (
+                                <React.Fragment key={index}>
+                                    <Text style={{ fontWeight: '800', color: part.excluded ? theme.unreadForeground : theme.accentForeground }}>
+                                        {part.code}
+                                    </Text>
+                                    {part.suffix}
+                                </React.Fragment>
+                            ))}
+                        </Text>
+                    </View>
+                ) : null}
                 {isSelected ? (
                     <View
                         style={{

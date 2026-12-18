@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
 });
 
 const CourseCard = memo(
-    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, shakeNonce }) => {
+    ({ item, mode, prof_info, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, onResultClick, shakeNonce }) => {
         // const { item, mode, prof_info, courseMode = 'ad' } = props;
         const navigation = useContext(NavigationContext);
         const inspector = useLocalCourseInspector();
@@ -217,7 +217,7 @@ const CourseCard = memo(
                 ? [
                     {
                         id: 'coursesim',
-                        title: t('模擬課表', { ns: 'catalog' }),
+                        title: t('模擬課表預覽', { ns: 'catalog' }),
                         image: Platform.select({
                             ios: 'calendar',
                             android: 'ic_menu_my_calendar',
@@ -286,6 +286,7 @@ const CourseCard = memo(
                 case 'coursesim': {
                     navigateToCourseTab(navigation, {
                         segment: 'timetable',
+                        entrySource: 'course_search',
                         courseCode,
                     });
                     logToFirebase('checkCourse', {
@@ -304,6 +305,7 @@ const CourseCard = memo(
                         inspector,
                         params: {
                             courseCode,
+                            entrySource: 'course_search',
                             programmeLevel,
                             ...(historicalPeriod ? {historicalPeriod} : {}),
                             ...(sectionStatuses ? {sectionStatuses} : {}),
@@ -322,6 +324,7 @@ const CourseCard = memo(
                 onPressAction={handleMenuAction}
                 shouldOpenOnLongPress={false}
                 onOpenMenu={() => {
+                    onResultClick?.(Boolean(searchMatch));
                     trigger('context');
                     cardScale.value = withSpring(0.96, COURSE_CARD_SPRING);
                 }}

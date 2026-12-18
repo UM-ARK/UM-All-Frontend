@@ -9,20 +9,13 @@ import React, {
 import {
     ActivityIndicator,
     Platform,
-    Pressable,
     StyleSheet,
     View,
 } from 'react-native';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import moment from 'moment-timezone';
-import Toast from 'react-native-simple-toast';
 import Animated, {
-    Extrapolation,
     FadeInUp,
-    interpolate,
     useAnimatedScrollHandler,
-    useAnimatedStyle,
     useSharedValue,
 } from 'react-native-reanimated';
 import {
@@ -42,21 +35,20 @@ import {
     useTheme,
 } from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
-import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { openHarborComposer } from '../../../../utils/harbor/harborNavigation';
-import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../utils/trigger';
 import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
-import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
-import { useImmersiveHeroChrome } from '../components/DetailHeroLayout';
+import {
+    DetailHeroSection,
+    useEventHeroLayout,
+    useImmersiveHeroChrome,
+} from '../components/DetailHeroLayout';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import UMEventDiscussionSection, {
     UMEventDiscussionBar,
     useUmEventDiscussion,
+    useEventDiscussionActions,
 } from './UMEventDiscussionSection';
-
-const HERO_HEIGHT = verticalScale(340);
 
 const EMPTY_PLACEHOLDER_PATTERN = /^[\s\-–—/\\|.·•_]+$/;
 const PLACEHOLDER_TEXTS = new Set(['n/a', 'na', 'nil', 'null']);
@@ -168,7 +160,6 @@ const createStyles = theme => {
         black,
         themeColor,
         tonal,
-        trueBlack,
         viewShadow,
         white,
     } = theme;
@@ -177,38 +168,6 @@ const createStyles = theme => {
         page: {
             flex: 1,
             backgroundColor: theme.bg_color,
-        },
-        heroContainer: {
-            height: HERO_HEIGHT,
-            overflow: 'hidden',
-            backgroundColor: tonal.primary15,
-        },
-        heroImageWrapper: {
-            ...StyleSheet.absoluteFillObject,
-        },
-        heroPressable: {
-            width: '100%',
-            height: '100%',
-        },
-        heroImage: {
-            width: '100%',
-            height: '100%',
-        },
-        heroShade: {
-            ...StyleSheet.absoluteFillObject,
-            backgroundColor: `${trueBlack}18`,
-        },
-        heroTopFade: {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-        },
-        heroLoadingOverlay: {
-            ...StyleSheet.absoluteFillObject,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: `${trueBlack}30`,
         },
         contentWrapper: {
             marginTop: verticalScale(-30),
@@ -372,81 +331,6 @@ const SurfaceCard = React.memo(({ children, style }) => {
 
     return <View style={[styles.surfaceCard, style]}>{children}</View>;
 });
-
-const HeroSection = React.memo(
-    ({
-        imageUrl,
-        imageLoading,
-        onImagePress,
-        scrollY,
-        setImageLoading,
-        topFadeHeight,
-    }) => {
-        const { theme } = useTheme();
-        const styles = useMemo(() => createStyles(theme), [theme]);
-
-        const parallaxStyle = useAnimatedStyle(() => {
-            const translateY = interpolate(
-                scrollY.value,
-                [0, HERO_HEIGHT],
-                [0, HERO_HEIGHT * 0.32],
-                Extrapolation.CLAMP,
-            );
-
-            return {
-                transform: [{ translateY }],
-            };
-        });
-
-        return (
-            <View style={styles.heroContainer}>
-                <Animated.View
-                    style={[styles.heroImageWrapper, parallaxStyle]}>
-                    <Pressable
-                        onPress={onImagePress}
-                        style={styles.heroPressable}>
-                        <Image
-                            source={imageUrl}
-                            style={styles.heroImage}
-                            contentFit="cover"
-                            placeholder={theme.imagePlaceholder}
-                            placeholderContentFit="cover"
-                            onLoadStart={() => setImageLoading(true)}
-                            onLoad={() => setImageLoading(false)}
-                            transition={350}
-                        />
-                        <View
-                            pointerEvents="none"
-                            style={styles.heroShade}
-                        />
-                        {imageLoading ? (
-                            <View style={styles.heroLoadingOverlay}>
-                                <ActivityIndicator
-                                    color={theme.trueWhite}
-                                    size="large"
-                                />
-                            </View>
-                        ) : null}
-                    </Pressable>
-                </Animated.View>
-                {topFadeHeight > 0 ? (
-                    <LinearGradient
-                        pointerEvents="none"
-                        colors={[
-                            `${theme.trueBlack}A8`,
-                            `${theme.trueBlack}00`,
-                        ]}
-                        locations={[0, 1]}
-                        style={[
-                            styles.heroTopFade,
-                            { height: topFadeHeight },
-                        ]}
-                    />
-                ) : null}
-            </View>
-        );
-    },
-);
 
 const ScheduleCard = React.memo(
     ({ dateFrom, dateTo, mode, timeFrom, timeTo }) => {
@@ -670,11 +554,6 @@ const UMEventContent = ({ navigation, route }) => {
     const scrollViewRef = useRef(null);
     const reducedMotion = useAppReducedMotion();
     const scrollY = useSharedValue(0);
-    const { topFadeHeight } = useImmersiveHeroChrome({
-        heroHeight: HERO_HEIGHT,
-        navigation,
-        scrollY,
-    });
     const eventData = route.params.data;
     const initialArkEventId = useMemo(
         () => extractArkEventId(eventData, route.params),
@@ -758,6 +637,14 @@ const UMEventContent = ({ navigation, route }) => {
         return result;
     }, [eventData]);
 
+    const eventLayout = useEventHeroLayout(parsedData.imageUrls);
+    const { topFadeHeight } = useImmersiveHeroChrome({
+        clearPosterTop: eventLayout.clearPosterTop,
+        heroHeight: eventLayout.heroHeight,
+        navigation,
+        scrollY,
+    });
+
     const languageMode = useMemo(() => [
         {
             locale: 'cn',
@@ -799,7 +686,6 @@ const UMEventContent = ({ navigation, route }) => {
     const [selectedLanguage, setSelectedLanguage] = useState(
         () => defaultLanguage,
     );
-    const [imageLoading, setImageLoading] = useState(true);
     const locale = languageMode[selectedLanguage]?.locale || 'cn';
 
     const languageSegmentSelectedIndex = useMemo(() => {
@@ -831,127 +717,13 @@ const UMEventContent = ({ navigation, route }) => {
         () => parsedData[`title_${locale}`] || parsedData.title_cn || parsedData.title_en || '',
         [locale, parsedData],
     );
-    const { login: harborLogin, status: harborStatus } = useHarborSession();
-    const [discussionBarHeight, setDiscussionBarHeight] = useState(0);
-    const hasReplies = topicId > 0 && (preview?.replyCount ?? 0) > 0;
-
-    const handleDiscussionCompose = useCallback(async (entry = 'unknown') => {
-        const discussionStateParams = {
-            entry,
-            has_topic: topicId > 0 ? 1 : 0,
-            has_replies: hasReplies ? 1 : 0,
-            has_ark_event_id: arkEventId ? 1 : 0,
-            is_first_discussion: !hasReplies ? 1 : 0,
-        };
-        const logComposeOpen = () => {
-            logToFirebase('um_event_discussion_action', {
-                action: 'compose_open',
-                ...discussionStateParams,
-            });
-        };
-        if (UM_EVENT_DISCUSSION_ENV_MISMATCH) {
-            logToFirebase('um_event_discussion_action', {
-                action: 'compose_blocked',
-                outcome: 'env_mismatch',
-                ...discussionStateParams,
-            });
-            Toast.show(t('活動與 Harbor 環境不同，請切換至同一環境。'));
-            return;
-        }
-        if (harborStatus !== 'signedIn') {
-            try {
-                const loggedIn = await harborLogin();
-                if (loggedIn !== true) {
-                    logToFirebase('um_event_discussion_action', {
-                        action: 'compose_blocked',
-                        outcome: 'sign_in_required',
-                        ...discussionStateParams,
-                    });
-                    return;
-                }
-            } catch {
-                logToFirebase('um_event_discussion_action', {
-                    action: 'compose_blocked',
-                    outcome: 'login_failed',
-                    ...discussionStateParams,
-                });
-                Toast.show(t('Harbor 登入失敗，請稍後再試。'));
-                return;
-            }
-        }
-        if (topicId > 0) {
-            logComposeOpen();
-            openHarborComposer(navigation, {
-                mode: 'reply',
-                topicId,
-                topicTitle: eventTopicTitle,
-                isFirstDiscussion: !hasReplies,
-                ...(arkEventId ? { arkEventId } : null),
-            });
-            return;
-        }
-        let targetArkEventId = arkEventId;
-        if (!targetArkEventId) {
-            const refreshed = await refreshMeta();
-            if (refreshed?.discussion?.topic_id > 0) {
-                const refreshedArkEventId = refreshed?.id || null;
-                logComposeOpen();
-                openHarborComposer(navigation, {
-                    mode: 'reply',
-                    topicId: Number(refreshed.discussion.topic_id),
-                    topicTitle: eventTopicTitle,
-                    isFirstDiscussion: !hasReplies,
-                    ...(refreshedArkEventId
-                        ? { arkEventId: refreshedArkEventId }
-                        : null),
-                });
-                return;
-            }
-            targetArkEventId = refreshed?.id || null;
-        }
-        if (targetArkEventId) {
-            logComposeOpen();
-            openHarborComposer(navigation, {
-                mode: 'reply',
-                topicTitle: eventTopicTitle,
-                arkEventId: targetArkEventId,
-                isFirstDiscussion: !hasReplies,
-            });
-        } else {
-            logToFirebase('um_event_discussion_action', {
-                action: 'compose_blocked',
-                outcome: 'no_target',
-                ...discussionStateParams,
-            });
-            trigger('warning');
-            Toast.show('此活動暫時無法建立討論，請稍後再試');
-        }
-    }, [arkEventId, eventTopicTitle, harborLogin, harborStatus, hasReplies, navigation, refreshMeta, t, topicId]);
-
-    const handleOpenDiscussionTopic = useCallback((entry = 'unknown') => {
-        if (!topicId) {
-            return;
-        }
-        logToFirebase('um_event_discussion_action', {
-            action: 'open_topic',
-            entry,
-            has_topic: 1,
-            has_replies: hasReplies ? 1 : 0,
-            has_ark_event_id: arkEventId ? 1 : 0,
-        });
-        navigation.navigate('HarborTopicDetail', {
-            topicId,
-            topicTitle: eventTopicTitle,
-            fromUmEvent: true,
-            ...(arkEventId ? { arkEventId } : null),
-        });
-    }, [arkEventId, eventTopicTitle, hasReplies, navigation, topicId]);
-
-    const handleScrollToDiscussion = useCallback(() => {
-        scrollViewRef.current?.scrollToEnd({
-            animated: !reducedMotion,
-        });
-    }, [reducedMotion]);
+    const {
+        discussionBarHeight, setDiscussionBarHeight,
+        handleDiscussionCompose, handleOpenDiscussionTopic, handleScrollToDiscussion,
+    } = useEventDiscussionActions({
+        arkEventId, eventTopicTitle, navigation, preview, refreshMeta, topicId,
+        scrollViewRef, reducedMotion,
+    });
 
     const scrollHandler = useAnimatedScrollHandler({
         onScroll: event => {
@@ -986,12 +758,14 @@ const UMEventContent = ({ navigation, route }) => {
                 onScroll={scrollHandler}
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}>
-                <HeroSection
-                    imageLoading={imageLoading}
+                <DetailHeroSection
+                    accessibilityLabel={t('查看活動海報大圖', { ns: 'common' })}
+                    eventLayout={eventLayout}
+                    heroHeight={eventLayout.heroHeight}
+                    reducedMotion={reducedMotion}
                     imageUrl={parsedData.imageUrls}
                     onImagePress={handleImagePress}
                     scrollY={scrollY}
-                    setImageLoading={setImageLoading}
                     topFadeHeight={topFadeHeight}
                 />
 

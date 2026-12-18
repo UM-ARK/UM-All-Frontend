@@ -25,6 +25,8 @@ import {
     preenrollCatalog as bundledPreenrollCatalog,
 } from '../static/UMCourses/courseCatalogs';
 
+export { getBundledCourseOfferings } from '../static/UMCourses/courseCatalogs';
+
 export const COURSE_CATALOG_STORAGE_KEYS = {
     preenroll: 'ARK_CourseCatalog_v2_preEnroll',
     adddrop: 'ARK_CourseCatalog_v2_addDrop',
@@ -52,11 +54,11 @@ const historicalCourseCatalogPromises = new Map();
 let courseCatalogUpdateVersion = 0;
 const courseCatalogUpdateListeners = new Set();
 
-const notifyCourseCatalogUpdated = () => {
+const notifyCourseCatalogUpdated = catalogs => {
     courseCatalogUpdateVersion += 1;
     courseCatalogUpdateListeners.forEach(listener => {
         try {
-            listener(courseCatalogUpdateVersion);
+            listener(courseCatalogUpdateVersion, catalogs);
         } catch {
             // 單一訂閱者失敗不得阻斷其餘通知或刷新主流程
         }
@@ -67,13 +69,15 @@ const notifyCourseCatalogUpdated = () => {
 export const getCourseCatalogUpdateVersion = () => courseCatalogUpdateVersion;
 
 /** 訂閱課程目錄更新完成事件，回傳取消訂閱函式 */
-export const subscribeCourseCatalogUpdate = listener => {
+export const subscribeCourseCatalogUpdate = (listener, { includeCatalogs = false } = {}) => {
     if (typeof listener !== 'function') {
         return () => {};
     }
-    courseCatalogUpdateListeners.add(listener);
+    // 選課頁直接接收剛寫入的目錄，其他訂閱者仍只收到版本號。
+    const onUpdate = includeCatalogs ? listener : version => listener(version);
+    courseCatalogUpdateListeners.add(onUpdate);
     return () => {
-        courseCatalogUpdateListeners.delete(listener);
+        courseCatalogUpdateListeners.delete(onUpdate);
     };
 };
 
@@ -378,6 +382,19 @@ export const buildHistoricalCourseCatalog = ({
     };
 };
 
+// 現行目錄已移除的課號仍可能有歷年班別。僅供點進該課時查閱，不寫入分級課表快取。
+export async function getUnclassifiedCourseReference({ courseCode, programmeLevel, year, sem }) {
+    const courseRows = await fetchAllOpenDataRows(UM_API_COURSES, { year, sem: Number(sem) });
+    const catalog = buildHistoricalCourseCatalog({
+        catalogRows: [{ courseCode }],
+        courseRows,
+        programmeLevel,
+        year,
+        sem,
+    });
+    return { catalog };
+}
+
 async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
     const [catalogRows, courseRows] = await Promise.all([
         fetchAllOpenDataRows(UM_API_COURSE_CATALOG, {
@@ -504,9 +521,15 @@ const getCatalogMetadata = catalog => ({
     sem: catalog.sem,
 });
 
+// 舊版資料可能沿用同一天的 revision，換學期仍須通知三個選課分頁。
+const catalogChanged = (before, after) =>
+    before.revision !== after.revision ||
+    before.academicYear !== after.academicYear ||
+    String(before.sem) !== String(after.sem);
+
 /**
  * 判斷打包 catalog 是否比緩存更新。
- * 僅比對 updateTime（YYYY-MM-DD），雲端寫入的較新緩存不會被舊 bundle 覆蓋。
+ * 先比對 updateTime（YYYY-MM-DD），同日換學期才以學年和學期決定。
  *
  * @param {Object} bundled 隨 APP 打包的 catalog
  * @param {Object} cache 本地緩存 catalog
@@ -519,7 +542,18 @@ export function isBundledCatalogNewer(bundled, cache) {
     ) {
         return false;
     }
-    return bundled.updateTime > cache.updateTime;
+    if (bundled.updateTime !== cache.updateTime) {
+        return bundled.updateTime > cache.updateTime;
+    }
+    return isEarlierSemester(cache, bundled);
+}
+
+function isEarlierSemester(candidate, current) {
+    const next = getRecentCoursePeriods(candidate)[0];
+    const previous = getRecentCoursePeriods(current)[0];
+    if (!next || !previous) return false;
+    return next.year < previous.year ||
+        (next.year === previous.year && Number(next.sem) < Number(previous.sem));
 }
 
 /**
@@ -696,7 +730,10 @@ export async function getCourseCatalogs() {
         // 寫入失敗仍回傳抬升結果，至少本次會話顯示新種子
         const saveResults = await Promise.all(persistTasks);
         if (saveResults.every(result => result === 'ok')) {
-            notifyCourseCatalogUpdated();
+            notifyCourseCatalogUpdated({
+                preenrollCatalog: preenrollPick.catalog,
+                adddropCatalog: adddropPick.catalog,
+            });
         }
     }
 
@@ -743,7 +780,12 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
                 ),
             ),
         );
+        // 升版後 CDN 可能仍回傳上一學期的課表，不能把已切換的排課倒退。
         const [preenrollResult, adddropResult] = results;
+        if (isEarlierSemester(adddropResult.catalog, current.adddropCatalog)) {
+            adddropResult.succeeded = false;
+            adddropResult.catalog = current.adddropCatalog;
+        }
 
         if (!preenrollResult.succeeded && !adddropResult.succeeded) {
             return current;
@@ -789,12 +831,13 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
         }
 
         if (
-            preenrollResult.catalog?.revision !==
-                current.preenrollCatalog?.revision ||
-            adddropResult.catalog?.revision !==
-                current.adddropCatalog?.revision
+            catalogChanged(current.preenrollCatalog, preenrollResult.catalog) ||
+            catalogChanged(current.adddropCatalog, adddropResult.catalog)
         ) {
-            notifyCourseCatalogUpdated();
+            notifyCourseCatalogUpdated({
+                preenrollCatalog: preenrollResult.catalog,
+                adddropCatalog: adddropResult.catalog,
+            });
         }
 
         return {
@@ -865,7 +908,7 @@ export async function getPostgraduateCatalog() {
         throw metadataSaveResult;
     }
 
-    notifyCourseCatalogUpdated();
+    notifyCourseCatalogUpdated({ postgraduateCatalog: catalog });
 
     return {catalog, metadata: nextMetadata};
 }
@@ -961,6 +1004,11 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
             current.catalog,
             current.metadata,
         );
+        if (isEarlierSemester(result.catalog, current.catalog)) {
+            result.succeeded = false;
+            result.catalog = current.catalog;
+            result.metadata = current.metadata?.postgraduate ?? getCatalogMetadata(current.catalog);
+        }
         const attemptedAt = new Date().toISOString();
 
         if (result.succeeded) {
@@ -996,9 +1044,9 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
 
         if (
             result.succeeded &&
-            result.catalog?.revision !== current.catalog?.revision
+            catalogChanged(current.catalog, result.catalog)
         ) {
-            notifyCourseCatalogUpdated();
+            notifyCourseCatalogUpdated({ postgraduateCatalog: result.catalog });
         }
 
         return {

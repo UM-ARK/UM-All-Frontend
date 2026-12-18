@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback, useContext, useMemo, useEffect, useLayoutEffect } from 'react';
 import {
     Animated as RNAnimated,
+    BackHandler,
     Platform,
     StyleSheet,
     View,
@@ -11,6 +12,7 @@ import ScalePressable from '../../../components/ScalePressable';
 import { SEGMENTED_TAB_CONTROL_HEIGHT } from '../../../components/SegmentedTabControl';
 import { SEGMENTED_TOP_TAB_BAR_HEIGHT } from '../../../components/SegmentedTopTabBar';
 import TopScrollEdgeBackdrop, {
+    SCROLL_EDGE_FADE_DISTANCE,
     SCROLL_EDGE_FADE_HEIGHT,
 } from '../../../components/TopScrollEdgeBackdrop';
 import {
@@ -55,7 +57,10 @@ import CustomBottomSheet from '../../../utils/BottomSheet';
 import { getFunctionArr } from './FeatureList';
 import FeatureSearchBar from './FeatureSearchBar';
 import { FeaturesChromeProvider, useFeaturesChrome } from './FeaturesChromeContext';
+import ImportantDates, { DateDetailSheet, DateTerms, SearchMatch, datePreview } from './calendar/ImportantDatesPanel';
+import { groupDates, useImportantDates, withImportantDates } from './calendar/registryDates';
 import FeaturesCoastCalendar from './calendar/FeaturesCoastCalendar';
+import { SKY_GAP, useSummerCoast } from './calendar/CoastSky';
 import { LighthouseBeaconIcon } from './calendar/NauticalSymbols';
 import {
     classifyCalendarEvent,
@@ -66,6 +71,7 @@ import {
 } from './calendar/nauticalCalendar';
 import { UMCalendar } from '../../../static/UMCalendar/UMCalendar';
 import FeatureIcon from '../info/home/search/components/FeatureIcon';
+import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
 
 import moment from 'moment';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -106,7 +112,6 @@ const CARD_COLUMN_COUNT = {
 /** 每行圖標上限：手機 4 個保持舒展留白；寬屏放寬到 8 個 */
 const COMPACT_GRID_MAX_ITEMS_PER_ROW = 4;
 const WIDE_GRID_MAX_ITEMS_PER_ROW = 8;
-const SEARCH_HEADER_FADE_HEIGHT = verticalScale(12);
 const SEARCH_HIGHLIGHT_ANIMATION = {
     animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
     animationDuration: 180,
@@ -160,7 +165,26 @@ function FeatureSectionGrid({ data, matchedFeatures, ...gridProps }) {
     );
 }
 
-function FeatureListPage({ navigation }) {
+function ServiceBeach({ color, children }) {
+    const { theme } = useTheme();
+    const { isLight, featuresScreen } = theme;
+    // 淺色模式讓沙灘延伸至下一組服務，兩端放慢淡出，避免卡片之間出現色帶。
+    return (
+        <View style={{ width: '100%' }}>
+            <LinearGradient
+                pointerEvents="none"
+                colors={isLight
+                    ? [color, `${color}E6`, `${color}80`, `${color}1A`, `${color}00`]
+                    : [color, color, featuresScreen.bg_color]}
+                locations={isLight ? [0, 0.2, 0.5, 0.8, 1] : [0, children ? 0.72 : 0, 1]}
+                style={[StyleSheet.absoluteFill, isLight && { bottom: -verticalScale(116) }]}
+            />
+            {children || <View style={{ height: verticalScale(14) }} />}
+        </View>
+    );
+}
+
+function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress }) {
     const { theme } = useTheme();
     const {
         isLight,
@@ -170,7 +194,6 @@ function FeatureListPage({ navigation }) {
         trueBlack,
         accentForeground,
         featuresScreen,
-        homeCoast,
         coastCalendar,
         viewShadow,
         pressOverlay,
@@ -185,8 +208,17 @@ function FeatureListPage({ navigation }) {
     const [frequentKeys, setFrequentKeys] = useState([]);
     const [isDraggingFrequent, setIsDraggingFrequent] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+
+    const [termFilter, setTermFilter] = useState(null);
+    const [datesQuery, setDatesQuery] = useState('');
+    const [dateDetail, setDateDetail] = useState(null);
+    const datesListRef = useRef(null);
+    const datesInputRef = useRef(null);
     const normalizedQuery = normalizeSearchText(searchQuery);
     const isSearching = !!normalizedQuery;
+    const dates = useImportantDates();
+    const dateGroups = useMemo(() => isSearching ? groupDates(dates, normalizedQuery) : [], [dates, isSearching, normalizedQuery]);
+    const overviewGroups = useMemo(() => datesOpen ? groupDates(dates, datesQuery) : [], [dates, datesOpen, datesQuery]);
     const bottomSheetRef = useRef(null);
     const searchInputRef = useRef(null);
     const listRef = useRef(null);
@@ -210,7 +242,8 @@ function FeatureListPage({ navigation }) {
         SEARCH_FIELD_MIN_HEIGHT + 2 + TOP_SEGMENT_SEARCH_GAP,
     );
     const totalSearchHeaderHeight = topChromeHeight + searchHeaderHeight;
-    const baseDeepSeaHeight = totalSearchHeaderHeight + SEARCH_HEADER_FADE_HEIGHT + verticalScale(12);
+    const skyHeight = totalSearchHeaderHeight + SKY_GAP;
+    const baseDeepSeaHeight = skyHeight + verticalScale(12);
     const baseDeepSeaHeightSV = useSharedValue(baseDeepSeaHeight);
     const topChromeHeightSV = useSharedValue(topChromeHeight);
     const isSearchingSV = useSharedValue(false);
@@ -324,6 +357,9 @@ function FeatureListPage({ navigation }) {
             if (isSearchingSV.get()) {
                 return 0;
             }
+            if (!useNativeLiquidGlassHeader) {
+                return 1 - Math.max(0, Math.min(1, coastScrollY.get() / SCROLL_EDGE_FADE_DISTANCE));
+            }
             const height = baseDeepSeaHeightSV.get() + deepExtraHeightSV.get();
             const topH = topChromeHeightSV.get();
             return topH > 0 ? Math.max(0, Math.min(1, (height - coastScrollY.get()) / topH)) : 1;
@@ -331,7 +367,7 @@ function FeatureListPage({ navigation }) {
         coverage => {
             coastHeaderTint?.set(coverage);
         },
-        [coastHeaderTint],
+        [coastHeaderTint, useNativeLiquidGlassHeader],
     );
     const matchedFeatures = useMemo(() => {
         if (!normalizedQuery) {
@@ -340,12 +376,15 @@ function FeatureListPage({ navigation }) {
 
         const matches = new Set();
         searchTextByFeature.forEach((text, item) => {
+            if (item.key_name === '重要日期' && dateGroups.length > 0) {
+                return;
+            }
             if (text.includes(normalizedQuery)) {
                 matches.add(item);
             }
         });
         return matches;
-    }, [normalizedQuery, searchTextByFeature]);
+    }, [normalizedQuery, searchTextByFeature, dateGroups.length]);
     const visibleSections = useMemo(
         () => matchedFeatures
             ? functionArr.filter(section => section.fn.some(item => matchedFeatures.has(item)))
@@ -353,11 +392,29 @@ function FeatureListPage({ navigation }) {
         [functionArr, matchedFeatures],
     );
     const calendarEvents = useMemo(() => dedupeUMCalendarEvents(UMCalendar), []);
+    const coastEvents = useMemo(() => withImportantDates(calendarEvents, dates), [calendarEvents, dates]);
     const matchedCalendarEvents = useMemo(
         () => (normalizedQuery ? searchCalendarEvents(searchQuery, calendarEvents) : []),
         [calendarEvents, normalizedQuery, searchQuery],
     );
-    const totalMatchCount = (matchedFeatures?.size ?? 0) + matchedCalendarEvents.length;
+    const totalMatchCount = (matchedFeatures?.size ?? 0) + matchedCalendarEvents.length + (dateGroups.length ? 1 : 0);
+
+    const openDateDetail = useCallback(group => {
+        trigger('tap');
+        searchInputRef.current?.blur();
+        datesInputRef.current?.blur();
+        // 搜尋可能只命中一個學期，詳情仍列出整個學年的安排。
+        setDateDetail(groupDates(dates, '').find(item => item.title.en === group.title.en));
+    }, [dates]);
+
+    const openDates = useCallback((query = '') => {
+        trigger('tap');
+        searchInputRef.current?.blur();
+        setDatesQuery(query);
+        setTermFilter(null);
+        datesListRef.current?.scrollToOffset({ offset: 0, animated: false });
+        setDatesOpen(true);
+    }, [setDatesOpen]);
 
     const handleChangeSearchQuery = value => {
         if (isEditingFrequent) {
@@ -373,8 +430,10 @@ function FeatureListPage({ navigation }) {
     const handleJumpToCalendarEvent = useCallback(event => {
         trigger('tap');
         searchInputRef.current?.blur();
+        datesInputRef.current?.blur();
         const targetDate = getJumpDateForEvent(event, moment().format('YYYY-MM-DD'));
         pendingCalendarJumpRef.current = targetDate;
+        setDatesOpen(false);
         setSearchQuery('');
         listRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
         logToFirebase('features_calendar_action', {
@@ -385,7 +444,7 @@ function FeatureListPage({ navigation }) {
             pendingCalendarJumpRef.current = null;
             coastCalendarRef.current?.jumpToDate(targetDate);
         }
-    }, [isSearching, reducedMotion]);
+    }, [isSearching, reducedMotion, setDatesOpen]);
 
     useEffect(() => {
         if (!isSearching && pendingCalendarJumpRef.current) {
@@ -510,6 +569,10 @@ function FeatureListPage({ navigation }) {
             logToFirebase('funcUse', {
                 funcName: item.key_name || item.fn_name,
             });
+            if (item.key_name === '重要日期') {
+                openDates();
+                return;
+            }
             if (needLogin) {
                 if (harborStatus === 'signedIn' && harborUser) {
                     navigation.navigate(go_where);
@@ -543,7 +606,7 @@ function FeatureListPage({ navigation }) {
                 }
             }, 50);
         },
-        [harborStatus, harborUser, login, navigation, t],
+        [harborStatus, harborUser, login, navigation, t, openDates],
     );
 
     // 繁中標籤按單行高度排版，英文預留兩行讓每列圖標對齊
@@ -721,7 +784,7 @@ function FeatureListPage({ navigation }) {
                         textAlign: 'center',
                         marginTop: verticalScale(6),
                     }}>
-                    {item.fn_name}
+                    {searchQuery ? <SearchMatch text={item.fn_name} query={searchQuery} /> : item.fn_name}
                 </Text>
             </TouchableScale>;
         },
@@ -739,6 +802,7 @@ function FeatureListPage({ navigation }) {
             isEditingFrequent,
             isTc,
             matchedFeatures,
+            searchQuery,
             reducedMotion,
             t,
             viewShadow,
@@ -1006,7 +1070,7 @@ function FeatureListPage({ navigation }) {
                             top: 0,
                             left: 0,
                             right: 0,
-                            backgroundColor: homeCoast.deep,
+                            backgroundColor: coast.sky,
                             transformOrigin: 'center top',
                         },
                         seaBackdropStyle,
@@ -1016,6 +1080,9 @@ function FeatureListPage({ navigation }) {
             <GestureDetector gesture={nativeScrollGesture}>
             <Animated.ScrollView
                 ref={listRef}
+                accessibilityElementsHidden={datesOpen}
+                importantForAccessibility={datesOpen ? 'no-hide-descendants' : 'auto'}
+                scrollsToTop={!datesOpen}
                 scrollEnabled={!isDraggingFrequent}
                 showsVerticalScrollIndicator={true}
                 contentInsetAdjustmentBehavior="never"
@@ -1030,12 +1097,16 @@ function FeatureListPage({ navigation }) {
                 onScroll={handleSearchChromeScroll}
                 onScrollEndDrag={handleSearchChromeScrollEndDrag}
                 contentContainerStyle={{
-                    paddingTop: totalSearchHeaderHeight + SEARCH_HEADER_FADE_HEIGHT,
+                    paddingTop: isSearching ? skyHeight : totalSearchHeaderHeight,
                     paddingBottom: listBottomPad,
                 }}>
                 <View style={isSearching ? featuresPageStyles.hiddenCoast : undefined}>
                     <FeaturesCoastCalendar
                         ref={coastCalendarRef}
+                        coast={coast}
+                        progress={progress}
+                        events={coastEvents}
+                        onOpenDates={() => openDates()}
                         scrollGesture={nativeScrollGesture}
                         deepExtraHeightSV={deepExtraHeightSV}
                         onExpandedChange={open => {
@@ -1044,10 +1115,7 @@ function FeatureListPage({ navigation }) {
                     />
                 </View>
                 {!isSearching && (frequentFeatures.length > 0 || isEditingFrequent) ? (
-                    <LinearGradient
-                        colors={[homeCoast.beach, homeCoast.beach, featuresScreen.bg_color]}
-                        locations={[0, 0.72, 1]}
-                        style={{ width: '100%' }}>
+                    <ServiceBeach color={coast.beach}>
                         <View
                             style={{
                                 width: '100%',
@@ -1112,12 +1180,9 @@ function FeatureListPage({ navigation }) {
                                 />
                             </View>
                         </View>
-                    </LinearGradient>
+                    </ServiceBeach>
                 ) : !isSearching ? (
-                    <LinearGradient
-                        colors={[homeCoast.beach, featuresScreen.bg_color]}
-                        style={{ width: '100%', height: verticalScale(14) }}
-                    />
+                    <ServiceBeach color={coast.beach} />
                 ) : null}
 
                 {/* 超寬屏內容居中封頂，分類區塊再按尺寸等級分成 1／2／3 欄 */}
@@ -1211,7 +1276,7 @@ function FeatureListPage({ navigation }) {
                                                         fontWeight: '600',
                                                         color: black.main,
                                                     }}>
-                                                    {primaryTitle}
+                                                    <SearchMatch text={primaryTitle} query={searchQuery} />
                                                 </Text>
                                                 <Text
                                                     numberOfLines={1}
@@ -1221,7 +1286,7 @@ function FeatureListPage({ navigation }) {
                                                         color: black.third,
                                                         marginTop: verticalScale(2),
                                                     }}>
-                                                    {subtitleText}
+                                                    <SearchMatch text={subtitleText} query={searchQuery} />
                                                 </Text>
                                             </View>
                                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(4) }}>
@@ -1251,7 +1316,7 @@ function FeatureListPage({ navigation }) {
                         </View>
                     ) : null}
 
-                    {isSearching && matchedCalendarEvents.length === 0 && visibleSections.length === 0 ? (
+                    {isSearching && totalMatchCount === 0 ? (
                         <Text
                             style={{
                                 ...uiStyle.defaultText,
@@ -1278,6 +1343,33 @@ function FeatureListPage({ navigation }) {
                         </View>
                     ))}
                 </View>
+                {dateGroups.length > 0 ? (
+                    <ScalePressable
+                        accessibilityRole="button"
+                        onPress={() => dateGroups.length === 1 ? openDateDetail(dateGroups[0]) : openDates(searchQuery)}
+                        style={[featuresPageStyles.dateResult, {
+                            backgroundColor: featuresScreen.cardBg,
+                            marginTop: sectionBlocks.length > 0 ? verticalScale(10) : 0,
+                        }]}>
+                        <Ionicons name="calendar-outline" size={scale(19)} color={accentForeground} />
+                        <View style={{ flex: 1 }}>
+                            <Text style={[uiStyle.defaultText, { color: black.main, fontSize: scale(14), fontWeight: '600' }]}>
+                                {dateGroups.length === 1 ? <SearchMatch text={dateGroups[0].title[isTc ? 'zh' : 'en']} query={searchQuery} title={dateGroups[0].title} />
+                                    : t('搜尋到 {{total}} 項重要日期', { ns: 'features', total: dateGroups.length })}
+                            </Text>
+                            <Text numberOfLines={dateGroups.length === 1 ? undefined : 1} style={[uiStyle.defaultText, { color: black.second, fontSize: scale(12) }]}>
+                                {dateGroups.length === 1 ? <SearchMatch text={datePreview(dateGroups[0], isTc)} query={searchQuery} />
+                                    : dateGroups.map((group, index) => (
+                                        <React.Fragment key={group.title.en}>
+                                            {index > 0 ? (isTc ? '、' : ', ') : null}
+                                            <SearchMatch text={group.title[isTc ? 'zh' : 'en']} query={searchQuery} title={group.title} />
+                                        </React.Fragment>
+                                    ))}
+                            </Text>
+                        </View>
+                        <CaretRight size={scale(14)} color={black.third} />
+                    </ScalePressable>
+                ) : null}
                 <View
                     style={{
                         marginHorizontal: scale(20),
@@ -1289,13 +1381,14 @@ function FeatureListPage({ navigation }) {
             </GestureDetector>
 
             <View
-                pointerEvents="box-none"
+                pointerEvents={datesOpen ? 'none' : 'box-none'}
+                accessibilityElementsHidden={datesOpen}
+                importantForAccessibility={datesOpen ? 'no-hide-descendants' : 'auto'}
                 style={{
                     position: 'absolute',
                     top: 0,
                     left: 0,
                     right: 0,
-                    zIndex: 2,
                 }}>
                 {useNativeLiquidGlassHeader ? null : (
                     <TopScrollEdgeBackdrop
@@ -1317,10 +1410,47 @@ function FeatureListPage({ navigation }) {
                             hasQuery={isSearching}
                             matchCount={totalMatchCount}
                             liquidGlass={useNativeLiquidGlassHeader}
+                            nightSky={!!coast.moon && !isSearching}
                         />
                     </View>
                 </View>
             </View>
+
+            {datesOpen ? (
+                <InfoSearchOverlay topHeaderHeight={topChromeHeight}>
+                    <FeatureSearchBar
+                        inputRef={datesInputRef}
+                        datesOpen
+                        query={datesQuery}
+                        onChangeQuery={value => {
+                            setDatesQuery(value);
+                            datesListRef.current?.scrollToOffset({ offset: 0, animated: false });
+                        }}
+                        liquidGlass={useNativeLiquidGlassHeader}
+                    />
+                    <DateTerms data={dates} filter={termFilter} onChange={value => {
+                        setTermFilter(value);
+                        datesListRef.current?.scrollToOffset({ offset: 0, animated: false });
+                    }} />
+                    <ImportantDates
+                        listRef={datesListRef}
+                        bottomInset={listBottomPad}
+                        data={dates}
+                        groups={overviewGroups}
+                        query={datesQuery}
+                        termFilter={termFilter}
+                        onOpenDetail={openDateDetail}
+                    />
+                </InfoSearchOverlay>
+            ) : null}
+
+            <DateDetailSheet
+                group={dateDetail}
+                academicYear={dates.academicYear}
+                onClose={() => setDateDetail(null)}
+                onJump={handleJumpToCalendarEvent}
+                onViewAll={!datesOpen || datesQuery || termFilter ? () => openDates() : null}
+            />
 
             <CustomBottomSheet
                 ref={bottomSheetRef}
@@ -1369,7 +1499,7 @@ const FeaturesNativeEditButton = ({
         onPress={onPress}>
         <View
             style={[
-                featuresNativeHeaderStyles.editButton,
+                featuresNativeHeaderStyles.iconButton,
                 isEditingFrequent && {
                     backgroundColor: themeColor,
                 },
@@ -1394,8 +1524,8 @@ export default function Index() {
         black,
         themeColor,
         featuresScreen,
-        homeCoast,
     } = theme;
+    const { coast, progress } = useSummerCoast();
     const { t } = useTranslation(['common', 'features']);
     const navigation = useNavigation();
     const insets = useSafeAreaInsets();
@@ -1404,7 +1534,53 @@ export default function Index() {
         useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
     const [isEditingFrequent, setIsEditingFrequent] = useState(false);
+    const [datesOpen, setDatesOpen] = useState(false);
+    const pageTitle = datesOpen ? t('重要日期', { ns: 'features' }) : t('服務');
+    const closeDates = useCallback(() => {
+        trigger('tap');
+        setDatesOpen(false);
+        return true;
+    }, []);
+    useFocusEffect(useCallback(() => {
+        if (datesOpen && Platform.OS === 'android') {
+            const subscription = BackHandler.addEventListener('hardwareBackPress', closeDates);
+            return () => subscription.remove();
+        }
+    }, [closeDates, datesOpen]));
+    const renderDatesBack = useCallback(() => (
+        <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={t('返回服務頁', { ns: 'features' })}
+            hitSlop={8}
+            onPress={closeDates}>
+            <View style={featuresNativeHeaderStyles.iconButton}>
+                <Ionicons name="chevron-back" size={scale(22)} color={black.main} />
+            </View>
+        </ScalePressable>
+    ), [black.main, closeDates, t]);
     const coastHeaderTint = useSharedValue(1);
+    const [skyVisible, setSkyVisible] = useState(true);
+    useAnimatedReaction(
+        () => coastHeaderTint.get() >= 0.5,
+        (visible, previous) => {
+            if (visible !== previous) {
+                scheduleOnRN(setSkyVisible, visible);
+            }
+        },
+    );
+    const nightHeader = !!coast.moon && skyVisible && !datesOpen;
+    const titleColor = nightHeader ? trueWhite : black.main;
+    const editIconColor = nightHeader && !useNativeHeader ? trueWhite : black.second;
+    const lightStatusBar = nightHeader || !theme.isLight;
+    // 自訂頂欄的狀態列由外層 Tabbar 所在的 Native Stack 控制。
+    useFocusEffect(useCallback(() => {
+        if (useNativeHeader || Platform.OS === 'web' || !nightHeader || !theme.isLight) {
+            return;
+        }
+        const stack = navigation.getParent();
+        stack?.setOptions({ statusBarStyle: 'light' });
+        return () => stack?.setOptions({ statusBarStyle: 'dark' });
+    }, [navigation, nightHeader, theme.isLight, useNativeHeader]));
     const [topBarRowHeight, setTopBarRowHeight] = useState(
         SEGMENTED_TOP_TAB_BAR_HEIGHT,
     );
@@ -1424,8 +1600,8 @@ export default function Index() {
         ? nativeHeaderHeight || insets.top + SEGMENTED_TOP_TAB_BAR_HEIGHT
         : insets.top + topBarRowHeight;
 
-    const coastTopBg = homeCoast.deep;
-    const coastHeaderStyle = useAnimatedStyle(() => ({ opacity: coastHeaderTint.get() }));
+    const coastTopBg = coast.sky;
+    const coastHeaderStyle = useAnimatedStyle(() => ({ opacity: datesOpen ? 0 : coastHeaderTint.get() }));
     const renderCoastHeaderBackground = useCallback(() => (
         <Animated.View
             pointerEvents="none"
@@ -1446,6 +1622,7 @@ export default function Index() {
             : t('調整', { ns: 'features' });
         navigation.setOptions({
             headerShown: true,
+            statusBarStyle: lightStatusBar ? 'light' : 'dark',
             headerTransparent: true,
             headerBackground: renderCoastHeaderBackground,
             headerStyle: {
@@ -1454,35 +1631,40 @@ export default function Index() {
             },
             contentStyle: { backgroundColor: featuresScreen.bg_color },
             headerTitle: () => (
-                <FeaturesNativeTitle title={t('服務')} color={black.main} />
+                <FeaturesNativeTitle title={pageTitle} color={titleColor} />
             ),
-            headerRight: () => (
+            headerLeft: datesOpen ? renderDatesBack : undefined,
+            headerRight: () => datesOpen ? null : (
                 <FeaturesNativeEditButton
                     isEditingFrequent={isEditingFrequent}
                     label={editLabel}
                     themeColor={themeColor}
                     trueWhite={trueWhite}
-                    iconColor={black.second}
+                    iconColor={editIconColor}
                     onPressIn={handleToggleEditFrequentPressIn}
                     onPress={handleToggleEditFrequent}
                 />
             ),
         });
     }, [
-        black.main,
-        black.second,
+        titleColor,
+        editIconColor,
+        lightStatusBar,
         featuresScreen.bg_color,
         handleToggleEditFrequent,
         handleToggleEditFrequentPressIn,
         isEditingFrequent,
         navigation,
         renderCoastHeaderBackground,
+        datesOpen,
+        pageTitle,
+        renderDatesBack,
         t,
         themeColor,
         trueWhite,
         useNativeHeader,
     ]);
-    // 非原生頂欄（Android／舊版 iOS）：單一「服務」標題＋右側調整／完成按鈕
+    // Android 及舊版 iOS 沿用相同的標題及返回操作。
     const renderTopBar = useCallback(
         () => {
             if (useNativeHeader) {
@@ -1514,11 +1696,13 @@ export default function Index() {
                                 ...uiStyle.defaultText,
                                 fontSize: verticalScale(17),
                                 fontWeight: '600',
-                                color: black.main,
+                                color: titleColor,
                             }}>
-                            {t('服務')}
+                            {pageTitle}
                         </Text>
-                        <View
+                        {datesOpen ? (
+                            <View style={{ position: 'absolute', left: scale(12) }}>{renderDatesBack()}</View>
+                        ) : <View
                             pointerEvents="box-none"
                             style={{
                                 position: 'absolute',
@@ -1560,20 +1744,23 @@ export default function Index() {
                                         ) : (
                                             <SlidersHorizontal
                                                 size={scale(17)}
-                                                color={black.second}
+                                                color={editIconColor}
                                                 weight="duotone"
                                             />
                                         )}
                                     </View>
                                 </ScalePressable>
-                            </View>
+                            </View>}
                     </View>
                 </View>
             );
         },
         [
-            black.main,
-            black.second,
+            datesOpen,
+            pageTitle,
+            renderDatesBack,
+            titleColor,
+            editIconColor,
             handleToggleEditFrequent,
             handleToggleEditFrequentPressIn,
             handleTopBarLayout,
@@ -1594,7 +1781,7 @@ export default function Index() {
                 isEditingFrequent={isEditingFrequent}
                 setIsEditingFrequent={setIsEditingFrequent}
                 coastHeaderTint={coastHeaderTint}>
-                <FeatureListPage navigation={navigation} />
+                <FeatureListPage navigation={navigation} datesOpen={datesOpen} setDatesOpen={setDatesOpen} coast={coast} progress={progress} />
                 {renderTopBar()}
             </FeaturesChromeProvider>
         </View>
@@ -1602,7 +1789,7 @@ export default function Index() {
 }
 
 const featuresNativeHeaderStyles = StyleSheet.create({
-    editButton: {
+    iconButton: {
         width: scale(32),
         height: scale(32),
         borderRadius: scale(16),
@@ -1613,6 +1800,7 @@ const featuresNativeHeaderStyles = StyleSheet.create({
 });
 
 const featuresPageStyles = StyleSheet.create({
+    dateResult: { flexDirection: 'row', alignItems: 'center', gap: scale(10), padding: scale(14), borderRadius: scale(14) },
     hiddenCoast: {
         display: 'none',
     },

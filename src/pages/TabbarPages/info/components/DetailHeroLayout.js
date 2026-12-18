@@ -41,6 +41,8 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { BASE_HOST } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
+import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
+import useFeedImageRatio from './useFeedImageRatio';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 export const DETAIL_HERO_HEIGHT = verticalScale(340);
@@ -81,6 +83,7 @@ export const resolveDetailMediaUrl = url => {
  */
 export const useImmersiveHeroChrome = ({
     canShare = false,
+    clearPosterTop = false,
     heroHeight = DETAIL_HERO_HEIGHT,
     navigation,
     onShare,
@@ -135,6 +138,10 @@ export const useImmersiveHeroChrome = ({
                 ? themeStatusBarStyle
                 : 'light',
             headerTintColor: tintColor,
+            // 直版海報頂部有校徽及標題，捲過封面後才恢復導覽列柔化。
+            ...(isLiquidGlassSupported
+                ? { scrollEdgeEffects: { top: clearPosterTop && immersive ? 'hidden' : 'soft' } }
+                : {}),
             ...(canShare && onShare
                 ? getDeepLinkShareHeaderOptions({
                     accessibilityLabel: shareAccessibilityLabel,
@@ -145,6 +152,7 @@ export const useImmersiveHeroChrome = ({
         });
     }, [
         canShare,
+        clearPosterTop,
         navigation,
         onShare,
         shareAccessibilityLabel,
@@ -317,13 +325,66 @@ export const DetailSurfaceCard = memo(({ children, style }) => {
     return <View style={[styles.surfaceCard, style]}>{children}</View>;
 });
 
+// 橫幅完整放在導覽列與標題卡之間，直版海報則利用兩個按鈕之間的空間。
+export const useEventHeroLayout = imageUrl => {
+    const { width, height } = useWindowSizeClass();
+    const insets = useSafeAreaInsets();
+    const headerHeight = useHeaderHeight();
+    const [containerWidth, setContainerWidth] = useState(0);
+    const { originalRatio: ratio, onLoad } = useFeedImageRatio(imageUrl);
+    const availableWidth = containerWidth || width;
+    const overlap = verticalScale(30);
+    const top = insets.top + scale(8);
+    const bottom = overlap + scale(12);
+    const fraction = Math.max(0.32, Math.min(0.52, 0.44 / Math.pow(ratio || 1, 0.4)));
+    const banner = ratio > 1.15;
+    const bannerTop = Math.max(top, headerHeight + scale(4));
+    const bannerHeight = banner ? Math.min(availableWidth / ratio, height * 0.4) : 0;
+    const heroHeight = banner
+        ? bannerTop + bannerHeight + overlap
+        : Math.max(top + bottom + height * 0.22, height * fraction);
+    const framed = ratio && (ratio < 0.88 || banner
+        || Math.abs(availableWidth / heroHeight / ratio - 1) > 0.2);
+    let frame = null;
+    if (banner) {
+        frame = {
+            width: Math.min(availableWidth, bannerHeight * ratio),
+            height: bannerHeight,
+            marginTop: bannerTop,
+            alignSelf: 'center',
+        };
+    } else if (framed) {
+        const sideSpace = Math.max(insets.left, insets.right) + scale(64);
+        const fitsBetweenButtons = (heroHeight - top - bottom) * ratio <= availableWidth - sideSpace * 2;
+        const posterTop = fitsBetweenButtons ? top : Math.max(top, headerHeight + scale(6));
+        const posterHeight = Math.min(heroHeight - posterTop - bottom, availableWidth / ratio);
+        frame = {
+            width: posterHeight * ratio,
+            height: posterHeight,
+            marginTop: heroHeight - bottom - posterHeight,
+            alignSelf: 'center',
+            borderRadius: scale(10),
+        };
+    }
+
+    return {
+        heroHeight,
+        clearPosterTop: Boolean(frame && ratio < 1),
+        frame,
+        banner,
+        onLoad,
+        onLayout: event => setContainerWidth(event.nativeEvent.layout.width),
+    };
+};
+
 /**
- * 詳情頁頂部視差封面圖（對齊 UMEventDetail HeroSection）
+ * 詳情頁頂部視差封面圖
  */
 export const DetailHeroSection = memo(
     ({
         accessibilityLabel,
         contentFit = 'cover',
+        eventLayout,
         heroHeight = DETAIL_HERO_HEIGHT,
         imageUrl,
         onImagePress,
@@ -357,9 +418,13 @@ export const DetailHeroSection = memo(
         }, [heroHeight, reducedMotion]);
 
         const showOverlay = imageLoading && hasRemoteUrl;
+        const frame = eventLayout?.frame;
+        const banner = eventLayout?.banner;
 
         return (
-            <View style={[styles.heroContainer, { height: heroHeight }]}>
+            <View
+                onLayout={eventLayout?.onLayout}
+                style={[styles.heroContainer, { height: heroHeight }]}>
                 <Animated.View
                     style={[styles.heroImageWrapper, parallaxStyle]}>
                     <Pressable
@@ -368,25 +433,41 @@ export const DetailHeroSection = memo(
                         disabled={!imageUrl || !onImagePress}
                         onPress={onImagePress}
                         style={styles.heroPressable}>
-                        <Image
-                            source={imageUrl}
-                            style={styles.heroImage}
-                            contentFit={contentFit}
-                            placeholder={theme.imagePlaceholder}
-                            placeholderContentFit="cover"
-                            onLoadStart={() => {
-                                if (hasRemoteUrl) {
-                                    setImageLoading(true);
-                                }
-                            }}
-                            onLoad={() => setImageLoading(false)}
-                            onError={() => setImageLoading(false)}
-                            transition={350}
-                        />
-                        <View
-                            pointerEvents="none"
-                            style={styles.heroShade}
-                        />
+                        {frame ? (
+                            <Image
+                                accessible={false}
+                                source={imageUrl}
+                                style={StyleSheet.absoluteFill}
+                                contentFit="cover"
+                                blurRadius={banner ? 32 : 55}
+                            />
+                        ) : null}
+                        <View style={frame ? [frame, frame.borderRadius ? theme.viewShadow : null] : styles.heroImage}>
+                            <Image
+                                source={imageUrl}
+                                style={[styles.heroImage, frame?.borderRadius ? { borderRadius: frame.borderRadius } : null]}
+                                contentFit={frame ? 'contain' : contentFit}
+                                placeholder={theme.imagePlaceholder}
+                                placeholderContentFit="cover"
+                                onLoadStart={() => {
+                                    if (hasRemoteUrl) {
+                                        setImageLoading(true);
+                                    }
+                                }}
+                                onLoad={event => {
+                                    eventLayout?.onLoad?.(event);
+                                    setImageLoading(false);
+                                }}
+                                onError={() => setImageLoading(false)}
+                                transition={reducedMotion ? 0 : 350}
+                            />
+                        </View>
+                        {!frame ? (
+                            <View
+                                pointerEvents="none"
+                                style={styles.heroShade}
+                            />
+                        ) : null}
                         {showOverlay ? (
                             <View style={styles.heroLoadingOverlay}>
                                 <ActivityIndicator

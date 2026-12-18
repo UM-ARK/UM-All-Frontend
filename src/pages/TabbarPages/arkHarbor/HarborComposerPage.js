@@ -1,3 +1,4 @@
+import {getReplyContext} from '../../../utils/eventDiscussionId';
 import React, {
     useCallback,
     useEffect,
@@ -113,7 +114,7 @@ const HarborComposerPage = ({route, navigation}) => {
     const context = isEdit
         ? 'edit'
         : isReply
-            ? (route.params?.arkEventId ? 'um_event' : 'topic_reply')
+            ? getReplyContext(route.params?.arkEventId)
             : 'new_topic';
     const isFirstDiscussion = Boolean(route.params?.isFirstDiscussion);
 

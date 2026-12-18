@@ -45,6 +45,7 @@ export default function SegmentedTabControl({
     raisedTrack = false,
     inset = false,
     fullWidth = false,
+    medium = false,
     small = false,
     glass = false,
     glassInteractive = false,
@@ -91,7 +92,7 @@ export default function SegmentedTabControl({
 
     const showGlass = glass && isLiquidGlassSupported && !inset && !raisedTrack;
     const Track = showGlass ? GlassView : View;
-    const trackPadding = small ? SMALL_TRACK_PADDING : compact ? COMPACT_TRACK_PADDING : TRACK_PADDING;
+    const trackPadding = small ? SMALL_TRACK_PADDING : compact || medium ? COMPACT_TRACK_PADDING : TRACK_PADDING;
     const selectionColor = inset || !isLight ? settingSegment.selection : featuresScreen.divider;
     const isFixedCompact = compact && !fullWidth && !small && !fitContent;
     const segmentWidth = isFixedCompact
@@ -161,7 +162,7 @@ export default function SegmentedTabControl({
                             ? { width: segmentWidth }
                             : styles.fullWidthButton,
                 ]
-                : styles.regularButton,
+                : medium ? styles.mediumButton : styles.regularButton,
     ];
 
     // 陰影需放在不裁剪的外層 View，避免 overflow: hidden 裁掉 iOS 陰影
@@ -208,6 +209,7 @@ export default function SegmentedTabControl({
                 });
                 const labelStyle = [
                     styles.label,
+                    medium && styles.mediumLabel,
                     compact && styles.compactLabel,
                     small && styles.smallLabel,
                     isFitContentCompact && styles.fitContentLabel,
@@ -338,6 +340,10 @@ const styles = StyleSheet.create({
         flex: 1,
         height: ITEM_HEIGHT,
     },
+    mediumButton: {
+        flex: 1,
+        height: moderateScale(25, 0.1),
+    },
     compactButton: {
         height: moderateScale(28, 0.1),
     },
@@ -372,6 +378,9 @@ const styles = StyleSheet.create({
     },
     fitContentLabel: {
         flexShrink: 0,
+    },
+    mediumLabel: {
+        fontSize: moderateScale(12, 0.25),
     },
     compactLabel: {
         fontSize: moderateScale(11.5, 0.25),

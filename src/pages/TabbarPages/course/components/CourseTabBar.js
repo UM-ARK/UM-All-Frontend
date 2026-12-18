@@ -14,7 +14,7 @@ import CourseMoreMenu from './CourseMoreMenu';
 import { TimetableTabBadge } from './TimetableTabLabel';
 
 /**
- * 選課頁頂欄：置中的分段切換器（搵課／課表）與右側 ⋯ 選單。
+ * 選課頁頂欄：置中的分段切換器（修讀計劃／搵課／課表）與右側 ⋯ 選單。
  *
  * 支援液態玻璃時用原生 `@expo/ui` SegmentedControl；
  * 否則回退到自訂 SegmentedTopTabBar（含 Android／Web／舊 iOS）。
@@ -48,7 +48,7 @@ const CourseTabBar = ({
         [descriptors, state.routes],
     );
 
-    const showTimetableBadge = isLiquidGlassSupported && state.routes[1];
+    const showTimetableBadge = isLiquidGlassSupported && state.routes[2];
 
     const handleNativeChange = event => {
         const index = event.nativeEvent.selectedSegmentIndex;
@@ -118,6 +118,7 @@ const CourseTabBar = ({
                 )}
                 <View pointerEvents="box-none" style={styles.menu}>
                     <CourseMoreMenu
+                        segment={state.routes[state.index]?.name}
                         programmeLevel={programmeLevel}
                         catalogMetadata={catalogMetadata}
                         onManualUpdate={onManualUpdate}

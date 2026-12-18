@@ -48,16 +48,17 @@ const getEventKey = item => (
     item?._id || item?.id || `${item?.title}-${item?.startdatetime}`
 );
 
-const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, error = false }) => {
+const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, error = false, searchQuery = '', total = 0 }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
     const { t } = useTranslation('common');
     const { white, black, themeColor, viewShadow, tonal } = theme;
 
+    const allLabel = searchQuery ? t('全部 {{count}} 項', { count: total }) : t('全部');
     const handlePressAll = useCallback(() => {
         trigger();
-        navigation.navigate('ArkEvents');
-    }, [navigation]);
+        navigation.push('ArkEvents', { searchQuery });
+    }, [navigation, searchQuery]);
 
     const renderBody = () => {
         if (loading && !events.length) {
@@ -136,22 +137,24 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
                         {t('{{count}} 項進行中', { count: ongoingCount })}
                     </Text>
                 )}
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('全部')}
-                    style={staticStyles.allButton}
-                    onPress={handlePressAll}>
-                    <Text
-                        style={{
-                            ...uiStyle.defaultText,
-                            color: themeColor,
-                            fontSize: scale(13),
-                            fontWeight: '600',
-                        }}>
-                        {t('全部')}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={scale(14)} color={themeColor} />
-                </ScalePressable>
+                {(!searchQuery || total > events.length) && (
+                    <ScalePressable
+                        accessibilityRole="button"
+                        accessibilityLabel={allLabel}
+                        style={staticStyles.allButton}
+                        onPress={handlePressAll}>
+                        <Text
+                            style={{
+                                ...uiStyle.defaultText,
+                                color: themeColor,
+                                fontSize: scale(13),
+                                fontWeight: '600',
+                            }}>
+                            {allLabel}
+                        </Text>
+                        <Ionicons name="chevron-forward" size={scale(14)} color={themeColor} />
+                    </ScalePressable>
+                )}
             </View>
             {renderBody()}
         </View>

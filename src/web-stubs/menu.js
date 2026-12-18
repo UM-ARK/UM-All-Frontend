@@ -2,7 +2,7 @@
 // 這裡用 Pressable + 絕對定位列表模擬下拉菜單，回調格式與原庫一致：
 // onPressAction({ nativeEvent: { event: action.id } })
 import React, { useCallback, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '../components/AppText';
 import { themes } from '../components/ThemeContext';
 
@@ -46,6 +46,9 @@ export const MenuView = ({
         action => action && action.attributes?.hidden !== true,
     );
 
+    const hasSubmenu = actions?.some(action => action.subactions?.length);
+    const MenuContainer = hasSubmenu ? ScrollView : View;
+
     return (
         <>
             <Pressable onPress={open} style={style}>
@@ -53,10 +56,15 @@ export const MenuView = ({
             </Pressable>
             <Modal transparent visible={visible} onRequestClose={close} animationType="fade">
                 <Pressable style={styles.backdrop} onPress={close}>
-                    <View
+                    <MenuContainer
                         style={[
                             styles.menu,
-                            {
+                            hasSubmenu ? {
+                                top: Math.min(anchor.y, window.innerHeight * 0.35),
+                                maxHeight: '60%',
+                                width: Math.min(320, window.innerWidth - 16),
+                                left: Math.max(8, Math.min(anchor.x, window.innerWidth - 328)),
+                            } : {
                                 top: anchor.y,
                                 ...(isAnchoredToRight
                                     ? { right: Math.max(8, (typeof window !== 'undefined' ? window.innerWidth : 0) - anchor.x) }
@@ -86,7 +94,7 @@ export const MenuView = ({
                                 </Pressable>
                             );
                         })}
-                    </View>
+                    </MenuContainer>
                 </Pressable>
             </Modal>
         </>

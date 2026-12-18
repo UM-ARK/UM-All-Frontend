@@ -55,6 +55,7 @@ import {
     navigateToCourseTab,
 } from '../../../../../utils/courseNavigation';
 import { isCampusCardRead } from '../../../../../utils/campusSubscription';
+import { useHarborSession } from '../../../../../contexts/HarborSessionContext';
 import { bulletinTitle, openBulletin, searchBulletins } from '../../utils/bulletinDisplay';
 import { searchCampusEvents, openCampusEvent } from './campusEvents';
 import { searchCampusHarbor, openCampusHarbor } from './campusHarbor';
@@ -157,13 +158,14 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     const query = searchQuery ?? localQuery;
     const [scope, setScope] = useState('全部');
     const focused = useIsFocused();
+    const { sessionGeneration } = useHarborSession();
     const all = scope === '全部';
     const keyword = query.trim();
     const forumReady = canRunHarborKeywordSearch(keyword);
     const bulletinsEnabled = all || scope === '公告';
     const bulletins = useCampusSearch(searchBulletins, keyword, bulletinsEnabled, focused);
     const events = useCampusSearch(searchCampusEvents, keyword, all || scope === '活動', focused);
-    const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused);
+    const forum = useCampusSearch(searchCampusHarbor, keyword, forumReady && (all || scope === '論壇'), focused, { sessionGeneration });
     const organizations = useCampusSearch(
         searchCampusOrganizations,
         keyword,
@@ -648,8 +650,11 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
 
     // 遠端群組全部完成後才上報搜尋分母，同一 scope＋關鍵詞只記一次
     React.useEffect(() => {
-        if (!focused || !keyword) {
+        if (!keyword) {
             lastSearchLogKeyRef.current = '';
+            return;
+        }
+        if (!focused) {
             return;
         }
         if (!bulletinsEnabled && !eventsEnabled && !forumEnabled && !organizationsEnabled) {
@@ -744,6 +749,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         const isBulletin = kind === 'bulletin';
         const isEvent = kind === 'event';
         const isOrganization = kind === 'organization';
+        const isDepartment = isOrganization && item.source === 'department';
         const readKey = isBulletin
             ? `um_bulletin:${item.id}`
             : isEvent && (item.um_event
@@ -769,7 +775,16 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                         scope,
                         source: 'home_search',
                     });
-                    if (isBulletin) {
+                    if (isDepartment) {
+                        logToFirebase('funcUse', {
+                            funcName: '澳大部門',
+                            source: 'home_search',
+                        });
+                        openLink({
+                            URL: getUmWebSearchUrl(item.searchName),
+                            mode: 'fullScreen',
+                        });
+                    } else if (isBulletin) {
                         openBulletin(navigation, item, 'home_search');
                     } else {
                         open(navigation, item);
@@ -784,7 +799,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                 ) : (
                     <View style={[styles.webSearchIcon, { backgroundColor: theme.tonal.primary15 }]}>
                         <PhosphorFeatureIcon
-                            name={isBulletin ? 'megaphone' : isEvent ? 'calendar' : isOrganization ? 'users-three' : 'chat-circle'}
+                            name={isBulletin ? 'megaphone' : isEvent ? 'calendar' : isDepartment ? 'building-office' : isOrganization ? 'users-three' : 'chat-circle'}
                             size={scale(20)}
                             color={themeColor}
                         />
@@ -811,7 +826,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         }
         const { items, hasMore, page, loading, error, goTo, retry } = data;
         const shortQuery = kind === 'forum' && !forumReady;
-        if (all && !items.length && !loading && !error) {
+        if (all && !items.length && !loading && !error && !data.partial) {
             return null;
         }
         const rows = all ? items.slice(0, PREVIEW_LIMIT) : items;
@@ -827,6 +842,17 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                     hasMoreRows && action(t('查看全部'), () => selectScope(name)),
                 )}
                 <View style={[styles.card, { backgroundColor: white }, viewShadow]}>
+                    {data.partial && (
+                        <View style={styles.noResults}>
+                            <Text style={[uiStyle.defaultText, { color: black.third }]}>
+                                {t('部分組織資料暫時未能載入', { ns: 'home' })}
+                            </Text>
+                            {action(t('重試'), () => {
+                                trigger();
+                                retry();
+                            })}
+                        </View>
+                    )}
                     {loading ? (
                         <ActivityIndicator style={styles.noResults} color={themeColor} />
                     ) : error ? (
@@ -840,7 +866,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                             })}
                         </View>
                     ) : !rows.length ? (
-                        renderEmpty(shortQuery)
+                        !data.partial && renderEmpty(shortQuery)
                     ) : kind === 'service' ? (
                         rows.map(renderResultRow)
                     ) : (
@@ -879,7 +905,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
             {renderGroup('論壇', forum, 'forum')}
             {!servicesFirst && services}
             {all && !localResults.length && [events, forum, organizations, bulletins].every(group =>
-                !group.loading && !group.error && !group.items.length,
+                !group.loading && !group.error && !group.partial && !group.items.length,
             ) && renderEmpty(!forumReady)}
             <ScalePressable
                 onPress={handleWebSearch}

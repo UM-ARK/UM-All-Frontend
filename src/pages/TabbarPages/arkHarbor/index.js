@@ -57,37 +57,12 @@ import searchFieldStyles, {
 const VIEW_CONFIG = {
     latest: { label: '最新', analytics: 'latest' },
     top: { label: '熱門', analytics: 'top' },
-    unread: { label: '未讀', analytics: 'unread' },
 };
 // 對齊服務頁頂部液態玻璃膠囊高度；搜尋列固定顯示，不再隨滾動收合。
 const STICKY_TOOLBAR_HEIGHT = verticalScale(38);
 const SEARCH_BAR_ROW_HEIGHT = SEARCH_FIELD_MIN_HEIGHT + TOP_SEGMENT_SEARCH_GAP;
 const Drawer = createDrawerNavigator();
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
-
-const HarborFeedSegmentControl = ({
-    options,
-    selectedIndex,
-    position,
-    onChange,
-}) => {
-    const unreadBadge = useMemo(
-        () => options.find(option => option.key === 'unread')?.badge ?? null,
-        [options],
-    );
-
-    return (
-        <NativeHeaderSegmentControl
-            options={options}
-            selectedIndex={selectedIndex}
-            position={position}
-            onChange={onChange}
-            compact
-            badge={unreadBadge}
-            badgeStyle={styles.nativeSegmentBadgeAnchor}
-        />
-    );
-};
 
 const HarborStickyToolbar = ({
     segmentOptions,
@@ -243,7 +218,8 @@ const HarborStickyToolbar = ({
                     </ScalePressable>
                 </View>
 
-                <HarborFeedSegmentControl
+                <NativeHeaderSegmentControl
+                    compact
                     options={segmentOptions}
                     selectedIndex={currentIndex}
                     position={tabPosition}
@@ -363,15 +339,8 @@ const HarborFeedPane = ({
     onTopicPress,
     isActive,
     onScrollOffset,
-    onUnseenChange,
 }) => {
-    const source = useMemo(
-        () =>
-            view === 'unread'
-                ? {view: 'latest', filter: 'unseen'}
-                : {view},
-        [view],
-    );
+    const source = useMemo(() => ({view}), [view]);
     const handleScroll = useCallback(
         event => {
             onScrollOffset(view, event.nativeEvent.contentOffset.y);
@@ -393,7 +362,6 @@ const HarborFeedPane = ({
                 onTopicPress={onTopicPress}
                 onScroll={handleScroll}
                 isActive={isActive}
-                onUnseenChange={onUnseenChange}
             />
         </View>
     );
@@ -439,13 +407,8 @@ const ForumPage = ({ navigation }) => {
     const [mountedViews, setMountedViews] = useState({
         latest: true,
         top: false,
-        unread: false,
     });
     const [consentVisible, setConsentVisible] = useState(false);
-    const [hasUnseenLatest, setHasUnseenLatest] = useState(false);
-    const [hasUnseenPane, setHasUnseenPane] = useState(false);
-    const hasUnreadTopics =
-        status === 'signedIn' && (hasUnseenLatest || hasUnseenPane);
 
     const loadCapabilities = useCallback(() => {
         capabilitiesControllerRef.current?.abort();
@@ -501,13 +464,7 @@ const ForumPage = ({ navigation }) => {
             signedIn: status === 'signedIn',
             unavailable: capabilitiesUnavailable,
         });
-        const publicViews = availableViews.filter(
-            view => view !== 'new' && view !== 'unread',
-        );
-        // 未讀分頁沿用最新列表的紅點判斷，只在登入後提供
-        return status === 'signedIn'
-            ? [...publicViews, 'unread']
-            : publicViews;
+        return availableViews.filter(view => VIEW_CONFIG[view]);
     }, [capabilities, capabilitiesUnavailable, status]);
 
     const segmentOptions = useMemo(
@@ -515,14 +472,8 @@ const ForumPage = ({ navigation }) => {
             enabledViews.map(view => ({
                 key: view,
                 label: t(VIEW_CONFIG[view].label),
-                badge: view === 'unread' && hasUnreadTopics ? (
-                    <View
-                        pointerEvents="none"
-                        style={[styles.feedTabDot, { backgroundColor: theme.unread }]}
-                    />
-                ) : null,
             })),
-        [enabledViews, hasUnreadTopics, t, theme.unread],
+        [enabledViews, t],
     );
     const tabPosition = useMemo(
         () => Animated.add(pageScrollPosition, pageScrollOffset),
@@ -749,7 +700,8 @@ const ForumPage = ({ navigation }) => {
                 </View>
             ),
             headerTitle: () => (
-                <HarborFeedSegmentControl
+                <NativeHeaderSegmentControl
+                    compact
                     options={segmentOptions}
                     selectedIndex={currentIndex}
                     position={tabPosition}
@@ -966,13 +918,6 @@ const ForumPage = ({ navigation }) => {
                                         enabledViews[currentIndex] === view
                                     }
                                     onScrollOffset={handleScrollOffset}
-                                    onUnseenChange={
-                                        view === 'latest'
-                                            ? setHasUnseenLatest
-                                            : view === 'unread'
-                                                ? setHasUnseenPane
-                                                : undefined
-                                    }
                                 />
                             ) : null}
                         </View>
@@ -1156,14 +1101,6 @@ const styles = StyleSheet.create({
         height: scale(6),
         borderRadius: scale(3),
     },
-    feedTabDot: {
-        width: scale(5),
-        height: scale(5),
-        borderRadius: scale(2.5),
-    },
-    nativeSegmentBadgeAnchor: {
-        right: scale(18),
-    },
     searchBarRow: {
         // 與 nativeStickySearchRow／資訊頁一致，避免 Scroll Edge 遮罩蓋住實色搜尋列
         zIndex: 2,
@@ -1211,7 +1148,7 @@ const HarborDrawerNavigator = () => {
                 headerShown: false,
                 drawerType: 'front',
                 drawerStyle: {
-                    width: Math.min(width * 0.88, scale(360)),
+                    width: Math.min(width * (isCompact ? 0.75 : 0.88), scale(360)),
                     backgroundColor: theme.bg_color,
                 },
                 sceneStyle: {

@@ -1,3 +1,4 @@
+import {isDiscussionEventId} from '../eventDiscussionId';
 import {deleteHarborDraftImageFiles} from './harborDraftImages';
 import {
     getLocalStorage,
@@ -221,7 +222,7 @@ export const getHarborComposerDraftKey = ({mode, topicId, postId, arkEventId} = 
         }
         return `topic_${normalizedTopicId}`;
     }
-    if (mode === 'reply' && typeof arkEventId === 'string' && /^[0-9a-f]{24}$/i.test(arkEventId)) {
+    if (mode === 'reply' && isDiscussionEventId(arkEventId)) {
         return `event_${arkEventId.toLowerCase()}`;
     }
     return '';

@@ -4,6 +4,9 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../../../../../utils/glassEffect', () => ({
     isLiquidGlassSupported: false,
 }));
+jest.mock('../../../../../utils/campusSubscription', () => ({
+    recordCampusRead: jest.fn(),
+}));
 jest.mock('react-native-simple-toast', () => ({
     show: jest.fn(),
 }));

@@ -107,6 +107,10 @@ const CLASS_TIMETABLE_START = /Class Timetable|課堂時間表/i;
 const COURSE_SECTION_PATTERN =
     /[A-Z]{4}[0-9]{4}(?:\/[0-9]{4})*\s*\([0-9]{3}\)/g;
 
+// SI 週曆的 Lecture 和 Lab 共用班別，例如 CSCI2005-001-LAB-L02 (Lecture)。
+const SI_CALENDAR_PATTERN =
+    /\b([A-Z]{4}[0-9]{4})-([0-9]{3})(?:-LAB-L[0-9]+)?\s*\((?:Lecture|Lab)\)/g;
+
 /**
  * 有週課表標題時只解析標題之後，避免把上方「withdrawn from the course」的舊課號一併導入。
  * 沒有標題則維持整段掃描，兼容純文字 `COURSECODE(SECTION)` 清單。
@@ -126,6 +130,7 @@ const getImportScanText = text => {
  * - 純文字清單：`CSCI2005(001)`（分享課表導出）
  * - 舊 ISW 選課清單夾雜說明
  * - Class Timetable 週課表（TimeDay × 星期格子，同一節會出現多次）
+ * - SI Timetable Calendar 週曆（含實驗課組別）
  *
  * @param {string} inputText ISW 課表原始文字
  * @returns {Array<{'Course Code': string, Section: string}>|null} 解析結果；無法解析時回傳 null
@@ -136,9 +141,9 @@ const parseImportData = inputText => {
     }
 
     const normalized = normalizeImportText(inputText);
-    const matchRes = getImportScanText(normalized).match(
-        COURSE_SECTION_PATTERN,
-    );
+    const matchRes = getImportScanText(normalized)
+        .replace(SI_CALENDAR_PATTERN, '$1($2)')
+        .match(COURSE_SECTION_PATTERN);
 
     if (!matchRes || matchRes.length === 0) {
         return null;

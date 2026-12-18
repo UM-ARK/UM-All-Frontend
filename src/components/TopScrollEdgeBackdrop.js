@@ -7,7 +7,7 @@ import { verticalScale } from 'react-native-size-matters';
 import { useTheme } from './ThemeContext';
 
 export const SCROLL_EDGE_FADE_HEIGHT = verticalScale(12);
-const SCROLL_EDGE_FADE_DISTANCE = 16;
+export const SCROLL_EDGE_FADE_DISTANCE = 16;
 
 // 統一頂部與 sticky 毛玻璃參數：深色模式降低強度避免過暗
 export const getTopScrollEdgeBlurProps = isLight => ({

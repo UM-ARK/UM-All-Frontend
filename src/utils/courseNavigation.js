@@ -8,7 +8,8 @@ export const COURSE_TAB_ROUTE = 'CourseTab';
 /** iOS 選課 Tab 內建 Native Stack 的首頁路由名 */
 export const COURSE_HOME_ROUTE = 'CourseHome';
 
-/** 選課頁內兩個段落（material top tabs）的路由名 */
+/** 選課頁內各段落（material top tabs）的路由名 */
+export const COURSE_STUDY_PLAN_SEGMENT = 'CourseStudyPlanSegment';
 export const COURSE_SEARCH_SEGMENT = 'CourseSearchSegment';
 export const COURSE_TIMETABLE_SEGMENT = 'CourseTimetableSegment';
 
@@ -16,6 +17,7 @@ export const COURSE_TIMETABLE_SEGMENT = 'CourseTimetableSegment';
 export const COURSE_TOP_TAB_STORAGE_KEY = 'ARK_Course_TopTab';
 
 const SEGMENT_ROUTES = {
+    studyPlan: COURSE_STUDY_PLAN_SEGMENT,
     search: COURSE_SEARCH_SEGMENT,
     timetable: COURSE_TIMETABLE_SEGMENT,
 };
@@ -23,10 +25,10 @@ const SEGMENT_ROUTES = {
 /**
  * 是否為合法的選課頂欄段落路由名。
  * @param {unknown} name
- * @returns {name is typeof COURSE_SEARCH_SEGMENT | typeof COURSE_TIMETABLE_SEGMENT}
+ * @returns {name is typeof COURSE_STUDY_PLAN_SEGMENT | typeof COURSE_SEARCH_SEGMENT | typeof COURSE_TIMETABLE_SEGMENT}
  */
 export const isCourseSegment = name =>
-    name === COURSE_SEARCH_SEGMENT || name === COURSE_TIMETABLE_SEGMENT;
+    name === COURSE_STUDY_PLAN_SEGMENT || name === COURSE_SEARCH_SEGMENT || name === COURSE_TIMETABLE_SEGMENT;
 
 /**
  * 跳轉到選課 Tab 的指定段落。
@@ -36,8 +38,9 @@ export const isCourseSegment = name =>
  *
  * @param {object} navigation React Navigation 的 navigation 物件
  * @param {object} [options]
- * @param {'search'|'timetable'} [options.segment] 目標段落；未指定時由 courseCode／add 推導，預設為課表
+ * @param {'studyPlan'|'search'|'timetable'} [options.segment] 目標段落；未指定時由 courseCode／add 推導，預設為課表
  * @param {string} [options.courseCode] 要查詢的課號，對應課表段落的 check 參數
+ * @param {'study_plan'|'course_search'} [options.entrySource] 課程查詢入口
  * @param {object} [options.add] 要直接加入課表的課節資料列
  */
 export const navigateToCourseTab = (navigation, options = {}) => {
@@ -49,6 +52,9 @@ export const navigateToCourseTab = (navigation, options = {}) => {
     const segmentRoute = SEGMENT_ROUTES[segment] ?? COURSE_TIMETABLE_SEGMENT;
 
     const segmentParams = {};
+    if ((courseCode || add) && ['study_plan', 'course_search'].includes(options.entrySource)) {
+        segmentParams.entrySource = options.entrySource;
+    }
     if (courseCode) {
         segmentParams.check = courseCode;
     }

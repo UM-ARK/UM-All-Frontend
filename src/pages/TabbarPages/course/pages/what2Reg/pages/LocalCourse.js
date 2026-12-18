@@ -27,6 +27,7 @@ import {
     getCourseCatalog,
     getHistoricalCourseCatalog,
     getPostgraduateCatalog,
+    getUnclassifiedCourseReference,
 } from '../../../../../../utils/checkCoursesKits';
 import { getLocalStorage } from '../../../../../../utils/storageKits';
 import {
@@ -48,6 +49,7 @@ import lodash from 'lodash';
 
 import LocalCourseOfferingMenuCard from '../components/LocalCourseOfferingMenuCard';
 import { getCourseDisplayTitle } from '../utils/courseTitle';
+import { canSearchTeacher, getTeacherNames, openTeacherSearch } from '../utils/teacherSearch';
 
 /** 與 ClubPage Section 標題列對齊的左右內距 */
 const LOCAL_SECTION_HORIZONTAL_PADDING = scale(10);
@@ -282,11 +284,14 @@ const LocalCourse = (props) => {
 
     // 狀態管理
     const routeParams = props.route.params;
+    const entrySource = ['study_plan', 'course_search'].includes(routeParams?.entrySource)
+        ? routeParams.entrySource : undefined;
     const selectedProgrammeLevel = isProgrammeLevel(routeParams?.programmeLevel)
         ? routeParams.programmeLevel
         : preferredProgrammeLevel;
     const requestedCatalogSource = routeParams?.catalogSource;
     const historicalPeriod = routeParams?.historicalPeriod;
+    const referenceOnly = Boolean(historicalPeriod && routeParams?.referenceOnly);
     const planStorageKey = getCoursePlanStorageKey(selectedProgrammeLevel, historicalPeriod);
     const [courseCode] = useState(() => {
         const rawCode =
@@ -324,6 +329,19 @@ const LocalCourse = (props) => {
     const [courseInfo, setCourseInfo] = useState(null);
     const [preenrollCourseInfo, setPreenrollCourseInfo] = useState(null);
     const [savedSections, setSavedSections] = useState([]);
+    const [studyPlan, setStudyPlan] = useState(null);
+    useFocusEffect(
+        useCallback(() => {
+            let cancelled = false;
+            getLocalStorage('ARK_StudyPlan_v1').then(record => {
+                const plan = record?.plan;
+                if (!cancelled) {
+                    setStudyPlan(plan?.major ? { major: plan.major, year: plan.year } : null);
+                }
+            });
+            return () => { cancelled = true; };
+        }, []),
+    );
     const selectedSections = useMemo(
         () => savedSections.filter(section => relateSectionObj?.[section]?.some(hasTimetableSlot)),
         [savedSections, relateSectionObj],
@@ -341,23 +359,29 @@ const LocalCourse = (props) => {
             ...(sem ? { semester: String(sem) } : {}),
             section_code: `Section ${section}`,
             source,
+            ...(entrySource && { entry_source: entrySource }),
         });
-    }, [courseCode, localAdddropCatalog, relateSectionObj, selectedProgrammeLevel]);
+    }, [courseCode, localAdddropCatalog, relateSectionObj, selectedProgrammeLevel, entrySource]);
 
     useEffect(() => {
-        if (courseViewLoggedRef.current || (!courseInfo && !preenrollCourseInfo)) {
+        if (courseViewLoggedRef.current === (entrySource || 'other') || (!courseInfo && !preenrollCourseInfo)) {
             return;
         }
-        courseViewLoggedRef.current = true;
+        courseViewLoggedRef.current = entrySource || 'other';
         logToFirebase('course_detail_view', {
             course_code: courseCode,
             programme_level: selectedProgrammeLevel,
+            ...(entrySource && { entry_source: entrySource }),
             catalog_source: historicalPeriod ? 'historical' : preenrollCourseInfo ? 'preenroll' : 'add_drop',
         });
-    }, [courseCode, courseInfo, historicalPeriod, preenrollCourseInfo, selectedProgrammeLevel]);
+    }, [courseCode, courseInfo, historicalPeriod, preenrollCourseInfo, selectedProgrammeLevel, entrySource]);
 
     useFocusEffect(
         useCallback(() => {
+            if (referenceOnly) {
+                setSavedSections([]);
+                return;
+            }
             let cancelled = false;
 
             getLocalStorage(planStorageKey).then(planList => {
@@ -378,7 +402,7 @@ const LocalCourse = (props) => {
             return () => {
                 cancelled = true;
             };
-        }, [courseCode, planStorageKey]),
+        }, [courseCode, planStorageKey, referenceOnly]),
     );
 
     const selectedSectionSummary = useMemo(
@@ -421,7 +445,11 @@ const LocalCourse = (props) => {
         const init = async () => {
             if (historicalPeriod) {
                 try {
-                    const { catalog } = await getHistoricalCourseCatalog({
+                    const loadCatalog = referenceOnly && historicalPeriod.unclassified
+                        ? getUnclassifiedCourseReference
+                        : getHistoricalCourseCatalog;
+                    const { catalog } = await loadCatalog({
+                        courseCode,
                         programmeLevel: selectedProgrammeLevel,
                         year: historicalPeriod.year,
                         sem: historicalPeriod.sem,
@@ -465,7 +493,7 @@ const LocalCourse = (props) => {
 
         init();
         return () => { cancelled = true; };
-    }, [courseCode, historicalPeriod, requestedCatalogSource, selectedProgrammeLevel]);
+    }, [courseCode, historicalPeriod, referenceOnly, requestedCatalogSource, selectedProgrammeLevel]);
 
     const adddropSlots = useMemo(() => {
         return localAdddropCatalog?.Courses || [];
@@ -517,7 +545,14 @@ const LocalCourse = (props) => {
         } else {
             // 按section分離課程數據
             const relateSectionObj_ = groupBy(relateList, 'Section');
-            const relateTeacherObj_ = groupBy(relateList, 'Teacher Information');
+            const relateTeacherObj_ = Object.create(null);
+            Object.entries(relateSectionObj_).forEach(([section, slots]) => {
+                const names = getTeacherNames(slots);
+                for (const name of names.length ? names : ['']) {
+                    if (!relateTeacherObj_[name]) {relateTeacherObj_[name] = [];}
+                    relateTeacherObj_[name].push(section);
+                }
+            });
             setPreenrollCourseInfo(null);
             setRelateSectionObj(relateSectionObj_);
             setRelateTeacherObj(relateTeacherObj_);
@@ -549,15 +584,28 @@ const LocalCourse = (props) => {
             <Text
                 style={{
                     ...uiStyle.defaultText,
-                    flex: 1,
+                    flexShrink: 1,
                     color: black.second,
                     fontSize: scale(15),
                     fontWeight: '700',
                     letterSpacing: -0.25,
                 }}
-                numberOfLines={1}>
-                {title}
+                numberOfLines={2}>
+                {title || t('教師待定', { ns: 'catalog' })}
             </Text>
+            {canSearchTeacher(title) && (
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('在澳大網頁搜索「{{name}}」', { ns: 'catalog', name: title })}
+                    hitSlop={8}
+                    style={{ paddingHorizontal: scale(8), paddingVertical: scale(4) }}
+                    onPress={() => {
+                        trigger();
+                        openTeacherSearch(title);
+                    }}>
+                    <PhosphorFeatureIcon name="search" size={scale(17)} color={themeColor} />
+                </ScalePressable>
+            )}
         </View>
     );
 
@@ -598,7 +646,10 @@ const LocalCourse = (props) => {
                                 <LocalCourseOfferingMenuCard
                                     navigation={navigation}
                                     slots={slots}
+                                    entrySource={entrySource}
                                     variant="section"
+                                    studyPlan={studyPlan}
+                                    referenceOnly={referenceOnly}
                                     paneWidth={paneWidth}
                                     stayInPlace={embedded}
                                     onMenuOpen={() => logSectionView(itm, 'section_menu')}
@@ -622,14 +673,6 @@ const LocalCourse = (props) => {
         if (!relateTeacherObj) {return null;}
         const teacherArr = lodash.keys(relateTeacherObj);
 
-        // 按老師分組的section, WANG DAWEN: ['001', '002', '003']
-        const secByTeachObj = lodash.mapValues(relateTeacherObj, o => o.map(item => item.Section));
-        let uniqSecByTeachObj = {};
-        lodash.keys(secByTeachObj).forEach(key => {
-            let objArr = lodash.uniq(secByTeachObj[key]);
-            uniqSecByTeachObj[key] = objArr;
-        });
-
         if (teacherArr.length === 0) {
             return null;
         }
@@ -639,9 +682,9 @@ const LocalCourse = (props) => {
                 {teacherArr.map((teacherName, index) => (
                     <View key={teacherName}>
                         {renderClubStyleSectionHeader(teacherName, index === 0)}
-                        {uniqSecByTeachObj[teacherName] && uniqSecByTeachObj[teacherName].length > 0 ? (
+                        {relateTeacherObj[teacherName].length > 0 ? (
                             <FlatList
-                                data={uniqSecByTeachObj[teacherName]}
+                                data={relateTeacherObj[teacherName]}
                                 horizontal={true}
                                 showsHorizontalScrollIndicator={false}
                                 renderItem={({ item: itm }) => {
@@ -650,7 +693,11 @@ const LocalCourse = (props) => {
                                         <LocalCourseOfferingMenuCard
                                             navigation={navigation}
                                             slots={slots}
+                                            entrySource={entrySource}
                                             variant="teacher"
+                                            studyPlan={studyPlan}
+                                            referenceOnly={referenceOnly}
+                                            teacherName={teacherName}
                                             paneWidth={paneWidth}
                                             stayInPlace={embedded}
                                             onMenuOpen={() => logSectionView(itm, 'teacher_menu')}
@@ -929,7 +976,7 @@ const LocalCourse = (props) => {
                                         ns: 'catalog',
                                         academicYear: historicalPeriod.academicYear,
                                         sem: historicalPeriod.sem,
-                                    })} · {t('歷史課表', { ns: 'catalog' })}
+                                    })} · {t(referenceOnly ? '非本學期，僅供參考' : '歷史課表', { ns: 'catalog' })}
                                 </Text>
                             ) : null}
                             <Text style={{ ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600', color: black.main, textAlign: 'center' }}>{getCourseDisplayTitle(courseCode, courseInfo['Course Title'])}</Text>
@@ -938,38 +985,33 @@ const LocalCourse = (props) => {
                                 {courseInfo['Offering Unit']}
                                 {courseInfo['Offering Department'] ? <Text>{' - ' + courseInfo['Offering Department']}</Text> : null}
                             </Text>
-                            {'"Class For / Class Not For" Information' in courseInfo && courseInfo['"Class For / Class Not For" Information'].length > 0 && (
-                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.third, textAlign: 'center' }}>{courseInfo['"Class For / Class Not For" Information']}</Text>
-                            )}
                             {'Course Type' in courseInfo && courseInfo['Course Type'].length > 0 && (
                                 <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.third }}>{courseInfo['Course Type']}</Text>
                             )}
                         </View>
                     ) : null}
 
-                    <View
-                        style={{
-                            alignSelf: 'center',
-                            marginTop: scale(8),
-                            borderRadius: scale(999),
-                            backgroundColor: tonal.primary08,
-                            paddingHorizontal: scale(10),
-                            paddingVertical: scale(4),
-                        }}>
-                        <Text
+                    {selectedSections.length > 0 ? (
+                        <View
                             style={{
-                                ...uiStyle.defaultText,
-                                fontSize: scale(11),
-                                fontWeight: '600',
-                                color: selectedSections.length > 0
-                                    ? themeColor
-                                    : black.third,
+                                alignSelf: 'center',
+                                marginTop: scale(8),
+                                borderRadius: scale(999),
+                                backgroundColor: tonal.primary08,
+                                paddingHorizontal: scale(10),
+                                paddingVertical: scale(4),
                             }}>
-                            {selectedSections.length > 0
-                                ? `目前模擬課表：${selectedSectionSummary}`
-                                : '目前模擬課表尚未選擇此課程的 Section'}
-                        </Text>
-                    </View>
+                            <Text
+                                style={{
+                                    ...uiStyle.defaultText,
+                                    fontSize: scale(11),
+                                    fontWeight: '600',
+                                    color: themeColor,
+                                }}>
+                                {`目前模擬課表：${selectedSectionSummary}`}
+                            </Text>
+                        </View>
+                    ) : null}
 
                     {/* 按班別／教師切換 */}
                     <View style={{ alignSelf: 'center', marginVertical: scale(10) }}>

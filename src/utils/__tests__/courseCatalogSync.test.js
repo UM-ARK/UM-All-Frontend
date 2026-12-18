@@ -19,6 +19,7 @@ import {
     refreshCourseCatalogs,
     refreshPostgraduateCatalog,
 } from '../checkCoursesKits';
+import { getCourseOfferingHistory, loadCourseOfferings } from '../courseOfferings';
 import {
     PROGRAMME_LEVELS,
     getCoursePlanStorageKey,
@@ -167,6 +168,24 @@ describe('課程目錄跨模組同步', () => {
         });
         axios.get.mockReset();
         resetCourseMentionIndexCache();
+    });
+
+    test('內置歷史索引可離線查詢 26/27 第二學期以前的開課紀錄', async () => {
+        const period = {year: 2026, sem: '2'};
+        axios.get.mockRejectedValueOnce(new Error('offline'));
+        const showLocal = jest.fn();
+        const index = await loadCourseOfferings(period, showLocal);
+        expect(showLocal).toHaveBeenCalledWith(index);
+        const history = code => getCourseOfferingHistory(index, undergraduate, code, period);
+        expect(history('LAWS1023').periods[0].id).toBe('2026-1');
+        expect(history('LAWS1026').periods[0].id).toBe('2025-1');
+        expect(history('LAWS1025').periods[0].id).toBe('2022-1');
+        expect(history('LAWS1018').periods[0].id).toBe('2020-2');
+        expect(history('LAWS1019')).toEqual({complete: true, periods: []});
+        expect(history('CSCI3023').periods.some(p => p.courseCode === 'CISC3023')).toBe(true);
+        expect(history('HONR1000').periods[0].unclassified).toBe(true);
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        expect(axios.get.mock.calls[0][0]).toMatch(/\/v2\/course-offerings$/);
     });
 
     test('緩存比打包種子新時，選課、論壇及組隊排班立即讀到緩存資料', async () => {

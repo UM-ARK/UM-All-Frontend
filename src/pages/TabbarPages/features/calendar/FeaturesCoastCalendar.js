@@ -28,15 +28,14 @@ import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
-import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { themes, uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { getWeekLiteral } from '../../../../static/UMCalendar/CalendarConst';
-import { UMCalendar } from '../../../../static/UMCalendar/UMCalendar';
 import { trigger } from '../../../../utils/trigger';
 import { COAST_WAVE_EDGE, COAST_WAVE_VIEW_BOX } from '../../info/home/components/coastWave';
 import {
     buildMonthGrid,
-    dedupeUMCalendarEvents,
+    addDaysKey,
     formatEventDateRange,
     getCalendarMonthBounds,
     getEventsForDate,
@@ -46,6 +45,7 @@ import {
     shiftYearMonth,
 } from './nauticalCalendar';
 import { LighthouseBeaconIcon } from './NauticalSymbols';
+import CoastSky, { SKY_GAP } from './CoastSky';
 
 const WATER_DRIFT = scale(21);
 const BOAT_SIZE = scale(19);
@@ -160,7 +160,8 @@ const MonthWeeks = React.memo(function MonthWeeks({
     isTc,
     containerWidth,
     spanTokens,
-    themeColor,
+    selectedBg,
+    selectedText,
     trueWhite,
     black,
     coastCalendar,
@@ -193,14 +194,14 @@ const MonthWeeks = React.memo(function MonthWeeks({
                                         <View
                                             style={[
                                                 styles.dayBadge,
-                                                day.isSelected ? { backgroundColor: themeColor } : null,
-                                                day.isToday && !day.isSelected ? { borderColor: themeColor } : null,
+                                                day.isSelected ? { backgroundColor: selectedBg } : null,
+                                                day.isToday && !day.isSelected ? { borderColor: selectedBg } : null,
                                             ]}>
                                             <Text
                                                 style={[
                                                     styles.dayNumber,
-                                                    { color: day.isSelected ? trueWhite : black.main },
-                                                    !day.isCurrentMonth ? { opacity: 0.35 } : null,
+                                                    { color: day.isSelected ? selectedText : black.main },
+                                                    !day.isCurrentMonth && !day.isSelected ? { opacity: coastCalendar.adjacentDayOpacity } : null,
                                                 ]}>
                                                 {day.dayNumber}
                                             </Text>
@@ -259,15 +260,16 @@ const MonthWeeks = React.memo(function MonthWeeks({
     );
 });
 
-const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpandedChange, scrollGesture, deepExtraHeightSV }, ref) {
-    const { theme } = useTheme();
-    const { homeCoast, coastCalendar, black, accentForeground, themeColor, themeColorLight, trueWhite, sand, disabled } = theme;
+const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast, progress, events, onOpenDates, onExpandedChange, scrollGesture, deepExtraHeightSV }, ref) {
+    const { theme: appTheme } = useTheme();
+    // 夜晚的深藍海面沿用深色校曆文字及標記，服務卡片仍跟隨 App 主題。
+    const theme = coast.moon ? themes.dark : appTheme;
+    const { coastCalendar, black, accentForeground, themeColor, themeColorLight, trueWhite, sand, disabled } = theme;
     const { t, i18n } = useTranslation('features');
     const active = useForeground(useIsFocused());
     const reducedMotion = useAppReducedMotion();
     const isTc = i18n.language === 'tc';
 
-    const events = useMemo(() => dedupeUMCalendarEvents(UMCalendar), []);
     const bounds = useMemo(() => getCalendarMonthBounds(events), [events]);
     const todayKey = useMemo(() => moment().format('YYYY-MM-DD'), []);
     const minYM = bounds.minYM || todayKey.slice(0, 7);
@@ -326,9 +328,18 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
         return map;
     }, [nearbyMonths, events, selectedDate, todayKey, isTc]);
     const dayEvents = useMemo(() => getEventsForDate(selectedDate, events), [selectedDate, events]);
-    const primaryEvent = dayEvents[0] || null;
+    const primaryEvent = dayEvents.find(event => event.clock) || dayEvents[0] || null;
+    const upcoming = useMemo(() => {
+        if (selectedDate !== todayKey || primaryEvent) {
+            return null;
+        }
+        const limit = addDaysKey(todayKey, 7);
+        return events.find(event => event.registry && event.startKey > todayKey && event.startKey <= limit);
+    }, [events, primaryEvent, selectedDate, todayKey]);
 
-    const title = primaryEvent
+    const title = primaryEvent?.boundary
+        ? primaryEvent.heading[isTc ? 'zh' : 'en']
+        : primaryEvent
         ? (isTc ? primaryEvent.summary_cn || primaryEvent.summary : primaryEvent.summary)
         : t('日常教學／校園日');
     const translation = primaryEvent
@@ -341,7 +352,10 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
     const rangeLabel = primaryEvent
         ? formatEventDateRange(primaryEvent.startKey, primaryEvent.endKey, isTc)
         : `${parseInt(selectedDate.slice(5, 7), 10)}/${parseInt(selectedDate.slice(8, 10), 10)}`;
-    const concurrentNames = dayEvents.slice(1).map(ev => (isTc ? ev.summary_cn || ev.summary : ev.summary));
+    const registryDetail = primaryEvent?.period?.map(value => {
+        const pattern = (isTc ? 'M月D日' : 'D MMM') + (value.includes('T') ? ' HH:mm' : '');
+        return moment.parseZone(value).locale('en').format(pattern);
+    }).join(isTc ? ' 至 ' : ' – ');
     const spanTokens = {
         exam: { bg: coastCalendar.examBg, border: coastCalendar.examBorder, text: coastCalendar.examText },
         study: { bg: coastCalendar.studyBg, border: coastCalendar.studyBorder, text: coastCalendar.studyText },
@@ -794,7 +808,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                 pointerEvents={expanded ? 'auto' : 'none'}
                 accessibilityElementsHidden={!expanded}
                 importantForAccessibility={expanded ? 'yes' : 'no-hide-descendants'}
-                style={[styles.gridWrap, { backgroundColor: homeCoast.deep }, gridContainerStyle]}>
+                style={[styles.gridWrap, { backgroundColor: coast.sky }, gridContainerStyle]}>
                 <Animated.View style={[styles.gridInnerAbs, gridInnerStyle]}>
                     <View>
                         <View
@@ -822,6 +836,14 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                                     </Text>
                                 )}
                             </View>
+                            <ScalePressable
+                                accessibilityRole="button"
+                                accessibilityLabel={t('重要日期')}
+                                hitSlop={{ top: scale(10), bottom: scale(10) }}
+                                style={[styles.datesButton, { backgroundColor: coastCalendar.pillBg }]}
+                                onPress={onOpenDates}>
+                                <Text style={[styles.todayLabel, { color: accentForeground }]}>{isTc ? t('重要日期') : t('日期總覽')}</Text>
+                            </ScalePressable>
                             {showTodayPill ? (
                                 <ScalePressable
                                     accessibilityRole="button"
@@ -890,7 +912,8 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                                                         isTc={isTc}
                                                         containerWidth={containerWidth}
                                                         spanTokens={spanTokens}
-                                                        themeColor={themeColor}
+                                                        selectedBg={accentForeground}
+                                                        selectedText={theme.white}
                                                         trueWhite={trueWhite}
                                                         black={black}
                                                         coastCalendar={coastCalendar}
@@ -928,7 +951,8 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
             </Animated.View>
             <GestureDetector gesture={handleTapGesture}>
                 <View>
-                    <View style={[styles.waveCrest, { backgroundColor: homeCoast.deep }]}>
+                    <View style={[styles.waveCrest, { backgroundColor: coast.sky }]}>
+                        <CoastSky coast={coast} progress={progress} width={containerWidth} waveHeight={WATER_HEIGHT} />
                         <Animated.View style={[styles.swell, waterStyle]}>
                             <Svg width="100%" height="100%" viewBox={COAST_WAVE_VIEW_BOX} preserveAspectRatio="none">
                                 <Defs>
@@ -937,7 +961,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                                         <Stop offset="42%" stopColor={themeColor} stopOpacity={0} />
                                     </LinearGradient>
                                 </Defs>
-                                <Path d={SHALLOW_WAVE} fill={homeCoast.shallow} />
+                                <Path d={SHALLOW_WAVE} fill={coast.shallow} />
                                 <Path d={SHALLOW_WAVE} fill="url(#features-coast-swell)" />
                                 <Path d={COAST_WAVE_EDGE} fill="none" stroke={theme.isLight ? trueWhite : themeColorLight} strokeOpacity={0.68} strokeWidth={1.15} />
                             </Svg>
@@ -960,38 +984,57 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ onExpa
                             </Animated.View>
                         </Animated.View>
                     </View>
-                    <View style={[styles.summaryBand, { backgroundColor: homeCoast.shallow }]}>
+                    <View style={[styles.summaryBand, { backgroundColor: coast.shallow }]}>
                         <View style={styles.summaryRow}>
                             {primaryEvent && primaryEvent.mark === 'beacon' ? (
                                 <LighthouseBeaconIcon size={scale(16)} color={coastCalendar.beacon} coreColor={trueWhite} />
                             ) : null}
                             <Text style={[styles.summaryTitle, { color: black.main }]}>{title}</Text>
-                            <View style={[styles.dateBadge, { backgroundColor: coastCalendar.dateBadgeBg }]}>
-                                <Text style={[styles.dateBadgeText, { color: accentForeground }]}>{`${monthLabel} · ${rangeLabel}`}</Text>
-                            </View>
+                            {!primaryEvent?.registry || (!expanded && !registryDetail) ? (
+                                <View style={[styles.dateBadge, { backgroundColor: coastCalendar.dateBadgeBg }]}>
+                                    <Text style={[styles.dateBadgeText, { color: accentForeground }]}>{`${monthLabel} · ${rangeLabel}`}</Text>
+                                </View>
+                            ) : null}
                             <Animated.View style={caretStyle}>
                                 <CaretDown size={scale(14)} weight="regular" color={black.second} />
                             </Animated.View>
                         </View>
-                        {translation && translation !== title ? (
+                        {registryDetail ? (
+                            <Text style={[styles.summaryAlt, { color: accentForeground }]}>{registryDetail}</Text>
+                        ) : !primaryEvent?.registry && translation && translation !== title && dayEvents.length === 1 ? (
                             <Text style={[styles.summaryAlt, { color: black.second }]}>{translation}</Text>
                         ) : null}
-                        {concurrentNames.length > 0 ? (
-                            <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.summaryAlt, { color: black.second }]}>
-                                {t('同時航行：{{events}}', { events: concurrentNames.join(isTc ? '、' : ', ') })}
+                        {upcoming ? (
+                            <Text style={[styles.summaryAlt, { color: accentForeground }]}>
+                                {t('即將到來：{{date}} {{event}}', {
+                                    date: formatEventDateRange(upcoming.startKey, upcoming.endKey),
+                                    event: isTc ? upcoming.summary_cn : upcoming.summary,
+                                })}
                             </Text>
                         ) : null}
-                        <View style={styles.grabberWrap}>
-                            <View style={[styles.grabber, { backgroundColor: coastCalendar.grabber }]} />
-                        </View>
+                        {dayEvents.filter(event => event !== primaryEvent).map(event => (
+                            <View key={event.id} style={styles.alsoRow}>
+                                <View style={[styles.alsoDot, { backgroundColor: event.registry ? coastCalendar.beacon : accentForeground }]} />
+                                <Text style={[styles.alsoText, { color: black.second }]}>
+                                    {isTc ? event.summary_cn || event.summary : event.summary}{event.clock ? ' · ' + event.clock : ''}
+                                </Text>
+                            </View>
+                        ))}
                     </View>
                     <TidalShoreline
                         phase={phase}
-                        shallow={homeCoast.shallow}
-                        beach={homeCoast.beach}
-                        wetSand={homeCoast.wetSand}
+                        shallow={coast.shallow}
+                        beach={coast.beach}
+                        wetSand={coast.wetSand}
                         foam={theme.isLight ? trueWhite : themeColorLight}
                     />
+                    <View style={[styles.grabberWrap, { backgroundColor: coast.beach }]}>
+                        <View style={[styles.grabber, {
+                            backgroundColor: coastCalendar.grabber,
+                            borderTopColor: coastCalendar.grabberShade,
+                            borderBottomColor: coastCalendar.grabberRim,
+                        }]} />
+                    </View>
                 </View>
             </GestureDetector>
         </View>
@@ -1014,6 +1057,7 @@ const styles = StyleSheet.create({
     monthTitleClip: { flex: 1, overflow: 'hidden' },
     monthTitleStrip: { flexDirection: 'row' },
     monthTitle: { ...uiStyle.defaultText, fontSize: moderateScale(14), fontWeight: '700' },
+    datesButton: { paddingHorizontal: scale(10), paddingVertical: verticalScale(5), borderRadius: scale(14) },
     todayPill: {
         borderWidth: StyleSheet.hairlineWidth,
         borderRadius: scale(12),
@@ -1086,20 +1130,23 @@ const styles = StyleSheet.create({
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: scale(4) },
     legendSwatch: { width: scale(18), height: verticalScale(9), borderRadius: scale(4), borderWidth: 1 },
     legendLabel: { ...uiStyle.defaultText, fontSize: moderateScale(10) },
-    waveCrest: { height: WATER_HEIGHT, overflow: 'hidden', position: 'relative' },
-    swell: { position: 'absolute', left: -WATER_DRIFT, right: -WATER_DRIFT, top: 0, bottom: -verticalScale(4) },
-    boat: { position: 'absolute', left: 0, top: verticalScale(2.5), width: WAKE_WIDTH },
+    waveCrest: { height: SKY_GAP + WATER_HEIGHT, overflow: 'hidden', position: 'relative' },
+    swell: { position: 'absolute', left: -WATER_DRIFT, right: -WATER_DRIFT, top: SKY_GAP, bottom: -verticalScale(4) },
+    boat: { position: 'absolute', left: 0, top: SKY_GAP + verticalScale(2.5), width: WAKE_WIDTH },
     wake: { position: 'absolute', top: BOAT_SIZE - verticalScale(4) },
     ripple: { position: 'absolute', left: (WAKE_WIDTH - scale(42)) / 2, top: BOAT_SIZE - verticalScale(3) },
     sail: { alignSelf: 'center' },
-    summaryBand: { paddingBottom: verticalScale(3) },
+    summaryBand: { paddingBottom: verticalScale(6) },
     summaryRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(12), paddingTop: verticalScale(4), gap: scale(6) },
     summaryTitle: { ...uiStyle.defaultText, fontSize: moderateScale(14), fontWeight: '600', flex: 1 },
     dateBadge: { borderRadius: scale(10), paddingHorizontal: scale(8), paddingVertical: verticalScale(2) },
     dateBadgeText: { ...uiStyle.defaultText, fontSize: moderateScale(10), fontWeight: '600', fontVariant: ['tabular-nums'] },
+    alsoRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(14), marginTop: verticalScale(4), gap: scale(7) },
+    alsoDot: { width: scale(4), height: scale(4), borderRadius: scale(2) },
+    alsoText: { ...uiStyle.defaultText, flex: 1, fontSize: moderateScale(12) },
     summaryAlt: { ...uiStyle.defaultText, fontSize: moderateScale(11), paddingHorizontal: scale(12), marginTop: verticalScale(1) },
-    grabberWrap: { alignItems: 'center', paddingTop: verticalScale(6), paddingBottom: verticalScale(4) },
-    grabber: { width: scale(36), height: verticalScale(4), borderRadius: verticalScale(2) },
+    grabberWrap: { alignItems: 'center', paddingTop: verticalScale(2), paddingBottom: verticalScale(5) },
+    grabber: { width: scale(36), height: verticalScale(4), borderRadius: verticalScale(2), borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: 1 },
     tidalShoreline: { height: TIDE_HEIGHT, overflow: 'hidden' },
     tideStrip: { position: 'absolute', top: -verticalScale(11), height: verticalScale(26), left: 0, right: 0 },
 });

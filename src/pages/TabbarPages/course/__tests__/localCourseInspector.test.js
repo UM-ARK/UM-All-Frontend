@@ -5,6 +5,8 @@ import {
     upsertInspectorWindow,
 } from '../context/LocalCourseInspectorContext';
 
+jest.mock('../../../../utils/firebaseAnalytics', () => ({logToFirebase: jest.fn()}));
+
 describe('normalizeLocalCourseParams', () => {
     test('字串參數轉成大寫 courseCode', () => {
         expect(normalizeLocalCourseParams('econ3010')).toEqual({

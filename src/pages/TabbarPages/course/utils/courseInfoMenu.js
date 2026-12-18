@@ -4,7 +4,8 @@ import lodash from 'lodash';
 
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
-import {OFFICIAL_COURSE_SEARCH, WHAT_2_REG} from '../../../../utils/pathMap';
+import {getOfficialCourseSearchUrl, WHAT_2_REG} from '../../../../utils/pathMap';
+import {PROGRAMME_LEVELS} from '../../../../utils/courseProgramme';
 import {normalizeLocalCourseParams} from '../context/LocalCourseInspectorContext';
 
 /** 網頁有懸浮窗時開 inspector，其餘平台維持 stack 全頁。 */
@@ -24,6 +25,7 @@ export function getCourseInfoMenuActions({
     themeColor,
     secondaryColor,
     includeSection = true,
+    previousSemester = false,
 }) {
     return [
         {
@@ -59,8 +61,8 @@ export function getCourseInfoMenuActions({
         ...(includeSection
             ? [
                 {
-                    id: 'section',
-                    title: t('Section / 老師', {ns: 'catalog'}),
+                    id: previousSemester ? 'previous-section' : 'section',
+                    title: t(previousSemester ? 'Section / 老師（Sem {{sem}}）' : 'Section / 老師', {ns: 'catalog', sem: previousSemester}),
                     image: Platform.select({
                         ios: 'list.bullet',
                         android: 'ic_menu_sort_by_size',
@@ -76,8 +78,10 @@ export function getCourseInfoMenuActions({
 /** 處理課程卡片共用的查詢選項。 */
 export function handleCourseInfoMenuAction({
     actionId,
+    entrySource,
     programmeLevel,
     activeCoursePeriod,
+    previousCoursePeriod,
     course,
     navigation,
     inspector,
@@ -94,12 +98,9 @@ export function handleCourseInfoMenuAction({
             navigation.navigate('HarborSearch', {query: courseCode});
             return true;
         case 'what2reg': {
-            const URI =
-                WHAT_2_REG +
-                '/reviews/' +
-                encodeURIComponent(courseCode) +
-                '/' +
-                encodeURIComponent(lodash.deburr(profName || ''));
+            const URI = profName
+                ? `${WHAT_2_REG}/reviews/${encodeURIComponent(courseCode)}/${encodeURIComponent(lodash.deburr(profName))}`
+                : `${WHAT_2_REG}/course/${encodeURIComponent(courseCode)}`;
             logToFirebase('checkCourse', {
                 courseCode,
                 action: 'what2reg',
@@ -109,14 +110,28 @@ export function handleCourseInfoMenuAction({
             return true;
         }
         case 'official':
-            openLink(OFFICIAL_COURSE_SEARCH + courseCode);
+            logToFirebase('funcUse', {funcName: 'official_course_search'});
+            openLink(getOfficialCourseSearchUrl(courseCode, programmeLevel === PROGRAMME_LEVELS.postgraduate));
             return true;
+        case 'previous-section':
+            if (!previousCoursePeriod?.isHistorical) return false;
+            return openLocalCourse({
+                navigation,
+                inspector,
+                params: {
+                    courseCode,
+                    programmeLevel,
+                    historicalPeriod: previousCoursePeriod,
+                    referenceOnly: true,
+                },
+            });
         case 'section':
             return openLocalCourse({
                 navigation,
                 inspector,
                 params: {
                     courseCode,
+                    ...(entrySource && {entrySource}),
                     ...(programmeLevel ? {programmeLevel} : {}),
                     ...(activeCoursePeriod?.isHistorical
                         ? {historicalPeriod: activeCoursePeriod}

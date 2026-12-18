@@ -39,11 +39,11 @@ export const ProgrammeLevelProvider = ({ children }) => {
         if (!isProgrammeLevel(level)) {
             throw new Error('Unknown course programme level');
         }
-        setProgrammeLevelState(level);
         const result = await setCourseProgrammeLevel(level);
         if (result !== 'ok') {
             throw result;
         }
+        setProgrammeLevelState(level);
     }, []);
 
     const value = useMemo(

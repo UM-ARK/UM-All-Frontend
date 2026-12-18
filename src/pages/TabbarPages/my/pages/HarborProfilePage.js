@@ -206,8 +206,7 @@ const ProfileTextField = ({
 const ProfileTabPager = ({ pagerRef, activePage, onPageSelected, children }) => {
     const initialPage = React.useRef(activePage).current;
     const [pageHeights, setPageHeights] = React.useState({});
-    // 兩頁共用同一高度，選中頁改變時不重排原生分頁容器。
-    const pagerHeight = Math.max(...Object.values(pageHeights), 0) || PROFILE_PAGER_INITIAL_HEIGHT;
+    const pagerHeight = pageHeights[activePage] || PROFILE_PAGER_INITIAL_HEIGHT;
 
     const recordPageHeight = (index, event) => {
         const height = Math.ceil(event.nativeEvent.layout.height);

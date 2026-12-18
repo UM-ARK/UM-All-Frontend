@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -13,7 +13,6 @@ import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { trigger } from '../../../../utils/trigger';
 import TouchableScale from '../../../../components/TouchableScale';
 import { useCoursePlan } from '../context/CoursePlanContext';
-import { PROGRAMME_LEVELS } from '../../../../utils/courseProgramme';
 
 /**
  * 搵課段落底部的排課摘要膠囊。
@@ -29,47 +28,8 @@ const PlanCapsule = ({ bottom, onPress }) => {
     const { black, white, unread, viewShadow, floatingShadow } = theme;
     const borderRadius = scale(20);
 
-    const {
-        planCourseCodes, planSlots, conflictCount, programmeLevel, preenrollCatalog, activeCatalog,
-    } = useCoursePlan();
-    const preenrollCredits = useMemo(() => {
-        const credits = new Map();
-        if (programmeLevel === PROGRAMME_LEVELS.undergraduate) {
-            for (const course of preenrollCatalog?.Courses || []) {
-                credits.set(course['Course Code'], course['Credit Units']);
-            }
-        }
-        return credits;
-    }, [preenrollCatalog, programmeLevel]);
-
-    const { courseCount, knownCount, units, estimated } = useMemo(() => {
-        // 同一科可同時排入多個 Section，每科只計一次學分。
-        const codes = new Set(planCourseCodes);
-        const credits = new Map();
-        for (const slot of planSlots) {
-            if (String(slot['Credit Units'] ?? '').trim()) {
-                credits.set(slot['Course Code'], slot['Credit Units']);
-            }
-        }
-        let total = 0;
-        let known = 0;
-        let crossTerm = false;
-        for (const code of codes) {
-            const raw = credits.get(code) ?? preenrollCredits.get(code);
-            if (!String(raw ?? '').trim() || !Number.isFinite(Number(raw))) {
-                continue;
-            }
-            total += Number(raw);
-            known += 1;
-            if (!credits.has(code) && (
-                preenrollCatalog.academicYear !== activeCatalog?.academicYear ||
-                preenrollCatalog.sem !== activeCatalog?.sem
-            )) {
-                crossTerm = true;
-            }
-        }
-        return { courseCount: codes.size, knownCount: known, units: total, estimated: crossTerm };
-    }, [planCourseCodes, planSlots, preenrollCredits, preenrollCatalog, activeCatalog]);
+    const { planSlots, conflictCount, planCredits } = useCoursePlan();
+    const { courseCount, missingCodes, units, estimated } = planCredits;
 
     if (courseCount === 0 || planSlots.length === 0) {
         return null;
@@ -78,9 +38,6 @@ const PlanCapsule = ({ bottom, onPress }) => {
     const creditLabel = estimated
         ? t('約 {{units}} 學分', { ns: 'timetable', units })
         : t('{{units}} 學分', { ns: 'catalog', units });
-    const creditSummary = knownCount === courseCount
-        ? creditLabel
-        : t('已知 {{credits}}', { ns: 'timetable', credits: creditLabel });
 
     return (
         <View
@@ -126,7 +83,7 @@ const PlanCapsule = ({ bottom, onPress }) => {
                             ns: 'timetable',
                             num: courseCount,
                         })}
-                        {knownCount > 0 ? ` · ${creditSummary}` : null}
+                        {!missingCodes.length ? ` · ${creditLabel}` : null}
                     </Text>
 
                     {conflictCount > 0 ? (

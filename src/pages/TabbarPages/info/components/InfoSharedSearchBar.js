@@ -50,6 +50,7 @@ const PLACEHOLDER_TEXTS = [
 // 推薦頁閒置時輪播提示，進出搜尋時保留同一個輸入框。
 const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     active = true,
+    autoFocusSearch = false,
     rotatePlaceholder = false,
     value = '',
     onChangeText,
@@ -170,6 +171,7 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                             <View style={styles.inputWrap}>
                                 <TextInput
                                     ref={inputRef}
+                                    autoFocus={autoFocusSearch}
                                     value={value}
                                     onSubmitEditing={onSubmitEditing}
                                     maxLength={onSubmitEditing ? 100 : undefined}

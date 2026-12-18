@@ -403,13 +403,6 @@ const HarborDrawerContent = ({ navigation }) => {
         [navigation],
     );
 
-    // 切到底部「我的」Tab 時關閉抽屜，避免跨 Tab 後抽屜殘留
-    const handleMyPress = useCallback(() => {
-        logToFirebase('harbor_drawer_my', {});
-        navigation.closeDrawer();
-        navigation.navigate('MyTabbar');
-    }, [navigation]);
-
     const handleChatPress = useCallback(() => {
         logToFirebase('harbor_drawer_chat', {});
         navigateFromDrawer('HarborChatList');
@@ -536,17 +529,19 @@ const HarborDrawerContent = ({ navigation }) => {
                         }
                     />
                     <DrawerMenuItem
-                        icon="user-circle"
-                        iconTone="orange"
-                        label={t('個人中心')}
-                        onPress={handleMyPress}
-                    />
-                    <DrawerMenuItem
                         icon="message-circle"
                         iconTone="pink"
                         label={t('即時聊天')}
                         onPress={handleChatPress}
                     />
+                    {status === 'signedIn' ? (
+                        <DrawerMenuItem
+                            icon="book-open"
+                            iconTone="orange"
+                            label={t('未看帖子')}
+                            onPress={() => navigateFromDrawer('HarborUnseenTopics')}
+                        />
+                    ) : null}
                     <DrawerMenuItem
                         icon="note"
                         iconTone="green"
@@ -584,12 +579,12 @@ const HarborDrawerContent = ({ navigation }) => {
         [
             categories.length,
             handleChatPress,
-            handleMyPress,
             isCategoriesExpanded,
             loadCategories,
             loadError,
             navigateFromDrawer,
             navigation,
+            status,
             t,
             theme,
         ],

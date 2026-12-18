@@ -14,6 +14,7 @@ export const ROUTE_SCREEN_NAME_MAP = {
     HarborFeedHome: 'HarborHome',
     HarborHome: 'HarborHome',
     ForumTabbar: 'HarborHome',
+    CourseStudyPlanSegment: 'CourseStudyPlan',
     CourseSearchSegment: 'CourseSearch',
     CourseTimetableSegment: 'CourseTimetable',
     FeatureList: 'FeaturesHome',
