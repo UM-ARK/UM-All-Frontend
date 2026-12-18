@@ -38,6 +38,9 @@ const PlanCapsule = ({ bottom, onPress }) => {
     const creditLabel = estimated
         ? t('約 {{units}} 學分', { ns: 'timetable', units })
         : t('{{units}} 學分', { ns: 'catalog', units });
+    const creditSummary = missingCodes.length
+        ? t('已知 {{credits}}', { ns: 'timetable', credits: creditLabel })
+        : creditLabel;
 
     return (
         <View
@@ -83,7 +86,7 @@ const PlanCapsule = ({ bottom, onPress }) => {
                             ns: 'timetable',
                             num: courseCount,
                         })}
-                        {!missingCodes.length ? ` · ${creditLabel}` : null}
+                        {missingCodes.length < courseCount ? ` · ${creditSummary}` : null}
                     </Text>
 
                     {conflictCount > 0 ? (
