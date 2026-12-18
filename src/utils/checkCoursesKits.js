@@ -26,7 +26,7 @@ import {
     preenrollCatalog as bundledPreenrollCatalog,
 } from '../static/UMCourses/courseCatalogs';
 
-export { getBundledCourseOfferings } from '../static/UMCourses/courseCatalogs';
+export { getBundledCourseOfferings, getBundledUndergraduateCredits } from '../static/UMCourses/courseCatalogs';
 
 export const COURSE_CATALOG_STORAGE_KEYS = {
     preenroll: 'ARK_CourseCatalog_v2_preEnroll',
