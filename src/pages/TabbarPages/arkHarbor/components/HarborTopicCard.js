@@ -107,6 +107,7 @@ const HarborTopicCard = ({
     onAuthorPress,
     onCategoryPress,
     isPressAllowed,
+    pressDelay,
     isRowLayout = false,
     preserveAuthorIdentity = false,
 }) => {
@@ -186,6 +187,7 @@ const HarborTopicCard = ({
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={topic.title}
+            unstable_pressDelay={pressDelay}
             onLayout={isRowLayout ? undefined : event =>
                 setCardWidth(event.nativeEvent.layout.width)
             }
@@ -213,6 +215,7 @@ const HarborTopicCard = ({
                         {category ? (
                             <ScalePressable
                                 accessibilityRole="button"
+                                unstable_pressDelay={pressDelay}
                                 onPress={event =>
                                     stopAndRun(
                                         event,
@@ -266,6 +269,7 @@ const HarborTopicCard = ({
                 <ScalePressable
                     accessibilityRole="link"
                     accessibilityLabel={authorId}
+                    unstable_pressDelay={pressDelay}
                     disabled={!onAuthorPress || !author.username}
                     onPress={event => {
                         event.stopPropagation?.();
@@ -315,6 +319,7 @@ const HarborTopicCard = ({
                             </Text>
                             <ScalePressable
                                 accessibilityRole="button"
+                                unstable_pressDelay={pressDelay}
                                 onPress={event =>
                                     stopAndRun(
                                         event,
