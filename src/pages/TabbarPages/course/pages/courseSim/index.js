@@ -21,6 +21,7 @@ import {
 
 import { scale, verticalScale } from 'react-native-size-matters';
 import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
+import { CalendarDots } from 'phosphor-react-native/src/icons/CalendarDots';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import moment from 'moment';
 import Toast from 'react-native-simple-toast';
@@ -60,7 +61,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../../utils/browser';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
-import { UM_ISW } from '../../../../../utils/pathMap';
+import { UM_ISW, UM_ISW_NEW } from '../../../../../utils/pathMap';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
 import {
@@ -269,6 +270,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     // state
     const [importTimeTableText, setImportTimeTableText] = useState(''); // 空課表引導的貼上導入
+    const [useSIWeb, setUseSIWeb] = useState(true);
     // 必須是字串：web 的 <input> 收到 value={null} 會報錯並退化成非受控
     const [searchText, setSearchText] = useState(initialCheckCode ?? '');
     const [perSearchText, setPerSearchText] = useState(null);
@@ -1449,17 +1451,42 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             color={themeColor}
                         />
                         <Text style={s.cardDescription}>
-                            {`${t('全選、複製Timetable，', { ns: 'timetable' })}\n${t('粘貼到下方輸入框，', { ns: 'timetable' })}${t('一鍵導入！', { ns: 'timetable' })}`}
+                            {t('從 ISW 複製整週課表', { ns: 'timetable' })}
                         </Text>
                     </View>
 
                     {/* Step 2.1: 跳轉 ISW；已貼上內容時收起，減少干擾 */}
                     {canImport ? null : (
+                        <View style={{ marginBottom: scale(10) }}>
+                            <SegmentedTabControl
+                                options={[
+                                    { key: 'siapp', label: 'SIAPP' },
+                                    { key: 'siweb', label: 'SIWeb' },
+                                ]}
+                                selectedIndex={useSIWeb ? 1 : 0}
+                                onChange={index => {
+                                    if ((index === 1) === useSIWeb) return;
+                                    trigger('selection');
+                                    setUseSIWeb(index === 1);
+                                }}
+                                inset
+                                medium
+                                fullWidth
+                            />
+                            {useSIWeb && (
+                                <Text style={[s.inputLabel, { marginTop: scale(10), marginBottom: 0 }]}>
+                                    {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。', { ns: 'timetable' })}
+                                </Text>
+                            )}
+                        </View>
+                    )}
+                    {canImport ? null : (
                         <TouchableScale
                             style={s.stepButton}
                             onPress={() => {
                                 trigger();
-                                openLink(UM_ISW);
+                                logToFirebase('funcUse', { funcName: 'timetable_isw' });
+                                openLink(useSIWeb ? UM_ISW : UM_ISW_NEW);
                             }}>
                             <View
                                 style={{
@@ -1475,7 +1502,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                                     style={{ marginRight: scale(6) }}
                                 />
                                 <Text style={s.stepButtonText}>
-                                    {`2.1 ${t('進入舊ISW複製', { ns: 'timetable' })}`}
+                                    {`2.1 ${t(useSIWeb ? '登入 SIWeb' : '登入 SIAPP', { ns: 'timetable' })}`}
                                 </Text>
                             </View>
                         </TouchableScale>
@@ -1483,8 +1510,29 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
                     <View style={s.guideDivider} />
 
+                    {canImport ? null : (
+                        <>
+                            <Text style={s.inputLabel}>
+                                {`2.2 ${t('複製課表', { ns: 'timetable' })}`}
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                {useSIWeb ? (
+                                    <ClipboardText weight="duotone" size={scale(28)} color={themeColor} />
+                                ) : (
+                                    <CalendarDots weight="duotone" size={scale(28)} color={themeColor} />
+                                )}
+                                <Text style={s.cardDescription}>
+                                    {t(useSIWeb
+                                        ? '登入後，點擊左側選單的「Timetable」，全選並複製課表。'
+                                        : '開啟 Timetable Calendar，點擊周視圖，全選並複製課表。', { ns: 'timetable' })}
+                                </Text>
+                            </View>
+                            <View style={s.guideDivider} />
+                        </>
+                    )}
+
                     <Text style={s.inputLabel}>
-                        {`2.2 ${t('粘貼課表數據', { ns: 'timetable' })}`}
+                        {`2.3 ${t('貼上課表', { ns: 'timetable' })}`}
                     </Text>
                     <TextInput
                         selectTextOnFocus
@@ -1493,12 +1541,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                         onChangeText={text =>
                             setImportTimeTableText(normalizeImportText(text))
                         }
-                        placeholder={`Click here and enter your timetable:
-Example：
-TimeDay  Mon  Tue  Wed  Thur  Fri  Sat  Sun
-9:00  09:00-10:45 ECEN0000(001)
-E11-0000
-(Lecture)  -  -  09:00-10:45 ...`}
+                        placeholder={t('在這裏貼上複製的課表', { ns: 'timetable' })}
                         placeholderTextColor={black.third}
                         value={importTimeTableText}
                         style={s.guideTextInput}
@@ -1509,7 +1552,7 @@ E11-0000
                     />
 
                     <Text style={s.inputHint}>
-                        {t('↑記得先粘貼課表數據，再點擊導入哦', {
+                        {t('請先貼上課表，再點選導入。', {
                             ns: 'timetable',
                         })}
                     </Text>

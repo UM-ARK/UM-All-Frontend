@@ -33,7 +33,7 @@ export async function importTimetable(input, setInput, importFromISW) {
     if (!text) {
         Alert.alert(
             '',
-            t('↑記得先粘貼課表數據，再點擊導入哦', { ns: 'timetable' }),
+            t('請先貼上課表，再點選導入。', { ns: 'timetable' }),
         );
         return;
     }
