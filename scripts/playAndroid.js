@@ -102,6 +102,11 @@ async function download(play, code, poll) {
     }
 }
 
+async function commitEdit(play, edit) {
+    await play(edit + ':commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW', null);
+    console.log('已提交 AAB，未設定發佈渠道。');
+}
+
 async function upload(play) {
     try {
         await universal(play, versionCode);
@@ -117,11 +122,21 @@ async function upload(play) {
     console.log('開始上傳，edit ID：', id);
     const result = await play(edit + '/bundles?uploadType=media', data);
     if (Number(result.versionCode) !== versionCode) throw Error('Play 回傳的版本不符。');
-    await play(edit + ':commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW', null);
-    console.log('已提交 AAB，未設定發佈渠道。');
+    console.log('若提交失敗，請保留此 edit，勿重傳。補交指令：pnpm play:resume --commit', versionCode, id);
+    await commitEdit(play, edit);
 }
 
 async function main([action, ...args]) {
+    if (action === 'resume') {
+        if (args.length !== 3 || args[0] !== '--commit' || args[1] !== String(versionCode) || !/^\d+$/.test(args[2])) {
+            throw Error('補交原 edit：pnpm play:resume --commit ' + versionCode + ' <editId>');
+        }
+        const play = playClient();
+        const edit = '/edits/' + args[2];
+        const { bundles } = await play(edit + '/bundles');
+        if (!bundles?.some(b => Number(b.versionCode) === versionCode)) throw Error('原 edit 找不到指定版本，已停止提交。');
+        return commitEdit(play, edit);
+    }
     if (action === 'download' && args.length <= 1 && /^\d+$/.test(args[0] ?? versionCode)) {
         return download(playClient(), args[0] ?? versionCode, false);
     }
@@ -146,7 +161,7 @@ async function main([action, ...args]) {
         await upload(play);
         if (action === 'release') await download(play, versionCode, true);
     } catch (error) {
-        console.error('請先到 Play Console 查看處理狀態，切勿直接重傳。如已上傳，只需執行 pnpm play:download ' + versionCode);
+        console.error('切勿直接重傳。若已提交，只需執行 pnpm play:download ' + versionCode + '。若提交失敗，請先查看原 edit 狀態。');
         throw error;
     }
 }

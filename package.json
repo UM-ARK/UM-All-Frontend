@@ -8,6 +8,7 @@
     "androidDebugViewOff": "adb shell setprop debug.firebase.analytics.app .none.",
     "androidRelease": "npx expo run:android --variant release --device",
     "play:upload": "node scripts/playAndroid.js upload",
+    "play:resume": "node scripts/playAndroid.js resume",
     "play:download": "node scripts/playAndroid.js download",
     "release:androidAAB": "node scripts/playAndroid.js release",
     "play:smoke": "node scripts/playAndroid.js smoke",

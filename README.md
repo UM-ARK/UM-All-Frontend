@@ -394,9 +394,11 @@ pnpm release:androidAAB        # 預演，不建置或上傳
 正式操作只選一項，將 `<versionCode>` 換成 app.json 中尚未上傳的新版本碼。
 
 - 已手動執行 `./gradlew bundleRelease` 時用 `pnpm play:upload --upload <versionCode>`，待 Google 處理完成後執行 `pnpm play:download`。
-- 一次過建置、上傳及等候下載用 `pnpm release:androidAAB --upload <versionCode>`。
+- 一次過建置及上傳 AAB，再下載通用 APK 到桌面，用 `pnpm release:androidAAB --upload <versionCode>`。
 
-正式操作會建立及提交 Play edit，要求暫不送審，遇到審核中或 Google 拒絕該選項時停止，不會修改發佈渠道。請勿與其他 Play 編輯同時操作。Google 接收 AAB 後即使後續失敗，版本碼亦可能已使用，請先查看 Play Console，勿直接重傳。下載逾時可單獨重跑 `play:download`。
+正式操作會建立及提交 Play edit，Google 可能自動送審。已有變更審核中時停止提交。腳本不會設定發佈渠道，請自行在 Play Console 建立版本及填寫更新說明。
+
+若 AAB 已上傳但提交失敗，請勿重傳、建立新 edit 或在 Play Console 修改資料，以免原 edit 失效。只限補交本腳本建立且仍有效的 edit，執行 `pnpm play:resume --commit <versionCode> <editId>`，使用上傳時印出的完整 ID（保留開頭的 0）。此操作會提交整個 edit。成功後用 `pnpm play:download <versionCode>` 下載通用 APK。下載逾時可單獨重跑下載指令。
 
 **從桌面上傳至 GitHub Release**
 
