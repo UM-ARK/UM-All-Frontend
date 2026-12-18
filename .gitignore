@@ -107,6 +107,7 @@ web-build/
 # Local env files
 .env
 .env.local
+/TODO_Sponsor.md
 .mcp.json
 .cursor/mcp.json
 .agents/mcp_config.json
