@@ -173,7 +173,8 @@ const CourseTabContent = () => {
 
     useEffect(() => {
         if (planLoadError) {
-            Alert.alert(t('暫時無法載入課表', { ns: 'timetable' }), String(planLoadError.message || planLoadError));
+            const message = String(planLoadError.message || planLoadError);
+            Alert.alert(t('暫時無法載入課表', { ns: 'timetable' }), t(message, { ns: 'timetable', defaultValue: message }));
         }
     }, [planLoadError, t]);
 
@@ -299,9 +300,14 @@ const CourseTabContent = () => {
                 },
                 {
                     text: t('確定清空', { ns: 'timetable' }),
-                    onPress: () => {
+                    onPress: async () => {
                         trigger();
-                        clearPlan();
+                        const result = await clearPlan();
+                        if (result.status !== 'saved') {
+                            Alert.alert('', t(result.status === 'unavailable'
+                                ? '課表尚未就緒，請稍後再試。'
+                                : '未能儲存課表，請再試一次。', { ns: 'timetable' }));
+                        }
                     },
                     style: 'destructive',
                 },

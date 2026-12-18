@@ -22,7 +22,6 @@ import {
 import { scale, verticalScale } from 'react-native-size-matters';
 import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
-import * as Clipboard from 'expo-clipboard';
 import moment from 'moment';
 import Toast from 'react-native-simple-toast';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,6 +79,7 @@ import {
     getSlotKey,
 } from '../../hooks/useConflict';
 import { normalizeImportText } from '../../utils/parseImportData';
+import { importTimetable, showPlanError } from './utils/importTimetable';
 import AddCourseFab from '../../components/AddCourseFab';
 import CourseActionMenuCard from '../../components/CourseActionMenuCard';
 import CourseTimeRangePicker from '../../components/CourseTimeRangePicker';
@@ -252,10 +252,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         }
     }, [academicYear, planList, programmeLevel, semester]);
 
-    const addCourseToTimetable = useCallback((courseRow, source, entrySource) => {
-        const nextSlots = addCourse(courseRow);
-        logAddedCourseSections(courseRow['Course Code'], nextSlots, source, entrySource);
-        return nextSlots;
+    const addCourseToTimetable = useCallback(async (courseRow, source, entrySource) => {
+        const result = await addCourse(courseRow);
+        if (result.status === 'saved') {
+            logAddedCourseSections(courseRow['Course Code'], result.slots, source, entrySource);
+        }
+        return result;
     }, [addCourse, logAddedCourseSections]);
 
     // 首次 lazy 掛載若已帶 check，必須用初始 index 打開 sheet。
@@ -290,11 +292,19 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         startDelay: COURSE_PARTICLE_DELAY,
     });
     const { play: playTimetableCourseChange } = courseChange;
-    const playCourseChange = useCallback((updatePlan, options) => {
-        const started = playTimetableCourseChange(updatePlan, options);
+    const playCourseChange = useCallback(async (updatePlan, options) => {
+        const started = await playTimetableCourseChange(async () => {
+            const result = await updatePlan();
+            if (result.status !== 'saved') {
+                showPlanError(result.status);
+                return null;
+            }
+            return result.slots;
+        }, options);
         if (started) {
             setCourseRemoval(null);
         }
+        return started !== null;
     }, [playTimetableCourseChange]);
     const visibleRemoval = courseRemoval?.scope === timetableScope ? courseRemoval : null;
     const visibleSnapshot = visibleRemoval ?? courseChange.snapshot;
@@ -642,8 +652,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     };
 
     /** 立即更新排課資料，保留原卡位與顏色直到刪除動畫結束。 */
-    const handleDropCourse = (courseCode, section = null, fromSearch = false) => {
-        const startAt = Date.now() + COURSE_PARTICLE_DELAY;
+    const handleDropCourse = async (courseCode, section = null, fromSearch = false) => {
         trigger();
         courseChange.cancel();
 
@@ -662,11 +671,14 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             }
         };
 
-        if (removesAllSections) {
-            dropAllSections(courseCode);
-        } else {
-            dropCourse({ 'Course Code': courseCode, Section: section });
+        const result = removesAllSections
+            ? await dropAllSections(courseCode)
+            : await dropCourse({ 'Course Code': courseCode, Section: section });
+        if (result.status !== 'saved') {
+            showPlanError(result.status);
+            return;
         }
+        const startAt = Date.now() + COURSE_PARTICLE_DELAY;
 
         if (slotKeys.size === 0 || !timetableView) {
             onComplete();
@@ -1243,9 +1255,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         bottomSheetRef.current?.close();
     };
 
-    const showAddedCourses = updatePlan => {
-        playCourseChange(updatePlan);
-        collapseCourseSearch();
+    const showAddedCourses = async updatePlan => {
+        if (await playCourseChange(updatePlan)) collapseCourseSearch();
     };
 
     /**
@@ -1268,7 +1279,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             toCode: courseOption['Course Code'],
             toSection: sectionOption.section,
         });
-        const onConfirm = () => {
+        const onConfirm = async () => {
             trigger();
             const replaceSection = () => commitPlan(currentPlan => [
                 ...lodash.filter(
@@ -1285,7 +1296,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     Section: courseInfo.Section,
                 },
             ]);
-            playCourseChange(replaceSection, {
+            const saved = await playCourseChange(replaceSection, {
                 onComplete: () => Toast.show(
                     t('已替換課程', {
                         ns: 'timetable',
@@ -1295,6 +1306,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     }),
                 ),
             });
+            if (!saved) return;
             logToFirebase('replaceCourse', {
                 fromCourseCode: replacementTarget['Course Code'],
                 fromSection: replacementTarget.Section,
@@ -1342,40 +1354,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         trigger();
         Keyboard.dismiss();
 
-        let text = normalizeImportText(importTimeTableText || '').trim();
-        if (!text) {
-            text = normalizeImportText(
-                (await Clipboard.getStringAsync()) || '',
-            ).trim();
-        }
-
-        if (text && text !== importTimeTableText) {
-            // 貼上／剪貼簿若出現編碼亂碼，先還原成可讀文字
-            setImportTimeTableText(text);
-        }
-
-        if (!text) {
-            Alert.alert(
-                '',
-                t('↑記得先粘貼課表數據，再點擊導入哦', { ns: 'timetable' }),
-            );
-            return;
-        }
-
-        const result = await importFromISW(text);
-        if (result !== 'saved') {
-            const messages = {
-                invalid: t('導入格式錯誤', { ns: 'timetable' }),
-                unavailable: t('課表尚未就緒，請稍後再導入。', { ns: 'timetable' }),
-                unmatched: t('找不到可顯示的課節，請確認學期及課程資料。', { ns: 'timetable' }),
-                failed: t('未能儲存課表，請再試一次。', { ns: 'timetable' }),
-            };
-            Alert.alert('', messages[result]);
-            return;
-        }
-
-        setImportTimeTableText('');
-        Toast.show(t('已導入到模擬課表', { ns: 'timetable' }));
+        await importTimetable(importTimeTableText, setImportTimeTableText, importFromISW);
     };
 
     // 渲染首次使用引導頁面
@@ -2387,9 +2366,7 @@ E11-0000
         if (haveSearchResult) {
             filterCourseList.forEach(i => {
                 const codeRes = courseTimeList.filter(itm =>
-                    itm['Course Code']
-                        .toUpperCase()
-                        .includes(i['Course Code'].toUpperCase()),
+                    itm['Course Code'].toUpperCase() === i['Course Code'].toUpperCase(),
                 );
                 const sectionObj = lodash.groupBy(codeRes, 'Section');
                 courseCodeObj[i['Course Code']] = sectionObj;
@@ -2562,11 +2539,13 @@ E11-0000
                                         ]}
                                         onPress={() => {
                                             trigger();
-                                            showAddedCourses(() => {
+                                            showAddedCourses(async () => {
                                                 const courseCode = i['Course Code'];
-                                                const nextSlots = addAllSections(courseCode, sectionObj);
-                                                logAddedCourseSections(courseCode, nextSlots, 'timetable_add_all');
-                                                return nextSlots;
+                                                const result = await addAllSections(courseCode, sectionObj);
+                                                if (result.status === 'saved') {
+                                                    logAddedCourseSections(courseCode, result.slots, 'timetable_add_all');
+                                                }
+                                                return result;
                                             });
                                             setSearchText(i['Course Code']);
                                             verScroll.current?.scrollTo({

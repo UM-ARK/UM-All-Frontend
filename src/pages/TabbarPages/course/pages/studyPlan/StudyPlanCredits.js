@@ -12,10 +12,10 @@ import openStudyPlan from './openStudyPlan';
 
 const fraction = item => Math.min(1, item.earned / item.required);
 
-export default function StudyPlanCredits({ plan }) {
+export default function StudyPlanCredits({ plan, timetableReady }) {
     const { theme } = useTheme();
     const { t } = useTranslation('studyPlan');
-    const { planCredits, isHistoricalPeriod, catalogReady } = useCoursePlan();
+    const { planCredits, isHistoricalPeriod } = useCoursePlan();
     const { estimated } = planCredits;
     const courseCount = plan.inProgress?.count ?? planCredits.courseCount;
     let units = plan.inProgress?.units ?? planCredits.units;
@@ -54,13 +54,13 @@ export default function StudyPlanCredits({ plan }) {
                             <Info size={scale(19)} color={theme.accentForeground} />
                         </ScalePressable>
                     </View>
-                    {(!!total || catalogReady) && (
+                    {(!!total || timetableReady) && (
                         <View style={styles.numbers}>
                             {!!total && <Text style={[styles.earned, { color: theme.accentForeground }]} accessibilityLiveRegion="polite">
                                 {total.earned}
                             </Text>}
                             {!!total && <Text style={[styles.label, muted]}>{t('/ {{required}} 學分', total)}</Text>}
-                            {catalogReady && <Text style={[styles.label, { color: theme.successForeground }]} accessibilityLiveRegion="polite">
+                            {timetableReady && <Text style={[styles.label, { color: theme.successForeground }]} accessibilityLiveRegion="polite">
                                 {t(isHistoricalPeriod ? '歷史排課 {{credits}}' : '課表在修 {{credits}}', { credits })}
                             </Text>}
                             {!!total && <Text style={[styles.label, { color: theme.accentForeground }]}>

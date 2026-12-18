@@ -7,6 +7,8 @@ description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與�
 
 先讀 [流程索引](features/README.md)，只執行這次獲授權的流程。端到端測試操作已安裝的 `one.umall`。純資料與邏輯邊界沿用 Jest。
 
+選課、學期切換、課程目錄或排課儲存的驗收從[選課三分頁與升級回歸](features/course-plan.md)開始。分開記錄舊資料升級、寫入失敗及裝置重開的結果。全新安裝加課成功無法涵蓋升級流程。
+
 ## 啟動
 
 - 通知設定聯測先用 `sh scripts/verify-notification-preferences.sh doctor` 讀取 8019 沙盒狀態，再按[通知流程](features/notification-preferences.md)測試。不要用正式推送測試開關。

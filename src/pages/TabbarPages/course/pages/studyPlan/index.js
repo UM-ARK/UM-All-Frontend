@@ -59,7 +59,7 @@ function useStudyTimetable(plan) {
         // 課表按澳門時間排課，歷史學期不標示為正在上課。
         const date = new Date(now + 8 * 3600000);
         const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
-        if (!isHistoricalPeriod) {
+        if (plan && !isHistoricalPeriod) {
             for (const slot of planSlots) {
                 if (slot.Day === DAYS[date.getUTCDay()] &&
                     minutes >= parseTimeToMinutes(slot['Time From']) &&
@@ -69,7 +69,7 @@ function useStudyTimetable(plan) {
             }
         }
         return { currentCodes };
-    }, [isHistoricalPeriod, now, planSlots]);
+    }, [isHistoricalPeriod, now, plan, planSlots]);
 }
 
 export default function StudyPlan() {
@@ -96,21 +96,25 @@ export default function StudyPlan() {
     const viewed = useRef(false);
     const coveragePlan = useRef(null);
     const [loadFailed, setLoadFailed] = useState(false);
+    const [loadAttempt, setLoadAttempt] = useState(0);
     const selectedCodes = useMemo(() => new Set(record?.selected), [record]);
     const coursePlan = useCoursePlan();
     const { planCredits, isHistoricalPeriod, catalogReady, sectionsByCourseCode } = coursePlan;
     const { offeringIndex, historyPeriod } = useStudyPlanOfferings(plan && coursePlan);
+    const timetableReady = catalogReady && coursePlan.planReady && (!planLevel || planLevel === programmeLevel);
     const alignedCredits = useMemo(
-        () => alignStudyPlanCredits(plan, selectedCodes, planCredits, offeringIndex, programmeLevel),
-        [plan, selectedCodes, planCredits, offeringIndex, programmeLevel],
+        () => timetableReady
+            ? alignStudyPlanCredits(plan, selectedCodes, planCredits, offeringIndex, programmeLevel)
+            : { codes: new Set(), unitsByCode: new Map() },
+        [timetableReady, plan, selectedCodes, planCredits, offeringIndex, programmeLevel],
     );
-    const activeCredits = catalogReady && !isHistoricalPeriod ? alignedCredits : null;
+    const activeCredits = timetableReady && !isHistoricalPeriod ? alignedCredits : null;
     const geSections = programmeLevel === PROGRAMME_LEVELS.undergraduate ? sectionsByCourseCode : null;
     const progress = useMemo(
         () => getStudyPlanProgress(plan, selectedCodes, activeCredits, geSections),
         [plan, selectedCodes, activeCredits, geSections],
     );
-    const timetable = useStudyTimetable(plan);
+    const timetable = useStudyTimetable(timetableReady && plan);
 
     // 瀏覽狀態獨立儲存，捲動時不用重寫整份修讀計劃。
     const flushView = () => {
@@ -186,6 +190,7 @@ export default function StudyPlan() {
                 setLoadFailed(true);
                 setError('未能載入 study plan，請稍後再試。');
             } else {
+                setLoadFailed(false);
                 if (data?.plan && FILTERS.includes(savedView?.filter)) {
                     view.current = savedView;
                     setFilter(savedView.filter);
@@ -195,7 +200,7 @@ export default function StudyPlan() {
             setLoading(false);
         });
         return () => { cancelled = true; };
-    }, []);
+    }, [loadAttempt]);
 
     const save = async next => {
         if (saving.current) return false;
@@ -321,7 +326,7 @@ export default function StudyPlan() {
             )}
             {!loading && plan && !editing && (
                 <View style={styles.fixedSummary}>
-                    <StudyPlanCredits plan={progress} />
+                    <StudyPlanCredits plan={progress} timetableReady={timetableReady} />
                     <View style={styles.filters}>
                         <SegmentedTabControl
                             options={FILTERS.map(key => ({ key, label: t(key) }))}
@@ -342,7 +347,12 @@ export default function StudyPlan() {
                     </View>
                 </View>
             )}
-            {loading ? <ActivityIndicator color={theme.themeColor} /> : !plan || editing ? (
+            {loading ? <ActivityIndicator color={theme.themeColor} /> : loadFailed ? (
+                action('重試', () => {
+                    setLoading(true);
+                    setLoadAttempt(value => value + 1);
+                })
+            ) : !plan || editing ? (
                 <StudyPlanImport busy={busy} onImport={importPlan} onCancel={plan ? () => {
                     setEditing(false);
                     setError('');

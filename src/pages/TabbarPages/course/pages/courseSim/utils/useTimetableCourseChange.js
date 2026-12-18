@@ -117,10 +117,12 @@ export default function useTimetableCourseChange({
         setChange(null);
         setRevealed(null);
     }, []);
-    const play = useCallback((updatePlan, { onComplete } = {}) => {
-        const startAt = Date.now() + startDelay;
+    const play = useCallback(async (updatePlan, { onComplete } = {}) => {
         const snapshot = previous.current;
-        const changes = getCourseChanges(snapshot.planSlots, updatePlan());
+        const slots = await updatePlan();
+        if (!slots) return null;
+        const startAt = Date.now() + startDelay;
+        const changes = getCourseChanges(snapshot.planSlots, slots);
         if (changes.arrivals.size === 0 && changes.departures.length === 0) {
             onComplete?.();
             return false;
