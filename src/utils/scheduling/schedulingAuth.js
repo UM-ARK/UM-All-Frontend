@@ -459,7 +459,7 @@ async function refreshOrReverify(session) {
 /**
  * 有效 access token 直接回傳；接近到期時 refresh 或 reverify。
  */
-export async function ensureSchedulingSession() {
+export async function ensureSchedulingSession(expectedHarborUserId) {
     if (refreshInFlight) {
         return refreshInFlight;
     }
@@ -470,7 +470,10 @@ export async function ensureSchedulingSession() {
     if (!session) {
         session = await hydrateSchedulingSessionFromStorage();
     }
-    if (!session) {
+    if (
+        !session ||
+        (expectedHarborUserId != null && session.user.harborUserId !== expectedHarborUserId)
+    ) {
         return exchangeSchedulingToken();
     }
     if (!isSchedulingTokenExpired(session)) {
@@ -479,8 +482,16 @@ export async function ensureSchedulingSession() {
     return refreshOrReverify(session);
 }
 
-export async function ensureSchedulingAccessToken() {
-    const session = await ensureSchedulingSession();
+export async function ensureSchedulingAccessToken(expectedHarborUserId) {
+    const session = await ensureSchedulingSession(expectedHarborUserId);
+    // 切換帳號時可能仍在等候上一個帳號的換票或續期。
+    if (expectedHarborUserId != null && session.user.harborUserId !== expectedHarborUserId) {
+        throw createSchedulingError({
+            code: 'session_changed',
+            message: 'Harbor 帳號已變更，請重試',
+            retryable: true,
+        });
+    }
     return session.accessToken;
 }
 
