@@ -32,6 +32,17 @@ describe('澳大 Open Data 列表快取', () => {
         });
     });
 
+    test('快照 10 分鐘後重新確認，保留 ETag 及活動討論資料', async () => {
+        const meta = { 32: { id: 'event-id', discussion: { topic_id: 3 } } };
+        const cached = { cachedAt: 1000, items: [{ itemId: 32 }], etag: '"events"', meta };
+        getLocalStorage.mockResolvedValue(cached);
+        const boundary = 1000 + 10 * 60 * 1000;
+        expect((await readUMOpenDataCache(UM_EVENT_CACHE_KEY, boundary - 1)).isFresh).toBe(true);
+        expect(await readUMOpenDataCache(UM_EVENT_CACHE_KEY, boundary)).toMatchObject({
+            isFresh: false, meta, etag: cached.etag,
+        });
+    });
+
     test('超過 30 分鐘仍可先展示並背景更新', async () => {
         getLocalStorage.mockResolvedValue({
             cachedAt: 1_000_000,

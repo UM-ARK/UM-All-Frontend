@@ -7,7 +7,7 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import axios from 'axios';
+import {fetchUMPublicData} from '../../utils/umPublicData';
 import moment from 'moment-timezone';
 import {
     moderateScale,
@@ -18,7 +18,6 @@ import {
 import Text from '../../components/AppText';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
-import {UM_API_CAR_PARK, UM_API_TOKEN} from '../../utils/pathMap';
 import {trigger} from '../../utils/trigger';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
@@ -151,14 +150,7 @@ const CarPark = () => {
             .format('YYYY-MM-DDTHH:mm:ss');
 
         try {
-            const response = await axios.get(UM_API_CAR_PARK, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
-                params: {date_from: macauTime},
-            });
-            const result = response.data?._embedded;
+            const {items: result} = await fetchUMPublicData('car-park', {date_from: macauTime});
 
             setData(Array.isArray(result) ? result.slice(0, 5) : []);
         } catch (error) {

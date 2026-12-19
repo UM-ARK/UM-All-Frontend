@@ -51,8 +51,8 @@ describe('umBulletins', () => {
         global.fetch = originalFetch;
     });
 
-    test('讀取雙欄、按 ID 去重、解碼標題、過濾不安全連結並按日期倒序', async () => {
-        global.fetch.mockReturnValueOnce(jsonResponse([
+    test('舊後端回退雙欄、按 ID 去重、解碼標題、過濾不安全連結並按日期倒序', async () => {
+        global.fetch.mockReturnValueOnce(jsonResponse([rawBulletin({ id: 999 })])).mockReturnValueOnce(jsonResponse([
             rawBulletin({
                 id: 1,
                 published_date: '2026-12-01',
@@ -85,9 +85,9 @@ describe('umBulletins', () => {
 
         const items = await umBulletins.loadBulletins({ audience: 'all' });
 
-        expect(global.fetch).toHaveBeenCalledTimes(2);
-        expect(global.fetch.mock.calls[0][0]).toBe(umBulletins.UM_BULLETINS_URL);
-        expect(global.fetch.mock.calls[1][0]).toBe(umBulletins.UM_STAFF_BULLETINS_URL);
+        expect(global.fetch).toHaveBeenCalledTimes(3);
+        expect(global.fetch.mock.calls[1][0]).toBe(umBulletins.UM_BULLETINS_URL);
+        expect(global.fetch.mock.calls[2][0]).toBe(umBulletins.UM_STAFF_BULLETINS_URL);
         expect(global.fetch.mock.calls[0][1].signal).toBeTruthy();
         expect(items).toEqual([
             {
@@ -142,7 +142,7 @@ describe('umBulletins', () => {
         );
     });
 
-    test('15 分鐘內使用快取，逾期或 force 會重新讀取', async () => {
+    test('5 分鐘內使用快取，逾期或 force 會重新讀取', async () => {
         global.fetch.mockImplementation(() => jsonResponse([]));
         const cached = [{ id: 7, date: '2026-12-10' }];
         storageKits.getLocalStorage.mockResolvedValue({
@@ -154,7 +154,7 @@ describe('umBulletins', () => {
         expect(global.fetch).not.toHaveBeenCalled();
 
         await expect(umBulletins.loadBulletins({ force: true })).resolves.toEqual([]);
-        expect(global.fetch).toHaveBeenCalledTimes(2);
+        expect(global.fetch).toHaveBeenCalledTimes(3);
 
         Date.now.mockReturnValue(now + umBulletins.UM_BULLETINS_CACHE_TTL_MS);
         storageKits.getLocalStorage.mockResolvedValue({
@@ -162,7 +162,7 @@ describe('umBulletins', () => {
             savedAt: now,
         });
         await expect(umBulletins.loadBulletins()).resolves.toEqual([]);
-        expect(global.fetch).toHaveBeenCalledTimes(4);
+        expect(global.fetch).toHaveBeenCalledTimes(6);
     });
 
     test('readCachedBulletins 容忍無效資料並可讀回快取', async () => {
@@ -190,21 +190,27 @@ describe('umBulletins', () => {
         resolveFetch({
             ok: true,
             status: 200,
+            headers: { get: () => '"v1"' },
             json: () => Promise.resolve([rawBulletin({ id: 5 })]),
         });
 
         const [firstItems, secondItems] = await Promise.all([first, second]);
         expect(firstItems).toEqual(secondItems);
-        expect(global.fetch).toHaveBeenCalledTimes(2);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        global.fetch.mockResolvedValueOnce({ status: 304, ok: false });
+        await expect(umBulletins.loadBulletins({ force: true })).resolves.toEqual(firstItems);
+        expect(global.fetch.mock.calls[1][1].headers).toEqual({ 'If-None-Match': '"v1"' });
     });
 
     test('請求失敗後可重試', async () => {
-        global.fetch.mockReturnValue(jsonResponse([])).mockRejectedValueOnce(new Error('network down'));
+        global.fetch.mockReturnValue(jsonResponse([])).mockResolvedValueOnce({ ok: false, status: 503 })
+            .mockRejectedValueOnce(new Error('network down'));
         await expect(umBulletins.loadBulletins()).rejects.toThrow('network down');
 
-        global.fetch.mockReturnValueOnce(jsonResponse([rawBulletin({ id: 8 })]));
+        global.fetch.mockResolvedValueOnce({ ok: false, status: 404 })
+            .mockReturnValueOnce(jsonResponse([rawBulletin({ id: 8 })]));
         await expect(umBulletins.loadBulletins()).resolves.toHaveLength(1);
-        expect(global.fetch).toHaveBeenCalledTimes(4);
+        expect(global.fetch).toHaveBeenCalledTimes(6);
     });
 
     test('沙盒只讀後端的原始公告陣列', async () => {
@@ -220,7 +226,7 @@ describe('umBulletins', () => {
             expect.objectContaining({ id: 9, audiences: ['staff'] }),
         ]);
         expect(global.fetch).toHaveBeenCalledTimes(1);
-        expect(global.fetch.mock.calls[0][0]).toBe('http://localhost:8019/api/v2/um-events/bulletins/');
+        expect(global.fetch.mock.calls[0][0]).toBe('http://localhost:8019/api/v2/um-events/bulletins/?fresh=1');
     });
 
     test('請求超時會中止並報錯', async () => {
@@ -235,7 +241,7 @@ describe('umBulletins', () => {
         for (let index = 0; index < 5; index += 1) {
             await Promise.resolve();
         }
-        await jest.advanceTimersByTimeAsync(15000);
+        await jest.advanceTimersByTimeAsync(20000);
 
         await expectation;
         expect(signal.aborted).toBe(true);

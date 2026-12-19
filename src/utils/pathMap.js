@@ -276,6 +276,7 @@ export const GET = {
 
     // 獲取所有活動
     EVENT_INFO_ALL: 'get_activity/all',
+    EVENT_PREVIEW: 'activity-preview/',
     // 按Club num獲取活動列表
     EVENT_INFO_CLUB_NUM: 'get_activity/club_num/?club_num=',
     EVENT_INFO_CLUB_NUM_P: 'get_activity/club_num/',

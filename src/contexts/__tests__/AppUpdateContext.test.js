@@ -139,6 +139,27 @@ describe('AppUpdateProvider', () => {
         expect(fetchAppInfoFromServer).toHaveBeenCalledTimes(2);
     });
 
+    it('首頁、啟動檢查和回前景共用請求，手動刷新仍可略過節流', async () => {
+        await mountProvider();
+        let resolve;
+        fetchAppInfoFromServer.mockReturnValueOnce(new Promise(done => {resolve = done;}));
+        let home;
+        await act(async () => {home = update.checkForUpdate();});
+        await advanceTime(1200);
+        await returnToForeground();
+        expect(fetchAppInfoFromServer).toHaveBeenCalledTimes(1);
+        await act(async () => {
+            resolve({ok: true, content: serverInfo});
+            expect((await home).serverInfo).toBe(serverInfo);
+        });
+        await act(async () => {
+            expect((await update.checkForUpdate()).serverInfo).toBe(serverInfo);
+            expect(fetchAppInfoFromServer).toHaveBeenCalledTimes(1);
+            await update.checkForUpdate({force: true});
+        });
+        expect(fetchAppInfoFromServer).toHaveBeenCalledTimes(2);
+    });
+
     it('首頁先同步資料時直接判斷提示並略過啟動請求', async () => {
         await mountProvider();
         await act(async () => update.syncServerInfo(serverInfo));

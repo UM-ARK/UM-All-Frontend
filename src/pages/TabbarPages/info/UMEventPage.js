@@ -15,13 +15,9 @@ import { AnimatedFlashList } from '@shopify/flash-list';
 import Text from '../../../components/AppText';
 import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
 import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
-import { LOCAL_AGENDA_URL, UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
+import { EVENT_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import {
-    readUMOpenDataCache,
-    UM_EVENT_CACHE_KEY,
-    writeUMOpenDataCache,
-} from '../../../utils/umOpenDataCache';
+import { readUMOpenDataCache } from '../../../utils/umOpenDataCache';
 
 import EventAgendaRow from './components/EventAgendaRow';
 import { NewsRowSeparator } from './components/NewsCard';
@@ -30,18 +26,10 @@ import { buildEventAgenda, formatAgendaDate, formatAgendaWeekday } from './utils
 import { filterUMOpenDataItemsBySearchQuery } from './utils/umOpenDataSearch';
 import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
-import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
-
-// 本機日程快取與線上隔離；正式未切換前沿用線上 key
-const LOCAL_UM_EVENT_CACHE_KEY = 'ARK_UM_OPEN_DATA_EVENT_CACHE_LOCAL_V1';
-// LOCAL_AGENDA_URL 開啟時為完整 URL 否則 null；本機不帶校方 token
-const USE_LOCAL_AGENDA = Boolean(LOCAL_AGENDA_URL);
-const EVENT_URL = USE_LOCAL_AGENDA ? LOCAL_AGENDA_URL : UM_API_EVENT;
-const EVENT_CACHE_KEY = USE_LOCAL_AGENDA ? LOCAL_UM_EVENT_CACHE_KEY : UM_EVENT_CACHE_KEY;
 
 const EventRowSeparator = ({ leadingItem, trailingItem }) => (
     leadingItem?.type === 'event' && trailingItem?.type === 'event'
@@ -171,32 +159,13 @@ const UMEventPage = forwardRef(function UMEventPage({
             setIsRefreshing(true);
         }
         try {
-            const res = await axios.get(EVENT_URL, {
-                headers: USE_LOCAL_AGENDA
-                    ? {
-                        Accept: 'application/json',
-                    }
-                    : {
-                        Accept: 'application/json',
-                        Authorization: UM_API_TOKEN,
-                    },
-            });
-            const result = res.data._embedded;
-            if (!Array.isArray(result)) {
-                throw new Error('Invalid UM event response');
-            }
+            const result = await fetchUMPublicData('agenda');
             if (!canApply()) {
                 return;
             }
             hasVisibleDataRef.current = true;
-            setData(result);
-            const metaPayload = res.data?.ark_meta;
-            setArkMeta(
-                metaPayload && typeof metaPayload === 'object' && !Array.isArray(metaPayload)
-                    ? metaPayload
-                    : null,
-            );
-            writeUMOpenDataCache(EVENT_CACHE_KEY, result);
+            setData(result.items);
+            setArkMeta(result.meta || null);
         } catch (error) {
             if (!canApply()) {
                 return;
@@ -228,7 +197,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             if (cached) {
                 hasVisibleDataRef.current = true;
                 setData(cached.items);
-                setArkMeta(null);
+                setArkMeta(cached.meta || null);
                 setIsLoading(false);
                 if (cached.isFresh) {
                     return;
