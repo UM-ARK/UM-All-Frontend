@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
     ActivityIndicator,
+    Alert,
     Modal,
     Pressable,
     RefreshControl,
@@ -26,7 +27,12 @@ import {
     fetchHarborDirectMessagePreference,
     updateHarborDirectMessagePreference,
 } from '../../../utils/harbor/harborApi';
-import {formatHarborChatListTime} from '../../../utils/harbor/harborChat';
+import {
+    formatHarborChatListTime,
+    getHarborChatAccessReason,
+    getHarborChatFailureReason,
+    getHarborChatNotice,
+} from '../../../utils/harbor/harborChat';
 import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {HarborFullState} from './components/HarborListStates';
@@ -139,6 +145,7 @@ const HarborChatRow = ({channel, onPress}) => {
 const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
+    const {patchChatPreference} = useHarborSession();
     const requestGeneration = React.useRef(0);
     const [savedPreference, setSavedPreference] = useState(null);
     const [pendingPreference, setPendingPreference] = useState(null);
@@ -161,6 +168,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                 return;
             }
             setSavedPreference(result);
+            patchChatPreference(username, result);
             setPendingPreference(result);
         } catch {
             if (requestGeneration.current === generation) {
@@ -171,7 +179,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                 setIsLoading(false);
             }
         }
-    }, [username]);
+    }, [patchChatPreference, username]);
 
     useEffect(() => {
         if (visible) {
@@ -208,6 +216,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                 pendingPreference,
             );
             setSavedPreference(pendingPreference);
+            patchChatPreference(username, pendingPreference);
             onClose();
         } catch {
             setSaveError(true);
@@ -334,7 +343,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                             {color: theme.black.third},
                                         ]}>
                                         {t(
-                                            '關閉後，你和其他一般使用者將無法互相傳送新的私人訊息。',
+                                            '關閉後，你和其他一般使用者將無法互相發起新對話。此開關不會改變你的 Chat 使用資格。',
                                         )}
                                     </Text>
                                 </View>
@@ -361,6 +370,9 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                     value={Boolean(pendingPreference)}
                                 />
                             </View>
+                            <Text style={[styles.preferenceDescription, {color: theme.black.third}]}>
+                                {t('Chat 只支援文字訊息。UMer 或信任等級 1 以上的會員可發起對話。')}
+                            </Text>
                             {saveError ? (
                                 <Text
                                     style={[
@@ -431,18 +443,28 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
 const HarborChatListPage = ({navigation}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
-    const {chatChannels, refreshChatChannels, user} = useHarborSession();
+    const {chatChannels, refreshChatChannels, refresh, user} = useHarborSession();
     const username = user?.username || '';
+    const accessReason = getHarborChatAccessReason(user);
+    const startReason = getHarborChatAccessReason(user, true);
     const headerHeight = useHeaderHeight();
     const [isLoading, setIsLoading] = useState(chatChannels.length === 0);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [error, setError] = useState(false);
+    const [error, setError] = useState(null);
     const [isSettingsVisible, setIsSettingsVisible] = useState(false);
     const hasFocusedRef = useRef(false);
 
     const findSomeone = useCallback(() => {
+        if (startReason === 'privacy') {
+            setIsSettingsVisible(true);
+            return;
+        }
+        if (startReason) {
+            Alert.alert(t('暫時無法開始 Chat'), getHarborChatNotice(t, startReason));
+            return;
+        }
         navigation.navigate('HarborSearch', {resultTab: 'users'});
-    }, [navigation]);
+    }, [navigation, startReason, t]);
 
     useEffect(() => {
         navigation.setOptions({
@@ -468,7 +490,7 @@ const HarborChatListPage = ({navigation}) => {
                         />
                     </ScalePressable>
                     <ScalePressable
-                        accessibilityLabel={t('找人聊天')}
+                        accessibilityLabel={startReason ? t('Chat 使用規則') : t('找人聊天')}
                         accessibilityRole="button"
                         hitSlop={scale(8)}
                         onPress={() => {
@@ -478,7 +500,7 @@ const HarborChatListPage = ({navigation}) => {
                         style={styles.headerButton}>
                         <PhosphorFeatureIcon
                             color={theme.black.second}
-                            name="plus-circle"
+                            name={startReason ? 'warning-circle' : 'plus-circle'}
                             size={scale(23)}
                             weight="regular"
                         />
@@ -486,7 +508,7 @@ const HarborChatListPage = ({navigation}) => {
                 </View>
             ),
         });
-    }, [findSomeone, navigation, t, theme.black.second]);
+    }, [findSomeone, navigation, startReason, t, theme.black.second]);
 
     const loadChannels = useCallback(async ({force = false, refresh = false} = {}) => {
         if (refresh) {
@@ -497,22 +519,31 @@ const HarborChatListPage = ({navigation}) => {
         try {
             await refreshChatChannels({force: force || refresh});
             logHarborOperation('chat_list_load', 'success', {stage: refresh ? 'refresh' : 'initial'});
-            setError(false);
+            setError(null);
         } catch (error) {
             logHarborOperation('chat_list_load', 'failure', {stage: refresh ? 'refresh' : 'initial', error});
-            setError(true);
+            const reason = getHarborChatFailureReason(error);
+            const message = getHarborChatNotice(t, reason, error) ||
+                t('暫時無法取得 Chat，請檢查網絡後再試。');
+            setError(message);
+            if (refresh || chatChannels.length) {
+                Alert.alert(t('無法載入 Chat'), message);
+            }
         } finally {
             setIsLoading(false);
             setIsRefreshing(false);
         }
-    }, [chatChannels.length, refreshChatChannels]);
+    }, [chatChannels.length, refreshChatChannels, t]);
 
     useFocusEffect(
         useCallback(() => {
+            if (accessReason) {
+                return;
+            }
             const force = hasFocusedRef.current;
             hasFocusedRef.current = true;
             loadChannels({force});
-        }, [loadChannels]),
+        }, [accessReason, loadChannels]),
     );
 
     const openChannel = useCallback(
@@ -542,6 +573,47 @@ const HarborChatListPage = ({navigation}) => {
         />
     );
 
+    const refreshAccess = async () => {
+        setIsRefreshing(true);
+        try {
+            const updated = await refresh({requireFresh: true});
+            const reason = getHarborChatAccessReason(updated, true);
+            if (reason) {
+                Alert.alert(t('暫時無法開始 Chat'), getHarborChatNotice(t, reason));
+            }
+        } catch (requestError) {
+            Alert.alert(
+                t('無法載入 Chat'),
+                getHarborChatNotice(t, getHarborChatFailureReason(requestError), requestError) ||
+                    t('暫時無法取得 Chat，請檢查網絡後再試。'),
+            );
+        } finally {
+            setIsRefreshing(false);
+        }
+    };
+
+    if (accessReason || (startReason && !chatChannels.length && !isLoading && !error)) {
+        const showSettings = startReason === 'privacy';
+        return (
+            <View
+                style={[
+                    styles.page,
+                    {backgroundColor: theme.white},
+                    isLiquidGlassSupported && {paddingTop: headerHeight},
+                ]}>
+                <HarborFullState
+                    actionDisabled={isRefreshing}
+                    actionLabel={showSettings ? t('私訊設定') : t('更新權限')}
+                    description={getHarborChatNotice(t, startReason)}
+                    icon="message-circle"
+                    onAction={showSettings ? findSomeone : refreshAccess}
+                    title={t('暫時無法開始 Chat')}
+                />
+                {settingsModal}
+            </View>
+        );
+    }
+
     if (isLoading && chatChannels.length === 0) {
         return (
             <View
@@ -566,7 +638,7 @@ const HarborChatListPage = ({navigation}) => {
                 ]}>
                 <HarborFullState
                     actionLabel={t('重試')}
-                    description={t('暫時無法取得 Chat，請檢查網絡後再試。')}
+                    description={error}
                     icon="warning-circle"
                     onAction={loadChannels}
                     title={t('無法載入 Chat')}

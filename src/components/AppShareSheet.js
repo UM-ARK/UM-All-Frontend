@@ -24,6 +24,12 @@ import {
     getSystemAppSharePayload,
 } from '../utils/appShare';
 import {sendHarborChatMessage} from '../utils/harbor/harborApi';
+import {
+    getHarborChannelErrorNotice,
+    getHarborChatAccessReason,
+    getHarborChatFailureReason,
+    getHarborChatNotice,
+} from '../utils/harbor/harborChat';
 import {logToFirebase} from '../utils/firebaseAnalytics';
 import {trigger} from '../utils/trigger';
 import Text from './AppText';
@@ -124,10 +130,11 @@ const AppShareSheet = ({visible, payload, onClose}) => {
     const sheetRef = useRef(null);
     const pendingCloseActionRef = useRef(null);
     const shareSheetOpenPayloadRef = useRef(null);
-    const {status, chatChannels, refreshChatChannels} = useHarborSession();
+    const {status, user, chatChannels, refreshChatChannels} = useHarborSession();
+    const accessReason = getHarborChatAccessReason(user);
     const [selectedChannelId, setSelectedChannelId] = useState(null);
     const [isLoadingChats, setIsLoadingChats] = useState(false);
-    const [chatLoadFailed, setChatLoadFailed] = useState(false);
+    const [chatLoadError, setChatLoadError] = useState('');
     const [isSending, setIsSending] = useState(false);
 
     const recentChannels = useMemo(
@@ -147,16 +154,19 @@ const AppShareSheet = ({visible, payload, onClose}) => {
             return;
         }
         setSelectedChannelId(null);
-        setChatLoadFailed(false);
+        setChatLoadError('');
         setIsSending(false);
-        if (status !== 'signedIn') {
+        if (status !== 'signedIn' || accessReason) {
             return;
         }
         setIsLoadingChats(recentChannelsLengthRef.current === 0);
         refreshChatChannels({force: false})
-            .catch(() => setChatLoadFailed(true))
+            .catch(error => setChatLoadError(
+                getHarborChatNotice(t, getHarborChatFailureReason(error), error) ||
+                    t('無法載入最近聊天'),
+            ))
             .finally(() => setIsLoadingChats(false));
-    }, [refreshChatChannels, status, visible]);
+    }, [accessReason, refreshChatChannels, status, t, visible]);
 
     useEffect(() => {
         if (!visible) {
@@ -284,13 +294,13 @@ const AppShareSheet = ({visible, payload, onClose}) => {
             });
             Toast.show(t('已傳送給 {{name}}', {name: selectedChannel.title}));
             hideSheet();
-        } catch {
+        } catch (error) {
             logToFirebase('share', {
                 method: 'harbor_chat',
                 ...getShareEventParams(payload),
                 outcome: 'failure',
             });
-            Toast.show(t('傳送失敗，請稍後再試'));
+            Toast.show(getHarborChannelErrorNotice(t, error) || t('傳送失敗，請稍後再試'));
         } finally {
             setIsSending(false);
         }
@@ -351,6 +361,10 @@ const AppShareSheet = ({visible, payload, onClose}) => {
                     <Text style={[styles.stateText, {color: theme.black.third}]}>
                         {t('登入 Harbor 後可直接分享給最近聊天')}
                     </Text>
+                ) : accessReason ? (
+                    <Text style={[styles.stateText, {color: theme.black.third}]}>
+                        {getHarborChatNotice(t, accessReason)}
+                    </Text>
                 ) : isLoadingChats && recentChannels.length === 0 ? (
                     <View style={styles.loadingState}>
                         <ActivityIndicator color={theme.themeColor} size="small" />
@@ -379,9 +393,7 @@ const AppShareSheet = ({visible, payload, onClose}) => {
                     />
                 ) : (
                     <Text style={[styles.stateText, {color: theme.black.third}]}>
-                        {chatLoadFailed
-                            ? t('無法載入最近聊天')
-                            : t('暫時沒有最近聊天')}
+                        {chatLoadError || t('暫時沒有最近聊天')}
                     </Text>
                 )}
 

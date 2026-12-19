@@ -291,6 +291,14 @@ export const HarborSessionProvider = ({ children }) => {
         return normalizedCount;
     }, []);
 
+    const patchChatPreference = useCallback((username, allowPrivateMessages) => {
+        setUser(current =>
+            current?.username === username && current.allowPrivateMessages !== allowPrivateMessages
+                ? {...current, allowPrivateMessages}
+                : current,
+        );
+    }, []);
+
     const refreshChatChannels = useCallback(({force = false} = {}) => {
         const username = userRef.current?.username;
         const credentialKey = credentialsRef.current?.userApiKey;
@@ -396,7 +404,7 @@ export const HarborSessionProvider = ({ children }) => {
     );
 
     const refreshProfile = useCallback(
-        async (credentials, generation = sessionGenerationRef.current) => {
+        async (credentials, generation = sessionGenerationRef.current, requireFresh = false) => {
             const startedAt = Date.now();
             lastValidationAttemptRef.current = startedAt;
             logHarborAuthEvent('profile.refresh.start');
@@ -456,6 +464,9 @@ export const HarborSessionProvider = ({ children }) => {
                 setError(requestError);
                 setStatus('signedIn');
                 logHarborOperation('session_profile_load', cachedUser ? 'partial_success' : 'failure', {error: requestError});
+                if (requireFresh) {
+                    throw requestError;
+                }
                 return cachedUser;
             }
         },
@@ -922,16 +933,18 @@ export const HarborSessionProvider = ({ children }) => {
             consumeLoginIntent,
             patchInboxUnreadCount,
             patchChatUnreadCount,
+            patchChatPreference,
             patchReviewCount,
             refreshInboxUnreadCount,
             refreshChatChannels,
             refreshChatUnreadCount,
             refreshReviewCount,
-            refresh: () =>
+            refresh: options =>
                 credentialsRef.current
                     ? refreshProfile(
                         credentialsRef.current,
                         sessionGenerationRef.current,
+                        options?.requireFresh === true,
                     )
                     : Promise.resolve(null),
         }),
@@ -945,6 +958,7 @@ export const HarborSessionProvider = ({ children }) => {
             login,
             logout,
             patchChatUnreadCount,
+            patchChatPreference,
             patchInboxUnreadCount,
             patchReviewCount,
             pendingLoginIntent,

@@ -37,6 +37,7 @@ import {
     markHarborNotificationRead,
     markHarborNotificationsReadAll,
 } from '../../../../utils/harbor/harborApi';
+import {getHarborChatAccessReason} from '../../../../utils/harbor/harborChat';
 import {
     fetchHarborInboxFirstPage,
     patchHarborInboxMessageRead,
@@ -694,6 +695,10 @@ const HarborInboxPage = ({
         } else if (target.kind === 'search') {
             navigation.navigate('HarborSearch', {query: target.query});
         } else if (target.kind === 'chat') {
+            if (getHarborChatAccessReason(user)) {
+                navigation.navigate('HarborChatList');
+                return;
+            }
             try {
                 const result = await fetchHarborChatChannels();
                 const channel = result.items.find(
@@ -710,7 +715,12 @@ const HarborInboxPage = ({
                     });
                     return;
                 }
-            } catch {}
+            } catch (error) {
+                if ([401, 403].includes(error?.response?.status)) {
+                    navigation.navigate('HarborChatList');
+                    return;
+                }
+            }
             openLink({
                 URL: ARK_HARBOR_ABSOLUTE_URL(
                     `/chat/c/-/${target.channelId}` +

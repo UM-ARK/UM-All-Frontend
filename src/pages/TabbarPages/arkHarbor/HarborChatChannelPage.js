@@ -38,10 +38,12 @@ import {
     sendHarborChatMessage,
 } from '../../../utils/harbor/harborApi';
 import {
+    getHarborChannelErrorNotice,
+    getHarborChatAccessReason,
+    getHarborChatNotice,
     getHarborChatPlainText,
     mergeHarborChatMessages,
 } from '../../../utils/harbor/harborChat';
-import {getHarborRateLimitDelayMs} from '../../../utils/harbor/harborRateLimit';
 import {
     getHarborChatMessagesCacheKey,
     patchHarborChatChannelMessagesCache,
@@ -64,19 +66,9 @@ const NEAR_END_THRESHOLD = verticalScale(64);
 
 const getChatSendErrorMessage = (error, t) => {
     const {status, data} = error?.response || {};
-    if (status === 429) {
-        return t('操作太頻繁，請在 {{count}} 秒後再試。', {
-            count: Math.ceil(getHarborRateLimitDelayMs(error) / 1000),
-        });
-    }
-    if (status === 401 || data?.error_type === 'not_logged_in') {
-        return t('Harbor 登入已失效，請重新登入。');
-    }
-    if (status === 403) {
-        return t('你目前沒有權限在此對話傳送訊息。');
-    }
-    if (status === 404) {
-        return t('找不到此對話，請重新開啟私訊列表。');
+    const notice = getHarborChannelErrorNotice(t, error);
+    if (notice) {
+        return notice;
     }
     // 私訊設定及訊息內容限制通常只有 errors 文字，沒有獨立錯誤碼。
     if (status === 400 || status === 422) {
@@ -90,12 +82,6 @@ const getChatSendErrorMessage = (error, t) => {
     }
     if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
         return t('連線逾時，請先查看對話，避免重複傳送。');
-    }
-    if (error?.code === 'ERR_NETWORK') {
-        return t('無法連接 Harbor，請檢查網絡後再試。');
-    }
-    if (status >= 500) {
-        return t('Harbor 服務暫時無法使用，請稍後再試。');
     }
     return '';
 };
@@ -418,6 +404,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const {theme} = useTheme();
     const {t, i18n} = useTranslation('harbor');
     const {user} = useHarborSession();
+    const accessReason = getHarborChatAccessReason(user);
     const headerHeight = useHeaderHeight();
     const insets = useSafeAreaInsets();
     const isKeyboardVisible = useKeyboardState(state => state.isVisible);
@@ -458,11 +445,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const [isLoading, setIsLoading] = useState(!initialCachedResult);
     const [isLoadingPast, setIsLoadingPast] = useState(false);
     const [isSending, setIsSending] = useState(false);
-    const [error, setError] = useState(false);
+    const [error, setError] = useState(null);
+    const [channelBlocked, setChannelBlocked] = useState(false);
     const username = user?.username || '';
     // 鎖屏通知只帶編號，對話名稱及成員由目前帳號載入。
     useEffect(() => {
-        if (!username || !channelId || route.params?.isGroup != null) {
+        if (accessReason || !username || !channelId || route.params?.isGroup != null) {
             return;
         }
         const controller = new AbortController();
@@ -479,7 +467,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             // 補充資料暫不可用時仍可讀取訊息，沿用通用標題。
         });
         return () => controller.abort();
-    }, [channelId, navigation, route.params?.isGroup, username]);
+    }, [accessReason, channelId, navigation, route.params?.isGroup, username]);
     const draftAccountId = getHarborDraftAccountId(user);
     const cacheIdentityRef = useRef(`${username}:${channelId}`);
     const peerUsername = useMemo(
@@ -655,7 +643,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
         setMessages(messagesRef.current);
         setCanLoadMorePast(Boolean(cachedResult?.canLoadMorePast));
         setIsLoading(!cachedResult);
-        setError(false);
+        setError(null);
+        setChannelBlocked(false);
         initialScrollRef.current = false;
         lastMarkedReadRef.current = 0;
     }, [channelId, username]);
@@ -681,7 +670,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 return;
             }
             if (!channelId) {
-                setError(true);
+                setChannelBlocked(true);
+                setError(t('找不到此對話，請重新開啟私訊列表。'));
                 setIsLoading(false);
                 return;
             }
@@ -723,14 +713,16 @@ const HarborChatChannelPage = ({navigation, route}) => {
                     return nextMessages;
                 });
                 setCanLoadMorePast(result.canLoadMorePast);
-                setError(false);
+                setError(null);
                 if (!poll) {
                     logHarborOperation('chat_messages_load', 'success', {stage: 'latest'});
                 }
             } catch (error) {
-                if (!poll) {
+                const blocked = [401, 403, 404].includes(error?.response?.status);
+                if (!poll || blocked) {
+                    setChannelBlocked(blocked);
                     logHarborOperation('chat_messages_load', 'failure', {stage: 'latest', error});
-                    setError(true);
+                    setError(getHarborChannelErrorNotice(t, error) || t('暫時無法取得 Chat 訊息。'));
                 }
             } finally {
                 loadingRef.current = false;
@@ -739,11 +731,14 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 }
             }
         },
-        [channelId, markLatestRead, patchCachedMessages, username],
+        [channelId, markLatestRead, patchCachedMessages, t, username],
     );
 
     useFocusEffect(
         useCallback(() => {
+            if (accessReason || channelBlocked) {
+                return;
+            }
             let poller = null;
             const startPoller = () => {
                 if (poller) {
@@ -776,7 +771,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 stopPoller();
                 subscription.remove();
             };
-        }, [loadLatest]),
+        }, [accessReason, channelBlocked, loadLatest]),
     );
 
     const loadPast = useCallback(async () => {
@@ -933,6 +928,20 @@ const HarborChatChannelPage = ({navigation, route}) => {
         [headerHeight],
     );
 
+    if (accessReason || channelBlocked) {
+        return (
+            <View style={[styles.page, {backgroundColor: theme.bg_color}]}>
+                <HarborFullState
+                    actionLabel={t('前往 Chat')}
+                    description={getHarborChatNotice(t, accessReason) || error}
+                    icon="message-circle"
+                    onAction={() => navigation.navigate('HarborChatList')}
+                    title={t('無法載入對話')}
+                />
+            </View>
+        );
+    }
+
     if (isLoading && messages.length === 0) {
         return (
             <View style={[styles.center, {backgroundColor: theme.bg_color}]}>
@@ -958,7 +967,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         error ? (
                             <HarborFullState
                                 actionLabel={t('重試')}
-                                description={t('暫時無法取得 Chat 訊息。')}
+                                description={error}
                                 icon="warning-circle"
                                 onAction={loadLatest}
                                 title={t('無法載入對話')}

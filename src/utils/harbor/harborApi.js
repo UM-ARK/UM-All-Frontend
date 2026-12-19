@@ -1530,6 +1530,8 @@ function normalizeProfile(
         canChat:
             profile.can_chat !== false &&
             profile.has_chat_enabled !== false,
+        // can_chat_user 只表示目前帳號能否與此人聊天，與自己的 Chat 資格分開。
+        canChatUser: profile.can_chat_user,
         isUMer,
         groups,
         profile: {
@@ -3787,7 +3789,10 @@ export async function fetchCurrentHarborUser(credentials, previousUser = null) {
             availability,
             previousUser,
         ),
-        ...getHarborSessionChatCapability(currentUser),
+        ...getHarborSessionChatCapability(
+            currentUser,
+            profileResult.value?.data?.user,
+        ),
     };
 }
 

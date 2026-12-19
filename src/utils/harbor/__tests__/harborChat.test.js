@@ -1,5 +1,6 @@
 import {
     formatHarborChatListTime,
+    getHarborChatAccessReason,
     getHarborChatPlainText,
     getHarborChatStartFailureReason,
     getHarborSessionChatCapability,
@@ -207,7 +208,7 @@ describe('Harbor Chat 資料', () => {
             getHarborSessionChatCapability({
                 can_chat: true,
             }),
-        ).toEqual({canChat: false});
+        ).toEqual({canChat: false, chatDisabled: true});
         expect(
             getHarborSessionChatCapability({
                 can_chat: true,
@@ -217,13 +218,28 @@ describe('Harbor Chat 資料', () => {
         ).toEqual({canChat: true, canDirectMessage: false});
     });
 
+    it('區分未取得資格與只關閉接收私訊，後者仍能開啟已有對話', () => {
+        const unavailable = getHarborSessionChatCapability(
+            {username: 'ark'},
+            {can_chat: false, user_option: {chat_enabled: true}},
+        );
+        expect(getHarborChatAccessReason(unavailable)).toBe('eligibility');
+        const existingOnly = getHarborSessionChatCapability(
+            {can_chat: true, has_chat_enabled: true, can_direct_message: true},
+            {user_option: {allow_private_messages: false}},
+        );
+        expect(getHarborChatAccessReason(existingOnly)).toBeNull();
+        expect(getHarborChatStartFailureReason(null, existingOnly)).toBe('privacy');
+        expect(getHarborChatAccessReason({canDirectMessage: false})).toBeNull();
+    });
+
     it('開始 Chat 時區分自己還不能用與對方不接受', () => {
         expect(
             getHarborChatStartFailureReason(null, {canChat: false}),
-        ).toBe('self');
+        ).toBe('eligibility');
         expect(
             getHarborChatStartFailureReason(null, {canDirectMessage: false}),
-        ).toBe('self');
+        ).toBe('direct');
         expect(getHarborChatStartFailureReason(null, {canChat: true})).toBe(
             null,
         );
@@ -257,7 +273,7 @@ describe('Harbor Chat 資料', () => {
             getHarborChatStartFailureReason({
                 response: {status: 422, data: {}},
             }),
-        ).toBe('peer');
+        ).toBe('generic');
         expect(getHarborChatStartFailureReason({message: 'Network Error'})).toBe(
             'generic',
         );

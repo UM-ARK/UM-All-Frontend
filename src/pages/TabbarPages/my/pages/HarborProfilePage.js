@@ -51,7 +51,10 @@ import {
     updateHarborProfile,
     updateHarborUsername,
 } from '../../../../utils/harbor/harborApi';
-import {getHarborChatStartFailureReason} from '../../../../utils/harbor/harborChat';
+import {
+    getHarborChatNotice,
+    getHarborChatStartFailureReason,
+} from '../../../../utils/harbor/harborChat';
 import {
     fetchHarborProfileMetadataQuery,
     fetchHarborProfileQuery,
@@ -92,12 +95,6 @@ const getHarborUsernameErrorMessage = error => {
         return errors;
     }
     return data?.error || data?.message || '';
-};
-
-const HARBOR_CHAT_START_ERROR_COPY = {
-    self: '你的帳號目前還不能使用 Chat。可能尚未開啟此功能，或暫時沒有發起聊天的權限。',
-    peer: '對方可能未開啟 Chat，或目前不接受新的聊天。',
-    generic: '暫時無法開始 Chat，請檢查網絡後再試。',
 };
 
 // 頭像右上角 UMer 角標：45° 傾斜並輕微浮動
@@ -1053,19 +1050,35 @@ const HarborProfilePage = ({ navigation, route }) => {
         });
     };
 
+    const chatRestriction = getHarborChatStartFailureReason(null, user) ||
+        (viewedUser?.canChat === false || viewedUser?.canChatUser === false
+            ? 'peer'
+            : null);
+
+    const showChatRestriction = (reason, error) => {
+        const actions = [{text: t('確定'), onPress: () => trigger()}];
+        if (['privacy', 'direct', 'eligibility', 'disabled', 'self'].includes(reason)) {
+            actions.push({
+                text: t('前往 Chat'),
+                onPress: () => navigation.navigate('HarborChatList'),
+            });
+        }
+        Alert.alert(
+            t('無法開始 Chat'),
+            getHarborChatNotice(t, reason, error) ||
+                t('暫時無法開始 Chat，請檢查網絡後再試。'),
+            actions,
+        );
+    };
+
     const openHarborChat = async () => {
         if (!username || isOpeningChat) {
             return;
         }
         logToFirebase('harbor_profile_action', { action: 'chat_start' });
         trigger();
-        const knownReason = getHarborChatStartFailureReason(null, user);
-        if (knownReason === 'self') {
-            Alert.alert(
-                t('無法開始 Chat'),
-                t(HARBOR_CHAT_START_ERROR_COPY.self),
-                [{text: t('確定'), onPress: () => trigger()}],
-            );
+        if (chatRestriction) {
+            showChatRestriction(chatRestriction);
             return;
         }
         setIsOpeningChat(true);
@@ -1083,16 +1096,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                 isGroup: channel.isGroup,
             });
         } catch (error) {
-            const reason =
-                getHarborChatStartFailureReason(error, user) || 'generic';
-            Alert.alert(
-                t('無法開始 Chat'),
-                t(
-                    HARBOR_CHAT_START_ERROR_COPY[reason] ||
-                        HARBOR_CHAT_START_ERROR_COPY.generic,
-                ),
-                [{text: t('確定'), onPress: () => trigger()}],
-            );
+            showChatRestriction(getHarborChatStartFailureReason(error, user), error);
         } finally {
             setIsOpeningChat(false);
         }
@@ -1267,9 +1271,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                             {t('這位用戶的統計目前不可見。')}
                                         </Text>
                                     ) : null}
-                                    {sessionUsername &&
-                                    !isOwnProfile &&
-                                    viewedUser?.canChat !== false ? (
+                                    {sessionUsername && !isOwnProfile ? (
                                         <ScalePressable
                                             accessibilityRole="button"
                                             disabled={isOpeningChat}
@@ -1303,6 +1305,8 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                 ]}>
                                                 {isOpeningChat
                                                     ? t('正在開啟…')
+                                                    : chatRestriction
+                                                    ? t('為何無法開始 Chat？')
                                                     : t('開始 Chat')}
                                             </Text>
                                         </ScalePressable>

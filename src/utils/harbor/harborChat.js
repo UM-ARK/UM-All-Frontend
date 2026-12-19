@@ -3,6 +3,7 @@ import {
     getHarborHtmlAttribute,
     replaceHarborEmojiShortcodes,
 } from './harborHtml';
+import {getHarborRateLimitDelayMs} from './harborRateLimit';
 
 const decodeHtmlEntities = value =>
     String(value || '')
@@ -85,20 +86,31 @@ const hasOwnChatFlag = (value, key) =>
     typeof value === 'object' &&
     Object.prototype.hasOwnProperty.call(value, key);
 
-// Discourse current_user：欄位存在即為 true；省略代表未開啟或無權限
-export const getHarborSessionChatCapability = currentUser => {
+// current_user 只回傳已授予的權限，自己的 profile 則有布林值及個人開關。
+export const getHarborSessionChatCapability = (currentUser, profile) => {
     if (!currentUser || typeof currentUser !== 'object') {
         return {};
     }
     const capability = {};
-    if (hasOwnChatFlag(currentUser, 'can_chat')) {
-        capability.canChat =
-            currentUser.can_chat === true &&
-            currentUser.has_chat_enabled === true;
+    const options = profile?.user_option;
+    const allowed = currentUser.can_chat ?? profile?.can_chat;
+    const enabled = currentUser.has_chat_enabled ?? options?.chat_enabled;
+    if (typeof allowed === 'boolean') {
+        capability.canChat = allowed && enabled === true;
+        if (allowed && enabled !== true) {
+            capability.chatDisabled = true;
+        }
+    } else if (currentUser.trust_level != null && currentUser.id != null) {
+        // 完整 session 沒有 can_chat 即未獲授權，簡略帳號資料則交由 API 判斷。
+        capability.canChat = false;
     }
-    if (hasOwnChatFlag(currentUser, 'can_direct_message')) {
+    if (hasOwnChatFlag(currentUser, 'can_direct_message') || capability.canChat) {
         capability.canDirectMessage =
-            currentUser.can_direct_message === true;
+            currentUser.can_direct_message === true ||
+            currentUser.admin === true || currentUser.moderator === true;
+    }
+    if (typeof options?.allow_private_messages === 'boolean') {
+        capability.allowPrivateMessages = options.allow_private_messages;
     }
     return capability;
 };
@@ -124,41 +136,101 @@ const getHarborApiErrorText = error => {
     return parts.join(' ');
 };
 
+// 發起對話與讀取、回覆已有對話是兩種權限。群組只用來解釋原因。
+export const getHarborChatAccessReason = (user, start = false) => {
+    if (user?.canChat === false) {
+        if (user.chatDisabled) {
+            return 'disabled';
+        }
+        return user.isUMer || user.trustLevel >= 1 || user.isAdmin || user.isModerator
+            ? 'self'
+            : 'eligibility';
+    }
+    if (start) {
+        if (user?.canDirectMessage === false && !user.isAdmin && !user.isModerator) {
+            return 'direct';
+        }
+        if (user?.allowPrivateMessages === false) {
+            return 'privacy';
+        }
+    }
+    return null;
+};
+
 const HARBOR_CHAT_SELF_ERROR_PATTERN =
-    /you cannot send (direct )?messages|you have chosen to prevent|you are not permitted|invalid_access|你無法發送|您無法傳送|你目前無法發送|你已選擇阻止|沒有權限|無權/i;
+    /you cannot send (direct )?messages|you are not permitted|not allowed to create this direct message|invalid_access|[你您](目前)?(無法|无法)(發送|发送|傳送)|沒有權限|無權|无权/i;
 
 const HARBOR_CHAT_PEER_ERROR_PATTERN =
-    /not accepting messages|is not accepting|deactivated chat|has chat disabled|不接受|不接收|已停用.*chat|未開啟 chat/i;
+    /not accepting messages|is not accepting|deactivated chat|has chat disabled|not using chat|不接受|不接收|[沒没]有使用聊天|已停用.*chat|未開啟 chat/i;
 
-// 開始一對一 Chat 失敗原因：self = 自己還不能 chat，peer = 對方不能 chat
-export const getHarborChatStartFailureReason = (error, sessionUser) => {
-    if (
-        sessionUser?.canChat === false ||
-        sessionUser?.canDirectMessage === false
-    ) {
-        return 'self';
-    }
+export const getHarborChatFailureReason = error => {
     if (!error) {
         return null;
     }
     const text = getHarborApiErrorText(error);
+    const status = error?.response?.status;
+    if (status === 401 || error.response?.data?.error_type === 'not_logged_in' ||
+        error.code === 'INVALID_HARBOR_SESSION') {
+        return 'login';
+    }
+    if (status === 429) {
+        return 'rate';
+    }
+    if (status >= 500) {
+        return 'server';
+    }
+    if (error.code === 'ERR_NETWORK') {
+        return 'network';
+    }
+    if (/chosen to prevent users from|阻止(使用者|用户)向/i.test(text)) {
+        return 'privacy';
+    }
+    if (/you are (ignoring|muting)|chosen to prevent .* from|正在忽略|免打擾|免打扰|阻止.+向[你您]/i.test(text)) {
+        return 'restricted';
+    }
     if (HARBOR_CHAT_PEER_ERROR_PATTERN.test(text)) {
         return 'peer';
     }
-    if (HARBOR_CHAT_SELF_ERROR_PATTERN.test(text)) {
+    if (status === 403 || HARBOR_CHAT_SELF_ERROR_PATTERN.test(text)) {
         return 'self';
-    }
-    const status = error?.response?.status;
-    if (!error?.response) {
-        return 'generic';
-    }
-    if (status === 403) {
-        return 'self';
-    }
-    if (status === 422 || status === 400) {
-        return 'peer';
     }
     return 'generic';
+};
+
+export const getHarborChatStartFailureReason = (error, sessionUser) =>
+    getHarborChatFailureReason(error) || getHarborChatAccessReason(sessionUser, true);
+
+const CHAT_NOTICE = {
+    eligibility: 'UMer 或信任等級 1 以上的會員可使用 Chat。達到等級 1 需瀏覽 5 個話題、閱讀 30 則帖子，累計閱讀至少 10 分鐘，帳號亦須已註冊 10 分鐘。',
+    disabled: '你已關閉 Chat。請到 Harbor 網頁版的「偏好設定」開啟 Chat，再回來更新權限。',
+    direct: '你的帳號暫時不能發起新對話。你仍可在 Chat 查看已有對話。',
+    privacy: '你已關閉接收私訊。請在 Chat 右上角的「私訊設定」允許其他使用者向你發送私人訊息，再開始新對話。',
+    restricted: '你的設定限制了與這位用戶的互動。請到 Harbor 網頁版檢查忽略、靜音及私訊設定。',
+    peer: '對方目前無法接收新訊息，請稍後再試。',
+    self: 'Harbor 暫未允許這項 Chat 操作。請確認你是 UMer 或已達信任等級 1，若仍無法使用，請聯絡版主。',
+    login: 'Harbor 登入已失效，請重新登入。',
+    server: 'Harbor 服務暫時無法使用，請稍後再試。',
+    network: '無法連接 Harbor，請檢查網絡後再試。',
+    channel: '你目前無法存取這段對話。請回到 Chat 更新對話列表。',
+};
+
+export const getHarborChatNotice = (t, reason, error) => {
+    if (reason === 'rate') {
+        return t('操作太頻繁，請在 {{count}} 秒後再試。', {
+            ns: 'harbor',
+            count: Math.ceil(getHarborRateLimitDelayMs(error) / 1000),
+        });
+    }
+    return CHAT_NOTICE[reason] ? t(CHAT_NOTICE[reason], {ns: 'harbor'}) : '';
+};
+
+export const getHarborChannelErrorNotice = (t, error) => {
+    const reason = getHarborChatFailureReason(error);
+    return getHarborChatNotice(
+        t,
+        reason === 'self' || error?.response?.status === 404 ? 'channel' : reason,
+        error,
+    );
 };
 
 export const normalizeHarborChatChannel = (channel, tracking = {}) => {
