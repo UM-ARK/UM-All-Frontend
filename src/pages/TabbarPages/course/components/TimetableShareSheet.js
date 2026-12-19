@@ -61,6 +61,7 @@ import {
     OVERVIEW_RESERVED_HEIGHT,
 } from '../pages/courseSim/utils/overviewConfig';
 import OverviewCourseCardContent from '../pages/courseSim/components/OverviewCourseCardContent';
+import { getTimetableSectionLabel } from '../pages/courseSim/utils/timetableLabels';
 
 const DETAIL_DAY_COLUMN_WIDTH = scale(135);
 const DETAIL_COURSE_CARD_MARGIN = scale(5);
@@ -557,7 +558,7 @@ const TimetableSharePreview = ({
                             {course['Course Code'].substring(4, 8)}
                         </Text>
                     </Text>
-                    <Text style={styles.detailSection}>{course.Section}</Text>
+                    <Text style={styles.detailSection}>{getTimetableSectionLabel(course)}</Text>
                     {course['Teacher Information']?.trim?.() ? (
                         <Text style={styles.detailTeacher}>
                             {course['Teacher Information']}

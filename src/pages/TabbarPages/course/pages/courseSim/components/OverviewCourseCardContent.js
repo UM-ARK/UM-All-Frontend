@@ -9,6 +9,7 @@ import {
 
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
+import { getTimetableMeetingLabel, getTimetableSectionLabel } from '../utils/timetableLabels';
 
 /** 手機五欄課表的單卡寬度基準；卡片比這更寬（iPad／桌面）時文字才等比放大 */
 const BASE_CARD_WIDTH = scale(76);
@@ -34,6 +35,7 @@ const OverviewCourseCardContent = ({ course, frame }) => {
         frame.width < scale(48) ||
         frame.height < verticalScale(52);
     const tiny = frame.height < verticalScale(40);
+    const meetingLabel = getTimetableMeetingLabel(course);
     const inlineTime = frame.width >= scale(48);
     const classroom = course.Classroom?.trim?.() || '';
     const timeLine = tiny
@@ -112,9 +114,10 @@ const OverviewCourseCardContent = ({ course, frame }) => {
                         lineHeight: ms(codeLine),
                     },
                 ]}
+                adjustsFontSizeToFit={tiny && !!meetingLabel}
                 numberOfLines={codeLines}>
                 {tiny
-                    ? course['Course Code']
+                    ? [course['Course Code'], meetingLabel].filter(Boolean).join(' · ')
                     : `${course['Course Code'].substring(0, 4)}\n${course['Course Code'].substring(4, 8)}`}
             </Text>
             {showSection ? (
@@ -126,8 +129,9 @@ const OverviewCourseCardContent = ({ course, frame }) => {
                             lineHeight: ms(sectionLine),
                         },
                     ]}
+                    adjustsFontSizeToFit
                     numberOfLines={1}>
-                    {course.Section}
+                    {getTimetableSectionLabel(course)}
                 </Text>
             ) : null}
             {classroom ? (

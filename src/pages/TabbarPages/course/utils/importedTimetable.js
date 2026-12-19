@@ -69,7 +69,7 @@ export function captureImportedTimetable(items, input, period) {
             };
         }
         item.importedTimetable.meetings.push({
-            type: meetingType(type), from: clock(from), to: clock(to), room: normalizeRoom(room),
+            type: type === 'Lab/Tutorial' ? 'Lab' : type, from: clock(from), to: clock(to), room: normalizeRoom(room),
             ...(day && { day }),
             ...(type !== 'Lecture' && lab && { lab }),
         });
@@ -94,6 +94,19 @@ const toCatalogMeeting = slot => ({
 
 const sameTime = (a, b) => a.from === b.from && a.to === b.to;
 const sameRoom = (a, b) => !a.room || !b.room || a.room === b.room;
+
+// 目錄缺少類型時才補上導入資料。SIAPP 沒有星期，同時段同課室可能有多節課。
+export function withImportedMeetingType(slot, sectionSlots, meetings) {
+    if (slot['Lecture / Lab']?.trim() || !Array.isArray(meetings)) return slot;
+    const matches = (meeting, candidate) => (!meeting.day || meeting.day === candidate.day) &&
+        sameTime(meeting, candidate) && sameRoom(meeting, candidate);
+    const current = toCatalogMeeting(slot);
+    const candidates = meetings.filter(meeting => matches(meeting, current));
+    if (candidates.length !== 1) return slot;
+    const [meeting] = candidates;
+    if (sectionSlots.some(other => other !== slot && matches(meeting, toCatalogMeeting(other)))) return slot;
+    return { ...slot, importedMeetingType: meeting.type };
+}
 
 // 每次配對只消耗一節，同時段的兩堂 Lecture 仍是兩次上課。先移除完全相符的課節，
 // 再按星期及時段配對。無法確定是哪一天時，只展示兩邊剩餘的資料。
@@ -136,7 +149,7 @@ export function getTimetableDifferences(planList, planSlots) {
         const code = item['Course Code'];
         const section = item.Section;
         for (const type of ['Lecture', 'Lab']) {
-            const meetings = snapshot.meetings.filter(meeting => meeting.type === type);
+            const meetings = snapshot.meetings.filter(meeting => meetingType(meeting.type) === type);
             if (!meetings.length) continue;
             const slots = planSlots.filter(slot =>
                 slot['Course Code'] === code && slot.Section === section &&

@@ -100,6 +100,7 @@ import {
     getCourseSectionDisplayTitle,
 } from '../what2Reg/utils/courseTitle';
 import { getReplacementCourses } from './utils/replacementCourses';
+import { getTimetableSectionLabel } from './utils/timetableLabels';
 import useTimetableCourseChange from './utils/useTimetableCourseChange';
 import {
     computeOverviewCourseFrames,
@@ -1147,7 +1148,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             fontWeight: '600',
                             marginTop: verticalScale(1),
                         }}>
-                        {course.Section}
+                        {getTimetableSectionLabel(course)}
                     </Text>
 
                     {/* Prof */}
@@ -2883,6 +2884,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
         const slotKey = getSlotKey(course);
         const courseMenuProps = getTimetableCourseMenuProps(course);
+        const displayedCourse = getDisplayedCourse(course, slotKey);
         const compact =
             frame.laneCount > 1 ||
             frame.width < scale(48) ||
@@ -2891,7 +2893,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         return (
             <TimetableCourseCard
                 key={slotKey}
-                accessibilityLabel={`${course['Course Code']}-${course.Section}`}
+                accessibilityLabel={`${displayedCourse['Course Code']}-${getTimetableSectionLabel(displayedCourse)}`}
                 actions={courseMenuProps.actions}
                 onOpen={courseMenuProps.onOpen}
                 onPressAction={courseMenuProps.onPressAction}
@@ -2915,7 +2917,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     alignItems: 'center',
                     justifyContent: 'center',
                 }}>
-                <OverviewCourseCardContent course={getDisplayedCourse(course, slotKey)} frame={frame} />
+                <OverviewCourseCardContent course={displayedCourse} frame={frame} />
             </TimetableCourseCard>
         );
     };
