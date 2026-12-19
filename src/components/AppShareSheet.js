@@ -33,6 +33,7 @@ import {
 import {logToFirebase} from '../utils/firebaseAnalytics';
 import {trigger} from '../utils/trigger';
 import Text from './AppText';
+import AnimatedActionIcon from './AnimatedActionIcon';
 import ScalePressable from './ScalePressable';
 import {uiStyle, useTheme} from './ThemeContext';
 
@@ -413,9 +414,9 @@ const AppShareSheet = ({visible, payload, onClose}) => {
                                 styles.actionIcon,
                                 {backgroundColor: theme.tonal.primary15},
                             ]}>
-                            <Ionicons
+                            <AnimatedActionIcon
                                 color={theme.themeColor}
-                                name="share-outline"
+                                name="share"
                                 size={scale(23)}
                             />
                         </View>
@@ -433,9 +434,9 @@ const AppShareSheet = ({visible, payload, onClose}) => {
                                     styles.actionIcon,
                                     {backgroundColor: theme.tonal.primary15},
                                 ]}>
-                                <Ionicons
+                                <AnimatedActionIcon
                                     color={theme.themeColor}
-                                    name="link-outline"
+                                    name="link"
                                     size={scale(23)}
                                 />
                             </View>

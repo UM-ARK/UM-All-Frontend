@@ -15,7 +15,7 @@ export function showPlanError(status) {
     Alert.alert('', messages[status]);
 }
 
-export async function importTimetable(input, setInput, importFromISW) {
+export async function importTimetable(input, setInput, importFromISW, onSaved) {
     let text = normalizeImportText(input || '').trim();
     if (!text) {
         try {
@@ -50,7 +50,11 @@ export async function importTimetable(input, setInput, importFromISW) {
         return;
     }
 
-    setInput('');
-    Toast.show(t('已導入到模擬課表', { ns: 'timetable' }));
+    if (onSaved) {
+        await onSaved();
+    } else {
+        setInput('');
+        Toast.show(t('已導入到模擬課表', { ns: 'timetable' }));
+    }
     return true;
 }

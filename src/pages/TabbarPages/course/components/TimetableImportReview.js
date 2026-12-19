@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import moment from 'moment';
@@ -10,6 +10,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import TextInput from '../../../../components/AppTextInput';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
@@ -17,7 +18,7 @@ import { UM_ISW, UM_ISW_NEW } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import { useCoursePlan } from '../context/CoursePlanContext';
-import { importTimetable } from '../pages/courseSim/utils/importTimetable';
+import { importTimetable, showPlanError } from '../pages/courseSim/utils/importTimetable';
 import { normalizeImportText, parseTimetableImport } from '../utils/parseImportData';
 import { resolveCoursePlan } from '../utils/resolveCoursePlan';
 import courseImportStyles from './courseImportStyles';
@@ -131,7 +132,14 @@ export function TimetableReimport({ onClose, runAction }) {
     const { height } = useWindowSizeClass();
     const { planScope, activeCoursePeriod, storedPlanItems, sectionsByCourseCode, importFromISW } = useCoursePlan();
     const [text, setText] = useState('');
-    const [saving, setSaving] = useState(false);
+    const [saveState, setSaveState] = useState('idle');
+    const saving = saveState !== 'idle';
+    const saved = saveState === 'saved';
+    const mounted = useRef(false);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
     const form = courseImportStyles(theme);
     const preview = useMemo(() => {
         const { items, status } = parseTimetableImport(text, activeCoursePeriod);
@@ -148,14 +156,24 @@ export function TimetableReimport({ onClose, runAction }) {
 
     const submit = async () => {
         if (!preview.canSave || saving) return;
-        trigger();
         Keyboard.dismiss();
-        setSaving(true);
+        setSaveState('saving');
+        let imported;
         try {
-            if (await importTimetable(text, setText, importFromISW)) onClose();
-        } finally {
-            setSaving(false);
+            imported = await importTimetable(text, setText, importFromISW, async () => {
+                if (!mounted.current) return;
+                trigger('success');
+                setSaveState('saved');
+                // 保留原有預覽高度，讓成功提示在按鈕原位短暫停留。
+                await new Promise(resolve => setTimeout(resolve, 600));
+            });
+        } catch {
+            showPlanError('failed');
         }
+        // 儲存期間可滑走面板，舊請求完成時不能關閉其後開啟的選單。
+        if (!mounted.current) return;
+        if (imported) onClose();
+        else setSaveState('idle');
     };
     const openISW = url => runAction(() => {
         logToFirebase('funcUse', { funcName: 'timetable_isw' });
@@ -215,13 +233,13 @@ export function TimetableReimport({ onClose, runAction }) {
                         {t('將移除：{{sections}}', { sections: preview.removed.join('、') })}
                     </Text>
                 )}
-                <ScalePressable
-                    accessibilityRole="button"
+                <SheetActionButton
+                    label={saved ? t('已替換課表') : saving ? t('正在替換課表…') : t('確認替換課表')}
+                    busy={saveState === 'saving'}
+                    checked={saved}
                     disabled={!preview.canSave || saving}
-                    style={[form.importButton, { backgroundColor: theme.themeColor }, (!preview.canSave || saving) && styles.disabled]}
-                    onPress={submit}>
-                    <Text style={[form.importButtonText, { color: theme.trueWhite }]}>{t('確認替換課表')}</Text>
-                </ScalePressable>
+                    onPress={submit}
+                />
             </KeyboardAwareScrollView>
         </View>
     );
@@ -247,5 +265,4 @@ const styles = StyleSheet.create({
     value: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
     highlight: { fontWeight: '700' },
     link: { flex: 1, alignItems: 'center' },
-    disabled: { opacity: 0.45 },
 });

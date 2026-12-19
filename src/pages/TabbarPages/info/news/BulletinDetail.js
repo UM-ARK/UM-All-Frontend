@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
+import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import ARKImageView from '../../../../components/ARKImageView';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -487,8 +488,8 @@ const BulletinDetail = ({ route, navigation }) => {
                                         { backgroundColor: theme.tonal.primary15 },
                                         !bulletinUrl && styles.disabled,
                                     ]}>
-                                    <Ionicons
-                                        name="share-outline"
+                                    <AnimatedActionIcon
+                                        name="share"
                                         size={scale(16)}
                                         color={theme.themeColor}
                                     />
@@ -509,8 +510,8 @@ const BulletinDetail = ({ route, navigation }) => {
                                         },
                                         !bulletinUrl && styles.disabled,
                                     ]}>
-                                    <Ionicons
-                                        name="open-outline"
+                                    <AnimatedActionIcon
+                                        name="open"
                                         size={scale(16)}
                                         color={theme.themeColor}
                                     />

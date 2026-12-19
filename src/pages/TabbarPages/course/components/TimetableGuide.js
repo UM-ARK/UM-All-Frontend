@@ -8,10 +8,10 @@ import { MapPin } from 'phosphor-react-native/src/icons/MapPin';
 
 import Text from '../../../../components/AppText';
 import { ScrollView } from '../../../../components/ControlledActionSheet';
-import ScalePressable from '../../../../components/ScalePressable';
+import { AnimatedCalendarDots } from '../../../../components/AnimatedServiceIcons';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { PROGRAMME_LEVELS } from '../../../../utils/courseProgramme';
-import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 
 const GuideSection = ({ icon: Icon, title, children }) => {
@@ -40,6 +40,9 @@ export default function TimetableGuide({ programmeLevel, onLayout, onContinue })
     return (
         <View style={styles.content} onLayout={onLayout}>
             <ScrollView style={{ maxHeight: height * 0.65 }} bounces={false}>
+                <View style={[styles.calendar, { backgroundColor: theme.tonal.primary15 }]}>
+                    <AnimatedCalendarDots size={scale(32)} color={theme.themeColor} />
+                </View>
                 <Text accessibilityRole="header" style={[styles.title, { color: theme.black.main }]}>
                     {t('模擬課表說明')}
                 </Text>
@@ -59,17 +62,12 @@ export default function TimetableGuide({ programmeLevel, onLayout, onContinue })
                     </GuideSection>
                 </View>
             </ScrollView>
-            <ScalePressable
-                accessibilityRole="button"
-                style={[styles.continueButton, { backgroundColor: theme.themeColor }]}
-                onPress={() => {
-                    trigger();
-                    onContinue();
-                }}>
-                <Text style={[styles.heading, { color: theme.trueWhite }]}>
-                    {t('知道了')}
-                </Text>
-            </ScalePressable>
+            <SheetActionButton
+                style={{ marginTop: verticalScale(10) }}
+                label={t('知道了')}
+                checked
+                onPress={onContinue}
+            />
         </View>
     );
 }
@@ -110,10 +108,13 @@ const styles = StyleSheet.create({
         lineHeight: scale(19),
         marginTop: verticalScale(4),
     },
-    continueButton: {
-        marginTop: verticalScale(10),
-        paddingVertical: verticalScale(12),
-        borderRadius: scale(14),
+    calendar: {
+        alignSelf: 'center',
+        width: scale(54),
+        height: scale(54),
+        borderRadius: scale(27),
+        marginBottom: verticalScale(8),
+        justifyContent: 'center',
         alignItems: 'center',
     },
 });

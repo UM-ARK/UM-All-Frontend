@@ -77,6 +77,7 @@ const getColorDiy = (isLight) => {
     return {
         isLight: isLight,
         themeColor: themeColorValue,
+        sheetAction: '#1376d4',
         themeColorLight: isLight ? '#7ca8cc' : '#2d5f87',
         themeColorUltraLight: isLight ? '#c9e1f5' : '#23323d',
         accentForeground: isLight ? '#195985' : '#83C7F7',

@@ -25,7 +25,7 @@ const ICON_TONE_MAP = {
     campus: 'pink',
 };
 
-const FeatureIcon = ({item, size = scale(20), muted = false, showBackground = true}) => {
+const FeatureIcon = ({item, size = scale(20), muted = false, showBackground = true, iconComponent: IconComponent}) => {
     const {theme} = useTheme();
     const {bg_color, black, featureIconTones} = theme;
     const toneKey = ICON_TONE_MAP[item.iconTone] || item.iconTone || 'blue';
@@ -36,6 +36,9 @@ const FeatureIcon = ({item, size = scale(20), muted = false, showBackground = tr
     const iconBackground = tone.background;
 
     const renderIcon = () => {
+        if (IconComponent) {
+            return <IconComponent size={size} color={iconColor} />;
+        }
         if (hasPhosphorIcon) {
             return (
                 <PhosphorFeatureIcon

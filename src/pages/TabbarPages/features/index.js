@@ -9,6 +9,10 @@ import {
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
+import AnimatedActionIcon from '../../../components/AnimatedActionIcon';
+import { serviceIconAnimations } from '../../../components/AnimatedServiceIcons';
+import IconMotion from '../../../components/IconMotion';
+import SheetActionButton from '../../../components/SheetActionButton';
 import { SEGMENTED_TAB_CONTROL_HEIGHT } from '../../../components/SegmentedTabControl';
 import { SEGMENTED_TOP_TAB_BAR_HEIGHT } from '../../../components/SegmentedTopTabBar';
 import TopScrollEdgeBackdrop, {
@@ -184,6 +188,54 @@ function ServiceBeach({ color, children }) {
     );
 }
 
+function CopyServiceLinkButton({ url, backgroundColor }) {
+    const { theme } = useTheme();
+    const { t } = useTranslation('common');
+    const [status, setStatus] = useState('idle');
+    const copied = status === 'copied';
+    const color = theme.black.second;
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setStatus('idle'), 1400);
+        return () => clearTimeout(timer);
+    }, [copied]);
+
+    const copyLink = async () => {
+        if (status === 'copying') return;
+        setStatus('copying');
+        let success = false;
+        try {
+            success = await Clipboard.setStringAsync(url);
+        } catch {
+            // 剪貼簿拒絕寫入和回傳 false 都要提示重試。
+        }
+        setStatus(success ? 'copied' : 'idle');
+        trigger(success ? 'success' : 'error');
+        if (!success) Toast.show(t('未能複製連結，請再試一次。'));
+    };
+
+    return (
+        <ScalePressable
+            accessibilityRole="button"
+            accessibilityState={{ busy: status === 'copying' }}
+            disabled={status === 'copying'}
+            style={[featuresPageStyles.copyButton, { backgroundColor }]}
+            onPress={copyLink}>
+            {copied ? (
+                <IconMotion delay={0}>
+                    <Check size={scale(15)} color={color} weight="bold" />
+                </IconMotion>
+            ) : (
+                <AnimatedActionIcon name="link" size={scale(15)} color={color} />
+            )}
+            <Text accessibilityLiveRegion="polite" style={[featuresPageStyles.copyLabel, { color }]}>
+                {copied ? t('已複製連結') : t('複製連結')}
+            </Text>
+        </ScalePressable>
+    );
+}
+
 function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress }) {
     const { theme } = useTheme();
     const {
@@ -191,7 +243,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         white,
         trueWhite,
         black,
-        trueBlack,
         accentForeground,
         featuresScreen,
         coastCalendar,
@@ -883,7 +934,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         ],
     );
 
-    // BottomSheet內容渲染：左圖右文無底色資訊頭 + 墨黑極簡主按鈕
+    // 外鏈保留並排資訊，為網址和兩個操作留位。
     const renderBottomSheet = () => {
         if (!bottomSheetInfo) {
             return null;
@@ -891,10 +942,19 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         const { go_where, webview_param, describe, fn_name } = bottomSheetInfo;
         const haveLink = (go_where === 'Webview' || go_where === 'Linking') && Boolean(webview_param?.url);
         const urlHost = haveLink ? getUrlHost(webview_param.url) : '';
-        const primaryButtonForeground = isLight ? trueWhite : trueBlack;
         const secondaryButtonBackground = isLight ? featuresScreen.bg_color : pressOverlay;
+        const iconComponent = !reducedMotion && serviceIconAnimations[bottomSheetInfo.phosphorIcon];
+        const icon = (
+            <FeatureIcon
+                item={bottomSheetInfo}
+                size={scale(haveLink ? 28 : 40)}
+                showBackground={false}
+                iconComponent={iconComponent}
+            />
+        );
         return (
             <View
+                key={bottomSheetInfo.key_name || fn_name}
                 style={{
                     backgroundColor: white,
                     paddingHorizontal: scale(20),
@@ -903,22 +963,18 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 }}>
                 <View
                     style={{
-                        flexDirection: 'row',
-                        alignItems: 'flex-start',
+                        flexDirection: haveLink ? 'row' : 'column',
+                        alignItems: haveLink ? 'flex-start' : 'center',
                         columnGap: scale(12),
+                        rowGap: verticalScale(8),
                     }}>
-                    <View style={{ paddingTop: verticalScale(1) }}>
-                        <FeatureIcon
-                            item={bottomSheetInfo}
-                            size={scale(28)}
-                            showBackground={false}
-                        />
-                    </View>
-                    <View style={{ flex: 1, paddingTop: verticalScale(1) }}>
+                    {iconComponent || reducedMotion ? icon : <IconMotion>{icon}</IconMotion>}
+                    <View style={[haveLink && { flex: 1 }, { paddingTop: verticalScale(1) }]}>
                         <Text
                             style={{
                                 ...uiStyle.defaultText,
                                 color: black.main,
+                                textAlign: haveLink ? 'left' : 'center',
                                 fontSize: verticalScale(15),
                                 fontWeight: '600',
                             }}>
@@ -929,6 +985,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                                 style={{
                                     ...uiStyle.defaultText,
                                     color: black.third,
+                                    textAlign: haveLink ? 'left' : 'center',
                                     fontSize: verticalScale(12),
                                     lineHeight: verticalScale(17),
                                     marginTop: verticalScale(4),
@@ -968,75 +1025,28 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 <View
                     style={{
                         flexDirection: 'row',
-                        alignItems: 'center',
+                        alignItems: 'stretch',
                         columnGap: scale(10),
                         marginTop: verticalScale(16),
                     }}>
                     {haveLink ? (
-                        <ScalePressable
-                            style={{
-                                flex: 1,
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                paddingVertical: verticalScale(11),
-                                paddingHorizontal: scale(12),
-                                borderRadius: scale(14),
-                                backgroundColor: secondaryButtonBackground,
-                            }}
-                            onPress={() => {
-                                Clipboard.setStringAsync(webview_param.url);
-                                trigger('success');
-                                Toast.show(t('已複製Link到剪貼板！'));
-                            }}>
-                            <Ionicons
-                                name="link-outline"
-                                size={scale(15)}
-                                color={black.second}
-                                style={{ marginRight: scale(5) }}
-                            />
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.second,
-                                    fontSize: verticalScale(13),
-                                    fontWeight: '500',
-                                }}>
-                                {t('複製連結')}
-                            </Text>
-                        </ScalePressable>
+                        <CopyServiceLinkButton url={webview_param.url} backgroundColor={secondaryButtonBackground} />
                     ) : null}
-                    <ScalePressable
-                        style={{
-                            flex: haveLink ? 1.2 : 1,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            paddingVertical: verticalScale(11),
-                            paddingHorizontal: scale(12),
-                            borderRadius: scale(14),
-                            backgroundColor: black.second,
-                        }}
+                    <SheetActionButton
+                        label={t('開啟服務', { ns: 'features' })}
+                        style={{ flex: haveLink ? 1.2 : 1 }}
+                        trailingIcon={
+                            <AnimatedActionIcon
+                                name={haveLink ? 'open' : 'forward'}
+                                size={scale(17)}
+                                color={trueWhite}
+                            />
+                        }
                         onPress={() => {
                             bottomSheetRef.current?.close();
                             handleFeaturePress(bottomSheetInfo);
-                        }}>
-                        <Text
-                            style={{
-                                ...uiStyle.defaultText,
-                                color: primaryButtonForeground,
-                                fontSize: verticalScale(13),
-                                fontWeight: '600',
-                            }}>
-                            {t('開啟服務', { ns: 'features' })}
-                        </Text>
-                        <Ionicons
-                            name={haveLink ? 'open-outline' : 'arrow-forward-outline'}
-                            size={scale(15)}
-                            color={primaryButtonForeground}
-                            style={{ marginLeft: scale(5) }}
-                        />
-                    </ScalePressable>
+                        }}
+                    />
                 </View>
             </View>
         );
@@ -1455,6 +1465,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
             <CustomBottomSheet
                 ref={bottomSheetRef}
                 page={'features'}
+                setHasOpenFalse={() => setBottomSheetInfo(null)}
                 // 同 courseSim：sheet 延伸至螢幕底部，避免 Tab 上方露出 bg_color
                 bottomInset={0}
                 topCornerRadius={scale(26)}
@@ -1800,6 +1811,23 @@ const featuresNativeHeaderStyles = StyleSheet.create({
 });
 
 const featuresPageStyles = StyleSheet.create({
+    copyButton: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        columnGap: scale(5),
+        paddingVertical: verticalScale(11),
+        paddingHorizontal: scale(12),
+        borderRadius: scale(50),
+    },
+    copyLabel: {
+        ...uiStyle.defaultText,
+        flexShrink: 1,
+        textAlign: 'center',
+        fontSize: verticalScale(13),
+        fontWeight: '500',
+    },
     dateResult: { flexDirection: 'row', alignItems: 'center', gap: scale(10), padding: scale(14), borderRadius: scale(14) },
     hiddenCoast: {
         display: 'none',
