@@ -243,6 +243,11 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={SettingPage}
                 options={{ headerTitle: t('設置') }}
             />
+            <Stack.Screen
+                name="ThirdPartyNotices"
+                getComponent={() => require('../pages/Features/ThirdPartyNoticesPage').default}
+                options={{ headerTitle: t('setting:第三方授權') }}
+            />
             {Platform.OS !== 'web' ? (
                 <Stack.Screen
                     name="NotificationSettings"

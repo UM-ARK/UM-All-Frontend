@@ -53,6 +53,7 @@ const WEB_LINKING = {
             AllEvents: withBasePath('events'),
             ArkEvents: withBasePath('ark-events'),
             UMOrg: withBasePath('org'),
+            ThirdPartyNotices: withBasePath('settings/licenses'),
         },
     },
 };
@@ -141,6 +142,11 @@ const Nav = () => {
                     name="Tabbar"
                     component={Tabbar}
                     options={{ headerShown: false }}
+                />
+                <Stack.Screen
+                    name="ThirdPartyNotices"
+                    getComponent={() => require('./pages/Features/ThirdPartyNoticesPage').default}
+                    options={{ headerTitle: t('setting:第三方授權') }}
                 />
 
                 {/* 服務頁 */}

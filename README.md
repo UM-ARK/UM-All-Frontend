@@ -1,4 +1,4 @@
-## **🎉 ARK ALL 是一個免費的開源 APP 🎉**
+## **🎉 ARK ALL 免費使用，源碼公開 🎉**
 
 [![GitHub release (latest by date)](https://img.shields.io/github/v/release/UM-ARK/UM-All-Frontend?style=for-the-badge&label=Github%20Release)](https://github.com/UM-ARK/UM-All-Frontend/releases/latest)
 
@@ -15,6 +15,12 @@
 - 如果 ARK ALL 有幫助到您，可以請我們[喝杯咖啡](https://github.com/UM-ARK/Donate)！
 - 如果您也想參與到 ARK ALL 的開發中，立即聯繫我們 `umacark@gmail.com`！
 
+ARK ALL 的功能及更新繼續免費。歡迎閱讀源碼、討論及參與開發。自願支持用於開發與維護，並不附帶商業授權、API 接入權或額外資料權限。
+
+> **授權方案審閱中**。下列第 1.0 版草案尚未生效，不改變既有權利。擬議方案允許非商業學習、自用及社群貢獻，商業開發、公開分發修改版及第三方接入正式服務須事先取得相應書面許可。第三方作品繼續沿用原有授權。
+>
+> [ARK 社群授權草案](./LICENSE) · [API 使用條款草案](./API_TERMS.md) · [資料使用政策草案](./DATA_POLICY.md) · [貢獻指南及授權草案](./CONTRIBUTING.md) · [第三方授權與署名](./THIRD_PARTY_NOTICES.md)
+
 <div align="center">
 
 **APP 熒幕截圖**
@@ -30,7 +36,7 @@
 
 ## 🧭 關於 ARK ALL
 
-**ARK ALL** 是一個面向**澳門大學（University of Macau）**社群的免費開源一站式校園生活平台，主要服務澳大本科生、研究生，亦兼顧教職員與校友的日常需求，提供**繁體中文**與**英文**雙語介面。
+**ARK ALL** 是一個面向**澳門大學（University of Macau）**社群的免費校園生活平台，主要服務澳大本科生、研究生，亦兼顧教職員與校友的日常需求，提供**繁體中文**與**英文**雙語介面。
 
 ### 核心功能
 
@@ -51,7 +57,7 @@
 
 ## 📑 目錄
 
-- [**🎉 ARK ALL 是一個免費的開源 APP 🎉**](#-ark-all-是一個免費的開源-app-)
+- [**🎉 ARK ALL 免費使用，源碼公開 🎉**](#-ark-all-免費使用源碼公開-)
 - [🧭 關於 ARK ALL](#-關於-ark-all)
   - [核心功能](#核心功能)
   - [支援平台與技術棧](#支援平台與技術棧)
@@ -120,7 +126,9 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 2. 修改環境變數後請**重啟 Metro**（如 `pnpm start` 清除快取）。
 3. **版控與安全**：`.env`、`.env.local` 已列於 `.gitignore`，**切勿將真實 Token 提交到 Git**（舊版 `umAPIToken.json` 已不再讀取）。
 4. **EAS 雲端建置**：雲端不會自動帶上本機 `.env`，請於 [Expo Environment variables](https://docs.expo.dev/eas/environment-variables/) 為對應 profile 設定同名變數 `EXPO_PUBLIC_UM_API_TOKEN`。
-5. **取得方式**：依澳門大學 Open Data 官方流程申請；開源貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
+5. **取得方式**：依澳門大學 Open Data 官方流程申請；貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
+
+請勿分享個人金鑰。`EXPO_PUBLIC_*` 會隨建置寫入客戶端，切勿將含有個人金鑰的安裝包、Web 產物或更新檔提供給他人。詳見[資料使用政策草案](./DATA_POLICY.md)及[澳大使用條款](https://data.um.edu.mo/terms-and-conditions-of-use)。
 
 #### 真機連接本機 Harbor 和活動後端
 
@@ -494,6 +502,7 @@ for u in /webAPP /webAPP/ /webAPP/course/CISC1001 /webAPP/favicon.ico; do curl -
 
 ## ⛵ 維護與貢獻指南
 
+- 請在提交前閱讀[貢獻指南](./CONTRIBUTING.md)。引入套件、字體或圖示時，請記錄原作者與授權，並按[第三方授權與署名](./THIRD_PARTY_NOTICES.md)更新離線清單。
 - **開發與程式碼規範**：請先閱讀 [`AGENTS.md`](./AGENTS.md)，再按需要查閱以下規範。
   - [UI 設計、按壓與觸覺回饋、寬屏響應式佈局](./.agents/rules/ui-layout-design.md)
   - [多語言翻譯、API、錯誤回饋、Firebase 埋點與課程目錄快取](./.agents/rules/domain-conventions.md)

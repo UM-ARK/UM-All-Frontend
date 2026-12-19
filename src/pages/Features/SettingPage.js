@@ -487,11 +487,18 @@ const SettingPage = ({ navigation }) => {
                         grouped
                         icon="github-logo"
                         iconColor={black.second}
-                        title={t('setting:Open Source')}
+                        title={t('setting:原始碼')}
                         onPress={() => {
                             trigger();
                             openLink(GITHUB_PAGE);
                         }}
+                    />
+                    <SettingItem
+                        grouped
+                        icon="file-text"
+                        iconColor={featureIconTones.blue.foreground}
+                        title={t('setting:第三方授權')}
+                        onPress={() => navigation.navigate('ThirdPartyNotices')}
                     />
                     <SettingItem
                         grouped

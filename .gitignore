@@ -108,6 +108,7 @@ web-build/
 .env
 .env.local
 /TODO_Sponsor.md
+/TODO_Compliance.md
 .mcp.json
 .cursor/mcp.json
 .agents/mcp_config.json
