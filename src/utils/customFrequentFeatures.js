@@ -35,6 +35,9 @@ export const sanitizeCustomFrequentKeys = keys => {
  */
 export const getCustomFrequentFeatureKeys = async () => {
     const stored = await getLocalStorage(CUSTOM_FREQUENT_FEATURES_STORAGE_KEY);
+    if (stored instanceof Error) {
+        throw stored;
+    }
     if (stored === null || stored === undefined) {
         return [...DEFAULT_FREQUENT_FEATURE_KEYS];
     }
@@ -48,7 +51,10 @@ export const getCustomFrequentFeatureKeys = async () => {
  */
 export const saveCustomFrequentFeatureKeys = async keys => {
     const sanitized = sanitizeCustomFrequentKeys(keys);
-    await setLocalStorage(CUSTOM_FREQUENT_FEATURES_STORAGE_KEY, sanitized);
+    const result = await setLocalStorage(CUSTOM_FREQUENT_FEATURES_STORAGE_KEY, sanitized);
+    if (result !== 'ok') {
+        throw result;
+    }
     return sanitized;
 };
 

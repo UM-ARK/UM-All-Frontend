@@ -44,6 +44,8 @@ import {
 } from '../../../utils/customFrequentFeatures';
 import FrequentFeaturesGrid, {
     FeatureCornerBadge,
+    FeatureGridIcon,
+    useWiggleViewport,
     WiggleIconWrapper,
 } from './FrequentFeaturesGrid';
 import {
@@ -87,6 +89,7 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 import { Check } from 'phosphor-react-native/src/icons/Check';
+import { PushPin } from 'phosphor-react-native/src/icons/PushPin';
 import { SlidersHorizontal } from 'phosphor-react-native/src/icons/SlidersHorizontal';
 import Toast from 'react-native-simple-toast';
 import TouchableScale from '../../../components/TouchableScale';
@@ -248,6 +251,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     const fontSize = isTc ? verticalScale(11) : verticalScale(9);
     const [bottomSheetInfo, setBottomSheetInfo] = useState(null);
     const [frequentKeys, setFrequentKeys] = useState([]);
+    const frequentState = useRef({ keys: null, saved: null, pending: null });
     const [isDraggingFrequent, setIsDraggingFrequent] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -284,6 +288,11 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         SEARCH_FIELD_MIN_HEIGHT + 2 + TOP_SEGMENT_SEARCH_GAP,
     );
     const totalSearchHeaderHeight = topChromeHeight + searchHeaderHeight;
+    const tabBarHeight =
+        useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
+    const wiggleViewport = useWiggleViewport(
+        listRef, totalSearchHeaderHeight, isLiquidGlassSupported ? tabBarHeight : 0,
+    );
     const skyHeight = totalSearchHeaderHeight + SKY_GAP;
     const baseDeepSeaHeight = skyHeight + verticalScale(12);
     const baseDeepSeaHeightSV = useSharedValue(baseDeepSeaHeight);
@@ -305,11 +314,12 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
 
     const handleSearchChromeScrollJS = useCallback(offsetY => {
         scrollY.setValue(offsetY);
+        wiggleViewport.onScroll(offsetY);
         if (isUserDraggingScrollRef.current && !isSearching && offsetY < -verticalScale(38) && !coastExpandedRef.current) {
             isUserDraggingScrollRef.current = false;
             coastCalendarRef.current?.expand();
         }
-    }, [isSearching, scrollY]);
+    }, [isSearching, scrollY, wiggleViewport]);
 
     const handleSearchChromeScroll = useAnimatedScrollHandler({
         onScroll: event => {
@@ -333,8 +343,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
             Math.abs(current - nextHeight) > 0.5 ? nextHeight : current
         ));
     }, []);
-    const tabBarHeight =
-        useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     // 同 courseSim：非液態玻璃場景底已在 Tab 上方；液態玻璃浮動 Tab 需自行預留
     const listBottomPad =
         isLiquidGlassSupported
@@ -515,13 +523,19 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     };
 
     const refreshFrequentKeys = useCallback(async () => {
-        const nextKeys = await getCustomFrequentFeatureKeys();
-        setFrequentKeys(nextKeys);
+        const state = frequentState.current;
+        if (state.pending) return;
+        const previous = state.keys;
+        try {
+            const keys = await getCustomFrequentFeatureKeys();
+            if (state.keys !== previous) return;
+            state.keys = keys;
+            state.saved = keys;
+            setFrequentKeys(keys);
+        } catch {
+            // 背景讀取失敗時保留原有清單，避免用空清單覆蓋。
+        }
     }, []);
-
-    useEffect(() => {
-        refreshFrequentKeys();
-    }, [refreshFrequentKeys]);
 
     useEffect(() => {
         if (isEditingFrequent) {
@@ -543,41 +557,60 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         }, [refreshFrequentKeys, setIsEditingFrequent]),
     );
 
-    const handleAddFrequent = useCallback(item => {
-        const key = item.key_name || item.fn_name;
-        if (!key) {
+    const updateFrequent = useCallback(async (change, confirmation) => {
+        const state = frequentState.current;
+        if (!state.keys) await refreshFrequentKeys();
+        const showError = () => {
+            trigger('error');
+            Toast.show(t('未能儲存常用服務，請再試一次。', { ns: 'features' }));
+        };
+        if (!state.keys) {
+            showError();
             return;
         }
-        trigger('tap');
-        setFrequentKeys(current => {
-            const next = addCustomFrequentFeatureKey(current, key);
-            if (next !== current) {
-                saveCustomFrequentFeatureKeys(next);
-            }
-            return next;
-        });
-    }, []);
 
-    const handleRemoveFrequent = useCallback(item => {
-        const key = item.key_name || item.fn_name;
-        if (!key) {
-            return;
-        }
-        trigger('tap');
-        setFrequentKeys(current => {
-            const next = removeCustomFrequentFeatureKey(current, key);
-            saveCustomFrequentFeatureKeys(next);
-            return next;
+        // 連續操作先更新畫面，再依序寫入。只有最後一次失敗才回退至已儲存的清單。
+        const next = change(state.keys);
+        state.keys = next;
+        setFrequentKeys(next);
+        const write = (state.pending ?? Promise.resolve()).then(async () => {
+            try {
+                await saveCustomFrequentFeatureKeys(next);
+                state.saved = next;
+            } catch {
+                if (state.keys === next) {
+                    state.keys = state.saved;
+                    setFrequentKeys(state.saved);
+                    showError();
+                }
+                return;
+            } finally {
+                if (state.pending === write) state.pending = null;
+            }
+            if (confirmation && state.keys === next) {
+                Toast.show(confirmation);
+            }
         });
-    }, []);
+        state.pending = write;
+    }, [refreshFrequentKeys, t]);
+
+    const handleAddFrequent = useCallback((item, confirmation) => {
+        const key = item.key_name || item.fn_name;
+        if (!key) return;
+        trigger('tap');
+        updateFrequent(current => addCustomFrequentFeatureKey(current, key), confirmation);
+    }, [updateFrequent]);
+
+    const handleRemoveFrequent = useCallback((item, confirmation) => {
+        const key = item.key_name || item.fn_name;
+        if (!key) return;
+        trigger('tap');
+        updateFrequent(current => removeCustomFrequentFeatureKey(current, key), confirmation);
+    }, [updateFrequent]);
 
     const handleReorderFrequent = useCallback((fromIndex, toIndex) => {
-        setFrequentKeys(current => {
-            const next = reorderCustomFrequentFeatureKeys(current, fromIndex, toIndex);
-            saveCustomFrequentFeatureKeys(next);
-            return next;
-        });
-    }, []);
+        updateFrequent(current => reorderCustomFrequentFeatureKeys(current, fromIndex, toIndex));
+    }, [updateFrequent]);
 
     const handleFeatureLongPress = useCallback(item => {
         trigger('longPress');
@@ -701,134 +734,93 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     const renderFeatureItem = useCallback(
         (item, index = 0) => {
             const itemKey = item.key_name || item.fn_name;
-            const isMatch = matchedFeatures?.has(item);
+            const isMatch = isEditingFrequent ? undefined : matchedFeatures?.has(item);
             const isMuted = isMatch === false;
             const isInFrequent = frequentKeySet.has(itemKey);
+            const editLabel = isEditingFrequent
+                ? t(isInFrequent ? '移除常用服務' : '添加到常用服務', { ns: 'features' })
+                : undefined;
+            const handlePress = () => {
+                if (isEditingFrequent) {
+                    return isInFrequent ? handleRemoveFrequent(item) : handleAddFrequent(item);
+                }
+                trigger('tap');
+                handleFeaturePress(item);
+            };
 
-            if (isEditingFrequent) {
-                return (
-                    <WiggleIconWrapper
-                        key={itemKey}
-                        active={!isInFrequent}
-                        phaseIndex={index}
-                        reducedMotion={reducedMotion}
+            return (
+                <WiggleIconWrapper
+                    key={itemKey}
+                    active={isEditingFrequent && !isInFrequent}
+                    viewport={wiggleViewport}
+                    phaseIndex={index}
+                    reducedMotion={reducedMotion}
+                    style={{
+                        width: '100%',
+                        opacity: isEditingFrequent && isInFrequent ? 0.72 : 1,
+                    }}>
+                    <TouchableScale
+                        accessibilityRole="button"
+                        accessibilityLabel={isEditingFrequent ? `${editLabel} ${item.fn_name}` : undefined}
                         style={{
                             width: '100%',
-                            opacity: isInFrequent ? 0.72 : 1,
-                        }}>
-                        <TouchableScale
-                            accessibilityRole="button"
-                            accessibilityLabel={
-                                isInFrequent
-                                    ? `${t('移除常用服務', { ns: 'features' })} ${item.fn_name}`
-                                    : `${t('添加到常用服務', { ns: 'features' })} ${item.fn_name}`
-                            }
-                            style={{
-                                width: '100%',
-                                justifyContent: 'flex-start',
-                                alignItems: 'center',
-                                paddingTop: verticalScale(2),
-                            }}
-                            activeOpacity={0.7}
-                            onPress={() =>
-                                isInFrequent
-                                    ? handleRemoveFrequent(item)
-                                    : handleAddFrequent(item)
-                            }>
-                            <View
+                            justifyContent: 'flex-start',
+                            alignItems: 'center',
+                            paddingTop: isEditingFrequent ? verticalScale(2) : 0,
+                        }}
+                        activeOpacity={0.7}
+                        onPress={handlePress}
+                        onLongPress={isEditingFrequent ? undefined : () => handleFeatureLongPress(item)}>
+                        {isMatch ? (
+                            <Animated.View
+                                pointerEvents="none"
                                 style={{
-                                    width: scale(30),
-                                    height: scale(30),
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    position: 'relative',
-                                }}>
-                                <FeatureIcon
-                                    item={item}
-                                    size={scale(26)}
-                                    showBackground={false}
-                                />
+                                    ...(!reducedMotion && SEARCH_HIGHLIGHT_ANIMATION),
+                                    position: 'absolute',
+                                    top: -verticalScale(3),
+                                    right: -scale(2),
+                                    bottom: -verticalScale(2),
+                                    left: -scale(2),
+                                    borderRadius: scale(12),
+                                    ...viewShadow,
+                                }}
+                            />
+                        ) : null}
+                        <View style={isEditingFrequent ? {
+                            width: scale(30),
+                            height: scale(30),
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            position: 'relative',
+                        } : undefined}>
+                            <FeatureGridIcon
+                                item={item}
+                                size={scale(26)}
+                                muted={isMuted}
+                                showBackground={false}
+                            />
+                            {isEditingFrequent ? (
                                 <FeatureCornerBadge
                                     variant={isInFrequent ? 'remove' : 'add'}
-                                    accessibilityLabel={
-                                        isInFrequent
-                                            ? t('移除常用服務', { ns: 'features' })
-                                            : t('添加到常用服務', { ns: 'features' })
-                                    }
-                                    onPress={() =>
-                                        isInFrequent
-                                            ? handleRemoveFrequent(item)
-                                            : handleAddFrequent(item)
-                                    }
                                 />
-                            </View>
-                            <Text
-                                numberOfLines={isTc ? 1 : 2}
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    fontSize: fontSize,
-                                    lineHeight: featureLabelLineHeight,
-                                    height: featureLabelHeight,
-                                    color: black.second,
-                                    textAlign: 'center',
-                                    marginTop: verticalScale(6),
-                                }}>
-                                {item.fn_name}
-                            </Text>
-                        </TouchableScale>
-                    </WiggleIconWrapper>
-                );
-            }
-
-            return <TouchableScale
-                accessibilityRole="button"
-                style={{
-                    width: '100%',
-                    justifyContent: 'flex-start',
-                    alignItems: 'center',
-                }}
-                activeOpacity={0.7}
-                onPress={() => {
-                    trigger('tap');
-                    handleFeaturePress(item);
-                }}
-                onLongPress={() => handleFeatureLongPress(item)}
-                key={itemKey}>
-                {isMatch ? (
-                    <Animated.View
-                        pointerEvents="none"
-                        style={{
-                            ...(!reducedMotion && SEARCH_HIGHLIGHT_ANIMATION),
-                            position: 'absolute',
-                            top: -verticalScale(3),
-                            right: -scale(2),
-                            bottom: -verticalScale(2),
-                            left: -scale(2),
-                            borderRadius: scale(12),
-                            ...viewShadow,
-                        }}
-                    />
-                ) : null}
-                <FeatureIcon
-                    item={item}
-                    size={scale(26)}
-                    muted={isMuted}
-                    showBackground={false}
-                />
-                <Text
-                    numberOfLines={isTc ? 1 : 2}
-                    style={{
-                        ...uiStyle.defaultText,
-                        fontSize: fontSize,
-                        lineHeight: featureLabelLineHeight,
-                        height: featureLabelHeight,
-                        color: isMuted ? black.third : black.second,
-                        textAlign: 'center',
-                        marginTop: verticalScale(6),
-                    }}>
-                    {searchQuery ? <SearchMatch text={item.fn_name} query={searchQuery} /> : item.fn_name}
-                </Text>
-            </TouchableScale>;
+                            ) : null}
+                        </View>
+                        <Text
+                            numberOfLines={isTc ? 1 : 2}
+                            style={{
+                                ...uiStyle.defaultText,
+                                fontSize: fontSize,
+                                lineHeight: featureLabelLineHeight,
+                                height: featureLabelHeight,
+                                color: isMuted ? black.third : black.second,
+                                textAlign: 'center',
+                                marginTop: verticalScale(6),
+                            }}>
+                            {!isEditingFrequent && searchQuery ? <SearchMatch text={item.fn_name} query={searchQuery} /> : item.fn_name}
+                        </Text>
+                    </TouchableScale>
+                </WiggleIconWrapper>
+            );
         },
         [
             black.second,
@@ -848,6 +840,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
             reducedMotion,
             t,
             viewShadow,
+            wiggleViewport,
         ],
     );
 
@@ -931,6 +924,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
             return null;
         }
         const { go_where, webview_param, describe, fn_name } = bottomSheetInfo;
+        const pinned = frequentKeySet.has(bottomSheetInfo.key_name || fn_name);
         const haveLink = (go_where === 'Webview' || go_where === 'Linking') && Boolean(webview_param?.url);
         const urlHost = haveLink ? getUrlHost(webview_param.url) : '';
         const iconComponent = !reducedMotion && serviceIconAnimations[bottomSheetInfo.phosphorIcon];
@@ -959,7 +953,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                         rowGap: verticalScale(8),
                     }}>
                     {iconComponent || reducedMotion ? icon : <IconMotion>{icon}</IconMotion>}
-                    <View style={[haveLink && { flex: 1 }, { paddingTop: verticalScale(1) }]}>
+                    <View style={[haveLink && { flex: 1, paddingRight: scale(44) }, { paddingTop: verticalScale(1) }]}>
                         <Text
                             style={{
                                 ...uiStyle.defaultText,
@@ -1010,6 +1004,35 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                             </View>
                         ) : null}
                     </View>
+                    <ScalePressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t(pinned ? '取消固定常用服務' : '固定到常用服務', { ns: 'features' })}
+                        accessibilityState={{ selected: pinned }}
+                        hitSlop={6}
+                        style={{
+                            position: 'absolute',
+                            top: 0,
+                            right: 0,
+                            width: scale(36),
+                            height: scale(36),
+                            borderRadius: scale(18),
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: pinned ? theme.tonal.primary15 : theme.pressOverlay,
+                        }}
+                        onPress={() => {
+                            if (pinned) {
+                                handleRemoveFrequent(bottomSheetInfo, t('已取消固定', { ns: 'features' }));
+                            } else {
+                                handleAddFrequent(bottomSheetInfo, t('已固定到常用服務', { ns: 'features' }));
+                            }
+                        }}>
+                        <PushPin
+                            size={scale(19)}
+                            weight={pinned ? 'fill' : 'duotone'}
+                            color={pinned ? accentForeground : black.second}
+                        />
+                    </ScalePressable>
                 </View>
 
                 <View
@@ -1080,6 +1103,8 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
             <GestureDetector gesture={nativeScrollGesture}>
             <Animated.ScrollView
                 ref={listRef}
+                onLayout={wiggleViewport.measure}
+                onContentSizeChange={wiggleViewport.measure}
                 accessibilityElementsHidden={datesOpen}
                 importantForAccessibility={datesOpen ? 'no-hide-descendants' : 'auto'}
                 scrollsToTop={!datesOpen}
@@ -1165,6 +1190,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                                 <FrequentFeaturesGrid
                                     items={frequentFeatures}
                                     isEditing={isEditingFrequent}
+                                    wiggleViewport={wiggleViewport}
                                     itemDimension={gridItemDimension}
                                     spacing={gridSpacing}
                                     maxItemsPerRow={gridMaxItemsPerRow}

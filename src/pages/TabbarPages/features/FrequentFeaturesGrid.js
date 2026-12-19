@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -41,9 +41,81 @@ const WIGGLE_KEYFRAMES = {
 
 const getFeatureKey = item => item.key_name || item.fn_name;
 
-export function WiggleIconWrapper({ active, phaseIndex = 0, reducedMotion, children, style }) {
-    const animationStyle = useMemo(() => {
+export const FeatureGridIcon = React.memo(FeatureIcon);
+
+// 分類共用外層捲動區。只在編輯期間量度位置，捲動時只通知進出畫面的圖示。
+export function useWiggleViewport(listRef, topInset, bottomInset) {
+    return useMemo(() => {
+        const tiles = new Map();
+        let frame = null;
+        let height = 0;
+
+        const onScroll = offset => {
+            if (!tiles.size) return;
+            const top = offset + topInset;
+            const bottom = offset + height - bottomInset;
+            tiles.forEach(tile => {
+                if (tile.top == null) return;
+                const visible = tile.bottom > top && tile.top < bottom;
+                if (visible !== tile.visible) {
+                    tile.visible = visible;
+                    tile.setVisible(visible);
+                }
+            });
+        };
+
+        const measure = () => {
+            if (!tiles.size || frame !== null) return;
+            frame = requestAnimationFrame(() => {
+                frame = null;
+                const scroll = listRef.current?.getNativeScrollRef?.() ?? listRef.current;
+                const viewport = scroll?.getBoundingClientRect?.();
+                const content = listRef.current?.getInnerViewRef?.()?.getBoundingClientRect?.();
+                if (!viewport || !content) return;
+                height = viewport.height;
+                tiles.forEach((tile, view) => {
+                    // 常用服務靠 translate 排列，需計入位移。
+                    const rect = view.getBoundingClientRect();
+                    tile.top = rect.top - content.top;
+                    tile.bottom = rect.bottom - content.top;
+                });
+                onScroll(viewport.top - content.top);
+            });
+        };
+
+        return {
+            measure,
+            onScroll,
+            observe(view, setVisible) {
+                if (!view?.getBoundingClientRect) return;
+                // 拖曳換行或旋轉螢幕後，首次量度要覆蓋上一次的可見狀態。
+                tiles.set(view, { setVisible });
+                measure();
+                return () => {
+                    tiles.delete(view);
+                    if (!tiles.size && frame !== null) {
+                        cancelAnimationFrame(frame);
+                        frame = null;
+                    }
+                };
+            },
+        };
+    }, [listRef, topInset, bottomInset]);
+}
+
+export function WiggleIconWrapper({ active, viewport, phaseIndex = 0, reducedMotion, children, style }) {
+    const viewRef = useRef(null);
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
         if (!active || reducedMotion) {
+            setVisible(false);
+            return;
+        }
+        return viewport.observe(viewRef.current, setVisible);
+    }, [active, phaseIndex, reducedMotion, viewport]);
+
+    const animationStyle = useMemo(() => {
+        if (!active || !visible || reducedMotion) {
             return null;
         }
         return {
@@ -53,10 +125,10 @@ export function WiggleIconWrapper({ active, phaseIndex = 0, reducedMotion, child
             animationIterationCount: 'infinite',
             animationTimingFunction: 'ease-in-out',
         };
-    }, [active, phaseIndex, reducedMotion]);
+    }, [active, phaseIndex, reducedMotion, visible]);
 
     return (
-        <Animated.View style={[style, animationStyle]}>
+        <Animated.View ref={viewRef} style={[style, animationStyle]}>
             {children}
         </Animated.View>
     );
@@ -119,6 +191,7 @@ function DraggableFrequentTile({
     cellHeight,
     spacing,
     isEditing,
+    wiggleViewport,
     fontSize,
     featureLabelLineHeight,
     featureLabelHeight,
@@ -289,7 +362,7 @@ function DraggableFrequentTile({
             onLayout={index === 0 ? onMeasureHeight : undefined}
             style={styles.tileInner}>
             <View style={styles.iconBox}>
-                <FeatureIcon
+                <FeatureGridIcon
                     item={item}
                     size={scale(26)}
                     showBackground={false}
@@ -326,17 +399,17 @@ function DraggableFrequentTile({
                     { width: cellWidth },
                     animatedTileStyle,
                 ]}>
-                {isEditing ? (
-                    <WiggleIconWrapper
-                        active={isEditing && !isBeingDragged}
-                        phaseIndex={index}
-                        reducedMotion={reducedMotion}
-                        style={styles.fullWidth}>
-                        {tileBody}
-                    </WiggleIconWrapper>
-                ) : (
+                <WiggleIconWrapper
+                    active={isEditing && !isBeingDragged}
+                    viewport={wiggleViewport}
+                    phaseIndex={index}
+                    reducedMotion={reducedMotion}
+                    style={styles.fullWidth}>
                     <TouchableScale
-                        accessibilityRole="button"
+                        accessible={!isEditing}
+                        accessibilityRole={isEditing ? undefined : 'button'}
+                        disabled={isEditing}
+                        pointerEvents={isEditing ? 'box-none' : 'auto'}
                         style={styles.fullWidth}
                         activeOpacity={0.7}
                         onPress={() => {
@@ -346,7 +419,7 @@ function DraggableFrequentTile({
                         onLongPress={() => onLongPressItem(item)}>
                         {tileBody}
                     </TouchableScale>
-                )}
+                </WiggleIconWrapper>
             </Animated.View>
         </GestureDetector>
     );
@@ -355,6 +428,7 @@ function DraggableFrequentTile({
 export default function FrequentFeaturesGrid({
     items,
     isEditing,
+    wiggleViewport,
     itemDimension,
     spacing,
     maxItemsPerRow,
@@ -503,6 +577,7 @@ export default function FrequentFeaturesGrid({
                             cellHeight={cellHeight}
                             spacing={spacing}
                             isEditing={isEditing}
+                            wiggleViewport={wiggleViewport}
                             fontSize={fontSize}
                             featureLabelLineHeight={featureLabelLineHeight}
                             featureLabelHeight={featureLabelHeight}
