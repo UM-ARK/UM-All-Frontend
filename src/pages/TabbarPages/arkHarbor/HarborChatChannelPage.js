@@ -37,7 +37,11 @@ import {
     markHarborChatChannelRead,
     sendHarborChatMessage,
 } from '../../../utils/harbor/harborApi';
-import {mergeHarborChatMessages} from '../../../utils/harbor/harborChat';
+import {
+    getHarborChatPlainText,
+    mergeHarborChatMessages,
+} from '../../../utils/harbor/harborChat';
+import {getHarborRateLimitDelayMs} from '../../../utils/harbor/harborRateLimit';
 import {
     getHarborChatMessagesCacheKey,
     patchHarborChatChannelMessagesCache,
@@ -57,6 +61,44 @@ import {HarborFullState} from './components/HarborListStates';
 const CHAT_POLL_INTERVAL_MS = 8000;
 const CHAT_DRAFT_SAVE_DELAY_MS = 250;
 const NEAR_END_THRESHOLD = verticalScale(64);
+
+const getChatSendErrorMessage = (error, t) => {
+    const {status, data} = error?.response || {};
+    if (status === 429) {
+        return t('操作太頻繁，請在 {{count}} 秒後再試。', {
+            count: Math.ceil(getHarborRateLimitDelayMs(error) / 1000),
+        });
+    }
+    if (status === 401 || data?.error_type === 'not_logged_in') {
+        return t('Harbor 登入已失效，請重新登入。');
+    }
+    if (status === 403) {
+        return t('你目前沒有權限在此對話傳送訊息。');
+    }
+    if (status === 404) {
+        return t('找不到此對話，請重新開啟私訊列表。');
+    }
+    // 私訊設定及訊息內容限制通常只有 errors 文字，沒有獨立錯誤碼。
+    if (status === 400 || status === 422) {
+        const errors = Array.isArray(data?.errors) ? data.errors : [data?.errors];
+        const reason = errors
+            .filter(item => typeof item === 'string')
+            .map(getHarborChatPlainText)
+            .filter(Boolean)
+            .join('\n');
+        return reason || t('Harbor 未能接受這則訊息。');
+    }
+    if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+        return t('連線逾時，請先查看對話，避免重複傳送。');
+    }
+    if (error?.code === 'ERR_NETWORK') {
+        return t('無法連接 Harbor，請檢查網絡後再試。');
+    }
+    if (status >= 500) {
+        return t('Harbor 服務暫時無法使用，請稍後再試。');
+    }
+    return '';
+};
 
 const HarborChatProfileButton = ({
     accessibilityLabel,
@@ -811,9 +853,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
             requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}));
         } catch (error) {
             logHarborOperation('chat_send', 'failure', {error});
+            const reason = getChatSendErrorMessage(error, t);
             Alert.alert(
                 t('訊息傳送失敗'),
-                t('訊息仍保留在輸入框，請稍後再試。'),
+                reason
+                    ? `${reason}\n\n${t('訊息仍保留在輸入框。')}`
+                    : t('訊息仍保留在輸入框，請稍後再試。'),
                 [{text: t('確定'), onPress: () => trigger()}],
             );
         } finally {
