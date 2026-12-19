@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Switch, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { ArrowsLeftRight } from 'phosphor-react-native/src/icons/ArrowsLeftRight';
 import { CaretLeft } from 'phosphor-react-native/src/icons/CaretLeft';
 import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 import { Check } from 'phosphor-react-native/src/icons/Check';
@@ -52,23 +53,30 @@ function confirmAction(title, message, label, onPress, cancel, destructive = fal
 
 export default function ManualCourseList({
     courses, hasQuery, drilled, searchBar, filters, day, from, to, scrollable, bottomInset,
-    onSelect, onBack, onClose, onAdd, onAddAll, onRemove,
+    onSelect, onBack, onClose, onAdd, onAddAll, onRemove, replacement,
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('timetable');
     const { planSlots, sectionsByCourseCode } = useCoursePlan();
     const [availableOnly, setAvailableOnly] = useState(false);
-    const results = useMemo(() => getManualCourseResults(
+    // 平替已按移除原班別後的課表篩選，不能再用加課邏輯補回其他班別。
+    const replacing = Boolean(replacement);
+    const results = useMemo(() => replacing ? courses.map(course => ({
+        code: course['Course Code'],
+        course,
+        sections: course.sections.map(item => ({ ...item, kind: 'match' })),
+        counts: { match: course.sections.length },
+    })) : getManualCourseResults(
         courses, sectionsByCourseCode, planSlots, { day, from, to },
-    ), [courses, sectionsByCourseCode, planSlots, day, from, to]);
-    const detail = results.length === 1 ? results[0] : null;
+    ), [replacing, courses, sectionsByCourseCode, planSlots, day, from, to]);
+    const detail = results.length === 1 && (!replacing || drilled) ? results[0] : null;
     const data = detail ? detail.sections : results.filter(item =>
         item.sections.length && (!availableOnly || item.counts.match > 0),
     );
     const { black, tonal, white, featuresScreen } = theme;
     const tint = theme.isLight ? theme.sheetAction : theme.themeColor;
     const tones = {
-        match: { color: theme.successForeground, bg: tonal.success30, label: t('可加') },
+        match: { color: theme.successForeground, bg: tonal.success30, label: t(replacing ? '替換' : '可加') },
         conflict: { color: theme.unreadForeground, bg: tonal.unread30, label: t('衝突') },
         added: { color: tint, bg: tonal.primary30, label: t('已加') },
         time: { color: black.third, bg: theme.pressOverlay, label: t('時間待定') },
@@ -103,7 +111,9 @@ export default function ManualCourseList({
                 <View style={styles.line}>
                     <Text style={[styles.code, { color: black.main }]}>{code}</Text>
                     <Text style={[body, styles.flex]}>{title}</Text>
-                    <Text style={[styles.ratio, { color: tones[kind].color }]}>{counts.match}/{sections.length}</Text>
+                    <Text style={[styles.ratio, { color: tones[kind].color }]}>
+                        {replacing ? counts.match : `${counts.match}/${sections.length}`}
+                    </Text>
                     <CaretRight size={scale(13)} weight="regular" color={black.third} />
                 </View>
                 {!!english && <Text style={caption}>{english}</Text>}
@@ -119,16 +129,20 @@ export default function ManualCourseList({
         const added = kind === 'added';
         const conflicts = conflict ? getConflictLabels(item, added ? planSlots : detail.otherCourses) : '';
         const warning = conflicts ? t('與 {{sections}} 衝突', { sections: conflicts }) : '';
-        const times = meetingText(slots, t);
+        const targetDay = replacement?.window?.day;
+        const targetTimes = targetDay ? meetingText(slots.filter(slot => slot.Day === targetDay), t) : '';
+        const times = meetingText(targetDay ? slots.filter(slot => slot.Day !== targetDay) : slots, t);
         const teacher = first['Teacher Information'];
         const sport = code.startsWith('CPED') ? [
             getCourseSectionDisplayTitle(code, first['Course Title Chi']),
             getCourseSectionDisplayTitle(code, first['Course Title']),
         ].filter(Boolean).join(' · ') : '';
-        const action = added ? t('移除') : t('加課');
+        const action = replacing ? t('替換') : added ? t('移除') : t('加課');
         const onPress = () => {
             trigger();
-            if (added) {
+            if (replacing) {
+                replacement.onReplace(detail.course, item);
+            } else if (added) {
                 confirmAction(t('刪除Section確認', { code, section }), '', action,
                     () => onRemove(code, section), cancel, true);
             } else {
@@ -136,19 +150,44 @@ export default function ManualCourseList({
             }
         };
 
-        return (
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={[section, sport, times, teacher, tones[kind].label, warning, action].filter(Boolean).join(', ')}
-                style={styles.section}
-                onPress={onPress}>
+        const description = [section, sport, targetTimes, times, teacher].filter(Boolean).join(', ');
+        const content = (
+            <>
                 {renderNumber(item, true)}
                 <View style={styles.flex}>
                     {!!sport && <Text style={body}>{sport}</Text>}
-                    <Text style={[body, styles.times]}>{times}</Text>
+                    {!!targetTimes && <Text style={[styles.body, styles.times, { color: tint }]}>{targetTimes}</Text>}
+                    {!!times && <Text style={[body, styles.times]}>{times}</Text>}
                     {!!teacher && <Text style={caption}>{teacher}</Text>}
                     {!!warning && <Text style={[styles.caption, { color: tones.conflict.color }]}>{warning}</Text>}
                 </View>
+            </>
+        );
+        if (replacing) {
+            return (
+                <View style={styles.replacementRow}>
+                    {replacement.renderMenu(item, description, (
+                        <View style={styles.section}>{content}</View>
+                    ))}
+                    <ScalePressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${action} · ${code}-${section}`}
+                        style={styles.replaceButton}
+                        onPress={onPress}>
+                        <View style={[styles.action, { backgroundColor: tonal.primary15 }]}>
+                            <ArrowsLeftRight size={scale(18)} color={tint} weight="duotone" />
+                        </View>
+                    </ScalePressable>
+                </View>
+            );
+        }
+        return (
+            <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={[description, tones[kind].label, warning, action].filter(Boolean).join(', ')}
+                style={styles.section}
+                onPress={onPress}>
+                {content}
                 <View style={[styles.action, { backgroundColor: added ? theme.sheetAction : conflict ? tonal.unread30 : tonal.primary15 }]}>
                     {added ? <Check size={scale(18)} color={theme.trueWhite} weight="bold" />
                         : conflict ? <Warning size={scale(17)} color={tones.conflict.color} weight="duotone" />
@@ -163,7 +202,9 @@ export default function ManualCourseList({
         logToFirebase('course_timetable_action', { entry_source: 'manual', action: value ? 'available_only' : 'show_all' });
         setAvailableOnly(value);
     };
-    const showAll = detail && detail.sections.length > 0 && Object.keys(detail.groups).length > 1;
+    const showAll = !replacing && detail && detail.sections.length > 0 && Object.keys(detail.groups).length > 1;
+    const target = replacement?.target;
+    const gap = replacement?.window;
     const header = (
         <View>
             {detail && (
@@ -176,7 +217,17 @@ export default function ManualCourseList({
                 </View>
             )}
             {filters}
-            {hasQuery && <View style={styles.legend}>
+            {replacing ? (
+                <View style={[styles.legend, styles.replacementLegend]}>
+                    <Text style={caption}>
+                        {target && `${target['Course Code']}-${target.Section}`}
+                        {gap && ` · ${t(weekdays[gap.day])} ${gap.from}–${gap.to}`}
+                    </Text>
+                    <Text style={[styles.caption, { color: tones.match.color, marginLeft: 'auto' }]}>
+                        {detail ? t('個可選Section', { count: data.length }) : t('{{num}} 門課程', { num: data.length })}
+                    </Text>
+                </View>
+            ) : hasQuery && <View style={styles.legend}>
                 {!detail && <Text style={caption}>{t('{{num}} 門課程', { num: data.length })}</Text>}
                 {kinds.map(kind => {
                     const tone = tones[kind];
@@ -245,7 +296,12 @@ export default function ManualCourseList({
                         <Text style={link}>{t('完成')}</Text>
                     </ScalePressable>
                 </View>
-            ) : <View style={styles.search}>{searchBar}</View>}
+            ) : (
+                <View style={styles.search}>
+                    {replacing && <Text style={[styles.heading, styles.replacementTitle, { color: black.main }]}>{t('查看平替')}</Text>}
+                    {searchBar}
+                </View>
+            )}
             <FlashList
                 key={detail?.code ?? 'courses'}
                 data={data}
@@ -268,8 +324,10 @@ export default function ManualCourseList({
                         {detail ? renderSection(item) : renderCourse(item)}
                     </View>
                 )}
-                ListEmptyComponent={hasQuery ? (
-                    <Text style={[caption, styles.empty]}>{t('沒有符合條件的課程或班別')}</Text>
+                ListEmptyComponent={replacing || hasQuery ? (
+                    <Text style={[caption, styles.empty]}>
+                        {replacing ? t(hasQuery ? '沒有符合搜索的平替課程' : '沒有可用的平替課程') : t('沒有符合條件的課程或班別')}
+                    </Text>
                 ) : null}
             />
         </View>
@@ -280,6 +338,10 @@ const styles = StyleSheet.create({
     container: { flex: 1, paddingHorizontal: scale(12) },
     flex: { flex: 1 },
     search: { paddingHorizontal: scale(2), paddingTop: verticalScale(4) },
+    replacementTitle: { textAlign: 'center', marginBottom: verticalScale(8) },
+    replacementLegend: { alignContent: 'center', paddingVertical: verticalScale(10), marginBottom: 0 },
+    replacementRow: { flexDirection: 'row', alignItems: 'center' },
+    replaceButton: { minWidth: 44, minHeight: 44, paddingHorizontal: scale(11), alignItems: 'center', justifyContent: 'center' },
     nav: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
     back: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
     done: { flex: 1, alignItems: 'flex-end', justifyContent: 'center', minHeight: 44 },

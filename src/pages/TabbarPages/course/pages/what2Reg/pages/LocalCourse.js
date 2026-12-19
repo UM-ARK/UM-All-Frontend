@@ -276,7 +276,7 @@ const LocalCourse = (props) => {
     } = theme;
     const insets = useSafeAreaInsets();
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
-    const { navigation, embedded = false, onClose, afterClose, renderSheet } = props;
+    const { navigation, embedded = false, onClose, afterClose, renderSheet, timetable } = props;
     const overlayHeaderHeight = embedded || !isLiquidGlassSupported
         ? 0
         : headerHeight;
@@ -319,11 +319,11 @@ const LocalCourse = (props) => {
             : {},
         [routeParams],
     );
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(!timetable);
     const [localAdddropCatalog, setLocalAdddropCatalog] = useState(
-        selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate
+        timetable?.catalog ?? (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate
             ? postgraduateCatalog
-            : adddropCatalog,
+            : adddropCatalog),
     );
     const [localPreenrollCatalog, setLocalPreenrollCatalog] = useState(
         preenrollCatalog,
@@ -446,6 +446,8 @@ const LocalCourse = (props) => {
     }, [black.main, courseCode, embedded, navigation, shareCourse]);
 
     useEffect(() => {
+        // 課格來自已載入的學期目錄，直接沿用，避免再請求歷史課表。
+        if (timetable) return;
         let cancelled = false;
         const init = async () => {
             if (historicalPeriod) {
@@ -498,7 +500,7 @@ const LocalCourse = (props) => {
 
         init();
         return () => { cancelled = true; };
-    }, [courseCode, historicalPeriod, referenceOnly, requestedCatalogSource, selectedProgrammeLevel]);
+    }, [courseCode, historicalPeriod, referenceOnly, requestedCatalogSource, selectedProgrammeLevel, timetable]);
 
     const adddropSlots = useMemo(() => {
         return localAdddropCatalog?.Courses || [];
@@ -748,6 +750,7 @@ const LocalCourse = (props) => {
             entrySource={entrySource}
             referenceOnly={referenceOnly}
             preenroll={Boolean(preenrollCourseInfo)}
+            timetableSlot={timetable?.slot}
         />
     ) : null;
 
@@ -756,9 +759,11 @@ const LocalCourse = (props) => {
         const byTeacher = groupChoice === 'teacher';
         const offering = [courseInfo['Offering Unit'], courseInfo['Offering Department'], courseInfo['Course Type']]
             .filter(Boolean).join(' · ');
+        const sections = Object.keys(relateSectionObj || {});
+        // 點到的班別排在最前，保留頂部操作列，亦不套用貼文提及的標記。
         const groups = byTeacher
             ? Object.entries(relateTeacherObj || {})
-            : [['', Object.keys(relateSectionObj || {})]];
+            : [['', timetable ? lodash.sortBy(sections, section => section !== timetable.slot.Section) : sections]];
         const rows = groups.flatMap(([teacherName, sections]) => sections.map((section, index) => ({
             teacherName,
             section,
@@ -808,7 +813,7 @@ const LocalCourse = (props) => {
                             </Text>
                         ) : null}
                         {quickActions}
-                        {selectedSections.length > 0 ? (
+                        {timetable ? timetable.renderActions(afterClose) : selectedSections.length > 0 ? (
                             <Text style={{ ...uiStyle.defaultText, marginTop: scale(8), fontSize: scale(11), color: themeColor, textAlign: 'center' }}>
                                 {`目前模擬課表：${selectedSectionSummary}`}
                             </Text>

@@ -29,7 +29,6 @@ import {
     BottomSheetTextInput,
     useBottomSheetScrollableCreator,
 } from '@gorhom/bottom-sheet';
-import { FlashList } from '@shopify/flash-list';
 import { ScrollView } from 'react-native-gesture-handler';
 import lodash from 'lodash';
 import * as OpenCC from 'opencc-js';
@@ -48,6 +47,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import PhosphorFeatureIcon from '../../../info/home/search/components/PhosphorFeatureIcon';
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
+import SheetActionButton from '../../../../../components/SheetActionButton';
 import searchFieldStyles, {
     SEARCH_FIELD_CLEAR_ICON_SIZE,
     SEARCH_FIELD_ICON_SIZE,
@@ -62,7 +62,6 @@ import {
     getLocalStorage,
     setLocalStorage,
 } from '../../../../../utils/storageKits';
-import TouchableScale from '../../../../../components/TouchableScale';
 import CustomBottomSheet from '../../../../../utils/BottomSheet';
 import { useCourseChrome } from '../../context/CourseChromeContext';
 import { useCoursePlan } from '../../context/CoursePlanContext';
@@ -84,12 +83,9 @@ import {
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import TimetableEmptyState from '../../components/TimetableEmptyState';
 import ManualCourseList from './components/ManualCourseList';
+import LocalCourseSheet from '../what2Reg/components/LocalCourseSheet';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { COURSE_SEARCH_SEGMENT } from '../../../../../utils/courseNavigation';
-import {
-    getCourseDisplayTitle,
-    getCourseSectionDisplayTitle,
-} from '../what2Reg/utils/courseTitle';
 import { getReplacementCourses } from './utils/replacementCourses';
 import { getTimetableSectionLabel } from './utils/timetableLabels';
 import useTimetableCourseChange from './utils/useTimetableCourseChange';
@@ -146,18 +142,13 @@ const daySorter = {
     SAT: 6,
     SUN: 7,
 };
-// 按星期一到星期天排序
-const daySort = objArr => {
-    return lodash.sortBy(objArr, item => daySorter[item.Day]);
-};
 
 const isTimetableView = value =>
     value === 'detail' || value === 'overview';
 
-/** 課表欄內使用的固定尺寸課程卡片選單。 */
-function TimetableCourseMenuCard({
-    actions,
-    onPressAction,
+/** 具體課表欄內的固定寬度課格。 */
+function TimetableDetailCard({
+    accessibilityLabel,
     onPress,
     backgroundColor,
     cardMotion,
@@ -165,11 +156,10 @@ function TimetableCourseMenuCard({
 }) {
     return (
         <TimetableCourseCard
-            actions={actions}
-            onPressAction={onPressAction}
-            onOpen={onPress}
+            accessibilityLabel={accessibilityLabel}
+            onPress={onPress}
             {...cardMotion}
-            menuStyle={{
+            frameStyle={{
                 alignSelf: 'center',
                 width: COURSE_CARD_WIDTH,
                 margin: COURSE_CARD_MARGIN,
@@ -203,6 +193,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         programmeLevel,
         planScope: timetableScope,
         activeCoursePeriod,
+        activeCatalog,
         isHistoricalPeriod,
         courseTimeList,
         activeCourseList,
@@ -311,6 +302,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         (courseChange.arrivals?.size ?? 0) + courseChange.departingCards.length;
     const particlesPerCard = reducedMotion ? 0 : getTimetableParticlesPerCard(particleCardCount);
 
+    const [timetableDetail, setTimetableDetail] = useState(null);
+    const detailSlot = timetableDetail?.scope === timetableScope ? timetableDetail?.slot : null;
     const [hasOpenCourseSearch, setHasOpenCourseSearch] = useState(
         !!initialCheckCode,
     );
@@ -406,16 +399,13 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const { theme } = useTheme();
     const {
         themeColor,
-        themeColorUltraLight,
         tonal,
         black,
-        white,
         bg_color,
         unread,
         warning,
         TIME_TABLE_COLOR,
         featuresScreen,
-        isLight,
     } = theme;
 
     const insets = useSafeAreaInsets();
@@ -451,14 +441,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             fontWeight: 'bold',
             fontSize: scale(20),
             textAlign: 'center',
-        },
-        courseCard: {
-            margin: scale(3),
-            padding: scale(5),
-            borderRadius: scale(6),
-            backgroundColor: tonal.primary15,
-            borderWidth: 1,
-            borderColor: themeColorUltraLight,
         },
     });
 
@@ -786,147 +768,68 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     };
 
     /** 建立具體與概覽課程卡片共用的選單互動。 */
-    const getTimetableCourseMenuProps = course => {
-        const hasDuplicate = planCourseCounts[course['Course Code']] > 1;
-        const actions = [
-            ...getCourseInfoMenuActions({
-                t,
-                themeColor,
-                secondaryColor: black.third,
-            }),
-            {
-                id: 'replacement',
-                title: t('查看平替', { ns: 'timetable' }),
-                image: Platform.select({
-                    ios: 'arrow.triangle.2.circlepath',
-                    android: 'ic_menu_rotate',
-                }),
-                imageColor: themeColor,
-                titleColor: themeColor,
-            },
-            ...(hasDuplicate
-                ? [
-                    {
-                        id: 'del-all-sections',
-                        title: `${t('刪除所有', { ns: 'timetable' })} ${course['Course Code']}`,
-                        image: Platform.select({
-                            ios: 'trash',
-                            android: 'ic_menu_delete',
-                        }),
-                        // iOS 26 液態玻璃選單中，destructive 項的模板圖示不會自動渲染，
-                        // 故顯式指定紅色 imageColor 以 alwaysOriginal 模式強制顯示垃圾桶。
-                        imageColor: unread,
-                        attributes: { destructive: true },
-                    },
-                ]
-                : []),
-            {
-                id: 'drop-section',
-                title: `${t('刪除', { ns: 'timetable' })} ${course['Course Code']}-${course.Section}`,
-                image: Platform.select({
-                    ios: 'trash',
-                    android: 'ic_menu_delete',
-                }),
-                // iOS 26 液態玻璃選單中，destructive 項的模板圖示不會自動渲染，
-                // 故顯式指定紅色 imageColor 以 alwaysOriginal 模式強制顯示垃圾桶。
-                imageColor: unread,
-                attributes: { destructive: true },
-            },
-        ];
+    const openTimetableCourse = slot => {
+        trigger();
+        if (hasOpenCourseSearch) collapseCourseSearch();
+        setTimetableDetail({ scope: timetableScope, slot });
+    };
 
-        return {
-            actions,
-            onOpen: () => {
-                trigger('context');
-                if (hasOpenCourseSearch) {
-                    bottomSheetRef?.current?.snapToIndex(0);
-                }
-            },
-            onPressAction: event => {
-                trigger();
-                const actionId = event.nativeEvent.event;
-                if (handleCourseInfoMenuAction({
-                    actionId,
-                    programmeLevel,
-                    activeCoursePeriod,
-                    course,
-                    navigation,
-                    inspector,
-                })) {
-                    return;
-                }
+    const confirmDrop = (courseCode, section = null) => {
+        const all = section === null;
+        const title = t(all ? '刪除所有Section確認' : '刪除Section確認', {
+            ns: 'timetable',
+            code: courseCode,
+            section,
+        });
+        const message = all ? '' : '還會再見嗎燕子，再見的時候你要PASS！';
+        const onConfirm = () => handleDropCourse(courseCode, section);
+        if (Platform.OS === 'web') {
+            if (window.confirm(all ? title : `${title}\n\n${message}`)) onConfirm();
+            return;
+        }
+        Alert.alert(all ? '' : title, all ? title : message, [
+            { text: all ? 'No' : t('取消', { ns: 'timetable' }), style: 'cancel' },
+            { text: all ? 'Yes' : 'Drop', style: 'destructive', onPress: onConfirm },
+        ], { cancelable: true });
+    };
 
-                switch (actionId) {
-                    case 'replacement':
-                        openReplacementSearch(course);
-                        break;
-                    case 'del-all-sections': {
-                        const message = t('刪除所有Section確認', {
-                            ns: 'timetable',
-                            code: course['Course Code'],
-                        });
-                        const onConfirm = () => handleDropCourse(course['Course Code']);
-                        if (Platform.OS === 'web') {
-                            if (window.confirm(message)) {
-                                onConfirm();
-                            }
-                            break;
-                        }
-                        Alert.alert(
-                            '',
-                            message,
-                            [
-                                {
-                                    text: 'No',
-                                    style: 'cancel',
-                                },
-                                {
-                                    text: 'Yes',
-                                    onPress: onConfirm,
-                                    style: 'destructive',
-                                },
-                            ],
-                            { cancelable: true },
-                        );
-                        break;
-                    }
-                    case 'drop-section': {
-                        const title = t('刪除Section確認', {
-                            ns: 'timetable',
-                            code: course['Course Code'],
-                            section: course.Section,
-                        });
-                        const message = `還會再見嗎燕子，再見的時候你要PASS！`;
-                        const onConfirm = () => handleDropCourse(course['Course Code'], course.Section);
-                        if (Platform.OS === 'web') {
-                            if (window.confirm(`${title}\n\n${message}`)) {
-                                onConfirm();
-                            }
-                            break;
-                        }
-                        Alert.alert(
-                            title,
-                            message,
-                            [
-                                {
-                                    text: t('取消', { ns: 'timetable' }),
-                                    style: 'cancel',
-                                },
-                                {
-                                    text: 'Drop',
-                                    onPress: onConfirm,
-                                    style: 'destructive',
-                                },
-                            ],
-                            { cancelable: true },
-                        );
-                        break;
-                    }
-                    default:
-                        break;
-                }
-            },
-        };
+    // 只有點課格才有確定的班別和時段。平替按時段搜尋，刪除則移除整個班別。
+    const renderTimetableActions = afterClose => {
+        const code = detailSlot['Course Code'];
+        const section = detailSlot.Section;
+        return (
+            <View style={{ marginTop: scale(10), gap: scale(6) }}>
+                <Text style={{ ...uiStyle.defaultText, textAlign: 'center', fontSize: scale(12), color: black.second }}>
+                    {`Section ${getTimetableSectionLabel(detailSlot)} · ${detailSlot.Day} ${detailSlot['Time From']} – ${detailSlot['Time To']}`}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: scale(6) }}>
+                    <SheetActionButton
+                        compact
+                        variant="tonal"
+                        style={{ flex: 1 }}
+                        label={t('查看平替', { ns: 'timetable' })}
+                        onPress={() => afterClose(() => openReplacementSearch(detailSlot))}
+                    />
+                    <SheetActionButton
+                        compact
+                        variant="destructive"
+                        style={{ flex: 1 }}
+                        label={`${t('刪除', { ns: 'timetable' })} ${section}`}
+                        accessibilityLabel={`${t('刪除', { ns: 'timetable' })} ${code}-${section}`}
+                        onPress={() => afterClose(() => confirmDrop(code, section))}
+                    />
+                    {planCourseCounts[code] > 1 ? (
+                        <SheetActionButton
+                            compact
+                            variant="destructive"
+                            style={{ flex: 1 }}
+                            label={`${t('刪除所有', { ns: 'timetable' })} ${code}`}
+                            onPress={() => afterClose(() => confirmDrop(code))}
+                        />
+                    ) : null}
+                </View>
+            </View>
+        );
     };
 
     /**
@@ -1056,17 +959,14 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             </View>
         ) : null;
 
-        const courseMenuProps = getTimetableCourseMenuProps(slot);
-
         return (
             <View key={slotKey}>
                 {afternoonReminder}
                 {timeDiffReminder}
 
-                <TimetableCourseMenuCard
-                    actions={courseMenuProps.actions}
-                    onPressAction={courseMenuProps.onPressAction}
-                    onPress={courseMenuProps.onOpen}
+                <TimetableDetailCard
+                    accessibilityLabel={`${course['Course Code']}-${getTimetableSectionLabel(course)}`}
+                    onPress={() => openTimetableCourse(slot)}
                     cardMotion={getTimetableCardMotion(slotKey)}
                     backgroundColor={getCardColor(slot, visiblePlanCourseCodes, visibleConflictSlotKeys)}>
                     {/* 課號 */}
@@ -1177,7 +1077,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             {course['Time To']}
                         </Text>
                     </View>
-                </TimetableCourseMenuCard>
+                </TimetableDetailCard>
             </View>
         );
     };
@@ -1407,12 +1307,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         value,
         onChangeText,
         placeholder,
-        showBack = false,
-        onBackPress,
-        showClose = true,
     }) => {
-        // 對齊 Harbor／ClubSearchBar／iOS UISearchBar 常見底色（ThemeContext 無對應語義 token）
-        const searchFieldBg = isLight ? '#E5E5EA' : '#3A3A3C';
         const hasQuery = Boolean(value?.length);
 
         return (
@@ -1422,36 +1317,13 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     alignItems: 'center',
                     width: '100%',
                 }}>
-                {showBack ? (
-                    <TouchableScale
-                        accessibilityRole="button"
-                        accessibilityLabel={t('返回', {
-                            ns: 'timetable',
-                        })}
-                        hitSlop={scale(8)}
-                        style={{
-                            marginRight: scale(4),
-                            padding: scale(4),
-                        }}
-                        onPress={() => {
-                            trigger();
-                            onBackPress?.();
-                        }}>
-                        <PhosphorFeatureIcon
-                            name="caret-left"
-                            weight="regular"
-                            size={scale(20)}
-                            color={themeColor}
-                        />
-                    </TouchableScale>
-                ) : null}
                 <View
                     style={[
                         searchFieldStyles.field,
                         {
                             flex: 1,
                             minWidth: 0,
-                            backgroundColor: searchFieldBg,
+                            backgroundColor: theme.pressOverlay,
                         },
                     ]}>
                     <PhosphorFeatureIcon
@@ -1481,7 +1353,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                         autoCapitalize="characters"
                     />
                     {hasQuery ? (
-                        <TouchableScale
+                        <ScalePressable
                             accessibilityRole="button"
                             accessibilityLabel={t('清除搜尋內容', {
                                 ns: 'timetable',
@@ -1498,433 +1370,91 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                                 size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                                 color={black.third}
                             />
-                        </TouchableScale>
+                        </ScalePressable>
                     ) : null}
                 </View>
-                {showClose ? (
-                    <TouchableScale
-                        accessibilityRole="button"
-                        accessibilityLabel={t('取消', {
-                            ns: 'timetable',
-                        })}
-                        hitSlop={scale(6)}
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('取消', { ns: 'timetable' })}
+                    hitSlop={scale(6)}
+                    style={{
+                        paddingVertical: scale(6),
+                        paddingLeft: scale(10),
+                        paddingRight: scale(2),
+                    }}
+                    onPress={closeCourseSearch}>
+                    <Text
                         style={{
-                            paddingVertical: scale(6),
-                            paddingLeft: scale(10),
-                            paddingRight: scale(2),
-                        }}
-                        onPress={() => {
-                            trigger();
-                            closeCourseSearch();
+                            ...uiStyle.defaultText,
+                            color: themeColor,
+                            fontSize: verticalScale(14),
+                            textAlign: 'center',
                         }}>
-                        <Text
-                            style={{
-                                ...uiStyle.defaultText,
-                                color: themeColor,
-                                fontSize: verticalScale(14),
-                                textAlign: 'center',
-                            }}>
-                            {t('取消', { ns: 'timetable' })}
-                        </Text>
-                    </TouchableScale>
-                ) : null}
+                        {t('取消', { ns: 'timetable' })}
+                    </Text>
+                </ScalePressable>
             </View>
         );
     };
 
-    /** 渲染由課程卡片開啟的平替課程列表。 */
+    /** 平替只展示已通過空檔和整週衝突篩選的班別。 */
     const renderReplacementSearch = () => {
-        // 平替候選已按 Course Code 排序；二次搜尋後再排一次，避免篩選後順序漂移
-        const filteredCourses = lodash.sortBy(
-            replacementSearchText.trim()
-                ? replacementResult.courses.filter(course =>
-                    courseMatchesSearch(course, replacementSearchText),
-                )
-                : replacementResult.courses,
-            ['Course Code'],
-        );
         const selectedCourse = replacementResult.courses.find(
             item => item['Course Code'] === replacementCourseCode,
         );
-        const listData = selectedCourse
-            ? selectedCourse.sections
-            : filteredCourses;
-
-        const renderReplacementItem = ({ item }) => {
-            if (!selectedCourse) {
-                return (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`${item['Course Code']} ${t('個可選Section', {
-                            ns: 'timetable',
-                            count: item.sections.length,
-                        })}`}
-                        style={[
-                            s.courseCard,
-                            {
-                                marginHorizontal: scale(10),
-                                padding: scale(12),
-                                backgroundColor: tonal.primary15,
-                            },
-                        ]}
-                        onPress={() => {
-                            trigger();
-                            setReplacementCourseCode(item['Course Code']);
-                        }}>
-                        <View
-                            style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                            }}>
-                            <View style={{ flex: 1 }}>
-                                <Text
-                                    style={{
-                                        ...uiStyle.defaultText,
-                                        color: themeColor,
-                                        fontSize: scale(16),
-                                        fontWeight: 'bold',
-                                    }}>
-                                    {item['Course Code']}
-                                </Text>
-                                <Text
-                                    style={{
-                                        ...uiStyle.defaultText,
-                                        color: black.second,
-                                        fontSize: scale(13),
-                                    }}>
-                                    {getCourseDisplayTitle(
-                                        item['Course Code'],
-                                        item['Course Title'],
-                                    )}
-                                </Text>
-                                {item['Course Title Chi'] ? (
-                                    <Text
-                                        style={{
-                                            ...uiStyle.defaultText,
-                                            color: black.third,
-                                            fontSize: scale(12),
-                                        }}>
-                                        {getCourseDisplayTitle(
-                                            item['Course Code'],
-                                            item['Course Title Chi'],
-                                        )}
-                                    </Text>
-                                ) : null}
-                                <Text
-                                    style={{
-                                        ...uiStyle.defaultText,
-                                        color: themeColor,
-                                        fontSize: scale(12),
-                                        marginTop: verticalScale(4),
-                                    }}>
-                                    {t('個可選Section', {
-                                        ns: 'timetable',
-                                        count: item.sections.length,
-                                    })}
-                                </Text>
-                            </View>
-                            <PhosphorFeatureIcon
-                                name="caret-right"
-                                weight="regular"
-                                color={black.third}
-                                size={scale(18)}
-                            />
-                        </View>
-                    </ScalePressable>
-                );
-            }
-
-            const sortedSlots = daySort(item.slots);
-            const courseInfo = item.slots[0];
-            const replacementMenuActions = [
-                ...getCourseInfoMenuActions({
-                    t,
-                    themeColor,
-                    secondaryColor: black.third,
-                }),
-                {
-                    id: 'replace-course',
-                    title: `${t('替換', { ns: 'timetable' })} ${selectedCourse['Course Code']}-${item.section}`,
-                    image: Platform.select({
-                        ios: 'arrow.left.arrow.right',
-                        android: 'ic_menu_rotate',
-                    }),
-                    imageColor: themeColor,
-                    titleColor: themeColor,
-                },
-            ];
-
-            return (
-                <CourseActionMenuCard
-                    accessibilityLabel={`${selectedCourse['Course Code']}-${item.section}`}
-                    actions={replacementMenuActions}
-                    onOpen={() => trigger('context')}
-                    onPressAction={event => {
-                        trigger();
-                        const actionId = event.nativeEvent.event;
-                        if (handleCourseInfoMenuAction({
-                            actionId,
-                            programmeLevel,
-                            activeCoursePeriod,
-                            course: courseInfo,
-                            navigation,
-                            inspector,
-                        })) {
-                            return;
-                        }
-                        if (actionId === 'replace-course') {
-                            confirmReplacement(selectedCourse, item);
-                        }
-                    }}
-                    menuStyle={{
-                        alignSelf: 'stretch',
-                        marginHorizontal: scale(10),
-                        marginVertical: scale(3),
-                    }}
-                    cardStyle={[
-                        s.courseCard,
-                        {
-                            margin: 0,
-                            padding: scale(12),
-                            backgroundColor: tonal.primary15,
-                        },
-                    ]}>
-                    <View
-                        style={{
-                            flexDirection: 'row',
-                            justifyContent: 'space-between',
-                            alignItems: 'flex-start',
-                        }}>
-                        <View style={{ flex: 1 }}>
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: themeColor,
-                                    fontSize: scale(16),
-                                    fontWeight: 'bold',
-                                }}>
-                                {`${selectedCourse['Course Code']}-${item.section}`}
-                            </Text>
-                            {/* CPED 各 Section 課名不同，平替列表需標出中英文標題 */}
-                            {String(
-                                selectedCourse['Course Code'] || '',
-                            ).startsWith('CPED') ? (
-                                <>
-                                    {courseInfo?.['Course Title'] ? (
-                                        <Text
-                                            style={{
-                                                ...uiStyle.defaultText,
-                                                color: black.second,
-                                                fontSize: scale(13),
-                                            }}>
-                                            {getCourseSectionDisplayTitle(
-                                                selectedCourse['Course Code'],
-                                                courseInfo['Course Title'],
-                                            )}
-                                        </Text>
-                                    ) : null}
-                                    {courseInfo?.['Course Title Chi'] ? (
-                                        <Text
-                                            style={{
-                                                ...uiStyle.defaultText,
-                                                color: black.third,
-                                                fontSize: scale(12),
-                                            }}>
-                                            {getCourseSectionDisplayTitle(
-                                                selectedCourse['Course Code'],
-                                                courseInfo['Course Title Chi'],
-                                            )}
-                                        </Text>
-                                    ) : null}
-                                </>
-                            ) : null}
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.second,
-                                    fontSize: scale(13),
-                                    marginBottom: verticalScale(4),
-                                }}>
-                                {item.slots[0]?.['Teacher Information']}
-                            </Text>
-                            {sortedSlots.map(slot => (
-                                <Text
-                                    key={getSlotKey(slot)}
-                                    style={{
-                                        ...uiStyle.defaultText,
-                                        color:
-                                            slot.Day ===
-                                                replacementResult.window?.day
-                                                ? themeColor
-                                                : black.third,
-                                        fontSize: scale(12),
-                                        fontWeight:
-                                            slot.Day ===
-                                                replacementResult.window?.day
-                                                ? 'bold'
-                                                : 'normal',
-                                    }}>
-                                    {`${slot.Day} ${slot['Time From']} ~ ${slot['Time To']}`}
-                                </Text>
-                            ))}
-                        </View>
-                        <PhosphorFeatureIcon
-                            name="arrow-left-right"
-                            color={themeColor}
-                            size={scale(20)}
-                        />
-                    </View>
-                </CourseActionMenuCard>
-            );
-        };
+        const courses = selectedCourse ? [selectedCourse] : replacementSearchText.trim()
+            ? replacementResult.courses.filter(course => courseMatchesSearch(course, replacementSearchText))
+            : replacementResult.courses;
 
         return (
-            <View style={{ width: '100%', height: '100%' }}>
-                <View
-                    style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        paddingHorizontal: scale(10),
-                        paddingBottom: verticalScale(8),
-                    }}>
-                    {selectedCourse ? (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('返回平替課程', {
-                                ns: 'timetable',
-                            })}
-                            hitSlop={scale(8)}
-                            style={{
-                                backgroundColor: tonal.primary15,
-                                borderRadius: scale(8),
-                                padding: scale(7),
-                            }}
-                            onPress={() => {
+            <ManualCourseList
+                key={replacementListKey}
+                courses={courses}
+                hasQuery={Boolean(replacementSearchText.trim())}
+                drilled={Boolean(selectedCourse)}
+                searchBar={renderBottomSheetSearchBar({
+                    value: replacementSearchText,
+                    onChangeText: setReplacementSearchText,
+                    placeholder: t('搜索平替課程', { ns: 'timetable' }),
+                })}
+                scrollable={sheetListScrollable}
+                bottomInset={Math.max(floatingBottom, insets.bottom) + verticalScale(18)}
+                onSelect={code => {
+                    trigger();
+                    Keyboard.dismiss();
+                    setReplacementCourseCode(code);
+                }}
+                onBack={() => {
+                    trigger();
+                    setReplacementCourseCode(null);
+                }}
+                onClose={closeCourseSearch}
+                replacement={{
+                    target: replacementTarget,
+                    window: replacementResult.window,
+                    onReplace: confirmReplacement,
+                    renderMenu: (item, description, content) => (
+                        <CourseActionMenuCard
+                            accessibilityLabel={`${selectedCourse['Course Code']} · ${description} · ${t('更多操作', { ns: 'timetable' })}`}
+                            actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third })}
+                            onOpen={() => trigger('context')}
+                            onPressAction={event => {
                                 trigger();
-                                setReplacementCourseCode(null);
-                            }}>
-                            <PhosphorFeatureIcon
-                                name="caret-left"
-                                weight="regular"
-                                size={scale(18)}
-                                color={themeColor}
-                            />
-                        </ScalePressable>
-                    ) : null}
-
-                    <View
-                        style={{
-                            flex: 1,
-                            alignItems: 'center',
-                            paddingHorizontal: scale(8),
-                        }}>
-                        <Text
-                            style={{
-                                ...uiStyle.defaultText,
-                                color: black.main,
-                                fontSize: scale(16),
-                                fontWeight: 'bold',
-                                textAlign: 'center',
-                            }}>
-                            {selectedCourse
-                                ? selectedCourse['Course Code']
-                                : t('查看平替', { ns: 'timetable' })}
-                        </Text>
-                        {replacementTarget && replacementResult.window ? (
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.third,
-                                    fontSize: scale(11),
-                                    textAlign: 'center',
-                                }}>
-                                {`${replacementTarget['Course Code']}-${replacementTarget.Section} · ${replacementResult.window.day} ${replacementResult.window.from} ~ ${replacementResult.window.to}`}
-                            </Text>
-                        ) : null}
-                    </View>
-
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('取消', {
-                            ns: 'timetable',
-                        })}
-                        hitSlop={scale(8)}
-                        style={{
-                            backgroundColor: tonal.primary15,
-                            borderRadius: scale(8),
-                            padding: scale(7),
-                        }}
-                        onPress={closeCourseSearch}>
-                        <PhosphorFeatureIcon
-                            name="x"
-                            weight="regular"
-                            size={scale(18)}
-                            color={themeColor}
-                        />
-                    </ScalePressable>
-                </View>
-
-                {!selectedCourse ? (
-                    <View
-                        style={{
-                            paddingHorizontal: scale(10),
-                            paddingBottom: verticalScale(8),
-                        }}>
-                        {renderBottomSheetSearchBar({
-                            value: replacementSearchText,
-                            onChangeText: setReplacementSearchText,
-                            placeholder: t('搜索平替課程', {
-                                ns: 'timetable',
-                            }),
-                            showClose: false,
-                        })}
-                    </View>
-                ) : null}
-
-                <FlashList
-                    key={
-                        selectedCourse
-                            ? `replacement-${replacementListKey}-${selectedCourse['Course Code']}`
-                            : `replacement-courses-${replacementListKey}`
-                    }
-                    data={listData}
-                    keyExtractor={item =>
-                        selectedCourse
-                            ? item.section
-                            : item['Course Code']
-                    }
-                    renderItem={renderReplacementItem}
-                    renderScrollComponent={sheetListScrollable}
-                    contentContainerStyle={{
-                        paddingBottom:
-                            Math.max(insets.bottom, verticalScale(16)) +
-                            verticalScale(24),
-                    }}
-                    ListEmptyComponent={
-                        <View
-                            style={{
-                                paddingHorizontal: scale(24),
-                                paddingVertical: verticalScale(30),
-                            }}>
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.third,
-                                    fontSize: scale(13),
-                                    textAlign: 'center',
-                                }}>
-                                {replacementSearchText.trim()
-                                    ? t('沒有符合搜索的平替課程', {
-                                        ns: 'timetable',
-                                    })
-                                    : t('沒有可用的平替課程', {
-                                        ns: 'timetable',
-                                    })}
-                            </Text>
-                        </View>
-                    }
-                />
-            </View>
+                                handleCourseInfoMenuAction({
+                                    actionId: event.nativeEvent.event,
+                                    programmeLevel,
+                                    activeCoursePeriod,
+                                    course: item.slots[0],
+                                    navigation,
+                                    inspector,
+                                });
+                            }}
+                            menuStyle={{ flex: 1 }}>
+                            {content}
+                        </CourseActionMenuCard>
+                    ),
+                }}
+            />
         );
     };
 
@@ -2064,7 +1594,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         }
 
         const slotKey = getSlotKey(course);
-        const courseMenuProps = getTimetableCourseMenuProps(course);
         const displayedCourse = getDisplayedCourse(course, slotKey);
         const compact =
             frame.laneCount > 1 ||
@@ -2075,11 +1604,9 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             <TimetableCourseCard
                 key={slotKey}
                 accessibilityLabel={`${displayedCourse['Course Code']}-${getTimetableSectionLabel(displayedCourse)}`}
-                actions={courseMenuProps.actions}
-                onOpen={courseMenuProps.onOpen}
-                onPressAction={courseMenuProps.onPressAction}
+                onPress={() => openTimetableCourse(course)}
                 {...getTimetableCardMotion(slotKey)}
-                menuStyle={{
+                frameStyle={{
                     position: 'absolute',
                     top: frame.top,
                     left: frame.left,
@@ -2389,8 +1916,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 key={sheetKey}
                 ref={bottomSheetRef}
                 page={'courseSim'}
-                handleBackgroundColor={bottomSheetMode === 'search' ? bg_color : white}
-                topCornerRadius={bottomSheetMode === 'search' ? scale(24) : undefined}
+                handleBackgroundColor={bg_color}
+                topCornerRadius={scale(24)}
                 index={sheetIndex}
                 topInset={topChromeHeight > 0 ? topChromeHeight + verticalScale(6) : undefined}
                 // Tab 已隱藏，sheet 需延伸至螢幕底部
@@ -2414,6 +1941,19 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     ? renderReplacementSearch()
                     : renderCourseSearch()}
             </CustomBottomSheet>
+            {detailSlot ? (
+                <LocalCourseSheet
+                    navigation={navigation}
+                    isSplitPane={isSplitPane}
+                    params={{
+                        courseCode: detailSlot['Course Code'],
+                        programmeLevel,
+                        ...(isHistoricalPeriod ? { historicalPeriod: activeCoursePeriod } : {}),
+                    }}
+                    timetable={{ slot: detailSlot, catalog: activeCatalog, renderActions: renderTimetableActions }}
+                    onClose={() => setTimetableDetail(null)}
+                />
+            ) : null}
         </View>
     );
 }

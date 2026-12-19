@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import { scale } from 'react-native-size-matters';
 
-import CourseActionMenuCard from '../../../components/CourseActionMenuCard';
+import ScalePressable from '../../../../../../components/ScalePressable';
 
 const MAX_PARTICLES_PER_CARD = 30;
 const MAX_TIMETABLE_PARTICLES = 120;
@@ -158,7 +158,7 @@ export function DepartingCourseCard({ frame, color, borderRadius, progress, hand
 function TimetableCourseCard({
     slotKey,
     registerCard,
-    menuStyle,
+    frameStyle,
     cardStyle,
     removalProgress,
     changeProgress,
@@ -167,13 +167,14 @@ function TimetableCourseCard({
     sweepColor,
     particleCount,
     children,
-    ...menuProps
+    accessibilityLabel,
+    onPress,
 }) {
     const isRemoving = Boolean(removalProgress);
     const isChanging = Boolean(changeMode);
     const fadeOnly = particleCount === 0;
     const backgroundProgress = !fadeOnly && changeMode === 'arrive' ? changeProgress : undefined;
-    const fillsFrame = menuStyle.height != null;
+    const fillsFrame = frameStyle.height != null;
     const attachCard = useCallback(node => {
         registerCard(slotKey, node);
     }, [registerCard, slotKey]);
@@ -216,7 +217,7 @@ function TimetableCourseCard({
             pointerEvents={isRemoving || isChanging ? 'none' : 'auto'}
             accessibilityElementsHidden={isRemoving || isChanging}
             importantForAccessibility={isRemoving || isChanging ? 'no-hide-descendants' : 'auto'}
-            style={[menuStyle, (isRemoving || isChanging) && { zIndex: 3 }]}>
+            style={[frameStyle, (isRemoving || isChanging) && { zIndex: 3 }]}>
             {changeMode === 'arrive' && !fadeOnly ? (
                 <Animated.View pointerEvents="none" style={[
                     StyleSheet.absoluteFill,
@@ -225,12 +226,13 @@ function TimetableCourseCard({
                 ]} />
             ) : null}
             <Animated.View style={[fillsFrame && StyleSheet.absoluteFill, motionStyle]}>
-                <CourseActionMenuCard
-                    {...menuProps}
-                    menuStyle={fillsFrame ? StyleSheet.absoluteFill : undefined}
-                    cardStyle={cardStyle}>
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={accessibilityLabel}
+                    onPress={onPress}
+                    style={cardStyle}>
                     {children}
-                </CourseActionMenuCard>
+                </ScalePressable>
             </Animated.View>
             {isRemoving && !fadeOnly ? (
                 <CourseParticles color={cardStyle.backgroundColor} progress={removalProgress} particleCount={particleCount} />

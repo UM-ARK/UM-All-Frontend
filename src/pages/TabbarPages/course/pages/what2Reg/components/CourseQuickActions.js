@@ -15,6 +15,7 @@ import { PROGRAMME_LEVELS } from '../../../../../../utils/courseProgramme';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
 import PhosphorFeatureIcon from '../../../../info/home/search/components/PhosphorFeatureIcon';
 import { handleCourseInfoMenuAction } from '../../../utils/courseInfoMenu';
+import { canSearchTeacher, getTeacherNames } from '../utils/teacherSearch';
 
 const actions = [
     { id: 'what2reg', label: '選咩課', icon: 'star' },
@@ -23,7 +24,7 @@ const actions = [
     { id: 'coursesim', label: '模擬課表', icon: 'calendar' },
 ];
 
-export default function CourseQuickActions({ courseCode, programmeLevel, preenroll, navigation, afterClose, entrySource, referenceOnly }) {
+export default function CourseQuickActions({ courseCode, programmeLevel, preenroll, navigation, afterClose, entrySource, referenceOnly, timetableSlot }) {
     const { theme } = useTheme();
     const run = actionId => {
         if (actionId === 'official' && entrySource === 'course_search') {
@@ -34,14 +35,17 @@ export default function CourseQuickActions({ courseCode, programmeLevel, preenro
             logToFirebase('checkCourse', { courseCode, action: 'coursesim' });
             navigateToCourseTab(navigation, { segment: 'timetable', entrySource, courseCode });
         } else {
-            handleCourseInfoMenuAction({ actionId, navigation, programmeLevel, course: { 'Course Code': courseCode } });
+            const teachers = timetableSlot ? getTeacherNames([timetableSlot]).filter(canSearchTeacher) : [];
+            const course = { 'Course Code': courseCode };
+            if (teachers.length === 1) course['Teacher Information'] = teachers[0];
+            handleCourseInfoMenuAction({ actionId, navigation, programmeLevel, course });
         }
     };
 
     return (
         <View style={{ flexDirection: 'row', gap: scale(6), marginTop: scale(12) }}>
             {actions.map(({ id, icon, label }, index) => {
-                if (((preenroll || referenceOnly) && id === 'coursesim') || (Platform.OS === 'web' && id === 'harbor-discuss')) {
+                if (((preenroll || referenceOnly || timetableSlot) && id === 'coursesim') || (Platform.OS === 'web' && id === 'harbor-discuss')) {
                     return null;
                 }
                 return (

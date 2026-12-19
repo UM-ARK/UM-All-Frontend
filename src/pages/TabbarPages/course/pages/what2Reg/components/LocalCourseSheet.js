@@ -16,7 +16,7 @@ import { useAppShare } from '../../../../../../contexts/AppShareContext';
 import { dismissModalsAndRun } from '../../../../../../navigation/modalNavigation';
 import { ARK_COURSE_SHARE_URL } from '../../../../../../utils/pathMap';
 import { createNavigationScreenTracker } from '../../../../../../utils/navigationAnalytics';
-import { COURSE_HOME_ROUTE, COURSE_SEARCH_SEGMENT } from '../../../../../../utils/courseNavigation';
+import { COURSE_HOME_ROUTE, COURSE_SEARCH_SEGMENT, COURSE_TIMETABLE_SEGMENT } from '../../../../../../utils/courseNavigation';
 import { trigger } from '../../../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../../../../info/home/search/components/PhosphorFeatureIcon';
@@ -47,7 +47,7 @@ export function LocalCourseSheetScreen({ route, navigation }) {
     );
 }
 
-export default function LocalCourseSheet({ params, navigation, onClose, isSplitPane, routed = false }) {
+export default function LocalCourseSheet({ params, navigation, onClose, isSplitPane, routed = false, timetable }) {
     const { theme } = useTheme();
     const { height } = useWindowSizeClass();
     const insets = useSafeAreaInsets();
@@ -88,7 +88,7 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
                 </ScalePressable>
             );
         }
-        const compactSnap = sectionCount === 2 ? 66 : 56;
+        const compactSnap = (sectionCount === 2 ? 66 : 56) + (timetable ? 12 : 0);
         const startExpanded = sectionCount >= 3 || sheetHeight * compactSnap / 100 < scale(320);
         return renderPanel(content, compactSnap, startExpanded);
     };
@@ -117,7 +117,7 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
             onClose={() => {
                 if (screenTracker.current && navigation.isFocused()) {
                     screenTracker.current.trackRoute(
-                        { name: isSplitPane ? COURSE_HOME_ROUTE : COURSE_SEARCH_SEGMENT },
+                        { name: isSplitPane ? COURSE_HOME_ROUTE : timetable ? COURSE_TIMETABLE_SEGMENT : COURSE_SEARCH_SEGMENT },
                         { isLarge: isSplitPane },
                     );
                 }
@@ -181,6 +181,7 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
             route={{ params }}
             afterClose={afterClose}
             renderSheet={renderSheet}
+            timetable={timetable}
         />
     );
 }

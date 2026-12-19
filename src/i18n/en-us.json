@@ -1845,6 +1845,7 @@
         "刪除所有Section確認": "Remove all sections of {{code}} from timetable?",
         "已刪除課程": "Removed {{code}}-{{section}}",
         "查看平替": "View Alternatives",
+        "更多操作": "More actions",
         "個可選Section": "{{count}} available section(s)",
         "搜索平替課程": "Search alternative code, title, or teacher",
         "沒有符合搜索的平替課程": "No alternative course matches your search. Try another keyword.",
