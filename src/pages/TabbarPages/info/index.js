@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
+import { nativeSearchBarOptions } from '../../../components/nativeSearchBarOptions';
 import ScrollToTopButton from '../../../components/ScrollToTopButton';
 import ScalePressable from '../../../components/ScalePressable';
 import { SEARCH_FIELD_MIN_HEIGHT } from '../../../components/searchFieldStyles';
@@ -74,7 +75,7 @@ const InfoNativeSegmentTitle = ({
 
 export default function NewsScreen() {
     const { theme } = useTheme();
-    const { bg_color, black, themeColor } = theme;
+    const { bg_color, themeColor } = theme;
     const { t } = useTranslation(['common', 'club', 'features']);
     const navigation = useNavigation();
     const isFocused = useIsFocused();
@@ -324,29 +325,19 @@ export default function NewsScreen() {
             headerStyle: { backgroundColor: headerTransparent ? 'transparent' : bg_color },
             headerRight: undefined,
             contentStyle: { backgroundColor: bg_color },
-            headerSearchBarOptions: {
+            headerSearchBarOptions: nativeSearchBarOptions(theme, {
                 ref: nativeSearchBarRef,
                 placeholder: activeSearchPlaceholder,
-                hideWhenScrolling: false,
-                hideNavigationBar: false,
-                obscureBackground: false,
-                placement: 'integratedButton',
-                allowToolbarIntegration: false,
-                tintColor: themeColor,
-                textColor: black.main,
-                hintTextColor: black.third,
                 onFocus: handleSearchFocus,
                 onChangeText: handleNativeSearchChangeText,
                 onCancelButtonPress: handleSearchCancel,
                 onSearchButtonPress: submitSearch,
-            },
+            }),
         });
     }, [
         activeSearchPlaceholder,
         activeTabKey,
         bg_color,
-        black.main,
-        black.third,
         handleSearchCancel,
         submitSearch,
         handleNativeSearchChangeText,
@@ -358,7 +349,7 @@ export default function NewsScreen() {
         segmentOptions,
         segmentValues,
         tabPosition,
-        themeColor,
+        theme,
         useNativeHeader,
     ]);
 

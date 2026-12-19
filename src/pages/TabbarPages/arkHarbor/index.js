@@ -11,6 +11,7 @@ import {
     Alert,
     Animated,
     AppState,
+    BackHandler,
     StyleSheet,
     View,
 } from 'react-native';
@@ -26,12 +27,12 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../components/AppText';
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../components/ScalePressable';
-import SearchFieldContainer from '../../../components/SearchFieldContainer';
+import InfoSharedSearchBar from '../info/components/InfoSharedSearchBar';
 import TopScrollEdgeBackdrop, {
     SCROLL_EDGE_FADE_HEIGHT,
 } from '../../../components/TopScrollEdgeBackdrop';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
-import { isLiquidGlassSupported } from '../../../utils/glassEffect';
+import { GlassView, isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
@@ -41,6 +42,7 @@ import {
 } from '../../../utils/harbor/harborApi';
 import { trigger } from '../../../utils/trigger';
 import HarborLoginConsentModal from '../my/components/HarborLoginConsentModal';
+import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborDrawerContent from './components/HarborDrawerContent';
 import { harborTopicRowInsets } from './components/HarborTopicCard';
@@ -48,9 +50,9 @@ import HarborTopicList from './components/HarborTopicList';
 import { createHarborNativeStack } from './HarborNativeStack';
 import HarborTopicDetail from './HarborTopicDetail';
 import { showBubbleSkeleton } from './topicDetail/harborBubbleLayout';
-import searchFieldStyles, {
-    SEARCH_FIELD_ICON_SIZE,
-    SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
+import HarborSearchPage from './HarborSearchPage';
+import useHarborSearchBar from './search/useHarborSearchBar';
+import {
     SEARCH_FIELD_MIN_HEIGHT,
     TOP_SEGMENT_SEARCH_GAP,
 } from '../../../components/searchFieldStyles';
@@ -59,26 +61,82 @@ const VIEW_CONFIG = {
     latest: { label: '最新', analytics: 'latest' },
     top: { label: '熱門', analytics: 'top' },
 };
-// 對齊服務頁頂部液態玻璃膠囊高度；搜尋列固定顯示，不再隨滾動收合。
 const STICKY_TOOLBAR_HEIGHT = verticalScale(38);
+// 非原生頂欄只在搜尋時預留輸入列高度。
 const SEARCH_BAR_ROW_HEIGHT = SEARCH_FIELD_MIN_HEIGHT + TOP_SEGMENT_SEARCH_GAP;
 const Drawer = createDrawerNavigator();
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
+
+const HEADER_ACTION_SIZE = Math.min(scale(38), 44);
+const HEADER_ICON_SIZE = Math.min(scale(20), 24);
+
+const HarborHeaderAction = ({ label, icon, onPress, disabled, badge, primary = false }) => {
+    const { theme } = useTheme();
+    const Surface = isLiquidGlassSupported ? GlassView : View;
+    const surfaceProps = isLiquidGlassSupported
+        ? { isInteractive: true, tintColor: primary ? theme.sheetAction : undefined }
+        : {};
+    return (
+        <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityValue={badge ? { text: String(badge) } : undefined}
+            hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
+            disabled={disabled}
+            onPress={() => {
+                trigger();
+                onPress();
+            }}>
+            <Surface
+                {...surfaceProps}
+                style={[
+                    styles.headerAction,
+                    !isLiquidGlassSupported && theme.viewShadow,
+                    !isLiquidGlassSupported && { backgroundColor: primary ? theme.sheetAction : theme.white },
+                ]}>
+                {icon ? (
+                    <PhosphorFeatureIcon
+                        name={icon}
+                        size={HEADER_ICON_SIZE}
+                        color={primary ? theme.trueWhite : theme.black.second}
+                        weight={primary ? 'bold' : 'duotone'}
+                    />
+                ) : (
+                    <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[styles.sessionText, { color: theme.black.second }]}>
+                        {label}
+                    </Text>
+                )}
+            </Surface>
+            {badge != null ? (
+                <View
+                    pointerEvents="none"
+                    style={[
+                        badge ? styles.chatUnreadBadge : styles.loginPromptBadge,
+                        { backgroundColor: theme.unread },
+                    ]}>
+                    {badge ? (
+                        <Text style={[styles.chatUnreadText, { color: theme.trueWhite }]}>
+                            {badge}
+                        </Text>
+                    ) : null}
+                </View>
+            ) : null}
+        </ScalePressable>
+    );
+};
 
 const HarborStickyToolbar = ({
     segmentOptions,
     currentIndex,
     tabPosition,
     onChange,
-    status,
-    sessionLabel,
-    onSessionPress,
-    onMenuPress,
-    onChatPress,
-    onComposePress,
-    onSearchPress,
-    chatUnreadCount,
-    chatVisible,
+    renderHeaderLeft,
+    renderHeaderRight,
+    searching,
+    searchBar,
     onToolbarLayout,
     toolbarHeight,
     topInset,
@@ -87,52 +145,15 @@ const HarborStickyToolbar = ({
     isCompact,
     useNativeHeader = false,
 }) => {
-    const { theme } = useTheme();
-    const { t } = useTranslation('harbor');
     const insets = useSafeAreaInsets();
-    const isSignedIn = status === 'signedIn';
-    const showLoginPromptBadge =
-        status === 'signedOut' || status === 'expired';
-    const searchBarForeground = isCompact ? theme.harborSearch.foreground : theme.black.third;
-
-    const renderSearchButton = (liquidGlass = false) => (
-        <SearchFieldContainer
-            liquidGlass={liquidGlass}
-            accessibilityRole="button"
-            accessibilityLabel={t('搜尋 Harbor')}
-            onPress={() => {
-                trigger();
-                onSearchPress();
-            }}
-            fieldStyle={{
-                backgroundColor: isCompact
-                    ? theme.harborSearch.background
-                    : theme.white,
-                borderColor: theme.themeColorUltraLight,
-                borderWidth: isCompact ? 0 : StyleSheet.hairlineWidth,
-            }}>
-            <PhosphorFeatureIcon
-                name="search"
-                size={SEARCH_FIELD_ICON_SIZE}
-                color={searchBarForeground}
-                weight="regular"
-            />
-            <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
-                style={[
-                    searchFieldStyles.text,
-                    { color: searchBarForeground },
-                ]}>
-                {t('搜尋 Harbor')}
-            </Text>
-        </SearchFieldContainer>
-    );
+    if (useNativeHeader) {
+        return null;
+    }
 
     const searchBarHorizontalPadding = isCompact
         ? harborTopicRowInsets.paddingHorizontal
         : scale(6);
-    const searchBarContent = (
+    const searchBarContent = searching ? (
         <View
             style={[
                 styles.searchBarRow,
@@ -147,40 +168,20 @@ const HarborStickyToolbar = ({
                         : searchBarHorizontalPadding,
                 },
             ]}>
-            {renderSearchButton(false)}
+            <InfoSharedSearchBar
+                ref={searchBar.fallbackRef}
+                autoFocusSearch
+                {...searchBar.fallbackProps}
+                containerStyle={styles.searchField}
+                liquidGlass={isLiquidGlassSupported}
+            />
         </View>
-    );
-
-    if (useNativeHeader) {
-        const useLiquidGlassSearch = isLiquidGlassSupported;
-        return (
-            <View pointerEvents="box-none" style={styles.stickyHeader}>
-                {useLiquidGlassSearch ? null : (
-                    <TopScrollEdgeBackdrop
-                        headerHeight={toolbarHeight + SEARCH_BAR_ROW_HEIGHT}
-                        fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                        scrollY={scrollY}
-                        backgroundColor={backgroundColor}
-                        zIndex={1}
-                    />
-                )}
-                <View
-                    pointerEvents="box-none"
-                    style={[
-                        styles.nativeStickySearchRow,
-                        isCompact && styles.compactSearchBarRow,
-                        { marginTop: toolbarHeight },
-                    ]}>
-                    {renderSearchButton(useLiquidGlassSearch)}
-                </View>
-            </View>
-        );
-    }
+    ) : null;
 
     return (
         <View pointerEvents="box-none" style={styles.stickyHeader}>
             <TopScrollEdgeBackdrop
-                headerHeight={toolbarHeight + SEARCH_BAR_ROW_HEIGHT}
+                headerHeight={toolbarHeight + (searching ? SEARCH_BAR_ROW_HEIGHT : 0)}
                 fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
                 scrollY={scrollY}
                 backgroundColor={backgroundColor}
@@ -200,23 +201,8 @@ const HarborStickyToolbar = ({
                         minHeight: topInset + STICKY_TOOLBAR_HEIGHT,
                     },
                 ]}>
-                <View style={[styles.toolbarSide, styles.toolbarLeft]}>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('開啟選單')}
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            onMenuPress();
-                        }}
-                        style={styles.toolbarIconButton}>
-                        <PhosphorFeatureIcon
-                            name="list"
-                            size={scale(20)}
-                            color={theme.black.second}
-                            weight="regular"
-                        />
-                    </ScalePressable>
+                <View style={styles.toolbarSide}>
+                    {renderHeaderLeft()}
                 </View>
 
                 <NativeHeaderSegmentControl
@@ -231,97 +217,7 @@ const HarborStickyToolbar = ({
                 />
 
                 <View style={[styles.toolbarSide, styles.toolbarRight]}>
-                    <View style={styles.toolbarRightActions}>
-                        {isSignedIn ? null : (
-                            <ScalePressable
-                                accessibilityRole="button"
-                                accessibilityLabel={sessionLabel}
-                                disabled={
-                                    status === 'restoring' ||
-                                    status === 'authorizing'
-                                }
-                                onPress={() => {
-                                    trigger();
-                                    onSessionPress();
-                                }}
-                                style={styles.sessionButton}>
-                                <PhosphorFeatureIcon
-                                    name="sign-in"
-                                    size={scale(14)}
-                                    color={theme.black.second}
-                                    weight="regular"
-                                />
-                                <Text
-                                    numberOfLines={1}
-                                    style={[
-                                        styles.sessionText,
-                                        { color: theme.black.second },
-                                    ]}>
-                                    {sessionLabel}
-                                </Text>
-                                {showLoginPromptBadge ? (
-                                    <View
-                                        pointerEvents="none"
-                                        style={[
-                                            styles.loginPromptBadge,
-                                            {backgroundColor: theme.unread},
-                                        ]}
-                                    />
-                                ) : null}
-                            </ScalePressable>
-                        )}
-                        {isSignedIn && chatVisible ? (
-                            <ScalePressable
-                                accessibilityRole="button"
-                                accessibilityLabel={t('Chat')}
-                                hitSlop={scale(8)}
-                                onPress={() => {
-                                    trigger();
-                                    onChatPress();
-                                }}
-                                style={styles.toolbarIconButton}>
-                                <PhosphorFeatureIcon
-                                    name="message-circle"
-                                    size={scale(19)}
-                                    color={theme.black.second}
-                                    weight="regular"
-                                />
-                                {chatUnreadCount > 0 ? (
-                                    <View
-                                        style={[
-                                            styles.chatUnreadBadge,
-                                            {backgroundColor: theme.unread},
-                                        ]}>
-                                        <Text
-                                            style={[
-                                                styles.chatUnreadText,
-                                                {color: theme.trueWhite},
-                                            ]}>
-                                            {chatUnreadCount > 99
-                                                ? '99+'
-                                                : chatUnreadCount}
-                                        </Text>
-                                    </View>
-                                ) : null}
-                            </ScalePressable>
-                        ) : null}
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('建立話題')}
-                            hitSlop={scale(8)}
-                            onPress={() => {
-                                trigger();
-                                onComposePress();
-                            }}
-                            style={styles.toolbarIconButton}>
-                            <PhosphorFeatureIcon
-                                name="plus"
-                                size={scale(20)}
-                                color={theme.black.second}
-                                weight="regular"
-                            />
-                        </ScalePressable>
-                    </View>
+                    {renderHeaderRight()}
                 </View>
             </View>
             {searchBarContent}
@@ -400,6 +296,15 @@ const ForumPage = ({ navigation }) => {
     const capabilitiesControllerRef = useRef(null);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [selectedTopic, setSelectedTopic] = useState(null);
+    const [searching, setSearching] = useState(false);
+    const handleSearchCancel = useCallback(() => setSearching(false), []);
+    const searchBar = useHarborSearchBar({
+        navigation,
+        native: useNativeHeader,
+        inlineActive: searching,
+        onCancel: handleSearchCancel,
+    });
+    const closeSearch = searchBar.close;
     const [detailPaneWidth, setDetailPaneWidth] = useState(0);
     const [toolbarHeight, setToolbarHeight] = useState(
         insets.top + STICKY_TOOLBAR_HEIGHT,
@@ -538,6 +443,7 @@ const ForumPage = ({ navigation }) => {
             if (!view) {
                 return;
             }
+            closeSearch();
             ensureMounted(view);
             currentViewRef.current = view;
             syncSearchScroll(view);
@@ -547,7 +453,7 @@ const ForumPage = ({ navigation }) => {
                 view: VIEW_CONFIG[view].analytics,
             });
         },
-        [enabledViews, ensureMounted, syncSearchScroll],
+        [closeSearch, enabledViews, ensureMounted, syncSearchScroll],
     );
 
     const handlePageSelected = useCallback(
@@ -628,7 +534,8 @@ const ForumPage = ({ navigation }) => {
     const effectiveToolbarHeight = useNativeHeader
         ? nativeHeaderHeight || insets.top + STICKY_TOOLBAR_HEIGHT
         : toolbarHeight;
-    const stickyHeaderHeight = effectiveToolbarHeight + SEARCH_BAR_ROW_HEIGHT;
+    const stickyHeaderHeight = effectiveToolbarHeight +
+        (searching && !useNativeHeader ? SEARCH_BAR_ROW_HEIGHT : 0);
     const contentContainerStyle = useMemo(
         () => ({
             paddingTop: stickyHeaderHeight + verticalScale(4),
@@ -665,42 +572,106 @@ const ForumPage = ({ navigation }) => {
             mode: 'newTopic',
         });
     }, [navigation]);
-    const handleSearchPress = useCallback(() => {
-        navigation.navigate('HarborSearch');
-    }, [navigation]);
+    useEffect(() => {
+        if (!isFocused || !searching) {
+            return;
+        }
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            closeSearch();
+            return true;
+        });
+        return () => subscription.remove();
+    }, [closeSearch, isFocused, searching]);
+
+    const renderHeaderLeft = useCallback(() => (
+        <View style={[
+            styles.headerLeft,
+            !useNativeHeader && { backgroundColor: theme.white },
+            !useNativeHeader && theme.viewShadow,
+        ]}>
+            <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={t('開啟選單')}
+                onPress={() => {
+                    trigger();
+                    handleMenuPress();
+                }}
+                style={styles.headerIconButton}>
+                <PhosphorFeatureIcon
+                    name="list"
+                    size={HEADER_ICON_SIZE}
+                    color={theme.black.second}
+                    weight="regular"
+                />
+            </ScalePressable>
+            <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={searching ? t('關閉') : t('搜尋 Harbor')}
+                accessibilityState={{ expanded: searching }}
+                onPress={() => {
+                    trigger();
+                    if (searching) {
+                        closeSearch();
+                    } else {
+                        setSearching(true);
+                    }
+                }}
+                style={styles.headerIconButton}>
+                <PhosphorFeatureIcon
+                    name={searching ? 'x' : 'search'}
+                    size={HEADER_ICON_SIZE}
+                    color={theme.black.second}
+                    weight="regular"
+                />
+            </ScalePressable>
+        </View>
+    ), [closeSearch, handleMenuPress, searching, t, theme, useNativeHeader]);
+
+    const renderHeaderRight = useCallback(() => (
+        <View style={styles.headerRight}>
+            {status !== 'signedIn' ? (
+                <HarborHeaderAction
+                    label={sessionLabel}
+                    disabled={status === 'restoring' || status === 'authorizing'}
+                    badge={status === 'signedOut' || status === 'expired' ? '' : null}
+                    onPress={handleSessionPress}
+                />
+            ) : capabilities?.chat !== false ? (
+                <HarborHeaderAction
+                    label={t('Chat')}
+                    icon="message-circle"
+                    badge={chatUnreadCount > 99 ? '99+' : chatUnreadCount > 0 ? chatUnreadCount : null}
+                    onPress={handleChatPress}
+                />
+            ) : null}
+            <HarborHeaderAction
+                label={t('建立話題')}
+                icon="plus"
+                primary
+                onPress={handleComposePress}
+            />
+        </View>
+    ), [
+        capabilities?.chat,
+        chatUnreadCount,
+        handleChatPress,
+        handleComposePress,
+        handleSessionPress,
+        sessionLabel,
+        status,
+        t,
+    ]);
 
     useLayoutEffect(() => {
         if (!useNativeHeader) {
             return;
         }
-        const isSignedIn = status === 'signedIn';
-        const showLoginPromptBadge =
-            status === 'signedOut' || status === 'expired';
-        const chatVisible = capabilities?.chat !== false;
-
         navigation.setOptions({
             headerShown: true,
             contentStyle: { backgroundColor },
-            headerLeft: () => (
-                <View style={styles.nativeHeaderSide}>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('開啟選單')}
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            handleMenuPress();
-                        }}
-                        style={styles.nativeHeaderIconButton}>
-                        <PhosphorFeatureIcon
-                            name="list"
-                            size={scale(20)}
-                            color={theme.black.second}
-                            weight="regular"
-                        />
-                    </ScalePressable>
-                </View>
-            ),
+            headerLeft: renderHeaderLeft,
+            headerRight: renderHeaderRight,
+            headerRightBackgroundVisible: false,
             headerTitle: () => (
                 <NativeHeaderSegmentControl
                     compact
@@ -713,119 +684,16 @@ const ForumPage = ({ navigation }) => {
                     }}
                 />
             ),
-            headerRight: () => (
-                <View style={styles.nativeHeaderSide}>
-                    {isSignedIn ? null : (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={sessionLabel}
-                            disabled={
-                                status === 'restoring' ||
-                                status === 'authorizing'
-                            }
-                            onPress={() => {
-                                trigger();
-                                handleSessionPress();
-                            }}
-                            style={styles.sessionButton}>
-                            <PhosphorFeatureIcon
-                                name="sign-in"
-                                size={scale(14)}
-                                color={theme.black.second}
-                                weight="regular"
-                            />
-                            <Text
-                                numberOfLines={1}
-                                style={[
-                                    styles.sessionText,
-                                    { color: theme.black.second },
-                                ]}>
-                                {sessionLabel}
-                            </Text>
-                            {showLoginPromptBadge ? (
-                                <View
-                                    pointerEvents="none"
-                                    style={[
-                                        styles.loginPromptBadge,
-                                        { backgroundColor: theme.unread },
-                                    ]}
-                                />
-                            ) : null}
-                        </ScalePressable>
-                    )}
-                    {isSignedIn && chatVisible ? (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('Chat')}
-                            hitSlop={scale(8)}
-                            onPress={() => {
-                                trigger();
-                                handleChatPress();
-                            }}
-                            style={styles.nativeHeaderIconButton}>
-                            <PhosphorFeatureIcon
-                                name="message-circle"
-                                size={scale(19)}
-                                color={theme.black.second}
-                                weight="regular"
-                            />
-                            {chatUnreadCount > 0 ? (
-                                <View
-                                    style={[
-                                        styles.chatUnreadBadge,
-                                        { backgroundColor: theme.unread },
-                                    ]}>
-                                    <Text
-                                        style={[
-                                            styles.chatUnreadText,
-                                            { color: theme.trueWhite },
-                                        ]}>
-                                        {chatUnreadCount > 99
-                                            ? '99+'
-                                            : chatUnreadCount}
-                                    </Text>
-                                </View>
-                            ) : null}
-                        </ScalePressable>
-                    ) : null}
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('建立話題')}
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            handleComposePress();
-                        }}
-                        style={styles.nativeHeaderIconButton}>
-                        <PhosphorFeatureIcon
-                            name="plus"
-                            size={scale(20)}
-                            color={theme.black.second}
-                            weight="regular"
-                        />
-                    </ScalePressable>
-                </View>
-            ),
         });
     }, [
         backgroundColor,
-        capabilities?.chat,
-        chatUnreadCount,
         currentIndex,
-        handleChatPress,
-        handleComposePress,
-        handleMenuPress,
-        handleSessionPress,
         navigation,
+        renderHeaderLeft,
+        renderHeaderRight,
         segmentOptions,
         selectView,
-        sessionLabel,
-        status,
-        t,
         tabPosition,
-        theme.black.second,
-        theme.trueWhite,
-        theme.unread,
         useNativeHeader,
     ]);
 
@@ -887,6 +755,10 @@ const ForumPage = ({ navigation }) => {
                 ]}>
                 <AnimatedPagerView
                     ref={pagerRef}
+                    scrollEnabled={!searching}
+                    pointerEvents={searching ? 'none' : 'auto'}
+                    accessibilityElementsHidden={searching}
+                    importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     style={[
                         styles.pager,
                         isExpanded ? styles.splitPager : null,
@@ -917,7 +789,7 @@ const ForumPage = ({ navigation }) => {
                                             : undefined
                                     }
                                     isActive={
-                                        enabledViews[currentIndex] === view
+                                        !searching && enabledViews[currentIndex] === view
                                     }
                                     onScrollOffset={handleScrollOffset}
                                 />
@@ -936,15 +808,10 @@ const ForumPage = ({ navigation }) => {
                         currentIndex={currentIndex}
                         tabPosition={tabPosition}
                         onChange={selectView}
-                        status={status}
-                        sessionLabel={sessionLabel}
-                        onSessionPress={handleSessionPress}
-                        onMenuPress={handleMenuPress}
-                        onChatPress={handleChatPress}
-                        onComposePress={handleComposePress}
-                        onSearchPress={handleSearchPress}
-                        chatUnreadCount={chatUnreadCount}
-                        chatVisible={capabilities?.chat !== false}
+                        renderHeaderLeft={renderHeaderLeft}
+                        renderHeaderRight={renderHeaderRight}
+                        searching={searching}
+                        searchBar={searchBar}
                         onToolbarLayout={handleToolbarLayout}
                         toolbarHeight={effectiveToolbarHeight}
                         topInset={insets.top}
@@ -954,6 +821,22 @@ const ForumPage = ({ navigation }) => {
                         useNativeHeader={useNativeHeader}
                     />
                 </View>
+                {searching ? (
+                    <View style={[
+                        StyleSheet.absoluteFill,
+                        styles.searchOverlay,
+                        isExpanded && styles.splitSharedHeader,
+                        { top: stickyHeaderHeight },
+                    ]}>
+                        <InfoSearchOverlay topHeaderHeight={0}>
+                            <HarborSearchPage
+                                navigation={navigation}
+                                searchBar={searchBar}
+                                onTopicPress={isExpanded ? handleSplitTopicPress : undefined}
+                            />
+                        </InfoSearchOverlay>
+                    </View>
+                ) : null}
                 {isExpanded ? (
                     <View
                         style={[styles.detailPane, { paddingTop: insets.top }]}
@@ -966,6 +849,8 @@ const ForumPage = ({ navigation }) => {
                                     params: {
                                         topicId: selectedTopic.id,
                                         topicTitle: selectedTopic.title,
+                                        postNumber: selectedTopic.postNumber,
+                                        searchHighlight: selectedTopic.searchHighlight,
                                         bubbleSkeleton: showBubbleSkeleton(selectedTopic),
                                     },
                                 }}
@@ -1025,43 +910,31 @@ const styles = StyleSheet.create({
     toolbarRight: {
         alignItems: 'flex-end',
     },
-    toolbarLeft: {
+    headerLeft: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: scale(2),
+        borderRadius: HEADER_ACTION_SIZE / 2,
     },
-    toolbarRightActions: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: scale(2),
-        maxWidth: '100%',
-    },
-    toolbarIconButton: {
-        width: scale(30),
-        height: scale(30),
-        borderRadius: scale(10),
+    headerIconButton: {
+        width: Math.min(scale(34), 40),
+        height: HEADER_ACTION_SIZE,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    nativeHeaderSide: {
+    headerRight: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: scale(4),
+        gap: scale(5),
     },
-    nativeHeaderIconButton: {
-        width: scale(32),
-        height: scale(32),
-        borderRadius: scale(16),
+    headerAction: {
+        width: HEADER_ACTION_SIZE,
+        height: HEADER_ACTION_SIZE,
+        borderRadius: HEADER_ACTION_SIZE / 2,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    nativeStickySearchRow: {
-        zIndex: 2,
-        height: SEARCH_BAR_ROW_HEIGHT,
-        paddingTop: TOP_SEGMENT_SEARCH_GAP,
-        justifyContent: 'center',
-        paddingHorizontal: scale(6),
+    searchField: {
+        paddingVertical: 0,
     },
     chatUnreadBadge: {
         position: 'absolute',
@@ -1076,25 +949,14 @@ const styles = StyleSheet.create({
     },
     chatUnreadText: {
         ...uiStyle.defaultText,
-        fontSize: scale(6),
+        fontSize: scale(8),
         fontWeight: '700',
-    },
-    sessionButton: {
-        maxWidth: '100%',
-        minHeight: scale(30),
-        borderRadius: scale(8),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        paddingHorizontal: scale(6),
-        paddingVertical: verticalScale(2),
     },
     sessionText: {
         ...uiStyle.defaultText,
-        flexShrink: 1,
+        maxWidth: '90%',
         fontSize: scale(10),
         fontWeight: '700',
-        marginLeft: scale(4),
     },
     loginPromptBadge: {
         position: 'absolute',
@@ -1105,7 +967,7 @@ const styles = StyleSheet.create({
         borderRadius: scale(3),
     },
     searchBarRow: {
-        // 與 nativeStickySearchRow／資訊頁一致，避免 Scroll Edge 遮罩蓋住實色搜尋列
+        // 避免 Scroll Edge 遮罩蓋住搜尋列
         zIndex: 2,
         height: SEARCH_BAR_ROW_HEIGHT,
         paddingTop: TOP_SEGMENT_SEARCH_GAP,
@@ -1121,6 +983,9 @@ const styles = StyleSheet.create({
         right: 0,
         left: 0,
         zIndex: 10,
+    },
+    searchOverlay: {
+        zIndex: 11,
     },
     splitSharedHeader: {
         right: '60%',

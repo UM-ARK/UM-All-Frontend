@@ -18,6 +18,8 @@ import {useTranslation} from 'react-i18next';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
+import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
     buildHarborCategoryRows,
     getHarborCategoryKey,
@@ -29,7 +31,8 @@ import HarborCategoryIcon from '../components/HarborCategoryIcon';
 const SearchOptionModal = ({
     visible,
     title,
-    options,
+    options = [],
+    children,
     selectedKey,
     emptyLabel,
     hierarchical = false,
@@ -38,6 +41,8 @@ const SearchOptionModal = ({
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
+    const reducedMotion = useAppReducedMotion();
+    const insets = useSafeAreaInsets();
     const [collapsedCategoryIds, setCollapsedCategoryIds] = useState(
         () => new Set(),
     );
@@ -49,7 +54,9 @@ const SearchOptionModal = ({
         [collapsedCategoryIds, hierarchical, options],
     );
     const data = useMemo(
-        () => [{key: '', label: emptyLabel, value: null}, ...visibleOptions],
+        () => emptyLabel
+            ? [{key: '', label: emptyLabel, value: null}, ...visibleOptions]
+            : visibleOptions,
         [emptyLabel, visibleOptions],
     );
 
@@ -179,7 +186,7 @@ const SearchOptionModal = ({
         <Modal
             visible={visible}
             transparent
-            animationType="fade"
+            animationType={reducedMotion ? 'none' : 'fade'}
             onRequestClose={() => {
                 trigger();
                 onClose();
@@ -201,11 +208,12 @@ const SearchOptionModal = ({
                 <View
                     style={[
                         styles.optionModal,
+                        !children && {height: '72%'},
                         {
                             backgroundColor: theme.white,
-                            borderColor: theme.themeColorUltraLight,
+                            paddingBottom: Math.max(insets.bottom, scale(12)),
                         },
-                        theme.modalShadow,
+                        theme.viewShadow,
                     ]}>
                     <View style={styles.optionModalHeader}>
                         <Text
@@ -232,12 +240,15 @@ const SearchOptionModal = ({
                             />
                         </ScalePressable>
                     </View>
-                    <FlashList
-                        data={data}
-                        keyExtractor={item => item.key}
-                        renderItem={renderItem}
-                        keyboardShouldPersistTaps="handled"
-                    />
+                    {children || (
+                        <FlashList
+                            key={title}
+                            data={data}
+                            keyExtractor={item => item.key}
+                            renderItem={renderItem}
+                            keyboardShouldPersistTaps="handled"
+                        />
+                    )}
                 </View>
             </View>
         </Modal>
@@ -248,18 +259,17 @@ const styles = StyleSheet.create({
     modalPage: {
         flex: 1,
         alignItems: 'center',
-        justifyContent: 'center',
-        padding: scale(20),
+        justifyContent: 'flex-end',
     },
     modalBackdrop: {
-        opacity: 0.55,
+        opacity: 0.32,
     },
     optionModal: {
         width: '100%',
-        maxHeight: '72%',
-        minHeight: verticalScale(260),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(18),
+        maxWidth: scale(440),
+        maxHeight: '85%',
+        borderTopLeftRadius: scale(20),
+        borderTopRightRadius: scale(20),
         overflow: 'hidden',
     },
     optionModalHeader: {

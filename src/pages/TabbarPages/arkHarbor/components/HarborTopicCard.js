@@ -128,6 +128,8 @@ const HarborTopicCard = ({
     pressDelay,
     isRowLayout = false,
     preserveAuthorIdentity = false,
+    renderSearchText,
+    matchedPostNumber,
 }) => {
     const { theme } = useTheme();
     const { t, i18n } = useTranslation('harbor');
@@ -305,7 +307,13 @@ const HarborTopicCard = ({
                     {authorId}
                 </Text>
             ) : null}
-            {!hideAuthor && category ? separator : null}
+            {!hideAuthor && matchedPostNumber > 1 ? separator : null}
+            {matchedPostNumber > 1 ? (
+                <Text numberOfLines={1} style={[styles.rowMetaText, { color: theme.accentForeground }]}>
+                    {t('回覆 #{{number}}', { number: matchedPostNumber })}
+                </Text>
+            ) : null}
+            {(!hideAuthor || matchedPostNumber > 1) && category ? separator : null}
             {categoryButton}
             {wikiUpdatedLabel ? (
                 <>
@@ -359,7 +367,7 @@ const HarborTopicCard = ({
                 isWikiRow && styles.wikiRowTitle,
                 { color: theme.black.main },
             ]}>
-            {topic.title}
+            {renderSearchText ? renderSearchText(topic.title) : topic.title}
         </Text>
     );
     const excerpt = topic.excerpt ? (
@@ -370,7 +378,7 @@ const HarborTopicCard = ({
                 isRowLayout && styles.rowExcerpt,
                 { color: theme.black.third },
             ]}>
-            {topic.excerpt}
+            {renderSearchText ? renderSearchText(topic.excerpt) : topic.excerpt}
         </Text>
     ) : null;
     const cover = coverUrl && !coverFailed ? (
