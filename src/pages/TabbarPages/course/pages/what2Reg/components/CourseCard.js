@@ -1,9 +1,8 @@
-import React, { useEffect, memo } from 'react';
+import React, { memo } from 'react';
 import { View, StyleSheet } from 'react-native';
 
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
-import { useAppReducedMotion } from '../../../../../../contexts/ReducedMotionContext';
 import ScalePressable from '../../../../../../components/ScalePressable';
 import { trigger } from '../../../../../../utils/trigger';
 import { getCourseDisplayTitle } from '../utils/courseTitle';
@@ -11,22 +10,8 @@ import { splitCourseCode } from '../utils/courseCode';
 import { getSearchMatchRanges } from '../utils/search';
 
 import { scale } from 'react-native-size-matters';
-import Animated, {
-    cancelAnimation,
-    Easing,
-    ReduceMotion,
-    useAnimatedStyle,
-    useSharedValue,
-    withSequence,
-    withTiming,
-} from 'react-native-reanimated';
 import { t } from 'i18next';
 import { PROGRAMME_LEVELS } from '../../../../../../utils/courseProgramme';
-
-/** 首字母導航落地回饋：短促水平抖動（約 200ms） */
-const LETTER_SHAKE_EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-const LETTER_SHAKE_EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
-const LETTER_SHAKE_TIMING = { reduceMotion: ReduceMotion.System };
 
 const styles = StyleSheet.create({
     card: {
@@ -35,32 +20,11 @@ const styles = StyleSheet.create({
 });
 
 const CourseCard = memo(
-    ({ item, mode, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, sectionInfo, facultyFilter, onResultClick, shakeNonce }) => {
+    ({ item, mode, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, sectionInfo, facultyFilter, onResultClick }) => {
         const { theme } = useTheme();
         const { themeColor, black, secondThemeColor, white } = theme;
-        const reducedMotion = useAppReducedMotion();
         const isPostgraduate = programmeLevel === PROGRAMME_LEVELS.postgraduate;
         const isPreEnroll = !isPostgraduate && courseMode === 'preEnroll';
-
-        const shakeX = useSharedValue(0);
-        const animatedStyle = useAnimatedStyle(() => ({
-            transform: [{ translateX: shakeX.value }],
-        }));
-
-        // 右側首字母跳轉落地後短抖，讓使用者對上目標卡片
-        useEffect(() => {
-            if (!shakeNonce || reducedMotion) {
-                return;
-            }
-            cancelAnimation(shakeX);
-            shakeX.value = 0;
-            shakeX.value = withSequence(
-                withTiming(5, { duration: 45, easing: LETTER_SHAKE_EASE_OUT, ...LETTER_SHAKE_TIMING }),
-                withTiming(-5, { duration: 55, easing: LETTER_SHAKE_EASE_IN_OUT, ...LETTER_SHAKE_TIMING }),
-                withTiming(3, { duration: 50, easing: LETTER_SHAKE_EASE_IN_OUT, ...LETTER_SHAKE_TIMING }),
-                withTiming(0, { duration: 45, easing: LETTER_SHAKE_EASE_OUT, ...LETTER_SHAKE_TIMING }),
-            );
-        }, [shakeNonce, reducedMotion, shakeX]);
 
         // 從 item 中提取課程資訊
         const courseCode =
@@ -176,19 +140,16 @@ const CourseCard = memo(
                     styles.card,
                     cardWidth ? { width: cardWidth } : null,
                 ]}>
-                <Animated.View
-                    style={[
-                        {
-                            backgroundColor: white,
-                            borderRadius: scale(13),
-                            padding: scale(10),
-                            paddingVertical: scale(8),
-                            width: cardWidth,
-                            flexGrow: 1,
-                            justifyContent: 'space-between',
-                        },
-                        animatedStyle,
-                    ]}>
+                <View
+                    style={{
+                        backgroundColor: white,
+                        borderRadius: scale(13),
+                        padding: scale(10),
+                        paddingVertical: scale(8),
+                        width: cardWidth,
+                        flexGrow: 1,
+                        justifyContent: 'space-between',
+                    }}>
                     <View>
                         {/* 課程編號與開課標識 */}
                         <View
@@ -263,7 +224,7 @@ const CourseCard = memo(
                             {[summary, department].filter(Boolean).join(' · ')}
                         </Text>
                     ) : null}
-                </Animated.View>
+                </View>
             </ScalePressable>
         );
     },
