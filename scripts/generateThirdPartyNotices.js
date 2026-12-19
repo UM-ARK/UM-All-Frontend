@@ -35,7 +35,10 @@ add('asset', 'Noto Sans TC', '', 'OFL-1.1', [read(path.join(root, 'src/static/fo
 add('asset', 'Ant Design Icons', '', 'MIT', [supplied('ant-design')]);
 add('asset', 'Evil Icons', '', 'MIT', [supplied('evil-icons')]);
 add('asset', 'Feather', '', 'MIT', [supplied('feather')]);
-add('asset', 'Font Awesome Free', '6.7.2', 'OFL-1.1 · CC BY 4.0 · MIT', [supplied('fontawesome')]);
+// 字體與 React Native 封裝套件的版本不同。只顯示封裝套件明確指定的字體版本。
+const fontAwesome = JSON.parse(read(path.join(modules, '@react-native-vector-icons/fontawesome6/package.json')));
+const fontVersion = fontAwesome.devDependencies?.['@fortawesome/fontawesome-free'] || '';
+add('asset', 'Font Awesome Free', /^\d+\.\d+\.\d+$/.test(fontVersion) ? fontVersion : '', 'OFL-1.1 · CC BY 4.0 · MIT', [supplied('fontawesome')]);
 add('asset', 'Ionicons', '', 'MIT', [supplied('ionicons')]);
 add('asset', 'Material Design Icons', '', 'Pictogrammers Free License', [supplied('material-design-icons')]);
 add('asset', 'Material Symbols', '', 'Apache-2.0', [read(path.join(modules, '@expo/material-symbols/NOTICE')), apache]);

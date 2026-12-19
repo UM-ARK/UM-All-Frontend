@@ -3,6 +3,7 @@
   "main": "index.js",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/generateThirdPartyNotices.js",
     "android": "node scripts/runWithAndroidEmulatorMetro.js expo run:android",
     "androidDebugView": "adb shell setprop debug.firebase.analytics.app one.umall",
     "androidDebugViewOff": "adb shell setprop debug.firebase.analytics.app .none.",

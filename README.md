@@ -17,9 +17,10 @@
 
 ARK ALL 的功能及更新繼續免費。歡迎閱讀源碼、討論及參與開發。自願支持用於開發與維護，並不附帶商業授權、API 接入權或額外資料權限。
 
-> **授權方案審閱中**。下列第 1.0 版草案尚未生效，不改變既有權利。擬議方案允許非商業學習、自用及社群貢獻，商業開發、公開分發修改版及第三方接入正式服務須事先取得相應書面許可。第三方作品繼續沿用原有授權。
+> **ARK 社群授權協議第 1.0 版 · 2026 年 12 月 19 日**  
+> 在授權範圍內，歡迎非商業學習、自用及分享原始碼分支。商業開發、公開分發安裝包、營運公開服務及第三方接入官方 API 須事先取得相應書面許可。舊版本及第三方作品沿用原有授權。各文件的適用範圍及生效安排見下文連結。
 >
-> [ARK 社群授權草案](./LICENSE) · [API 使用條款草案](./API_TERMS.md) · [資料使用政策草案](./DATA_POLICY.md) · [貢獻指南及授權草案](./CONTRIBUTING.md) · [第三方授權與署名](./THIRD_PARTY_NOTICES.md)
+> [ARK 社群授權協議](./LICENSE) · [API 使用條款](./API_TERMS.md) · [資料使用政策](./DATA_POLICY.md) · [貢獻指南及授權](./CONTRIBUTING.md) · [第三方授權與署名](./THIRD_PARTY_NOTICES.md)
 
 <div align="center">
 
@@ -128,7 +129,7 @@ EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
 4. **EAS 雲端建置**：雲端不會自動帶上本機 `.env`，請於 [Expo Environment variables](https://docs.expo.dev/eas/environment-variables/) 為對應 profile 設定同名變數 `EXPO_PUBLIC_UM_API_TOKEN`。
 5. **取得方式**：依澳門大學 Open Data 官方流程申請；貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
 
-請勿分享個人金鑰。`EXPO_PUBLIC_*` 會隨建置寫入客戶端，切勿將含有個人金鑰的安裝包、Web 產物或更新檔提供給他人。詳見[資料使用政策草案](./DATA_POLICY.md)及[澳大使用條款](https://data.um.edu.mo/terms-and-conditions-of-use)。
+請勿分享個人金鑰。`EXPO_PUBLIC_*` 會隨建置寫入客戶端，切勿將含有個人金鑰的安裝包、Web 產物或更新檔提供給他人。詳見[資料使用政策](./DATA_POLICY.md)及[澳大使用條款](https://data.um.edu.mo/terms-and-conditions-of-use)。
 
 #### 真機連接本機 Harbor 和活動後端
 
