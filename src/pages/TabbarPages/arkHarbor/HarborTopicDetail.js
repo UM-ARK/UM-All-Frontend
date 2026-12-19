@@ -66,6 +66,7 @@ import HarborRelatedTopics from './topicDetail/HarborRelatedTopics';
 import HarborTopicActionBar from './topicDetail/HarborTopicActionBar';
 import HarborTopicDetailOverlays from './topicDetail/HarborTopicDetailOverlays';
 import HarborTopicDetailSkeleton from './topicDetail/HarborTopicDetailSkeleton';
+import HarborBubbleSkeleton from './topicDetail/HarborBubbleSkeleton';
 import {
     buildHarborPostMoreActions,
     canShowFlagMenu,
@@ -1272,6 +1273,14 @@ const HarborTopicDetail = ({
     );
 
     if (isLoading && !topic) {
+        if (!requestedWikiSection && (route.params?.bubbleSkeleton || fromUmEvent)) {
+            return (
+                <HarborBubbleSkeleton
+                    topInset={isLiquidGlassSupported ? headerHeight : 0}
+                    title={initialTopicTitle}
+                />
+            );
+        }
         return (
             <HarborTopicDetailSkeleton
                 headerHeight={headerHeight}

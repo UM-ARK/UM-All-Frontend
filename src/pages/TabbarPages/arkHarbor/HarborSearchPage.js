@@ -22,6 +22,7 @@ import HarborSearchPanel from './search/HarborSearchPanel';
 import HarborSearchResults from './search/HarborSearchResults';
 import SearchOptionModal from './search/SearchOptionModal';
 import useHarborSearch from './search/useHarborSearch';
+import {showBubbleSkeleton} from './topicDetail/harborBubbleLayout';
 
 const HarborSearchPage = ({route, navigation}) => {
     const {theme} = useTheme();
@@ -110,6 +111,7 @@ const HarborSearchPage = ({route, navigation}) => {
                 topicId: item.topicId,
                 postNumber: item.postNumber || 1,
                 topicTitle: item.title,
+                bubbleSkeleton: showBubbleSkeleton(item.topic),
             });
         },
         [collapseSearchFocus, navigation, trackResultOpen],

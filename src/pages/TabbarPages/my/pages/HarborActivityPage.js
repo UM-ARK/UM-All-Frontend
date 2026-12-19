@@ -21,6 +21,7 @@ import {
 import {trigger} from '../../../../utils/trigger';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import HarborTopicCard from '../../arkHarbor/components/HarborTopicCard';
+import { showBubbleSkeleton } from '../../arkHarbor/topicDetail/harborBubbleLayout';
 import HarborActivityRow from '../components/HarborActivityRow';
 import HarborEmptyState from '../components/HarborEmptyState';
 
@@ -239,6 +240,7 @@ const HarborActivityPage = ({
             navigation.navigate('HarborTopicDetail', {
                 topicId: topic.id,
                 topicTitle: topic.title,
+                bubbleSkeleton: showBubbleSkeleton(topic),
             });
         },
         [navigation],

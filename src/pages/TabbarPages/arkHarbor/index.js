@@ -47,6 +47,7 @@ import { harborTopicRowInsets } from './components/HarborTopicCard';
 import HarborTopicList from './components/HarborTopicList';
 import { createHarborNativeStack } from './HarborNativeStack';
 import HarborTopicDetail from './HarborTopicDetail';
+import { showBubbleSkeleton } from './topicDetail/harborBubbleLayout';
 import searchFieldStyles, {
     SEARCH_FIELD_ICON_SIZE,
     SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
@@ -965,6 +966,7 @@ const ForumPage = ({ navigation }) => {
                                     params: {
                                         topicId: selectedTopic.id,
                                         topicTitle: selectedTopic.title,
+                                        bubbleSkeleton: showBubbleSkeleton(selectedTopic),
                                     },
                                 }}
                                 navigation={detailNavigation}

@@ -44,6 +44,7 @@ import {
 } from '../../../../utils/harbor/harborTopicUpdates';
 import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
+import { showBubbleSkeleton } from '../topicDetail/harborBubbleLayout';
 import {
     HarborFullState,
     HarborInlineRetry,
@@ -690,6 +691,7 @@ const HarborTopicList = ({
             navigation.navigate('HarborTopicDetail', {
                 topicId: topic.id,
                 topicTitle: topic.title,
+                bubbleSkeleton: showBubbleSkeleton(topic),
             });
         },
         [navigation, onTopicPress],
