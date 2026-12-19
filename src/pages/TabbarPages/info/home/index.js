@@ -11,20 +11,14 @@ import {
 // 本地工具
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import {
-    BASE_URI,
-    CAMPUS_SANDBOX,
-    GET,
-} from '../../../../utils/pathMap.js';
+import { CAMPUS_SANDBOX } from '../../../../utils/pathMap.js';
 import EventPage from './EventPage.js';
 import ModalBottom from '../../../../components/ModalBottom.js';
-import { setAPPInfo, handleLogout } from '../../../../utils/storageKits.js';
+import { setAPPInfo } from '../../../../utils/storageKits.js';
 import { useAppUpdate } from '../../../../contexts/AppUpdateContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { trigger } from '../../../../utils/trigger.js';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import axios from 'axios';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 import TopScrollEdgeBackdrop from '../../../../components/TopScrollEdgeBackdrop';
@@ -50,7 +44,7 @@ const HomeScreen = forwardRef(function HomeScreen({
     const feedOwner = Platform.OS === 'web' ? 'web' : status === 'signedIn' ? user?.id : status;
     const { white, bg_color, black, themeColor, viewShadow } = theme;
     const { t } = useTranslation(['common', 'home']);
-    const { hasUpdate, isPreviewMode, serverInfo, summaryLine, syncServerInfo, openUpdateSheet } = useAppUpdate();
+    const { hasUpdate, isPreviewMode, serverInfo, summaryLine, checkForUpdate, openUpdateSheet } = useAppUpdate();
     const [scrollY] = useState(() => new Animated.Value(0));
 
     // 狀態
@@ -90,53 +84,12 @@ const HomeScreen = forwardRef(function HomeScreen({
         }
     }, [active, focused]);
 
-    const getAppData = async (isLogin) => {
+    const getAppData = async (force) => {
         if (CAMPUS_SANDBOX) {return;}
-        let URL = BASE_URI + GET.APP_INFO;
-        await axios
-            .get(URL)
-            .then(res => {
-                let json = res.data;
-                if (json.message == 'success') {
-                    checkInfo(json.content, isLogin);
-                }
-            })
-            .catch(err => {
-                if (err.code == 'ERR_NETWORK' || err.code == 'ECONNABORTED') {
-                    setNetworkError(true);
-                }
-            });
-    };
-
-    const checkInfo = async (serverInfo, isLogin) => {
-        try {
-            const strAppInfo = await AsyncStorage.getItem('appInfo');
-            if (strAppInfo == null) {
-                setAPPInfo(serverInfo);
-            } else {
-                const appInfo = strAppInfo ? JSON.parse(strAppInfo) : {};
-                // 服務器API更新，需要重新登錄
-                if (
-                    appInfo.API_version &&
-                    appInfo.API_version != serverInfo.API_version
-                ) {
-                    if (isLogin) {
-                        alert('服務器API更新，需要重新登錄');
-                        handleLogout();
-                    } else {
-                        setAPPInfo(serverInfo);
-                    }
-                } else {
-                    setAPPInfo(serverInfo);
-                }
-            }
-
-            await syncServerInfo(serverInfo);
-        } catch (e) {
-            // console.error(e);
-        }
-        finally {
-            setNetworkError(false);
+        const result = await checkForUpdate({ force });
+        setNetworkError(!result.ok && result.reason === 'network');
+        if (result.ok && result.serverInfo) {
+            await setAPPInfo(result.serverInfo);
         }
     };
 
@@ -156,7 +109,7 @@ const HomeScreen = forwardRef(function HomeScreen({
         try {
             await Promise.allSettled([
                 onRefresh(),
-                getAppData(),
+                getAppData(true),
                 wait(MIN_REFRESH_DURATION),
             ]);
         } finally {

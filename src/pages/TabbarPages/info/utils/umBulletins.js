@@ -13,7 +13,7 @@ export const UM_STAFF_BULLETINS_URL = UM_BULLETINS_URL.replace('Student', 'Staff
 export const UM_BULLETINS_CACHE_KEY = CAMPUS_SANDBOX
     ? 'ARK_SANDBOX_UM_BULLETINS_CACHE_V2'
     : 'ARK_UM_BULLETINS_CACHE_V2';
-export const UM_BULLETINS_CACHE_TTL_MS = 15 * 60 * 1000;
+export const UM_BULLETINS_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const FETCH_TIMEOUT_MS = 15000;
 const BOARD_AUDIENCES = {
@@ -178,7 +178,7 @@ const normalizeCachedEntry = stored => {
         : Number.isFinite(stored.cachedAt)
             ? stored.cachedAt
             : null;
-    return { items: stored.items, savedAt };
+    return { items: stored.items, savedAt, etag: stored.etag };
 };
 
 const readCacheEntry = async () => {
@@ -196,13 +196,20 @@ const isFresh = (savedAt, now = Date.now()) => (
     && now - savedAt < UM_BULLETINS_CACHE_TTL_MS
 );
 
-const fetchBulletinsPayload = async url => {
+const fetchBulletinsPayload = async (url, snapshot = false) => {
+    const cached = snapshot ? memoryCache : null;
     const controller = new AbortController();
     let timeoutId = null;
     let timedOut = false;
 
     const request = (async () => {
-        const response = await fetch(url, { signal: controller.signal });
+        const response = await fetch(url, {
+            signal: controller.signal,
+            ...(cached?.etag ? { headers: { 'If-None-Match': cached.etag } } : {}),
+        });
+        if (response.status === 304 && cached?.etag) {
+            return { items: recentBulletins(cached.items), etag: cached.etag };
+        }
         if (response?.ok === false) {
             throw new Error(`讀取電子公告失敗 (${response.status ?? 'unknown'})`);
         }
@@ -210,7 +217,13 @@ const fetchBulletinsPayload = async url => {
         if (!Array.isArray(payload)) {
             throw new Error('電子公告資料格式錯誤');
         }
-        return payload;
+        if (!snapshot) {return payload;}
+        const etag = response.headers?.get?.('etag');
+        const items = normalizeBulletins(payload);
+        if (!CAMPUS_SANDBOX && (!etag || !items.length)) {
+            throw new Error('公告快照尚未就緒');
+        }
+        return { items, etag };
     })().catch(error => {
         if (timedOut) {
             throw new Error('讀取電子公告超時');
@@ -223,7 +236,7 @@ const fetchBulletinsPayload = async url => {
             timedOut = true;
             controller.abort();
             reject(new Error('讀取電子公告超時'));
-        }, FETCH_TIMEOUT_MS);
+        }, snapshot ? 5000 : FETCH_TIMEOUT_MS);
     });
 
     return Promise.race([request, timeout]).finally(() => {
@@ -252,13 +265,18 @@ const fetchBulletins = () => {
     if (inFlightRequest) {
         return inFlightRequest;
     }
-    const urls = CAMPUS_SANDBOX
-        ? [UM_EVENTS_API_BASE + '/bulletins/']
-        : [UM_BULLETINS_URL, UM_STAFF_BULLETINS_URL];
-    const request = Promise.all(urls.map(fetchBulletinsPayload))
-        .then(async payloads => {
+    const request = fetchBulletinsPayload(UM_EVENTS_API_BASE + '/bulletins/?fresh=1', true)
+        .catch(async error => {
+            if (CAMPUS_SANDBOX) {throw error;}
+            const payloads = await Promise.all([
+                fetchBulletinsPayload(UM_BULLETINS_URL),
+                fetchBulletinsPayload(UM_STAFF_BULLETINS_URL),
+            ]);
+            return { items: normalizeBulletins(payloads.flat()) };
+        })
+        .then(async result => {
             const entry = {
-                items: normalizeBulletins(payloads.flat()),
+                ...result,
                 savedAt: Date.now(),
             };
             memoryCache = entry;

@@ -255,7 +255,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         const query = inSearch ? searchQuery : '';
         if (row.kind === 'event') {
             const entry = meta?.[String(row.item.itemId)];
-            return <EventAgendaRow {...row.agenda} compact language={language} searchQuery={query}
+            const { key, ...agenda } = row.agenda;
+            return <EventAgendaRow key={key} {...agenda} compact language={language} searchQuery={query}
                 onSearchResultPress={inSearch ? saveQuery : undefined}
                 arkEventId={entry?.id} discussion={entry?.discussion} />;
         }

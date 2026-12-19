@@ -133,7 +133,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
     const { t } = useTranslation('common');
     const reducedMotion = useAppReducedMotion();
     const isSearching = (searchQuery || '').trim().length > 0;
-    const { groups, events, total, loading, error, refresh } = useArkEvents(true, active, searchQuery);
+    const { ongoingCount, events, total, loading, error, refresh } = useArkEvents(true, active, searchQuery);
     const showEventsPreview = !isSearching || total > 0 || loading || error;
 
     useEffect(() => {
@@ -478,7 +478,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                         style={{ paddingHorizontal: CLUB_GRID_HORIZONTAL_PADDING, paddingVertical: scale(8) }}>
                         <ArkEventsPreview
                             events={events}
-                            ongoingCount={groups.ongoing.length}
+                            ongoingCount={ongoingCount}
                             loading={loading}
                             error={error}
                             searchQuery={searchQuery.trim()}

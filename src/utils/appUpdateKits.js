@@ -32,16 +32,27 @@ export function getLocalAppVersion() {
     return Application.nativeApplicationVersion ?? '';
 }
 
+let lastAppInfo;
+
 /**
- * 向伺服器取得 APP 資訊（與首頁 getAppData 相同端點）
+ * 向伺服器取得 APP 資訊
  * @returns {Promise<{ ok: true, content: object } | { ok: false, reason: 'api' | 'network' }>}
  */
 export async function fetchAppInfoFromServer() {
     const URL = BASE_URI + GET.APP_INFO;
     try {
-        const res = await axios.get(URL);
+        const cached = lastAppInfo;
+        const res = await axios.get(URL, {
+            timeout: 8000,
+            headers: cached?.etag ? { 'If-None-Match': cached.etag } : undefined,
+            validateStatus: status => status === 200 || status === 304,
+        });
+        if (res.status === 304 && cached?.etag) {
+            return { ok: true, content: cached.content };
+        }
         const json = res.data;
         if (json?.message === 'success' && json.content) {
+            lastAppInfo = { content: json.content, etag: res.headers?.etag };
             return { ok: true, content: json.content };
         }
         return { ok: false, reason: 'api' };

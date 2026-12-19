@@ -30,21 +30,16 @@ import {
 import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
 import { uiStyle, ThemeContext } from '../../../components/ThemeContext';
-import { UM_API_NEWS, UM_API_TOKEN } from '../../../utils/pathMap';
+import { NEWS_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
 import { trigger } from '../../../utils/trigger';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import {
-    readUMOpenDataCache,
-    UM_NEWS_CACHE_KEY,
-    writeUMOpenDataCache,
-} from '../../../utils/umOpenDataCache';
+import { readUMOpenDataCache } from '../../../utils/umOpenDataCache';
 
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NavigationContext } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 import lodash from 'lodash';
@@ -203,22 +198,12 @@ const NewsPage = forwardRef(function NewsPage({
             setIsRefreshing(true);
         }
         try {
-            const res = await axios.get(UM_API_NEWS, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
-            });
-            const result = res.data._embedded;
-            if (!Array.isArray(result)) {
-                throw new Error('Invalid UM news response');
-            }
+            const result = await fetchUMPublicData('news');
             if (!canApply()) {
                 return;
             }
             hasVisibleDataRef.current = true;
-            setNewsItems(result);
-            writeUMOpenDataCache(UM_NEWS_CACHE_KEY, result);
+            setNewsItems(result.items);
         } catch (error) {
             if (!canApply()) {
                 return;
@@ -244,7 +229,7 @@ const NewsPage = forwardRef(function NewsPage({
         mountedRef.current = true;
 
         const initializeData = async () => {
-            const cached = await readUMOpenDataCache(UM_NEWS_CACHE_KEY);
+            const cached = await readUMOpenDataCache(NEWS_CACHE_KEY);
             if (cancelled) {
                 return;
             }
