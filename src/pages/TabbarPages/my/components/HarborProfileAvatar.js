@@ -14,6 +14,7 @@ import { useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import { trigger } from '../../../../utils/trigger';
+import { profileAvatarLayout } from './HarborAvatarTransition';
 
 export const AVATAR_SIZE = scale(94);
 
@@ -115,12 +116,12 @@ export default function HarborProfileAvatar({ source, scrollY }) {
     const ref = React.useRef(null);
     const [origin, setOrigin] = React.useState(null);
     const collapse = useAnimatedStyle(() => {
-        const p = Math.min(1, scrollY.get() / AVATAR_SIZE);
+        const layout = profileAvatarLayout(scrollY.get(), AVATAR_SIZE);
         return {
-            opacity: Math.min(1, (1 - p) * 3),
+            opacity: layout.opacity,
             transform: reduced ? [] : [
-                { translateY: p * AVATAR_SIZE * 0.34 },
-                { scale: 1 - p * 0.65 },
+                { translateY: layout.shift },
+                { scale: layout.scale },
             ],
         };
     });

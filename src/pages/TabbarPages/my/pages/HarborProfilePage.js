@@ -513,6 +513,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         username,
     );
     const scrollY = useSharedValue(0);
+    const miniFrame = useSharedValue(null);
     const handleScroll = useAnimatedScrollHandler(event => {
         scrollY.set(Math.max(0, event.contentOffset.y));
     });
@@ -666,7 +667,7 @@ const HarborProfilePage = ({ navigation, route }) => {
 
         navigation.setOptions({
             headerTitle: showProfile
-                ? () => <ProfileHeaderTitle scrollY={scrollY} source={avatarSource} name={name} />
+                ? () => <ProfileHeaderTitle scrollY={scrollY} source={avatarSource} name={name} miniFrame={miniFrame} />
                 : isEditing ? t('編輯個人資料') : t('Harbor 個人資料'),
             headerStyle: {
                 backgroundColor: isLiquidGlassSupported
@@ -775,6 +776,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         canSave,
         isEditing,
         justSaved,
+        miniFrame,
         name,
         scrollY,
         showProfile,
@@ -1055,6 +1057,9 @@ const HarborProfilePage = ({ navigation, route }) => {
                         user={viewedUser}
                         username={username}
                         source={avatarSource}
+                        avatarOrigin={isOwnProfile ? route?.params?.avatarOrigin : null}
+                        miniFrame={miniFrame}
+                        isOwnProfile={isOwnProfile}
                         scrollY={scrollY}
                         summaryVisible={isSummaryVisible}
                         badgesVisible={areBadgesVisible}

@@ -5,13 +5,17 @@ import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
+import Animated, {Easing, useAnimatedStyle, useSharedValue, withTiming} from 'react-native-reanimated';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
+import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {trigger} from '../../../../utils/trigger';
 import {formatJoinedAt} from '../utils/harborUi';
+import {useProfileOrigin} from './HarborAvatarTransition';
+import {ProfileLevel} from './HarborProfileHeader';
 
 const AVATAR_SOURCE = require('../../../../static/img/logo_round.png');
 
@@ -25,53 +29,63 @@ const HarborProfileCard = ({
     const {t, i18n} = useTranslation(['my', 'common']);
     const joinedAt = formatJoinedAt(user.joinedAt, i18n.language);
     const onAvatarPress = onProfilePress || onEditProfilePress;
+    const {anchor, style: avatarMotion, open} = useProfileOrigin(onAvatarPress);
+    const reduced = useAppReducedMotion();
+    const turns = useSharedValue(0);
+    const gearStyle = useAnimatedStyle(() => ({
+        transform: [{rotate: `${turns.get()}deg`}],
+    }));
+    const openProfile = () => {
+        trigger();
+        open();
+    };
 
     return (
         <View style={styles.container}>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={t('Harbor 個人資料')}
-                disabled={!onAvatarPress}
-                style={styles.avatarButton}
-                onPress={() => {
-                    trigger();
-                    onAvatarPress?.();
-                }}>
-                <Image
-                    source={
-                        user.avatarUrl ? {uri: user.avatarUrl} : AVATAR_SOURCE
-                    }
-                    style={styles.avatar}
-                    contentFit="cover"
-                />
-            </ScalePressable>
-
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={t('Harbor 個人資料')}
-                disabled={!onProfilePress}
-                style={styles.identity}
-                onPress={() => {
-                    trigger();
-                    onProfilePress?.();
-                }}>
-                <View style={styles.nameRow}>
-                    <Text
-                        numberOfLines={1}
-                        style={[styles.name, {color: theme.black.main}]}>
-                        {user.displayName || user.username}
-                    </Text>
-                    {onProfilePress ? (
-                        <Ionicons
-                            name="chevron-forward"
-                            size={scale(13)}
-                            color={theme.themeColor}
+            <View ref={anchor} collapsable={false} style={styles.avatarButton}>
+                <Animated.View style={avatarMotion}>
+                    <ScalePressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('Harbor 個人資料')}
+                        disabled={!onAvatarPress}
+                        onPress={openProfile}>
+                        <Image
+                            source={user.profileAvatarUrl || user.avatarUrl
+                                ? {uri: user.profileAvatarUrl || user.avatarUrl}
+                                : AVATAR_SOURCE}
+                            placeholder={user.avatarUrl ? {uri: user.avatarUrl} : undefined}
+                            placeholderContentFit="cover"
+                            style={styles.avatar}
+                            contentFit="cover"
                         />
-                    ) : null}
-                </View>
-                <Text style={[styles.handle, {color: theme.black.second}]}>
-                    @{user.username}
-                </Text>
+                    </ScalePressable>
+                </Animated.View>
+            </View>
+
+            <View style={styles.identity}>
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Harbor 個人資料')}
+                    disabled={!onProfilePress}
+                    onPress={openProfile}>
+                    <View style={styles.nameRow}>
+                        <Text
+                            numberOfLines={1}
+                            style={[styles.name, {color: theme.black.main}]}>
+                            {user.displayName || user.username}
+                        </Text>
+                        {onProfilePress ? (
+                            <Ionicons
+                                name="chevron-forward"
+                                size={scale(13)}
+                                color={theme.themeColor}
+                            />
+                        ) : null}
+                    </View>
+                    <Text style={[styles.handle, {color: theme.black.second}]}>
+                        @{user.username}
+                    </Text>
+                </ScalePressable>
                 <View style={styles.metaRow}>
                     <MaterialCommunityIcons
                         name="forum-outline"
@@ -87,31 +101,39 @@ const HarborProfileCard = ({
                             {backgroundColor: theme.themeColorUltraLight},
                         ]}
                     />
-                    <Text style={[styles.trust, {color: theme.black.second}]}>
-                        LV {user.trustLevel ?? 0}
-                    </Text>
+                    <ProfileLevel level={user.trustLevel ?? 0} inline />
                 </View>
                 {joinedAt ? (
-                    <Text style={[styles.joinedAt, {color: theme.black.second}]}>
+                    <Text style={[styles.joinedAt, {color: theme.black.third}]}>
                         {t('於 {{date}} 加入', {date: joinedAt})}
                     </Text>
                 ) : null}
-            </ScalePressable>
+            </View>
 
             {onSettingsPress ? (
                 <ScalePressable
                     accessibilityRole="button"
                     accessibilityLabel={t('設置', {ns: 'common'})}
                     style={styles.actionButton}
+                    onPressIn={() => {
+                        if (!reduced) {
+                            turns.set(withTiming(turns.get() + 90, {
+                                duration: 280,
+                                easing: Easing.bezier(0.23, 1, 0.32, 1),
+                            }));
+                        }
+                    }}
                     onPress={() => {
                         trigger();
                         onSettingsPress();
                     }}>
-                    <Ionicons
-                        name="settings-outline"
-                        size={scale(18)}
-                        color={theme.black.second}
-                    />
+                    <Animated.View style={gearStyle}>
+                        <Ionicons
+                            name="settings-outline"
+                            size={scale(18)}
+                            color={theme.black.second}
+                        />
+                    </Animated.View>
                 </ScalePressable>
             ) : null}
         </View>
@@ -133,6 +155,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     avatarButton: {
+        zIndex: 1,
         minWidth: 44,
         minHeight: 44,
     },
@@ -188,11 +211,6 @@ const styles = StyleSheet.create({
         width: StyleSheet.hairlineWidth,
         height: verticalScale(10),
         marginHorizontal: scale(2),
-    },
-    trust: {
-        ...uiStyle.defaultText,
-        fontSize: scale(10),
-        fontWeight: '650',
     },
     joinedAt: {
         ...uiStyle.defaultText,

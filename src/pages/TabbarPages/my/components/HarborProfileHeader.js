@@ -16,6 +16,7 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { trigger } from '../../../../utils/trigger';
 import HarborProfileAvatar, { AVATAR_SIZE } from './HarborProfileAvatar';
+import { ProfileAvatarTarget, profileAvatarLayout, useProfileTargetStyle } from './HarborAvatarTransition';
 
 const arrive = {
     from: { transform: [{ translateX: 42 }, { translateY: 4 }, { rotate: '9deg' }] },
@@ -50,12 +51,19 @@ function Sailboat({ size, raise = false }) {
         <Svg width={size} height={size} viewBox="0 0 64 64">
             <Path fill={raise ? theme.sheetAction : theme.trueWhite} d="M33 9 3 48h30Z" />
             <Path fill={raise ? theme.themeColor : theme.sheetAction} d="M36 16v32h24Z" />
-            <Path fill={theme.sand} d="M33 9V0L17 5Z" />
+            {!raise ? <Path fill={theme.sand} d="M33 9V0L17 5Z" /> : null}
         </Svg>
     );
     return (
         <View style={{ width: size, height: size }}>
             {raise ? <IconMotion frames={hoist} delay={170} duration={360}>{sails}</IconMotion> : sails}
+            {raise ? (
+                <IconMotion frames={hoist} delay={420} duration={260} style={StyleSheet.absoluteFill}>
+                    <Svg width={size} height={size} viewBox="0 0 64 64">
+                        <Path fill={theme.sand} d="M33 9V0L17 5Z" />
+                    </Svg>
+                </IconMotion>
+            ) : null}
             <Svg style={StyleSheet.absoluteFill} width={size} height={size} viewBox="0 0 64 64">
                 <Path fill={theme.accentForeground} d="M0 51h64L54 62H11Z" />
             </Svg>
@@ -94,12 +102,26 @@ function HarborCoast() {
     );
 }
 
-function ProfileLevel({ level }) {
+const crewNames = ['新旅客', '見習水手', '正式船員', '舵手', '領航員'];
+const crewDescriptions = [
+    '歡迎登上方舟！先看看大家在聊甚麼。達到 LV 1 或已認證為 UMer，就可以發起 Chat。',
+    '你已經開始熟悉 Harbor 了。現在可以發起 Chat，跟其他船員打個招呼。',
+    '你已經是方舟的一分子了。謝謝你在 Harbor 分享話題，回應同學。',
+    '謝謝你一直參與討論，幫助新船員在 Harbor 找到方向。',
+    '你已到達最高等級。謝謝你帶領新船員認識 Harbor，讓大家在這裏互相幫忙。',
+];
+
+export function ProfileLevel({ level, own = true, inline = false }) {
     const { theme } = useTheme();
     const { t } = useTranslation('my');
     const reduced = useAppReducedMotion();
     const sheet = React.useRef(null);
-    const title = t('Harbor 等級 · LV {{level}}', { level });
+    const rank = Number(level);
+    const title = crewNames[rank]
+        ? `LV ${rank} · ${t(crewNames[rank])}`
+        : t('Harbor 等級 · LV {{level}}', { level });
+    const next = crewNames[rank + 1];
+    const foreground = inline ? theme.black.second : theme.trueWhite;
 
     return (
         <>
@@ -107,12 +129,12 @@ function ProfileLevel({ level }) {
                 accessibilityLabel={title}
                 accessibilityRole="button"
                 hitSlop={8}
-                style={[styles.level, { backgroundColor: theme.sheetAction }]}
+                style={[styles.level, !inline && styles.levelPill, !inline && { backgroundColor: theme.sheetAction }]}
                 onPress={() => { trigger(); sheet.current?.show(); }}>
                 <Svg width={scale(12)} height={scale(12)} viewBox="0 0 24 24">
-                    <Path fill={theme.trueWhite} d="M12 2 2 16h10Zm2 3v11h8ZM1 18h22l-4 4H5Z" />
+                    <Path fill={foreground} d="M12 2 2 16h10Zm2 3v11h8ZM1 18h22l-4 4H5Z" />
                 </Svg>
-                <Text style={[styles.levelText, { color: theme.trueWhite }]}>LV {level}</Text>
+                <Text style={[inline ? styles.inlineLevelText : styles.levelText, { color: foreground }]}>LV {level}</Text>
             </ScalePressable>
             <ActionSheet
                 ref={sheet}
@@ -121,13 +143,33 @@ function ProfileLevel({ level }) {
                 useBottomSafeAreaPadding
                 containerStyle={{ backgroundColor: theme.white }}>
                 <ScrollView contentContainerStyle={styles.sheet}>
-                    <View style={[styles.emblem, { backgroundColor: theme.tonal.primary15 }]}>
-                        <Sailboat size={scale(52)} raise />
+                    <View style={[styles.emblem, { backgroundColor: theme.serviceCoast.day.shallow }]}>
+                        <Svg width="100%" height="100%" viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
+                            <Path fill={theme.trueWhite} opacity={theme.isLight ? 0.75 : 0.16}
+                                d="M-3 41q8-8 14-5c4-14 19-11 21 0q8-1 10 5ZM64 29q5-8 10-6 7-13 16 0 6 0 8 6Z" />
+                            <Path fill={theme.serviceCoast.day.sky} d="M0 73Q16 61 51 69T100 64V100H0Z" />
+                        </Svg>
+                        <Sailboat size={scale(58)} raise />
+                        <Svg width="100%" height="100%" viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
+                            <Path fill={theme.themeColor} d="M0 80Q21 72 52 78T100 75V100H0Z" />
+                            <Path fill={theme.serviceCoast.day.shallow} d="M0 86Q27 93 51 86T100 85V100H0Z" />
+                        </Svg>
                     </View>
                     <Text style={[styles.name, { color: theme.black.main }]}>{title}</Text>
                     <Text style={[styles.explanation, { color: theme.black.second }]}>
-                        {t('Harbor 會按閱讀和參與討論的情況調整論壇等級。達到 LV 1 或已認證為 UMer，就可以發起 Chat。')}
+                        {own && crewDescriptions[rank]
+                            ? t(crewDescriptions[rank])
+                            : t('Harbor 會按閱讀和參與討論的情況調整論壇等級。達到 LV 1 或已認證為 UMer，就可以發起 Chat。')}
                     </Text>
+                    {next ? (
+                        <View style={[styles.next, { backgroundColor: theme.tonal.primary15 }]}>
+                            <Ionicons name="compass-outline" size={scale(20)} color={theme.accentForeground} />
+                            <Text style={[styles.nextLabel, { color: theme.accentForeground }]}>{t('下一站')}</Text>
+                            <Text style={[styles.nextRank, { color: theme.accentForeground }]}>
+                                LV {rank + 1} · {t(next)}
+                            </Text>
+                        </View>
+                    ) : null}
                     <SheetActionButton label={t('知道了')} onPress={() => sheet.current?.hide()} />
                 </ScrollView>
             </ActionSheet>
@@ -135,14 +177,27 @@ function ProfileLevel({ level }) {
     );
 }
 
-export function ProfileHeaderTitle({ scrollY, source, name }) {
+export function ProfileHeaderTitle({ scrollY, source, name, miniFrame }) {
     const { theme } = useTheme();
+    const motion = useProfileTargetStyle(true);
+    const anchor = React.useRef(null);
+    const measureMini = () => {
+        anchor.current?.measureInWindow((x, y, size, height) => {
+            if (size && height) {
+                miniFrame.set({ x: x + size / 2, y: y + height / 2, size });
+            }
+        });
+    };
     const appear = useAnimatedStyle(() => ({
-        opacity: Math.min(1, Math.max(0, (scrollY.get() / AVATAR_SIZE - 0.72) / 0.28)),
+        opacity: profileAvatarLayout(scrollY.get(), AVATAR_SIZE).titleOpacity,
     }));
     return (
         <Animated.View style={[styles.title, appear]} pointerEvents="none">
-            <Image source={source} style={styles.mini} />
+            <View ref={anchor} collapsable={false} onLayout={measureMini}>
+                <Animated.View style={motion}>
+                    <Image source={source} style={styles.mini} />
+                </Animated.View>
+            </View>
             <Text numberOfLines={1} style={[styles.titleText, { color: theme.black.main }]}>{name}</Text>
         </Animated.View>
     );
@@ -181,7 +236,7 @@ function ChatAction({ busy, restricted, onPress }) {
 }
 
 export default function HarborProfileHeader({
-    user, username, source, scrollY, summaryVisible, badgesVisible,
+    user, username, source, avatarOrigin, miniFrame, isOwnProfile, scrollY, summaryVisible, badgesVisible,
     onTopics, onBadges, onChat, openingChat, chatRestriction,
 }) {
     const { theme } = useTheme();
@@ -194,6 +249,7 @@ export default function HarborProfileHeader({
         !/^(?:trust[ _-]?level|信任等級|TL|LV)[ _-]*\d+$/i.test(role) &&
         !(umer && (role === 'Harbor 會員' || role === 'UMer'));
     const accent = theme.isLight ? theme.sheetAction : theme.accentForeground;
+    const avatar = <HarborProfileAvatar source={source} scrollY={scrollY} />;
     const stats = [
         { key: 'topicsCreated', label: t('話題'), onPress: onTopics },
         { key: 'likesReceived', label: t('收到的讚') },
@@ -203,12 +259,16 @@ export default function HarborProfileHeader({
     return (
         <View style={[styles.hero, { backgroundColor: theme.white }]}>
             <HarborCoast />
-            <HarborProfileAvatar source={source} scrollY={scrollY} />
+            {avatarOrigin ? (
+                <ProfileAvatarTarget origin={avatarOrigin} scrollY={scrollY} miniFrame={miniFrame}>
+                    {avatar}
+                </ProfileAvatarTarget>
+            ) : avatar}
             <View style={styles.nameRow}>
                 <Text numberOfLines={1} style={[styles.name, { color: theme.black.main }]}>
                     {user?.displayName || username}
                 </Text>
-                <ProfileLevel level={user?.trustLevel ?? 0} />
+                <ProfileLevel level={user?.trustLevel ?? 0} own={isOwnProfile} />
             </View>
             <Text numberOfLines={1} style={[styles.handle, { color: theme.black.third }]}>@{username}</Text>
             {umer || showRole ? (
@@ -270,10 +330,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: scale(3),
-        borderRadius: scale(18),
-        paddingHorizontal: scale(7),
         paddingVertical: scale(3),
     },
+    levelPill: {
+        borderRadius: scale(18),
+        paddingHorizontal: scale(7),
+    },
+    inlineLevelText: { ...uiStyle.defaultText, fontSize: scale(10), fontWeight: '600' },
     levelText: { ...uiStyle.defaultText, fontSize: scale(11), fontWeight: '750' },
     handle: { ...uiStyle.defaultText, fontSize: scale(13), marginTop: scale(3) },
     identity: { flexDirection: 'row', alignItems: 'center', gap: scale(5), marginTop: scale(7) },
@@ -296,12 +359,22 @@ const styles = StyleSheet.create({
     chatText: { ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '650', flexShrink: 1 },
     sheet: { padding: scale(20), gap: scale(12) },
     emblem: {
-        width: scale(86),
-        height: scale(86),
-        borderRadius: scale(43),
+        width: scale(94),
+        height: scale(94),
+        borderRadius: scale(47),
+        overflow: 'hidden',
         alignSelf: 'center',
         alignItems: 'center',
         justifyContent: 'center',
     },
+    next: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(8),
+        padding: scale(13),
+        borderRadius: scale(14),
+    },
+    nextLabel: { ...uiStyle.defaultText, fontSize: scale(13), flex: 1 },
+    nextRank: { ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '650', flexShrink: 1 },
     explanation: { ...uiStyle.defaultText, fontSize: scale(13), lineHeight: scale(21), textAlign: 'center', marginVertical: scale(8) },
 });

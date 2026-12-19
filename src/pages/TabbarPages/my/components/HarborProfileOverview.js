@@ -29,7 +29,6 @@ const QUICK_ACTION_ROUTES = {
             title: t('贊過'),
         }),
     drafts: navigation => navigation.navigate('HarborDrafts'),
-    badges: navigation => navigation.navigate('HarborBadges'),
 };
 
 const HarborProfileOverview = ({
@@ -107,10 +106,11 @@ const HarborProfileOverview = ({
         <View style={styles.container}>
             <HarborProfileCard
                 user={user}
-                onProfilePress={() =>
+                onProfilePress={avatarOrigin =>
                     navigation.navigate('HarborProfile', {
                         username: user.username,
                         mode: 'preview',
+                        avatarOrigin,
                     })
                 }
                 onEditProfilePress={

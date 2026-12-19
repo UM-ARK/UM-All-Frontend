@@ -32,6 +32,7 @@ import HarborChatChannelPage from '../pages/TabbarPages/arkHarbor/HarborChatChan
 import HarborReviewQueuePage from '../pages/TabbarPages/arkHarbor/review/HarborReviewQueuePage';
 import HarborAccountSettingsPage from '../pages/TabbarPages/my/pages/HarborAccountSettingsPage';
 import HarborProfilePage from '../pages/TabbarPages/my/pages/HarborProfilePage';
+import { PROFILE_FADE_DURATION } from '../pages/TabbarPages/my/components/HarborAvatarTransition';
 import HarborActivityPage from '../pages/TabbarPages/my/pages/HarborActivityPage';
 import HarborBadgesPage from '../pages/TabbarPages/my/pages/HarborBadgesPage';
 import HarborInboxPage from '../pages/TabbarPages/my/pages/HarborInboxPage';
@@ -290,7 +291,15 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 name="HarborAccountSettings"
                 component={HarborAccountSettingsPage}
             />
-            <Stack.Screen name="HarborProfile" component={HarborProfilePage} />
+            <Stack.Screen
+                name="HarborProfile"
+                component={HarborProfilePage}
+                options={({ route }) => route.params?.avatarOrigin ? {
+                    animation: 'fade',
+                    animationDuration: PROFILE_FADE_DURATION,
+                    animationMatchesGesture: true,
+                } : {}}
+            />
             <Stack.Screen
                 name="TeamScheduleList"
                 component={TeamScheduleListPage}

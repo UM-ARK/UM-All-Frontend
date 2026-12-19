@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../../../components/AppText';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useSupportUs } from '../../../contexts/SupportUsContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { trigger } from '../../../utils/trigger';
@@ -45,6 +46,7 @@ const PROFILE_BACKDROP_ENTRANCE = FadeInDown
 
 const MyScreen = ({ navigation }) => {
     const { theme } = useTheme();
+    const reducedMotion = useAppReducedMotion();
     const { t } = useTranslation(['common', 'my']);
     const {
         status,
@@ -96,6 +98,7 @@ const MyScreen = ({ navigation }) => {
         return {
             transform: [
                 { translateY: -Math.max(0, offset) },
+                { scaleX: reducedMotion ? 1 : 1 + Math.min(0.16, pullDistance / profileBackdropHeight * 0.35) },
                 { scaleY: 1 + pullDistance / profileBackdropHeight },
             ],
         };
