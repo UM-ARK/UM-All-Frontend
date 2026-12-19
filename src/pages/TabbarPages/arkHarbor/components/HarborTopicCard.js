@@ -17,6 +17,7 @@ import {
     ARK_HARBOR_AVATAR_TEMPLATE,
 } from '../../../../utils/pathMap';
 import { isHarborTopicUnseen } from '../../../../utils/harbor/harborTopicUpdates';
+import { formatHarborChatListTime } from '../../../../utils/harbor/harborChat';
 import {isHarborSystemUsername} from '../../../../utils/harbor/harborUsers';
 import {
     formatHarborWikiTime,
@@ -29,9 +30,13 @@ import HarborCategoryIcon from './HarborCategoryIcon';
 
 const CARD_MARGIN_HORIZONTAL = scale(6);
 const CARD_PADDING_HORIZONTAL = scale(12);
+export const harborTopicRowAvatarSize = scale(36);
 export const harborTopicRowInsets = {
-    paddingHorizontal: scale(16),
-    paddingVertical: verticalScale(8),
+    paddingHorizontal: scale(12),
+    paddingVertical: verticalScale(10),
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: scale(10),
 };
 // 豎圖預覽比例（相對螢幕）
 const COVER_PORTRAIT_WIDTH_RATIO = 1 / 2.3;
@@ -74,12 +79,25 @@ const Metric = ({ icon, value, color, weight = 'regular' }) => (
     </View>
 );
 
-const StatusChip = ({ status }) => {
+const StatusChip = ({ status, compact = false }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
     const config = STATUS_CONFIG[status];
     if (!config) {
         return null;
+    }
+
+    if (compact) {
+        return (
+            <View accessible accessibilityLabel={t(config.label)}>
+                <PhosphorFeatureIcon
+                    name={config.icon}
+                    size={scale(14)}
+                    color={theme.themeColor}
+                    weight="regular"
+                />
+            </View>
+        );
     }
 
     return (
@@ -157,10 +175,11 @@ const HarborTopicCard = ({
         unreadCount > 0 &&
         (topic.newContentType === 'reply' || !topic.newContentType);
     const isNewTopic = isHarborTopicUnseen(topic);
+    const avatarSize = isRowLayout ? harborTopicRowAvatarSize : AVATAR_SIZE;
     const avatarStyle = {
-        width: AVATAR_SIZE,
-        height: AVATAR_SIZE,
-        borderRadius: AVATAR_SIZE / 2,
+        width: avatarSize,
+        height: avatarSize,
+        borderRadius: avatarSize / 2,
         backgroundColor: theme.tonal.primary15,
     };
     const cardContentWidth = Math.max(
@@ -183,10 +202,237 @@ const HarborTopicCard = ({
         setIsLandscape(null);
     }, [coverUrl]);
 
+    const activityTime = isRowLayout && !wikiUpdatedLabel
+        ? formatHarborChatListTime(
+            topic.activityAt || topic.lastPostedAt || topic.createdAt,
+            i18n.language,
+        )
+        : '';
+    const readPosition = lastReadPostNumber > 0
+        ? t('已讀至 #{{postNumber}}', { postNumber: lastReadPostNumber })
+        : '';
+    const unreadLabel = isNewReply
+        ? t('{{count}} 新回覆', { count: unreadCount })
+        : '';
+    const rowHint = [
+        isNewTopic && !isNewReply ? t('新話題') : unreadLabel,
+        readPosition,
+    ].filter(Boolean).join(', ');
+
+    const avatar = hideAuthor ? null : (
+        <ScalePressable
+            accessibilityRole="link"
+            accessibilityLabel={authorId}
+            unstable_pressDelay={pressDelay}
+            disabled={!onAuthorPress || !author.username}
+            onPress={event => {
+                event.stopPropagation?.();
+                trigger();
+                onAuthorPress(author.username);
+            }}>
+            {avatarUrl ? (
+                <Image
+                    source={{ uri: avatarUrl }}
+                    style={avatarStyle}
+                    contentFit="cover"
+                    placeholder={theme.imagePlaceholder}
+                    placeholderContentFit="cover"
+                    transition={180}
+                />
+            ) : (
+                <View style={[styles.avatarFallback, avatarStyle]}>
+                    <PhosphorFeatureIcon
+                        name="user-circle"
+                        size={isRowLayout ? scale(24) : scale(14)}
+                        color={theme.themeColor}
+                        weight="regular"
+                    />
+                </View>
+            )}
+        </ScalePressable>
+    );
+    const categoryButton = category ? (
+        <ScalePressable
+            accessibilityRole="button"
+            unstable_pressDelay={pressDelay}
+            onPress={event =>
+                stopAndRun(
+                    event,
+                    () => onCategoryPress(category),
+                    isPressAllowed,
+                )
+            }
+            style={styles.categoryChip}>
+            {!isRowLayout || hideAuthor ? (
+                <HarborCategoryIcon
+                    category={category}
+                    color={theme.themeColor}
+                    fallbackIcon={isWikiEntry ? 'book-open' : 'folder'}
+                    size={scale(12)}
+                />
+            ) : null}
+            <Text
+                numberOfLines={1}
+                style={[
+                    styles.categoryText,
+                    isRowLayout && styles.rowMetaText,
+                    { color: theme.themeColor },
+                ]}>
+                {category.name}
+            </Text>
+        </ScalePressable>
+    ) : null;
+    const separator = (
+        <Text style={[styles.metaSeparator, { color: theme.black.third }]}>
+            ·
+        </Text>
+    );
+    const byline = (
+        <View
+            style={[
+                hideAuthor || isRowLayout ? styles.inlineAuthor : styles.authorText,
+                isRowLayout && styles.rowByline,
+            ]}>
+            {!hideAuthor ? (
+                <Text
+                    numberOfLines={1}
+                    style={[
+                        styles.authorName,
+                        isRowLayout && styles.rowMetaText,
+                        { color: theme.black.third },
+                    ]}>
+                    {authorId}
+                </Text>
+            ) : null}
+            {!hideAuthor && category ? separator : null}
+            {categoryButton}
+            {wikiUpdatedLabel ? (
+                <>
+                    {category ? separator : null}
+                    <Text
+                        numberOfLines={1}
+                        style={[
+                            styles.wikiUpdatedText,
+                            { color: theme.black.third },
+                        ]}>
+                        {wikiUpdatedLabel}
+                    </Text>
+                </>
+            ) : null}
+        </View>
+    );
+    const unreadChip = isNewReply ? (
+        <View
+            accessible
+            accessibilityLabel={unreadLabel}
+            style={isRowLayout
+                ? [styles.rowUnreadChip, { backgroundColor: theme.themeColor }]
+                : [styles.unreadChip, { backgroundColor: theme.tonal.unread15 }]
+            }>
+            <Text
+                style={[
+                    styles.unreadText,
+                    { color: isRowLayout ? theme.trueWhite : theme.unread },
+                ]}>
+                {isRowLayout ? unreadCount : unreadLabel}
+            </Text>
+        </View>
+    ) : null;
+    const newTopicDot = isNewTopic && !isNewReply ? (
+        <View
+            accessible
+            accessibilityLabel={t('新話題')}
+            style={[
+                styles.newTopicDot,
+                !isRowLayout && styles.cardDotPosition,
+                { backgroundColor: theme.unread },
+            ]}
+        />
+    ) : null;
+    const title = (
+        <Text
+            numberOfLines={isRowLayout ? 2 : 3}
+            style={[
+                styles.title,
+                isRowLayout && styles.rowTitle,
+                { color: theme.black.main },
+            ]}>
+            {topic.title}
+        </Text>
+    );
+    const excerpt = topic.excerpt ? (
+        <Text
+            numberOfLines={2}
+            style={[
+                styles.excerpt,
+                isRowLayout && styles.rowExcerpt,
+                { color: theme.black.third },
+            ]}>
+            {topic.excerpt}
+        </Text>
+    ) : null;
+    const cover = coverUrl && !coverFailed ? (
+        <View
+            style={[
+                styles.coverWrap,
+                isRowLayout
+                    ? styles.thumbnail
+                    : { width: coverWidth, height: coverHeight },
+                { backgroundColor: theme.tonal.primary08 },
+            ]}>
+            <Image
+                source={{ uri: coverUrl }}
+                style={styles.coverImage}
+                contentFit="cover"
+                placeholder={theme.imagePlaceholder}
+                placeholderContentFit="cover"
+                transition={180}
+                recyclingKey={coverUrl}
+                onLoad={isRowLayout ? undefined : event => {
+                    const width = Number(event?.source?.width);
+                    const height = Number(event?.source?.height);
+                    if (width > 0 && height > 0) {
+                        setIsLandscape(width > height);
+                    }
+                }}
+                onError={() => setCoverFailed(true)}
+            />
+        </View>
+    ) : null;
+    const activityColor = isRowLayout ? `${theme.black.third}E6` : theme.black.third;
+    const metrics = (
+        <View style={[styles.metrics, isRowLayout && styles.rowMetrics]}>
+            <Metric
+                icon="message-circle"
+                value={replyCount}
+                color={activityColor}
+            />
+            <Metric
+                icon="eye"
+                value={topic.viewCount || 0}
+                color={activityColor}
+            />
+            <Metric
+                icon="heart"
+                weight={topic.liked ? 'fill' : 'regular'}
+                value={topic.likeCount || 0}
+                color={
+                    topic.liked
+                        ? theme.themeColor
+                        : activityColor
+                }
+            />
+        </View>
+    );
+    const statusChips = statuses.map(status => (
+        <StatusChip key={status} status={status} compact={isRowLayout} />
+    ));
+
     return (
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={topic.title}
+            accessibilityHint={isRowLayout ? rowHint : undefined}
             unstable_pressDelay={pressDelay}
             onLayout={isRowLayout ? undefined : event =>
                 setCardWidth(event.nativeEvent.layout.width)
@@ -209,261 +455,65 @@ const HarborTopicCard = ({
                         : theme.themeColorUltraLight,
                 },
             ]}>
-            <View style={styles.authorRow}>
-                {hideAuthor ? (
-                    <View style={styles.wikiAuthorText}>
-                        {category ? (
-                            <ScalePressable
-                                accessibilityRole="button"
-                                unstable_pressDelay={pressDelay}
-                                onPress={event =>
-                                    stopAndRun(
-                                        event,
-                                        () => onCategoryPress(category),
-                                        isPressAllowed,
-                                    )
-                                }
-                                style={styles.categoryChip}>
-                                <HarborCategoryIcon
-                                    category={category}
-                                    color={theme.themeColor}
-                                    fallbackIcon={
-                                        isWikiEntry ? 'book-open' : 'folder'
-                                    }
-                                    size={scale(12)}
-                                />
+            {isRowLayout ? (
+                <>
+                    {avatar}
+                    <View style={styles.rowBody}>
+                        <View style={styles.rowHeader}>
+                            {title}
+                            {statusChips}
+                            {newTopicDot}
+                            {unreadChip}
+                            {activityTime ? (
                                 <Text
                                     numberOfLines={1}
-                                    style={[
-                                        styles.categoryText,
-                                        { color: theme.themeColor },
-                                    ]}>
-                                    {category.name}
+                                    style={[styles.rowTime, { color: activityColor }]}>
+                                    {activityTime}
                                 </Text>
-                            </ScalePressable>
-                        ) : null}
-                        {wikiUpdatedLabel ? (
-                            <>
-                                {category ? (
-                                    <Text
-                                        style={[
-                                            styles.metaSeparator,
-                                            { color: theme.black.third },
-                                        ]}>
-                                        ·
-                                    </Text>
-                                ) : null}
-                                <Text
-                                    numberOfLines={1}
-                                    style={[
-                                        styles.wikiUpdatedText,
-                                        { color: theme.black.third },
-                                    ]}>
-                                    {wikiUpdatedLabel}
-                                </Text>
-                            </>
-                        ) : null}
-                    </View>
-                ) : (
-                    <>
-                <ScalePressable
-                    accessibilityRole="link"
-                    accessibilityLabel={authorId}
-                    unstable_pressDelay={pressDelay}
-                    disabled={!onAuthorPress || !author.username}
-                    onPress={event => {
-                        event.stopPropagation?.();
-                        trigger();
-                        onAuthorPress(author.username);
-                    }}>
-                    {avatarUrl ? (
-                        <Image
-                            source={{ uri: avatarUrl }}
-                            style={avatarStyle}
-                            contentFit="cover"
-                            placeholder={theme.imagePlaceholder}
-                            placeholderContentFit="cover"
-                            transition={180}
-                        />
-                    ) : (
-                        <View style={[styles.avatarFallback, avatarStyle]}>
-                            <PhosphorFeatureIcon
-                                name="user-circle"
-                                size={scale(14)}
-                                color={theme.themeColor}
-                                weight="regular"
-                            />
+                            ) : null}
                         </View>
-                    )}
-                </ScalePressable>
-                <View style={styles.authorText}>
-                    <Text
-                        numberOfLines={1}
-                        style={[
-                            styles.authorName,
-                            {
-                                color: theme.black.third,
-                                lineHeight: AUTHOR_NAME_LINE_HEIGHT,
-                            },
-                        ]}>
-                        {authorId}
-                    </Text>
-                    {category ? (
-                        <>
+                        {excerpt || cover ? (
+                            <View style={styles.previewRow}>
+                                {excerpt}
+                                {cover}
+                            </View>
+                        ) : null}
+                        <View style={styles.rowFooter}>
+                            {byline}
+                            {metrics}
+                        </View>
+                    </View>
+                </>
+            ) : (
+                <>
+                    <View style={styles.authorRow}>
+                        {avatar}
+                        {byline}
+                        {unreadChip}
+                    </View>
+                    {newTopicDot}
+                    <View style={styles.preview}>
+                        {title}
+                        {excerpt}
+                        {cover}
+                    </View>
+                    {statuses.length > 0 ? (
+                        <View style={styles.statusRow}>{statusChips}</View>
+                    ) : null}
+                    <View style={styles.footer}>
+                        {metrics}
+                        {readPosition ? (
                             <Text
                                 style={[
-                                    styles.metaSeparator,
+                                    styles.readPosition,
                                     { color: theme.black.third },
                                 ]}>
-                                ·
+                                {readPosition}
                             </Text>
-                            <ScalePressable
-                                accessibilityRole="button"
-                                unstable_pressDelay={pressDelay}
-                                onPress={event =>
-                                    stopAndRun(
-                                        event,
-                                        () => onCategoryPress(category),
-                                        isPressAllowed,
-                                    )
-                                }
-                                style={styles.categoryChip}>
-                                <HarborCategoryIcon
-                                    category={category}
-                                    color={theme.themeColor}
-                                    size={scale(12)}
-                                />
-                                <Text
-                                    numberOfLines={1}
-                                    style={[
-                                        styles.categoryText,
-                                        { color: theme.themeColor },
-                                    ]}>
-                                    {category.name}
-                                </Text>
-                            </ScalePressable>
-                        </>
-                    ) : null}
-                </View>
-                    </>
-                )}
-                {isNewReply ? (
-                    <View
-                        style={[
-                            styles.unreadChip,
-                            { backgroundColor: theme.tonal.unread15 },
-                        ]}>
-                        <Text
-                            style={[
-                                styles.unreadText,
-                                { color: theme.unread },
-                            ]}>
-                            {t('{{count}} 新回覆', { count: unreadCount })}
-                        </Text>
+                        ) : null}
                     </View>
-                ) : null}
-            </View>
-            {isNewTopic && !isNewReply ? (
-                <View
-                    accessible
-                    accessibilityLabel={t('新話題')}
-                    style={[
-                        styles.newTopicDot,
-                        { backgroundColor: theme.unread },
-                    ]}
-                />
-            ) : null}
-
-            <View style={[styles.preview, isRowLayout && styles.previewRow]}>
-                <View style={isRowLayout && styles.previewText}>
-                    <Text
-                        numberOfLines={isRowLayout ? 2 : 3}
-                        style={[styles.title, { color: theme.black.main }]}>
-                        {topic.title}
-                    </Text>
-
-                    {topic.excerpt ? (
-                        <Text
-                            numberOfLines={2}
-                            style={[styles.excerpt, { color: theme.black.third }]}>
-                            {topic.excerpt}
-                        </Text>
-                    ) : null}
-                </View>
-
-                {coverUrl && !coverFailed ? (
-                    <View
-                        style={[
-                            styles.coverWrap,
-                            isRowLayout
-                                ? styles.thumbnail
-                                : { width: coverWidth, height: coverHeight },
-                            { backgroundColor: theme.tonal.primary08 },
-                        ]}>
-                        <Image
-                            source={{ uri: coverUrl }}
-                            style={styles.coverImage}
-                            contentFit="cover"
-                            placeholder={theme.imagePlaceholder}
-                            placeholderContentFit="cover"
-                            transition={180}
-                            recyclingKey={coverUrl}
-                            onLoad={isRowLayout ? undefined : event => {
-                                const width = Number(event?.source?.width);
-                                const height = Number(event?.source?.height);
-                                if (width > 0 && height > 0) {
-                                    setIsLandscape(width > height);
-                                }
-                            }}
-                            onError={() => setCoverFailed(true)}
-                        />
-                    </View>
-                ) : null}
-            </View>
-
-            {statuses.length > 0 ? (
-                <View style={styles.statusRow}>
-                    {statuses.map(status => (
-                        <StatusChip key={status} status={status} />
-                    ))}
-                </View>
-            ) : null}
-
-            <View style={[styles.footer, isRowLayout && styles.rowFooter]}>
-                <View style={styles.metrics}>
-                    <Metric
-                        icon="message-circle"
-                        value={replyCount}
-                        color={theme.black.third}
-                    />
-                    <Metric
-                        icon="eye"
-                        value={topic.viewCount || 0}
-                        color={theme.black.third}
-                    />
-                    <Metric
-                        icon="heart"
-                        weight={topic.liked ? 'fill' : 'regular'}
-                        value={topic.likeCount || 0}
-                        color={
-                            topic.liked
-                                ? theme.themeColor
-                                : theme.black.third
-                        }
-                    />
-                </View>
-                {lastReadPostNumber > 0 ? (
-                    <Text
-                        style={[
-                            styles.readPosition,
-                            { color: theme.black.third },
-                        ]}>
-                        {t('已讀至 #{{postNumber}}', {
-                            postNumber: lastReadPostNumber,
-                        })}
-                    </Text>
-                ) : null}
-            </View>
+                </>
+            )}
         </ScalePressable>
     );
 };
@@ -493,7 +543,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
-    wikiAuthorText: {
+    inlineAuthor: {
         flex: 1,
         minWidth: 0,
         flexDirection: 'row',
@@ -508,7 +558,13 @@ const styles = StyleSheet.create({
         ...uiStyle.defaultText,
         flexShrink: 1,
         fontSize: scale(11),
+        lineHeight: AUTHOR_NAME_LINE_HEIGHT,
         fontWeight: '600',
+    },
+    rowMetaText: {
+        fontSize: scale(11),
+        lineHeight: scale(15),
+        fontWeight: '400',
     },
     metaSeparator: {
         ...uiStyle.defaultText,
@@ -521,15 +577,25 @@ const styles = StyleSheet.create({
         paddingHorizontal: scale(8),
         paddingVertical: verticalScale(4),
     },
+    rowUnreadChip: {
+        minWidth: scale(16),
+        minHeight: scale(16),
+        paddingHorizontal: scale(4),
+        borderRadius: scale(10),
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     unreadText: {
         ...uiStyle.defaultText,
         fontSize: scale(10),
         fontWeight: '700',
     },
-    newTopicDot: {
+    cardDotPosition: {
         position: 'absolute',
         top: verticalScale(8),
         right: scale(8),
+    },
+    newTopicDot: {
         width: scale(8),
         height: scale(8),
         borderRadius: scale(4),
@@ -539,6 +605,25 @@ const styles = StyleSheet.create({
         fontSize: scale(14),
         lineHeight: scale(19),
         fontWeight: '600',
+    },
+    rowBody: {
+        flex: 1,
+        minWidth: 0,
+    },
+    rowHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(5),
+    },
+    rowTitle: {
+        flex: 1,
+        fontSize: scale(13),
+        lineHeight: scale(17),
+    },
+    rowTime: {
+        ...uiStyle.defaultText,
+        maxWidth: '32%',
+        fontSize: scale(10),
     },
     excerpt: {
         ...uiStyle.defaultText,
@@ -551,11 +636,14 @@ const styles = StyleSheet.create({
     },
     previewRow: {
         flexDirection: 'row',
-        gap: scale(12),
+        gap: scale(8),
+        marginTop: scale(4),
     },
-    previewText: {
+    rowExcerpt: {
         flex: 1,
-        minWidth: 0,
+        marginTop: 0,
+        fontSize: scale(12),
+        lineHeight: scale(17),
     },
     coverWrap: {
         alignSelf: 'flex-start',
@@ -564,8 +652,10 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     thumbnail: {
-        width: scale(56),
-        height: scale(56),
+        width: scale(34),
+        height: scale(34),
+        marginLeft: 'auto',
+        borderRadius: scale(6),
         marginTop: 0,
     },
     coverImage: {
@@ -613,20 +703,31 @@ const styles = StyleSheet.create({
         marginTop: verticalScale(6),
     },
     rowFooter: {
-        paddingBottom: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: scale(4),
         flexWrap: 'wrap',
-        rowGap: verticalScale(4),
+        gap: scale(4),
+    },
+    rowByline: {
+        minWidth: scale(90),
     },
     metrics: {
         flexShrink: 1,
         minWidth: 0,
         flexDirection: 'row',
         alignItems: 'center',
+        gap: scale(12),
+        paddingRight: scale(12),
+    },
+    rowMetrics: {
+        gap: scale(8),
+        paddingRight: 0,
+        marginLeft: 'auto',
     },
     metric: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginRight: scale(12),
     },
     metricText: {
         ...uiStyle.defaultText,

@@ -49,7 +49,10 @@ import {
     HarborInlineRetry,
     HarborTopicSkeleton,
 } from './HarborListStates';
-import HarborTopicCard, { harborTopicRowInsets } from './HarborTopicCard';
+import HarborTopicCard, {
+    harborTopicRowAvatarSize,
+    harborTopicRowInsets,
+} from './HarborTopicCard';
 
 const SKELETON_ITEMS = ['one', 'two', 'three', 'four'];
 const TOPIC_LIST_CACHE_NAMESPACE = 'topic-list';
@@ -1039,7 +1042,8 @@ const HarborTopicList = ({
 const styles = StyleSheet.create({
     topicSeparator: {
         height: StyleSheet.hairlineWidth,
-        marginHorizontal: harborTopicRowInsets.paddingHorizontal,
+        marginLeft: harborTopicRowInsets.paddingHorizontal +
+            harborTopicRowAvatarSize + harborTopicRowInsets.gap,
     },
     recommendationHeader: {
         flexDirection: 'row',

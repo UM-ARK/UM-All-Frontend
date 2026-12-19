@@ -8,14 +8,50 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import { harborTopicRowInsets } from './HarborTopicCard';
+import { harborTopicRowAvatarSize, harborTopicRowInsets } from './HarborTopicCard';
 
 export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
     const { theme } = useTheme();
 
+    if (isRowLayout) {
+        return (
+            <View style={harborTopicRowInsets}>
+                <View
+                    style={[
+                        styles.skeletonRowAvatar,
+                        { backgroundColor: theme.tonal.primary15 },
+                    ]}
+                />
+                <View style={styles.skeletonRowBody}>
+                    <View
+                        style={[
+                            styles.skeletonLine,
+                            styles.skeletonRowTitle,
+                            { backgroundColor: theme.tonal.primary15 },
+                        ]}
+                    />
+                    <View
+                        style={[
+                            styles.skeletonLine,
+                            styles.skeletonBodyLine,
+                            { backgroundColor: theme.tonal.primary08 },
+                        ]}
+                    />
+                    <View
+                        style={[
+                            styles.skeletonLine,
+                            styles.skeletonFooterLine,
+                            { backgroundColor: theme.tonal.primary08 },
+                        ]}
+                    />
+                </View>
+            </View>
+        );
+    }
+
     return (
         <View
-            style={isRowLayout ? harborTopicRowInsets : [
+            style={[
                 styles.skeletonCard,
                 {
                     backgroundColor: theme.white,
@@ -43,7 +79,6 @@ export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
                 style={[
                     styles.skeletonLine,
                     styles.skeletonTitleLine,
-                    isRowLayout && styles.skeletonRowLine,
                     { backgroundColor: theme.tonal.primary15 },
                 ]}
             />
@@ -51,7 +86,6 @@ export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
                 style={[
                     styles.skeletonLine,
                     styles.skeletonBodyLine,
-                    isRowLayout && styles.skeletonRowLine,
                     { backgroundColor: theme.tonal.primary08 },
                 ]}
             />
@@ -59,7 +93,6 @@ export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
                 style={[
                     styles.skeletonLine,
                     styles.skeletonFooterLine,
-                    isRowLayout && styles.skeletonRowLine,
                     { backgroundColor: theme.tonal.primary08 },
                 ]}
             />
@@ -239,8 +272,18 @@ const styles = StyleSheet.create({
         height: verticalScale(7),
         marginTop: verticalScale(14),
     },
-    skeletonRowLine: {
-        marginTop: verticalScale(6),
+    skeletonRowAvatar: {
+        width: harborTopicRowAvatarSize,
+        height: harborTopicRowAvatarSize,
+        borderRadius: harborTopicRowAvatarSize / 2,
+    },
+    skeletonRowBody: {
+        flex: 1,
+        paddingVertical: scale(4),
+    },
+    skeletonRowTitle: {
+        width: '84%',
+        height: scale(11),
     },
     fullState: {
         minHeight: verticalScale(300),
