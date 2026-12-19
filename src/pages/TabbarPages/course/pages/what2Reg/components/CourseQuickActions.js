@@ -23,25 +23,25 @@ const actions = [
     { id: 'coursesim', label: '模擬課表', icon: 'calendar' },
 ];
 
-export default function CourseQuickActions({ courseCode, programmeLevel, preenroll, navigation, afterClose }) {
+export default function CourseQuickActions({ courseCode, programmeLevel, preenroll, navigation, afterClose, entrySource, referenceOnly }) {
     const { theme } = useTheme();
     const run = actionId => {
-        if (actionId === 'official') {
+        if (actionId === 'official' && entrySource === 'course_search') {
             // 搵課的官方入口沿用 checkCourse，其他頁面的共用入口記錄 funcUse。
             logToFirebase('checkCourse', { courseCode, action: 'official' });
             openLink(getOfficialCourseSearchUrl(courseCode, programmeLevel === PROGRAMME_LEVELS.postgraduate));
         } else if (actionId === 'coursesim') {
             logToFirebase('checkCourse', { courseCode, action: 'coursesim' });
-            navigateToCourseTab(navigation, { segment: 'timetable', entrySource: 'course_search', courseCode });
+            navigateToCourseTab(navigation, { segment: 'timetable', entrySource, courseCode });
         } else {
-            handleCourseInfoMenuAction({ actionId, navigation, course: { 'Course Code': courseCode } });
+            handleCourseInfoMenuAction({ actionId, navigation, programmeLevel, course: { 'Course Code': courseCode } });
         }
     };
 
     return (
         <View style={{ flexDirection: 'row', gap: scale(6), marginTop: scale(12) }}>
             {actions.map(({ id, icon, label }, index) => {
-                if ((preenroll && id === 'coursesim') || (Platform.OS === 'web' && id === 'harbor-discuss')) {
+                if (((preenroll || referenceOnly) && id === 'coursesim') || (Platform.OS === 'web' && id === 'harbor-discuss')) {
                     return null;
                 }
                 return (

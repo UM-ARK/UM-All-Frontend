@@ -29,6 +29,7 @@ import { useTheme } from '../../../components/ThemeContext';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
+import { openLocalCourse } from '../course/utils/courseInfoMenu';
 import { openLink } from '../../../utils/browser';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
 import {
@@ -461,15 +462,18 @@ const HarborTopicDetail = ({
                 programmeLevel: course.programmeLevel,
                 hasSection: Boolean(course.mentionedSection),
             });
-            navigation.navigate('LocalCourse', {
-                courseCode: course.courseCode,
-                programmeLevel: course.programmeLevel,
-                ...(course.source === 'preenroll'
-                    ? { catalogSource: 'preenroll' }
-                    : {}),
-                ...(course.matchedSection
-                    ? { focusSection: course.matchedSection }
-                    : {}),
+            openLocalCourse({
+                navigation,
+                params: {
+                    courseCode: course.courseCode,
+                    programmeLevel: course.programmeLevel,
+                    ...(course.source === 'preenroll'
+                        ? { catalogSource: 'preenroll' }
+                        : {}),
+                    ...(course.matchedSection
+                        ? { focusSection: course.matchedSection }
+                        : {}),
+                },
             });
         },
         [navigation],
@@ -478,6 +482,10 @@ const HarborTopicDetail = ({
     const openHarborLink = useCallback(
         url => {
             const appLink = parseArkAppLink(url);
+            if (appLink?.type === 'course') {
+                openLocalCourse({ navigation, params: appLink.params });
+                return;
+            }
             if (appLink) {
                 navigation.navigate(appLink.routeName, appLink.params);
                 return;

@@ -41,6 +41,7 @@ import TeamScheduleCreatePage from '../pages/TeamSchedule/TeamScheduleCreatePage
 import TeamScheduleDetailPage from '../pages/TeamSchedule/TeamScheduleDetailPage';
 import TeamScheduleEditPage from '../pages/TeamSchedule/TeamScheduleEditPage';
 import LocalCourse from '../pages/TabbarPages/course/pages/what2Reg/pages/LocalCourse';
+import { LocalCourseSheetScreen } from '../pages/TabbarPages/course/pages/what2Reg/components/LocalCourseSheet';
 import Webviewer from '../components/Webviewer';
 import Bus from '../pages/Features/Bus';
 import CarPark from '../pages/Features/CarPark';
@@ -233,6 +234,17 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={HarborPendingPostDetailPage}
             />
             <Stack.Screen name="LocalCourse" component={LocalCourse} />
+            <Stack.Screen
+                name="LocalCourseSheet"
+                component={LocalCourseSheetScreen}
+                options={{
+                    presentation: 'transparentModal',
+                    animation: 'none',
+                    headerShown: false,
+                    gestureEnabled: false,
+                    contentStyle: { backgroundColor: 'transparent' },
+                }}
+            />
             <Stack.Screen
                 name="Search"
                 component={SearchScreen}

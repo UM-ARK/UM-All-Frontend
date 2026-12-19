@@ -17,6 +17,7 @@ export const ROUTE_SCREEN_NAME_MAP = {
     CourseStudyPlanSegment: 'CourseStudyPlan',
     CourseSearchSegment: 'CourseSearch',
     CourseTimetableSegment: 'CourseTimetable',
+    LocalCourseSheet: 'LocalCourse',
     FeatureList: 'FeaturesHome',
     FeaturesTabbar: 'FeaturesHome',
     FeaturesHome: 'FeaturesHome',

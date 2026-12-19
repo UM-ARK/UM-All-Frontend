@@ -1,5 +1,7 @@
-import React, { useCallback, useRef } from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useContext, useRef } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { NavigationContainerRefContext } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale } from 'react-native-size-matters';
 import { t } from 'i18next';
@@ -11,6 +13,7 @@ import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../../contexts/ReducedMotionContext';
 import { useAppShare } from '../../../../../../contexts/AppShareContext';
+import { dismissModalsAndRun } from '../../../../../../navigation/modalNavigation';
 import { ARK_COURSE_SHARE_URL } from '../../../../../../utils/pathMap';
 import { createNavigationScreenTracker } from '../../../../../../utils/navigationAnalytics';
 import { COURSE_HOME_ROUTE, COURSE_SEARCH_SEGMENT } from '../../../../../../utils/courseNavigation';
@@ -20,7 +23,31 @@ import PhosphorFeatureIcon from '../../../../info/home/search/components/Phospho
 import LocalCourse from '../pages/LocalCourse';
 import { splitCourseCode } from '../utils/courseCode';
 
-export default function LocalCourseSheet({ params, navigation, onClose, isSplitPane }) {
+// 跨頁入口由 Root Stack 處理焦點、返回和頁面埋點，避免再疊一個原生 Modal。
+export function LocalCourseSheetScreen({ route, navigation }) {
+    const root = useContext(NavigationContainerRefContext);
+    const close = useCallback(action => {
+        if (!navigation.isFocused()) return;
+        if (action) {
+            dismissModalsAndRun(navigation, action);
+        } else {
+            navigation.goBack();
+        }
+    }, [navigation]);
+
+    return (
+        <GestureHandlerRootView style={{ flex: 1 }}>
+            <LocalCourseSheet
+                routed
+                params={route.params}
+                navigation={root ?? navigation}
+                onClose={close}
+            />
+        </GestureHandlerRootView>
+    );
+}
+
+export default function LocalCourseSheet({ params, navigation, onClose, isSplitPane, routed = false }) {
     const { theme } = useTheme();
     const { height } = useWindowSizeClass();
     const insets = useSafeAreaInsets();
@@ -31,20 +58,50 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
     const screenTracker = useRef(null);
     const { courseCode } = params;
     const { prefix, suffix } = splitCourseCode(courseCode);
+    const sheetHeight = Math.min(height * 0.88, height - insets.top - scale(30));
 
     // 等原生面板完全收起後，才跳頁、開外鏈或顯示分享面板。
     const afterClose = useCallback(action => {
         if (pendingAction.current) return;
         pendingAction.current = action;
+        // 從連結打開目錄外的課程時，尚未展示面板便會轉到 Wiki。
+        if (routed && !sheet.current) {
+            onClose(action);
+            return;
+        }
         sheet.current?.hide();
-    }, []);
+    }, [routed, onClose]);
 
-    return (
+    const renderSheet = (content, sectionCount) => {
+        // 其他入口沿用 LocalCourse 載入的目錄，不另行讀取或先彈半屏再跳高。
+        if (sectionCount == null) {
+            return (
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('關閉')}
+                    onPress={() => {
+                        trigger();
+                        onClose();
+                    }}
+                    style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.pressOverlay }}>
+                    <ActivityIndicator color={theme.themeColor} />
+                </ScalePressable>
+            );
+        }
+        const compactSnap = sectionCount === 2 ? 66 : 56;
+        const startExpanded = sectionCount >= 3 || sheetHeight * compactSnap / 100 < scale(320);
+        return renderPanel(content, compactSnap, startExpanded);
+    };
+
+    const renderPanel = (content, compactSnap, startExpanded) => (
         <ActionSheet
             ref={sheet}
             visible
+            isModal={!routed}
             animated={!reducedMotion}
             gestureEnabled
+            snapPoints={[compactSnap, 100]}
+            initialSnapIndex={startExpanded ? 1 : 0}
             containerStyle={{
                 backgroundColor: theme.bg_color,
                 borderTopLeftRadius: scale(24),
@@ -53,7 +110,7 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
             indicatorStyle={{ backgroundColor: theme.black.third, width: scale(34) }}
             onOpen={() => {
                 // 面板不會觸發原本的 Stack 路由事件，沿用原頁面名稱並去重。
-                if (!navigation.isFocused()) return;
+                if (routed || !navigation.isFocused()) return;
                 screenTracker.current ??= createNavigationScreenTracker();
                 screenTracker.current.trackRoute({ name: 'LocalCourse' });
             }}
@@ -66,10 +123,14 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
                 }
                 const action = pendingAction.current;
                 pendingAction.current = null;
+                if (routed) {
+                    onClose(action);
+                    return;
+                }
                 onClose();
                 action?.();
             }}>
-            <View style={{ height: Math.min(height * 0.88, height - insets.top - scale(30)), paddingBottom: insets.bottom }}>
+            <View style={{ height: sheetHeight, paddingBottom: insets.bottom }}>
                 <View style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -108,13 +169,18 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
                         <PhosphorFeatureIcon name="x" size={scale(16)} weight="regular" color={theme.black.second} />
                     </ScalePressable>
                 </View>
-                <LocalCourse
-                    embedded
-                    navigation={navigation}
-                    route={{ params }}
-                    afterClose={afterClose}
-                />
+                {content}
             </View>
         </ActionSheet>
+    );
+
+    return (
+        <LocalCourse
+            embedded
+            navigation={navigation}
+            route={{ params }}
+            afterClose={afterClose}
+            renderSheet={renderSheet}
+        />
     );
 }

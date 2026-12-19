@@ -308,7 +308,6 @@ const LocalCourseOfferingMenuCard = ({
                         <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), color: black.third }}>
                             {courseRow['Medium of Instruction']}
                         </Text>
-                        <PhosphorFeatureIcon name="dots-three" weight="bold" size={scale(16)} color={black.third} />
                         {isHighlighted ? (
                             <Text style={{ ...uiStyle.defaultText, color: highlightColor, fontSize: scale(11), fontWeight: '600' }}>
                                 {highlightLabel}

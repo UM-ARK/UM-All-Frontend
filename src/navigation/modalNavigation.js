@@ -20,6 +20,9 @@ export function isModalPresentationRoute(route) {
     if (!route?.name) {
         return false;
     }
+    if (route.name === 'LocalCourseSheet') {
+        return true;
+    }
     if (
         route.name === 'HarborComposer' &&
         route.params?.mode === 'reply'

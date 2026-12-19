@@ -276,7 +276,7 @@ const LocalCourse = (props) => {
     } = theme;
     const insets = useSafeAreaInsets();
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
-    const { navigation, embedded = false, onClose, afterClose } = props;
+    const { navigation, embedded = false, onClose, afterClose, renderSheet } = props;
     const overlayHeaderHeight = embedded || !isLiquidGlassSupported
         ? 0
         : headerHeight;
@@ -293,7 +293,6 @@ const LocalCourse = (props) => {
     const selectedProgrammeLevel = isProgrammeLevel(routeParams?.programmeLevel)
         ? routeParams.programmeLevel
         : preferredProgrammeLevel;
-    const fromCatalogCard = Boolean(afterClose || (embedded && routeParams?.fromCatalogCard));
     const DetailScrollView = afterClose ? SheetScrollView : ScrollView;
     const requestedCatalogSource = routeParams?.catalogSource;
     const historicalPeriod = routeParams?.historicalPeriod;
@@ -540,12 +539,12 @@ const LocalCourse = (props) => {
                 setCourseInfo(null);
                 return;
             }
-            let URL = ARK_WIKI_SEARCH + encodeURIComponent(courseCode);
-            setIsLoading(true);
+            const URL = ARK_WIKI_SEARCH + encodeURIComponent(courseCode);
             if (afterClose) {
                 afterClose(() => openLink(URL));
                 return;
             }
+            setIsLoading(true);
             if (embedded) {
                 onClose?.();
             } else if (navigation.canGoBack()) {
@@ -740,19 +739,23 @@ const LocalCourse = (props) => {
         { key: 'teacher', label: t('教師', { ns: 'catalog' }) },
     ]), []);
 
-    const quickActions = fromCatalogCard ? (
+    const quickActions = embedded ? (
         <CourseQuickActions
             navigation={navigation}
             afterClose={afterClose}
             courseCode={courseCode}
             programmeLevel={selectedProgrammeLevel}
+            entrySource={entrySource}
+            referenceOnly={referenceOnly}
             preenroll={Boolean(preenrollCourseInfo)}
         />
     ) : null;
 
-    // 搵課面板與網頁懸浮窗共用原有的班別、教師分組及選單。
+    // App 內的課程面板與網頁懸浮窗共用班別、教師分組及選單。
     const renderCatalogSections = () => {
         const byTeacher = groupChoice === 'teacher';
+        const offering = [courseInfo['Offering Unit'], courseInfo['Offering Department'], courseInfo['Course Type']]
+            .filter(Boolean).join(' · ');
         const groups = byTeacher
             ? Object.entries(relateTeacherObj || {})
             : [['', Object.keys(relateSectionObj || {})]];
@@ -765,8 +768,21 @@ const LocalCourse = (props) => {
 
         return (
             <FlashList
+                ref={scrollViewRef}
                 data={rows}
                 extraData={groupChoice}
+                onLoad={() => {
+                    if (!focusSection || byTeacher || hasScrolledToFocusRef.current) return;
+                    const index = rows.findIndex(item => item.section === focusSection);
+                    if (index < 0) return;
+                    hasScrolledToFocusRef.current = true;
+                    logSectionView(focusSection, 'focused_section');
+                    scrollViewRef.current?.scrollToIndex({
+                        index,
+                        viewOffset: verticalScale(12),
+                        animated: !reducedMotion,
+                    });
+                }}
                 renderScrollComponent={afterClose ? SheetScrollView : undefined}
                 keyExtractor={item => `${item.teacherName}:${item.section}`}
                 contentContainerStyle={{ paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING, paddingBottom: scale(20) }}
@@ -775,6 +791,7 @@ const LocalCourse = (props) => {
                         {historicalPeriod ? (
                             <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), textAlign: 'center', color: themeColor }}>
                                 {t('{{academicYear}} 第{{sem}}學期', { ns: 'catalog', academicYear: historicalPeriod.academicYear, sem: historicalPeriod.sem })}
+                                {' · '}{t(referenceOnly ? '非本學期，僅供參考' : '歷史課表', { ns: 'catalog' })}
                             </Text>
                         ) : null}
                         <Text style={{ ...uiStyle.defaultText, paddingHorizontal: scale(10), fontSize: scale(14), fontWeight: '500', color: black.main, textAlign: 'center' }}>
@@ -783,6 +800,11 @@ const LocalCourse = (props) => {
                         {courseInfo['Course Title Chi'] ? (
                             <Text style={{ ...uiStyle.defaultText, marginTop: scale(3), fontSize: scale(12), color: black.third, textAlign: 'center' }}>
                                 {getCourseDisplayTitle(courseCode, courseInfo['Course Title Chi'])}
+                            </Text>
+                        ) : null}
+                        {offering && entrySource !== 'course_search' ? (
+                            <Text style={{ ...uiStyle.defaultText, marginTop: scale(2), fontSize: scale(11), color: black.third, textAlign: 'center' }}>
+                                {offering}
                             </Text>
                         ) : null}
                         {quickActions}
@@ -828,7 +850,7 @@ const LocalCourse = (props) => {
                                 stayInPlace
                                 afterClose={afterClose}
                                 onMenuOpen={() => logSectionView(item.section, byTeacher ? 'teacher_menu' : 'section_menu')}
-                                highlightStatus={sectionStatuses[item.section]}
+                                highlightStatus={sectionStatuses[item.section] || (focusSection === item.section ? 'mentioned' : undefined)}
                                 isSelected={selectedSections.includes(item.section)}
                             />
                             {item.last ? null : (
@@ -845,7 +867,7 @@ const LocalCourse = (props) => {
         ? scale(16)
         : insets.bottom + scale(16);
 
-    return (
+    const content = (
         <View
             style={{ flex: 1, backgroundColor: bg_color }}
             onLayout={({ nativeEvent }) => {
@@ -976,7 +998,7 @@ const LocalCourse = (props) => {
                         </View>
                     ) : null}
 
-                    {fromCatalogCard ? null : <View
+                    {embedded ? null : <View
                         style={{
                             flexDirection: 'row',
                             flexWrap: 'wrap',
@@ -1070,7 +1092,7 @@ const LocalCourse = (props) => {
                         ) : null}
                     </View>}
                 </DetailScrollView>
-            ) : fromCatalogCard && courseInfo ? (
+            ) : embedded && courseInfo ? (
                 renderCatalogSections()
             ) : (
                 <ScrollView
@@ -1155,6 +1177,15 @@ const LocalCourse = (props) => {
             )}
         </View>
     );
+
+    if (!renderSheet) return content;
+    let sectionCount = routeParams?.sectionCount;
+    if (sectionCount == null && relateSectionObj) {
+        sectionCount = Object.keys(relateSectionObj).length;
+    } else if (preenrollCourseInfo || (historicalPeriod && !isLoading && !relateList.length)) {
+        sectionCount = 0;
+    }
+    return renderSheet(content, sectionCount);
 };
 
 export default LocalCourse;

@@ -18,6 +18,7 @@ describe('navigationAnalytics 頁面追蹤工具', () => {
             ['ForumTabbar', 'HarborHome'],
             ['CourseSearchSegment', 'CourseSearch'],
             ['CourseTimetableSegment', 'CourseTimetable'],
+            ['LocalCourseSheet', 'LocalCourse'],
             ['FeatureList', 'FeaturesHome'],
             ['FeaturesTabbar', 'FeaturesHome'],
             ['FeaturesHome', 'FeaturesHome'],

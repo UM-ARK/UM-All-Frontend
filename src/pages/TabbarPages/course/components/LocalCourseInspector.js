@@ -233,7 +233,7 @@ const LocalCourseInspectorPane = ({
             </View>
             <View style={{flex: 1}}>
                 <LocalCourse
-                    key={`${params.programmeLevel}-${params.historicalPeriod?.id || 'current'}`}
+                    key={`${params.programmeLevel}-${params.historicalPeriod?.id || 'current'}-${params.catalogSource || 'auto'}-${Boolean(params.referenceOnly)}`}
                     embedded
                     navigation={navigation}
                     route={{params}}

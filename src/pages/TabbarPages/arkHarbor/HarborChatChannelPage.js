@@ -31,6 +31,7 @@ import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
+import {openLocalCourse} from '../course/utils/courseInfoMenu';
 import {
     fetchHarborChatChannels,
     fetchHarborChatMessages,
@@ -257,6 +258,10 @@ const ArkAppLinkCard = ({appLink, navigation, title}) => {
             accessibilityRole="link"
             onPress={() => {
                 trigger();
+                if (appLink.type === 'course') {
+                    openLocalCourse({navigation, params: appLink.params});
+                    return;
+                }
                 navigation.navigate(appLink.routeName, appLink.params);
             }}
             style={[

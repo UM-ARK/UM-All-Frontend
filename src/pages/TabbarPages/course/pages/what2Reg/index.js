@@ -298,6 +298,7 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, []);
     const inspector = useLocalCourseInspector();
     const [detailParams, setDetailParams] = useState(null);
+    const closeDetail = useCallback(() => setDetailParams(null), []);
     const onResultClick = useCallback((fromSearch, params) => {
         if (fromSearch) {
             flushSearch();
@@ -314,12 +315,14 @@ const What2Reg = ({ isSplitPane = false }) => {
             logToFirebase('checkCourse', { courseCode: params.courseCode, action: 'section' });
         }
         if (Platform.OS === 'web') {
-            openLocalCourse({ navigation, inspector, params: { ...detail, fromCatalogCard: true } });
+            openLocalCourse({ navigation, inspector, params: detail });
             return;
         }
         Keyboard.dismiss();
-        setDetailParams(detail);
-    }, [flushSearch, inspector, navigation, preenrollCatalog]);
+        // 詳情會列出全部班別，同一班的多個上課時段只計一次。
+        const slots = detail.catalogSource === 'preenroll' ? [] : slotsByCourseCode[detail.courseCode] || [];
+        setDetailParams({ ...detail, sectionCount: new Set(slots.map(slot => slot.Section)).size });
+    }, [flushSearch, inspector, navigation, preenrollCatalog, slotsByCourseCode]);
 
     const visibleCourseList = hasSearchResult ? searchFilterCourse : filterCourseList;
     const showSectionStatuses = !hasSearchResult && (isTimeFilterActive || isRecommendationFilterActive);
@@ -870,7 +873,7 @@ const What2Reg = ({ isSplitPane = false }) => {
                     params={detailParams}
                     isSplitPane={isSplitPane}
                     navigation={navigation}
-                    onClose={() => setDetailParams(null)}
+                    onClose={closeDetail}
                 />
             ) : null}
 

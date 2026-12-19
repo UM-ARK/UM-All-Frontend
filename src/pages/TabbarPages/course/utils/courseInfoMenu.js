@@ -8,14 +8,14 @@ import {getOfficialCourseSearchUrl, WHAT_2_REG} from '../../../../utils/pathMap'
 import {PROGRAMME_LEVELS} from '../../../../utils/courseProgramme';
 import {normalizeLocalCourseParams} from '../context/LocalCourseInspectorContext';
 
-/** 網頁有懸浮窗時開 inspector，其餘平台維持 stack 全頁。 */
+/** App 內共用課程面板，網頁沿用懸浮窗，外部課程連結保留 LocalCourse 路由。 */
 export function openLocalCourse({navigation, params, inspector}) {
     const nextParams = normalizeLocalCourseParams(params);
     if (Platform.OS === 'web' && typeof inspector?.open === 'function') {
         inspector.open(nextParams);
         return true;
     }
-    navigation.navigate('LocalCourse', nextParams);
+    navigation.navigate(Platform.OS === 'web' ? 'LocalCourse' : 'LocalCourseSheet', nextParams);
     return true;
 }
 
