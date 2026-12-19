@@ -140,12 +140,12 @@ function Step({ number, children }) {
     );
 }
 
-export function TimetableReimport({ onClose, onOpenISW, initialImport = false, useSIWeb = true, setUseSIWeb }) {
+export function TimetableReimport({ onClose, onOpenISW, initialImport = false, initialText = '', useSIWeb = true, setUseSIWeb }) {
     const { t } = useTranslation('timetable');
     const { theme } = useTheme();
     const { height } = useWindowSizeClass();
     const { planScope, activeCoursePeriod, storedPlanItems, sectionsByCourseCode, importFromISW } = useCoursePlan();
-    const [text, setText] = useState('');
+    const [text, setText] = useState(initialText);
     const [saveState, setSaveState] = useState('idle');
     const [readingClipboard, setReadingClipboard] = useState(false);
     const [replacing, setReplacing] = useState(false);
@@ -214,7 +214,7 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, u
     const openISW = () => onOpenISW(() => {
         logToFirebase('funcUse', { funcName: 'timetable_isw' });
         return openLink(useSIWeb ? UM_ISW : UM_ISW_NEW);
-    });
+    }, text);
     const body = [styles.body, { color: theme.black.second }];
 
     return (
@@ -234,47 +234,45 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, u
                 {willReplace && (
                     <Text style={body}>{t('貼上最新的整週課表。確認後會替換目前的模擬課表，包括手動加入的課程。')}</Text>
                 )}
-                {!text && (
-                    <View style={[styles.instructions, { backgroundColor: theme.white }]}>
-                        <SegmentedTabControl
-                            options={[
-                                { key: 'siapp', label: 'SIAPP' },
-                                { key: 'siweb', label: 'SIWeb' },
-                            ]}
-                            selectedIndex={useSIWeb ? 1 : 0}
-                            onChange={index => {
-                                if ((index === 1) === useSIWeb) return;
-                                trigger('selection');
-                                logAction(index === 1 ? 'siweb' : 'siapp');
-                                setUseSIWeb(index === 1);
-                            }}
-                            inset
-                            medium
-                            fullWidth
-                        />
-                        {useSIWeb && (
-                            <Text style={[styles.caption, { color: theme.black.third }]}>
-                                {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。')}
-                            </Text>
-                        )}
-                        <Step number={1}>
-                            <ScalePressable accessibilityRole="link" style={styles.login} onPress={openISW} hitSlop={scale(6)}>
-                                <Text style={[styles.heading, { color: tint }]}>{t(useSIWeb ? '登入 SIWeb' : '登入 SIAPP')}</Text>
-                                <AnimatedActionIcon key={String(useSIWeb)} name="external" size={scale(17)} color={tint} />
-                            </ScalePressable>
-                        </Step>
-                        <Step number={2}>
-                            <Text style={body}>
-                                {t(useSIWeb
-                                    ? '登入後，點擊左側選單的「Timetable」，全選並複製課表。'
-                                    : '開啟 Timetable Calendar，點擊周視圖，全選並複製課表。')}
-                            </Text>
-                        </Step>
-                        <Step number={3}>
-                            <Text style={body}>{t('貼上課表')}</Text>
-                        </Step>
-                    </View>
-                )}
+                <View style={[styles.instructions, { backgroundColor: theme.white }]}>
+                    <SegmentedTabControl
+                        options={[
+                            { key: 'siapp', label: 'SIAPP' },
+                            { key: 'siweb', label: 'SIWeb' },
+                        ]}
+                        selectedIndex={useSIWeb ? 1 : 0}
+                        onChange={index => {
+                            if ((index === 1) === useSIWeb) return;
+                            trigger('selection');
+                            logAction(index === 1 ? 'siweb' : 'siapp');
+                            setUseSIWeb(index === 1);
+                        }}
+                        inset
+                        medium
+                        fullWidth
+                    />
+                    {useSIWeb && (
+                        <Text style={[styles.caption, { color: theme.black.third }]}>
+                            {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。')}
+                        </Text>
+                    )}
+                    <Step number={1}>
+                        <ScalePressable accessibilityRole="link" style={styles.login} disabled={saving || readingClipboard} onPress={openISW} hitSlop={scale(6)}>
+                            <Text style={[styles.heading, { color: tint }]}>{t(useSIWeb ? '登入 SIWeb' : '登入 SIAPP')}</Text>
+                            <AnimatedActionIcon key={String(useSIWeb)} name="external" size={scale(17)} color={tint} />
+                        </ScalePressable>
+                    </Step>
+                    <Step number={2}>
+                        <Text style={body}>
+                            {t(useSIWeb
+                                ? '登入後，點擊左側選單的「Timetable」，全選並複製課表。'
+                                : '開啟 Timetable Calendar，點擊周視圖，全選並複製課表。')}
+                        </Text>
+                    </Step>
+                    <Step number={3}>
+                        <Text style={body}>{t('貼上課表')}</Text>
+                    </Step>
+                </View>
                 <TextInput
                     multiline
                     selectTextOnFocus
@@ -321,7 +319,7 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, u
                         onPress={submit}
                     />
                 )}
-                {initialImport && !text && (
+                {initialImport && (
                     <Text style={[styles.credits, { color: theme.black.third }]}>
                         {t('如有問題，請聯絡 umacark@gmail.com')}{'\n'}
                         {t('靈感源自 kchomacau、Raywong 的「課表模擬」開源專案。')}

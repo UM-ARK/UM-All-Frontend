@@ -24,8 +24,9 @@ import {
 import { openLink } from '../../../../../../utils/browser';
 import { trigger } from '../../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
-import { hasTimetableSlot } from '../../../utils/resolveCoursePlan';
 import CoursePlanContext from '../../../context/CoursePlanContext';
+import { hasTimetableSlot, resolveCoursePlan } from '../../../utils/resolveCoursePlan';
+import { getConflictLabels } from '../../courseSim/utils/manualCourseResults';
 import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
 import {
     getCourseCatalogs,
@@ -329,6 +330,7 @@ const LocalCourse = (props) => {
             : !plan.isHistoricalPeriod));
     const sharedSlots = shareCatalog ? plan.sectionsByCourseCode[courseCode] : null;
     const sharePlan = shareCatalog && plan.planReady;
+    const sharedPlanSlots = sharePlan ? plan.planSlots : null;
     const [loading, setIsLoading] = useState(!timetable);
     const isLoading = !shareCatalog && loading;
     const [loadedCatalog, setLocalAdddropCatalog] = useState(
@@ -402,6 +404,27 @@ const LocalCourse = (props) => {
             .filter(section => relateSectionObj?.[section]?.some(hasTimetableSlot))
             .value();
     }, [courseCode, planStorageKey, referenceOnly, savedPlan, relateSectionObj]);
+
+    const conflictsBySlot = useMemo(() => {
+        if (!embedded || referenceOnly || !relateSectionObj || savedPlan?.scope !== planStorageKey || !savedPlan.items.length) {
+            return null;
+        }
+        const planSlots = sharedPlanSlots ?? resolveCoursePlan(
+            savedPlan, planStorageKey, groupBy(localAdddropCatalog?.Courses, 'Course Code'),
+        ).planSlots;
+        // 單班加課會替換同科舊班別，已加入的班別則按現有課表比較。
+        const otherCourses = planSlots.filter(slot => slot['Course Code'] !== courseCode);
+        const conflicts = new Map();
+        for (const [section, slots] of Object.entries(relateSectionObj)) {
+            const comparedSlots = selectedSections.includes(section) ? planSlots : otherCourses;
+            for (const slot of slots) {
+                if (!hasTimetableSlot(slot)) continue;
+                const labels = getConflictLabels({ slots: [slot] }, comparedSlots);
+                if (labels) conflicts.set(slot, labels);
+            }
+        }
+        return conflicts;
+    }, [embedded, referenceOnly, relateSectionObj, savedPlan, planStorageKey, localAdddropCatalog, courseCode, selectedSections, sharedPlanSlots]);
 
     const logSectionView = useCallback((section, source) => {
         if (!section || !relateSectionObj?.[section]?.length) {
@@ -823,6 +846,7 @@ const LocalCourse = (props) => {
                                 catalogRow
                                 navigation={navigation}
                                 slots={daySort(relateSectionObj[item.section])}
+                                conflictsBySlot={conflictsBySlot}
                                 variant={groupChoice}
                                 teacherName={item.teacherName}
                                 entrySource={entrySource}

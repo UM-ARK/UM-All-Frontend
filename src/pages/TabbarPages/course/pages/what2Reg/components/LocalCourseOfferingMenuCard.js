@@ -46,6 +46,7 @@ const COURSE_CARD_SPRING = {
 const LocalCourseOfferingMenuCard = ({
     navigation,
     slots,
+    conflictsBySlot,
     variant,
     teacherName,
     highlightStatus,
@@ -75,8 +76,8 @@ const LocalCourseOfferingMenuCard = ({
             : Math.max(TEACHER_CARD_MIN_WIDTH, teacherCardWidth);
     const { theme } = useTheme();
     const { themeColor, black, white, tonal, warning } = theme;
-    const isHighlighted = Boolean(highlightStatus);
     const isConflict = highlightStatus === 'conflict';
+    const isHighlighted = Boolean(highlightStatus) && !(catalogRow && isConflict);
     const highlightColor = isConflict ? warning : themeColor;
     const highlightLabel = isConflict
         ? t('有衝突', { ns: 'catalog' })
@@ -490,16 +491,34 @@ const LocalCourseOfferingMenuCard = ({
                 )}
                 {catalogRow ? (
                     <View style={{ width: '100%', marginTop: scale(4), gap: scale(3), paddingRight: teachers.length ? 0 : scale(36) }}>
-                        {slots.map((slot, index) => (
-                            <View key={index} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: scale(8) }}>
-                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), color: black.third }}>
-                                    {[slot.Day, [slot['Time From'], slot['Time To']].filter(Boolean).join(' – ')].filter(Boolean).join('  ')}
-                                </Text>
-                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), color: black.third, flexShrink: 1, textAlign: 'right' }}>
-                                    {slot.Classroom}
-                                </Text>
-                            </View>
-                        ))}
+                        {slots.map((slot, index) => {
+                            const conflicts = conflictsBySlot?.get(slot);
+                            return (
+                                <View key={index}>
+                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: scale(8) }}>
+                                        <Text style={{
+                                            ...uiStyle.defaultText,
+                                            fontSize: scale(12),
+                                            color: conflicts ? theme.unreadForeground : black.third,
+                                            fontWeight: conflicts ? '600' : 'normal',
+                                        }}>
+                                            {[slot.Day, [slot['Time From'], slot['Time To']].filter(Boolean).join(' – ')].filter(Boolean).join('  ')}
+                                        </Text>
+                                        <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), color: black.third, flexShrink: 1, textAlign: 'right' }}>
+                                            {slot.Classroom}
+                                        </Text>
+                                    </View>
+                                    {conflicts ? (
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(4), marginVertical: scale(2) }}>
+                                            <PhosphorFeatureIcon name="warning-circle" size={scale(13)} color={theme.unreadForeground} />
+                                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), color: theme.unreadForeground, flexShrink: 1 }}>
+                                                {t('與 {{sections}} 衝突', { ns: 'timetable', sections: conflicts })}
+                                            </Text>
+                                        </View>
+                                    ) : null}
+                                </View>
+                            );
+                        })}
                     </View>
                 ) : slots.length >= 1 &&
                     slots.every(

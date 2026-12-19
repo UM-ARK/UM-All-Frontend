@@ -141,6 +141,7 @@ const CourseMoreMenu = forwardRef(({
     const isFocused = useIsFocused();
     const reducedMotion = useAppReducedMotion();
     const [sheetPage, setSheetPage] = useState(null);
+    const [importDraft, setImportDraft] = useState('');
     const importSession = useRef(0);
     // 離開選課頁、切換段落或開啟另一個面板後，不再還原舊的匯入流程。
     useEffect(() => () => { importSession.current += 1; }, [isFocused, segment]);
@@ -414,6 +415,7 @@ const CourseMoreMenu = forwardRef(({
 
     const handleSheetClose = useCallback(() => {
         setSheetPage(null);
+        setImportDraft('');
         const action = pendingActionRef.current;
         pendingActionRef.current = null;
         if (!action) {
@@ -547,13 +549,16 @@ const CourseMoreMenu = forwardRef(({
                 ) : sheetPage === 'reimport' || sheetPage === 'import' ? (
                     <TimetableReimport
                         initialImport={sheetPage === 'import'}
+                        initialText={importDraft}
                         useSIWeb={useSIWeb}
                         setUseSIWeb={setUseSIWeb}
-                        onOpenISW={login => {
+                        onOpenISW={(login, text) => {
                             const session = importSession.current;
                             runAction(async () => {
                                 await login();
-                                if (session === importSession.current) setSheetPage(sheetPage);
+                                if (session !== importSession.current) return;
+                                setImportDraft(text);
+                                setSheetPage(sheetPage);
                             }, sheetPage === 'reimport' ? 'isw' : null);
                         }}
                         onClose={() => actionSheetRef.current?.hide()}

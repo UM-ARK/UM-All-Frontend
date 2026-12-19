@@ -234,6 +234,8 @@ test('搵課面板沿用當前目錄索引和排課，保留衝突提示及班�
     ));
     expect(find('Menu')).toBeDefined();
     expect(find('Button', '添加至模擬課表 · Section 002')).toBeDefined();
+    expect(root.container.queryAll(node => node.type === 'Text' &&
+        node.props.children === '與 {{sections}} 衝突')).toHaveLength(1);
     expect(getCourseCatalogs).not.toHaveBeenCalled();
     expect(readCourses).not.toHaveBeenCalled();
     expect(getLocalStorage.mock.calls).toEqual([['ARK_StudyPlan_v1']]);
