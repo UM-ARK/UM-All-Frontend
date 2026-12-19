@@ -47,30 +47,33 @@ function getPlanLevel(plan) {
 function useStudyTimetable(plan) {
     const { planSlots, isHistoricalPeriod } = useCoursePlan();
     const focused = useIsFocused();
-    const [now, setNow] = useState(Date.now);
+    const [currentCodes, setCurrentCodes] = useState(() => new Set());
     useEffect(() => {
-        if (!focused || !plan || isHistoricalPeriod || !planSlots.length) return;
-        setNow(Date.now());
-        const timer = setInterval(() => setNow(Date.now()), 30000);
-        return () => clearInterval(timer);
-    }, [focused, isHistoricalPeriod, plan, planSlots]);
-
-    return useMemo(() => {
-        const currentCodes = new Set();
-        // 課表按澳門時間排課，歷史學期不標示為正在上課。
-        const date = new Date(now + 8 * 3600000);
-        const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
-        if (plan && !isHistoricalPeriod) {
+        if (!plan || isHistoricalPeriod || !planSlots.length) {
+            setCurrentCodes(previous => previous.size ? new Set() : previous);
+            return;
+        }
+        if (!focused) return;
+        const update = () => {
+            // 課表按澳門時間排課，只有上課狀態改變時才更新畫面。
+            const date = new Date(Date.now() + 8 * 3600000);
+            const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+            const next = new Set();
             for (const slot of planSlots) {
                 if (slot.Day === DAYS[date.getUTCDay()] &&
                     minutes >= parseTimeToMinutes(slot['Time From']) &&
                     minutes < parseTimeToMinutes(slot['Time To'])) {
-                    currentCodes.add(normalizeCode(slot['Course Code']));
+                    next.add(normalizeCode(slot['Course Code']));
                 }
             }
-        }
-        return { currentCodes };
-    }, [isHistoricalPeriod, now, plan, planSlots]);
+            setCurrentCodes(previous => previous.size === next.size &&
+                [...next].every(code => previous.has(code)) ? previous : next);
+        };
+        update();
+        const timer = setInterval(update, 30000);
+        return () => clearInterval(timer);
+    }, [focused, isHistoricalPeriod, plan, planSlots]);
+    return { currentCodes };
 }
 
 export default function StudyPlan() {

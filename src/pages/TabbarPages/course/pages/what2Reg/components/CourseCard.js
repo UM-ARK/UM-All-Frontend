@@ -20,7 +20,6 @@ import Animated, {
     withSequence,
     withTiming,
 } from 'react-native-reanimated';
-import lodash from 'lodash';
 import { t } from 'i18next';
 import { PROGRAMME_LEVELS } from '../../../../../../utils/courseProgramme';
 
@@ -31,12 +30,12 @@ const LETTER_SHAKE_TIMING = { reduceMotion: ReduceMotion.System };
 
 const styles = StyleSheet.create({
     card: {
-        alignSelf: 'flex-start',
+        alignSelf: 'stretch',
     },
 });
 
 const CourseCard = memo(
-    ({ item, mode, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, cardHeight, onMeasureHeight, sectionInfo, facultyFilter, onResultClick, shakeNonce }) => {
+    ({ item, mode, programmeLevel = PROGRAMME_LEVELS.undergraduate, courseMode = 'ad', historicalPeriod, cardWidth, sectionInfo, facultyFilter, onResultClick, shakeNonce }) => {
         const { theme } = useTheme();
         const { themeColor, black, secondThemeColor, white } = theme;
         const reducedMotion = useAppReducedMotion();
@@ -110,7 +109,7 @@ const CourseCard = memo(
             const text = String(value || '');
             const fragments = [];
             let position = 0;
-            getSearchMatchRanges(fullText, searchMatch.query).forEach(range => {
+            getSearchMatchRanges(fullText, searchMatch.query, searchMatch.keywords).forEach(range => {
                 const start = Math.max(0, range.start - offset);
                 const end = Math.min(text.length, range.end - offset);
                 if (end <= start) {
@@ -176,7 +175,6 @@ const CourseCard = memo(
                 style={[
                     styles.card,
                     cardWidth ? { width: cardWidth } : null,
-                    cardHeight ? { height: cardHeight } : null,
                 ]}>
                 <Animated.View
                     style={[
@@ -186,14 +184,11 @@ const CourseCard = memo(
                             padding: scale(10),
                             paddingVertical: scale(8),
                             width: cardWidth,
-                            height: cardHeight,
+                            flexGrow: 1,
                             justifyContent: 'space-between',
                         },
                         animatedStyle,
-                    ]}
-                    onLayout={cardHeight ? undefined : ({ nativeEvent }) => {
-                        onMeasureHeight?.(nativeEvent.layout.height);
-                    }}>
+                    ]}>
                     <View>
                         {/* 課程編號與開課標識 */}
                         <View
@@ -271,10 +266,6 @@ const CourseCard = memo(
                 </Animated.View>
             </ScalePressable>
         );
-    },
-    (prevProps, nextProps) => {
-        // 比較props，避免不必要的重渲染
-        return lodash.isEqual(prevProps, nextProps);
     },
 );
 

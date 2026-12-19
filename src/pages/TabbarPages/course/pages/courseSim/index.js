@@ -31,7 +31,6 @@ import {
 } from '@gorhom/bottom-sheet';
 import { ScrollView } from 'react-native-gesture-handler';
 import lodash from 'lodash';
-import * as OpenCC from 'opencc-js';
 import { useFocusEffect } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import {
@@ -84,6 +83,7 @@ import { useLocalCourseInspector } from '../../context/LocalCourseInspectorConte
 import TimetableEmptyState from '../../components/TimetableEmptyState';
 import ManualCourseList from './components/ManualCourseList';
 import LocalCourseSheet from '../what2Reg/components/LocalCourseSheet';
+import { createTimetableMatcher } from '../what2Reg/utils/search';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { COURSE_SEARCH_SEGMENT } from '../../../../../utils/courseNavigation';
 import { getReplacementCourses } from './utils/replacementCourses';
@@ -105,8 +105,6 @@ import {
 } from './utils/overviewConfig';
 import OverviewCourseCardContent from './components/OverviewCourseCardContent';
 import TimetableCourseCard, { DepartingCourseCard, getTimetableParticlesPerCard } from './components/TimetableCourseCard';
-
-const converter = OpenCC.Converter({ from: 'cn', to: 'tw' }); // 簡體轉繁體
 
 /** 課表單一星期欄寬 */
 const DAY_COLUMN_WIDTH = scale(135);
@@ -197,6 +195,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         isHistoricalPeriod,
         courseTimeList,
         activeCourseList,
+        sectionsByCourseCode,
         planList,
         planSlots,
         planCourseCodes,
@@ -1397,15 +1396,19 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         );
     };
 
-    /** 平替只展示已通過空檔和整週衝突篩選的班別。 */
-    const renderReplacementSearch = () => {
-        const selectedCourse = replacementResult.courses.find(
+    const replacementCourses = useMemo(() => {
+        const selected = replacementResult.courses.find(
             item => item['Course Code'] === replacementCourseCode,
         );
-        const courses = selectedCourse ? [selectedCourse] : replacementSearchText.trim()
-            ? replacementResult.courses.filter(course => courseMatchesSearch(course, replacementSearchText))
+        const courses = selected ? [selected] : replacementSearchText.trim()
+            ? replacementResult.courses.filter(createTimetableMatcher(replacementSearchText))
             : replacementResult.courses;
+        return { selectedCourse: selected, courses };
+    }, [replacementResult, replacementCourseCode, replacementSearchText]);
 
+    /** 平替只展示已通過空檔和整週衝突篩選的班別。 */
+    const renderReplacementSearch = () => {
+        const { selectedCourse, courses } = replacementCourses;
         return (
             <ManualCourseList
                 key={replacementListKey}
@@ -1459,15 +1462,18 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     };
 
     const searchCourses = useMemo(() => {
-        if (!searchText.trim()) return [];
+        if (!hasOpenCourseSearch || bottomSheetMode !== 'search' || !searchText.trim()) return [];
         if (perSearchText !== null) {
             return activeCourseList.filter(course => course['Course Code'] === searchText);
         }
-        return lodash.sortBy(activeCourseList.filter(course => courseMatchesSearch(course, searchText)), ['Course Code']);
-    }, [activeCourseList, perSearchText, searchText]);
+        return lodash.sortBy(activeCourseList.filter(createTimetableMatcher(searchText)), ['Course Code']);
+    }, [activeCourseList, perSearchText, searchText, hasOpenCourseSearch, bottomSheetMode]);
 
     const renderCourseSearch = () => (
         <ManualCourseList
+            paused={!hasOpenCourseSearch}
+            sectionsByCourseCode={sectionsByCourseCode}
+            planSlots={planSlots}
             hasQuery={Boolean(searchText.trim())}
             courses={searchCourses}
             drilled={perSearchText !== null}
@@ -1513,44 +1519,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             onRemove={(code, section) => handleDropCourse(code, section, true)}
         />
     );
-
-    /**
-     * 一般加課與平替列表共用的課程文字匹配。
-     *
-     * @param {Object} course 課程摘要
-     * @param {string} inputText 搜索文字
-     * @returns {boolean} 是否符合搜索
-     */
-    function courseMatchesSearch(course, inputText) {
-        const normalizedText = inputText?.trim();
-        if (!normalizedText) {
-            return true;
-        }
-
-        const upperInputText = normalizedText.toUpperCase();
-        const traditionalInputText = converter(normalizedText);
-
-        return (
-            String(course?.['Course Code'] || '')
-                .toUpperCase()
-                .includes(upperInputText) ||
-            String(course?.['Course Title'] || '')
-                .toUpperCase()
-                .includes(upperInputText) ||
-            String(course?.['Course Title Chi'] || '').includes(
-                normalizedText,
-            ) ||
-            String(course?.['Course Title Chi'] || '').includes(
-                traditionalInputText,
-            ) ||
-            String(course?.['Teacher Information'] || '')
-                .toUpperCase()
-                .includes(upperInputText) ||
-            String(course?.['Offering Department'] || '')
-                .toUpperCase()
-                .includes(upperInputText)
-        );
-    }
 
     const handleTimetableViewChange = useCallback(index => {
         const nextView = index === 0 ? 'detail' : 'overview';
@@ -1936,9 +1904,10 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     }
                     setSheetIndex(-1);
                     setReplacementCourseCode(null);
+                    setReplacementTarget(null);
                 }}>
                 {bottomSheetMode === 'replacement'
-                    ? renderReplacementSearch()
+                    ? replacementTarget && renderReplacementSearch()
                     : renderCourseSearch()}
             </CustomBottomSheet>
             {detailSlot ? (

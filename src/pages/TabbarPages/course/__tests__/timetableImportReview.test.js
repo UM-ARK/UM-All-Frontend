@@ -41,6 +41,10 @@ jest.mock('../../../../contexts/ReducedMotionContext', () => ({ useAppReducedMot
 jest.mock('../../../../utils/courseNavigation', () => ({ COURSE_TIMETABLE_SEGMENT: 'timetable' }));
 jest.mock('../../../../utils/storageKits', () => ({ getLocalStorage: async () => true }));
 jest.mock('phosphor-react-native/src/icons/ArrowsClockwise', () => ({ ArrowsClockwise: () => null }));
+jest.mock('phosphor-react-native/src/icons/Books', () => ({ Books: () => null }));
+jest.mock('phosphor-react-native/src/icons/Check', () => ({ Check: () => null }));
+jest.mock('phosphor-react-native/src/icons/CheckCircle', () => ({ CheckCircle: () => null }));
+jest.mock('phosphor-react-native/src/icons/PlusCircle', () => ({ PlusCircle: () => null }));
 jest.mock('phosphor-react-native/src/icons/CaretRight', () => ({ CaretRight: () => null }));
 jest.mock('phosphor-react-native/src/icons/ClipboardText', () => ({ ClipboardText: () => null }));
 jest.mock('phosphor-react-native/src/icons/Cloud', () => ({ Cloud: () => null }));
@@ -59,6 +63,9 @@ jest.mock('react-i18next', () => ({
 }));
 jest.mock('../../../../components/AppText', () => 'Text');
 jest.mock('../../../../components/AppTextInput', () => 'TextInput');
+jest.mock('../../../../components/AnimatedActionIcon', () => () => null);
+jest.mock('../../../../components/IconMotion', () => ({ children }) => children);
+jest.mock('../../../../components/SegmentedTabControl', () => 'SegmentedTabControl');
 jest.mock('../../../../components/ScalePressable', () => 'Button');
 jest.mock('../../../../components/ThemeContext', () => ({
     uiStyle: { defaultText: {} },
@@ -76,7 +83,7 @@ const highlighted = () => root.container.queryAll(node =>
     node.type === 'Text' && StyleSheet.flatten(node.props.style)?.color === 'red',
 ).map(textContent);
 const field = () => root.container.queryAll(node => node.type === 'TextInput')[0].props;
-const submit = () => root.container.queryAll(node => node.type === 'Button' && node.props.children?.props.children === '確認替換課表')[0].props;
+const submit = () => root.container.queryAll(node => node.type === 'Button' && node.props.accessibilityLabel === '確認替換課表')[0].props;
 
 beforeEach(() => {
     global.IS_REACT_ACT_ENVIRONMENT = true;

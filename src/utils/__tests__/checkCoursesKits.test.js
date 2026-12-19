@@ -4,6 +4,7 @@ import {
     HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX,
     POSTGRADUATE_CATALOG_STORAGE_KEYS,
     buildHistoricalCourseCatalog,
+    createCourseCatalogSession,
     getCourseCatalogUpdateVersion,
     getCourseCatalogs,
     getHistoricalCourseCatalog,
@@ -297,6 +298,55 @@ describe('v2 course catalog adapter', () => {
         expectCatalogUpdates(0);
     });
 
+    test.each(['undergraduate', 'postgraduate'])('選課頁 %s 初始化和聚焦共用本機讀取，過期後仍會刷新', async level => {
+        const pg = level === 'postgraduate';
+        const keys = pg ? POSTGRADUATE_CATALOG_STORAGE_KEYS : COURSE_CATALOG_STORAGE_KEYS;
+        const modes = pg ? ['postgraduate'] : ['preenroll', 'adddrop'];
+        const metadata = { schemaVersion: 2, lastCheckedAt: new Date().toISOString() };
+        const values = { [keys.metadata]: metadata };
+        for (const mode of modes) {
+            values[pg ? keys.catalog : keys[mode]] = makeCatalog(mode, mode, 'LOCAL', '2099-01-01');
+            metadata[mode] = { revision: mode, etag: '"local"' };
+        }
+        setStorageValues(values);
+        const session = createCourseCatalogSession(level);
+        const [initial, focused] = await Promise.all([session.read(), session.refresh()]);
+        const again = await session.refresh();
+        const field = pg ? 'catalog' : 'adddropCatalog';
+        expect(focused[field]).toBe(initial[field]);
+        expect(again[field]).toBe(initial[field]);
+        expect(getLocalStorage).toHaveBeenCalledTimes(Object.keys(keys).length);
+        expect(axios.get).not.toHaveBeenCalled();
+
+        axios.get.mockResolvedValue({ status: 304 });
+        const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 7 * 3600000);
+        try {
+            await session.refresh();
+            expect(axios.get).toHaveBeenCalledTimes(modes.length);
+            expect(setLocalStorage.mock.calls.map(([key]) => key)).toEqual([keys.metadata]);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    test('同一選課頁手動更新成功後沿用新目錄，寫入失敗後重新讀取本機資料', async () => {
+        setStorageValues({});
+        const session = createCourseCatalogSession('undergraduate');
+        axios.get.mockImplementation(async url => ({
+            status: 200, data: makeCatalog(url.split('/').pop(), 'remote'),
+        }));
+        const first = await session.refresh();
+        const refreshed = await session.refresh({ force: true });
+        expect(axios.get).toHaveBeenCalledTimes(4);
+        expect((await session.read()).adddropCatalog).toBe(refreshed.adddropCatalog);
+        expect(first.adddropCatalog.revision).toBe('remote');
+        setLocalStorage.mockResolvedValueOnce(new Error('storage full'));
+        await expect(session.refresh({ force: true })).rejects.toThrow('storage full');
+        getLocalStorage.mockClear();
+        await session.read();
+        expect(getLocalStorage).toHaveBeenCalledWith(COURSE_CATALOG_STORAGE_KEYS.adddrop);
+    });
+
     test('force refresh 略過六小時限制並送出版本 headers 與 ETag', async () => {
         const preenrollCatalog = makeCatalog('preenroll', 'pre-cache');
         const adddropCatalog = makeCatalog('adddrop', 'ad-cache');
@@ -327,8 +377,6 @@ describe('v2 course catalog adapter', () => {
             }),
         );
         expect(setLocalStorage.mock.calls.map(([key]) => key)).toEqual([
-            COURSE_CATALOG_STORAGE_KEYS.preenroll,
-            COURSE_CATALOG_STORAGE_KEYS.adddrop,
             COURSE_CATALOG_STORAGE_KEYS.metadata,
         ]);
         expectCatalogUpdates(0);
@@ -368,7 +416,11 @@ describe('v2 course catalog adapter', () => {
         expect(preenrollCalls[0][1].headers['If-None-Match']).toBeUndefined();
         expect(preenrollCalls[1][1].headers['If-None-Match']).toBeUndefined();
         expect(result.preenrollCatalog.Courses[0]['Course Code']).toBe('REMOTE-PRE');
-        expect(setLocalStorage.mock.calls[2][1].preenroll.etag).toBe(
+        expect(setLocalStorage.mock.calls.map(([key]) => key)).toEqual([
+            COURSE_CATALOG_STORAGE_KEYS.preenroll,
+            COURSE_CATALOG_STORAGE_KEYS.metadata,
+        ]);
+        expect(setLocalStorage.mock.calls[1][1].preenroll.etag).toBe(
             '"sha256-new"',
         );
     });

@@ -25,9 +25,10 @@ import { openLink } from '../../../../../../utils/browser';
 import { trigger } from '../../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { hasTimetableSlot } from '../../../utils/resolveCoursePlan';
+import CoursePlanContext from '../../../context/CoursePlanContext';
 import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
 import {
-    getCourseCatalog,
+    getCourseCatalogs,
     getHistoricalCourseCatalog,
     getPostgraduateCatalog,
     getUnclassifiedCourseReference,
@@ -319,21 +320,64 @@ const LocalCourse = (props) => {
             : {},
         [routeParams],
     );
-    const [isLoading, setIsLoading] = useState(!timetable);
-    const [localAdddropCatalog, setLocalAdddropCatalog] = useState(
+    // 跨頁連結未必在選課容器內。只沿用相同學位、學期的已載入資料。
+    const plan = useContext(CoursePlanContext);
+    const shareCatalog = Boolean(plan?.catalogReady && plan.programmeLevel === selectedProgrammeLevel &&
+        !referenceOnly && (historicalPeriod
+            ? plan.isHistoricalPeriod && historicalPeriod.year === plan.activeCoursePeriod.year &&
+                String(historicalPeriod.sem) === String(plan.activeCoursePeriod.sem)
+            : !plan.isHistoricalPeriod));
+    const sharedSlots = shareCatalog ? plan.sectionsByCourseCode[courseCode] : null;
+    const sharePlan = shareCatalog && plan.planReady;
+    const [loading, setIsLoading] = useState(!timetable);
+    const isLoading = !shareCatalog && loading;
+    const [loadedCatalog, setLocalAdddropCatalog] = useState(
         timetable?.catalog ?? (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate
             ? postgraduateCatalog
             : adddropCatalog),
     );
-    const [localPreenrollCatalog, setLocalPreenrollCatalog] = useState(
+    const [loadedPreenroll, setLocalPreenrollCatalog] = useState(
         preenrollCatalog,
     );
+    const localAdddropCatalog = shareCatalog ? plan.activeCatalog : loadedCatalog;
+    const localPreenrollCatalog = shareCatalog ? plan.preenrollCatalog : loadedPreenroll;
     const [groupChoice, setGroupChoice] = useState('section');
-    const [relateSectionObj, setRelateSectionObj] = useState(null);
-    const [relateTeacherObj, setRelateTeacherObj] = useState(null);
-    const [courseInfo, setCourseInfo] = useState(null);
-    const [preenrollCourseInfo, setPreenrollCourseInfo] = useState(null);
-    const [savedSections, setSavedSections] = useState([]);
+    const relateList = useMemo(() => {
+        if (isLoading || (!historicalPeriod && requestedCatalogSource === 'preenroll')) return [];
+        if (sharedSlots) return sharedSlots;
+        return (localAdddropCatalog?.Courses || []).filter(itm =>
+            String(itm['Course Code'] || '').trim().toUpperCase() === courseCode,
+        );
+    }, [isLoading, sharedSlots, localAdddropCatalog, courseCode, historicalPeriod, requestedCatalogSource]);
+    const courseInfo = relateList[0];
+    const preenrollCourseInfo = useMemo(() => {
+        if (isLoading || courseInfo || historicalPeriod || selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
+            return null;
+        }
+        return localPreenrollCatalog?.Courses?.find(itm =>
+            String(itm['Course Code'] || '').trim().toUpperCase() === courseCode,
+        ) || null;
+    }, [isLoading, courseInfo, courseCode, historicalPeriod, localPreenrollCatalog, selectedProgrammeLevel]);
+    const relateSectionObj = useMemo(() => (
+        relateList.length ? groupBy(relateList, 'Section') : null
+    ), [relateList]);
+    const relateTeacherObj = useMemo(() => {
+        if (groupChoice !== 'teacher' || !relateSectionObj) return null;
+        const teachers = Object.create(null);
+        Object.entries(relateSectionObj).forEach(([section, slots]) => {
+            const names = getTeacherNames(slots);
+            for (const name of names.length ? names : ['']) {
+                if (!teachers[name]) {teachers[name] = [];}
+                teachers[name].push(section);
+            }
+        });
+        return teachers;
+    }, [groupChoice, relateSectionObj]);
+    const [loadedPlan, setSavedPlan] = useState(null);
+    const sharedItems = sharePlan ? plan.storedPlanItems : null;
+    const savedPlan = useMemo(() => sharedItems
+        ? { scope: planStorageKey, items: sharedItems }
+        : loadedPlan, [sharedItems, planStorageKey, loadedPlan]);
     const [studyPlan, setStudyPlan] = useState(null);
     useFocusEffect(
         useCallback(() => {
@@ -347,10 +391,17 @@ const LocalCourse = (props) => {
             return () => { cancelled = true; };
         }, []),
     );
-    const selectedSections = useMemo(
-        () => savedSections.filter(section => relateSectionObj?.[section]?.some(hasTimetableSlot)),
-        [savedSections, relateSectionObj],
-    );
+    const selectedSections = useMemo(() => {
+        if (referenceOnly || savedPlan?.scope !== planStorageKey) return [];
+        return lodash
+            .chain(savedPlan.items)
+            .filter(item => item['Course Code'] === courseCode)
+            .map('Section')
+            .uniq()
+            .sortBy()
+            .filter(section => relateSectionObj?.[section]?.some(hasTimetableSlot))
+            .value();
+    }, [courseCode, planStorageKey, referenceOnly, savedPlan, relateSectionObj]);
 
     const logSectionView = useCallback((section, source) => {
         if (!section || !relateSectionObj?.[section]?.length) {
@@ -383,31 +434,21 @@ const LocalCourse = (props) => {
 
     useFocusEffect(
         useCallback(() => {
-            if (referenceOnly) {
-                setSavedSections([]);
+            if (referenceOnly || sharePlan) {
+                setSavedPlan(null);
                 return;
             }
             let cancelled = false;
 
             getLocalStorage(planStorageKey).then(planList => {
                 if (cancelled) {return;}
-                setSavedSections(
-                    Array.isArray(planList)
-                        ? lodash
-                            .chain(planList)
-                            .filter(item => item['Course Code'] === courseCode)
-                            .map('Section')
-                            .uniq()
-                            .sortBy()
-                            .value()
-                        : [],
-                );
+                setSavedPlan({ scope: planStorageKey, items: Array.isArray(planList) ? planList : [] });
             });
 
             return () => {
                 cancelled = true;
             };
-        }, [courseCode, planStorageKey, referenceOnly]),
+        }, [courseCode, planStorageKey, referenceOnly, sharePlan]),
     );
 
     const selectedSectionSummary = useMemo(
@@ -447,7 +488,7 @@ const LocalCourse = (props) => {
 
     useEffect(() => {
         // 課格來自已載入的學期目錄，直接沿用，避免再請求歷史課表。
-        if (timetable) return;
+        if (timetable || shareCatalog) return;
         let cancelled = false;
         const init = async () => {
             if (historicalPeriod) {
@@ -473,104 +514,39 @@ const LocalCourse = (props) => {
             try {
                 if (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
                     const pgCatalog = (await getPostgraduateCatalog()).catalog;
-                    setLocalAdddropCatalog(pgCatalog);
-                } else if (requestedCatalogSource === 'preenroll') {
-                    const preenrollData = await getCourseCatalog('preenroll');
-                    setLocalPreenrollCatalog(preenrollData);
+                    if (!cancelled) setLocalAdddropCatalog(pgCatalog);
                 } else {
-                    const adddropData = await getCourseCatalog('adddrop');
-                    setLocalAdddropCatalog(adddropData);
-                    const hasAdddropMatch = (adddropData?.Courses || []).some(
-                        itm =>
-                            String(itm['Course Code'] || '')
-                                .trim()
-                                .toUpperCase() === courseCode,
-                    );
-                    if (!hasAdddropMatch) {
-                        const preenrollData = await getCourseCatalog('preenroll');
-                        setLocalPreenrollCatalog(preenrollData);
-                    }
+                    const catalogs = await getCourseCatalogs();
+                    if (cancelled) return;
+                    setLocalAdddropCatalog(catalogs.adddropCatalog);
+                    setLocalPreenrollCatalog(catalogs.preenrollCatalog);
                 }
             } catch (error) {
-                Alert.alert(JSON.stringify(error));
+                if (!cancelled) Alert.alert(JSON.stringify(error));
             } finally {
-                setIsLoading(false);
+                if (!cancelled) setIsLoading(false);
             }
         };
 
         init();
         return () => { cancelled = true; };
-    }, [courseCode, historicalPeriod, referenceOnly, requestedCatalogSource, selectedProgrammeLevel, timetable]);
-
-    const adddropSlots = useMemo(() => {
-        return localAdddropCatalog?.Courses || [];
-    }, [localAdddropCatalog]);
-
-    const relateList = useMemo(() => {
-        if (!historicalPeriod && requestedCatalogSource === 'preenroll') {
-            return [];
-        }
-        return adddropSlots.filter(itm =>
-            String(itm['Course Code'] || '').trim().toUpperCase() === courseCode,
-        );
-    }, [adddropSlots, courseCode, historicalPeriod, requestedCatalogSource]);
-
-    const matchedPreenrollCourse = useMemo(() => {
-        if (historicalPeriod || selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate) {
-            return null;
-        }
-        const preenrollCourses = localPreenrollCatalog?.Courses || [];
-        return (
-            preenrollCourses.find(
-                itm =>
-                    String(itm['Course Code'] || '').trim().toUpperCase() ===
-                    courseCode,
-            ) || null
-        );
-    }, [courseCode, historicalPeriod, localPreenrollCatalog, selectedProgrammeLevel]);
+    }, [courseCode, historicalPeriod, referenceOnly, selectedProgrammeLevel, timetable, shareCatalog]);
 
     useEffect(() => {
-        if (isLoading) {return;}
-        // 預選有、本學期 Add/Drop 尚無課表時間的課程，直接在本地呈現預選資訊卡
-        if (relateList.length === 0) {
-            if (historicalPeriod) {return;}
-            if (matchedPreenrollCourse) {
-                setPreenrollCourseInfo(matchedPreenrollCourse);
-                setRelateSectionObj(null);
-                setRelateTeacherObj(null);
-                setCourseInfo(null);
-                return;
-            }
-            const URL = ARK_WIKI_SEARCH + encodeURIComponent(courseCode);
-            if (afterClose) {
-                afterClose(() => openLink(URL));
-                return;
-            }
-            setIsLoading(true);
-            if (embedded) {
-                onClose?.();
-            } else if (navigation.canGoBack()) {
-                navigation.goBack();
-            }
-            openLink(URL);
-        } else {
-            // 按section分離課程數據
-            const relateSectionObj_ = groupBy(relateList, 'Section');
-            const relateTeacherObj_ = Object.create(null);
-            Object.entries(relateSectionObj_).forEach(([section, slots]) => {
-                const names = getTeacherNames(slots);
-                for (const name of names.length ? names : ['']) {
-                    if (!relateTeacherObj_[name]) {relateTeacherObj_[name] = [];}
-                    relateTeacherObj_[name].push(section);
-                }
-            });
-            setPreenrollCourseInfo(null);
-            setRelateSectionObj(relateSectionObj_);
-            setRelateTeacherObj(relateTeacherObj_);
-            setCourseInfo(relateList[0]);
-            setIsLoading(false);
+        if (isLoading || courseInfo || preenrollCourseInfo || historicalPeriod) return;
+        const URL = ARK_WIKI_SEARCH + encodeURIComponent(courseCode);
+        if (afterClose) {
+            afterClose(() => openLink(URL));
+            return;
         }
-    }, [relateList, historicalPeriod, matchedPreenrollCourse, isLoading, courseCode, embedded, navigation, onClose, afterClose]);
+        setIsLoading(true);
+        if (embedded) {
+            onClose?.();
+        } else if (navigation.canGoBack()) {
+            navigation.goBack();
+        }
+        openLink(URL);
+    }, [courseInfo, historicalPeriod, preenrollCourseInfo, isLoading, courseCode, embedded, navigation, onClose, afterClose]);
 
     // ClubPage 風格區塊標題（左側主題色豎條 + 粗體標題）
     const renderClubStyleSectionHeader = (title, isFirstSection) => (

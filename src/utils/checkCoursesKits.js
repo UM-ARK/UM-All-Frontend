@@ -627,6 +627,7 @@ async function requestCourseCatalog(mode, currentCatalog, metadata) {
         if (response.status === 304) {
             return {
                 succeeded: true,
+                notModified: true,
                 catalog: currentCatalog,
                 metadata: {
                     ...getCatalogMetadata(currentCatalog),
@@ -749,13 +750,13 @@ export async function getCourseCatalogs() {
 /**
  * 對兩份 catalog 發 conditional request，先寫 catalog，最後才更新 metadata。
  */
-export async function refreshCourseCatalogs({ force = false } = {}) {
+export async function refreshCourseCatalogs({ force = false, readCurrent = getCourseCatalogs } = {}) {
     if (refreshCourseCatalogsPromise) {
         return refreshCourseCatalogsPromise;
     }
 
     refreshCourseCatalogsPromise = (async () => {
-        const current = await getCourseCatalogs();
+        const current = await readCurrent();
         const lastCheckedAt = Date.parse(current.metadata?.lastCheckedAt);
         const hasConsistentCatalogs = COURSE_CATALOG_MODES.every(mode => {
             const catalog = mode === 'preenroll'
@@ -793,7 +794,7 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
             return current;
         }
 
-        if (preenrollResult.succeeded) {
+        if (preenrollResult.succeeded && !preenrollResult.notModified) {
             const preenrollSaveResult = await setLocalStorage(
                 COURSE_CATALOG_STORAGE_KEYS.preenroll,
                 preenrollResult.catalog,
@@ -802,7 +803,7 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
                 throw preenrollSaveResult;
             }
         }
-        if (adddropResult.succeeded) {
+        if (adddropResult.succeeded && !adddropResult.notModified) {
             const adddropSaveResult = await setLocalStorage(
                 COURSE_CATALOG_STORAGE_KEYS.adddrop,
                 adddropResult.catalog,
@@ -942,6 +943,7 @@ async function requestPostgraduateCatalog(currentCatalog, metadata) {
         if (response.status === 304) {
             return {
                 succeeded: true,
+                notModified: true,
                 catalog: currentCatalog,
                 metadata: {
                     ...getCatalogMetadata(currentCatalog),
@@ -975,13 +977,13 @@ async function requestPostgraduateCatalog(currentCatalog, metadata) {
 /**
  * 按需刷新研究生 catalog。失敗時保留現有資料，亦不推進 lastCheckedAt。
  */
-export async function refreshPostgraduateCatalog({ force = false } = {}) {
+export async function refreshPostgraduateCatalog({ force = false, readCurrent = getPostgraduateCatalog } = {}) {
     if (refreshPostgraduateCatalogPromise) {
         return refreshPostgraduateCatalogPromise;
     }
 
     refreshPostgraduateCatalogPromise = (async () => {
-        const current = await getPostgraduateCatalog();
+        const current = await readCurrent();
         const lastCheckedAt = Date.parse(current.metadata?.lastCheckedAt);
         const lastAttemptAt = Date.parse(current.metadata?.lastAttemptAt);
         const isConsistent =
@@ -1014,7 +1016,7 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
         }
         const attemptedAt = new Date().toISOString();
 
-        if (result.succeeded) {
+        if (result.succeeded && !result.notModified) {
             const catalogSaveResult = await setLocalStorage(
                 POSTGRADUATE_CATALOG_STORAGE_KEYS.catalog,
                 result.catalog,
@@ -1064,6 +1066,56 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
     } finally {
         refreshPostgraduateCatalogPromise = null;
     }
+}
+
+// 每個選課頁及學位各自持有，初始化與首次聚焦共用本機讀取。
+// 只重用已確認版本的目錄。過期、其他入口更新或寫入失敗後重新讀取。
+export function createCourseCatalogSession(programmeLevel) {
+    const postgraduate = programmeLevel === PROGRAMME_LEVELS.postgraduate;
+    const read = postgraduate ? getPostgraduateCatalog : getCourseCatalogs;
+    const refresh = postgraduate ? refreshPostgraduateCatalog : refreshCourseCatalogs;
+    let pending;
+    let snapshot;
+    let version;
+
+    const remember = result => {
+        const { metadata, catalog, preenrollCatalog, adddropCatalog } = result;
+        const consistent = postgraduate
+            ? metadata.postgraduate?.revision === catalog.revision
+            : metadata.preenroll?.revision === preenrollCatalog.revision &&
+                metadata.adddrop?.revision === adddropCatalog.revision;
+        snapshot = consistent
+            ? postgraduate ? { catalog, metadata } : { preenrollCatalog, adddropCatalog, metadata }
+            : null;
+        version = courseCatalogUpdateVersion;
+    };
+    const readCurrent = async () => {
+        if (snapshot && version === courseCatalogUpdateVersion &&
+            Date.now() - Date.parse(snapshot.metadata.lastCheckedAt) < COURSE_CATALOG_REFRESH_INTERVAL_MS) {
+            return snapshot;
+        }
+        if (!pending) {
+            const started = courseCatalogUpdateVersion;
+            pending = read().then(result => {
+                if (started === courseCatalogUpdateVersion) remember(result);
+                return result;
+            }).finally(() => { pending = null; });
+        }
+        return pending;
+    };
+    return {
+        read: readCurrent,
+        async refresh({ force = false } = {}) {
+            try {
+                const result = await refresh({ force, readCurrent });
+                remember(result);
+                return result;
+            } catch (error) {
+                snapshot = null;
+                throw error;
+            }
+        },
+    };
 }
 
 /**

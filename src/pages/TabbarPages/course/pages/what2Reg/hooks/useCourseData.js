@@ -5,12 +5,9 @@ import {
     preenrollCatalog as bundledPreenrollCatalog,
 } from '../../../../../../static/UMCourses/courseCatalogs';
 import {
-    getCourseCatalogs,
+    createCourseCatalogSession,
     getHistoricalCourseCatalog,
-    getPostgraduateCatalog,
     getRecentCoursePeriods,
-    refreshCourseCatalogs,
-    refreshPostgraduateCatalog,
     subscribeCourseCatalogUpdate,
 } from '../../../../../../utils/checkCoursesKits';
 import { getLocalStorage } from '../../../../../../utils/storageKits';
@@ -53,6 +50,14 @@ const getCatalogMetadata = (
     },
 });
 
+// 相同目錄保留原有物件，避免重新建立課節索引及寫入週課表。
+// 舊版接口的 revision 只有日期，同日亦可能有新課節。
+const keepCatalog = next => current => (
+    current.revision === next.revision && !next.revision.startsWith('legacy-') &&
+    current.academicYear === next.academicYear && String(current.sem) === String(next.sem) &&
+    current.updateTime === next.updateTime ? current : next
+);
+
 /**
  * 管理課程頁的資料生命週期
  * - 初始化：讀取本地/離線資料
@@ -60,6 +65,7 @@ const getCatalogMetadata = (
  */
 const useCourseData = () => {
     const { programmeLevel } = useProgrammeLevel();
+    const session = useMemo(() => createCourseCatalogSession(programmeLevel), [programmeLevel]);
     const [courseMode, setCourseMode] = useState('ad');
     const [loadedProgrammes, setLoadedProgrammes] = useState({});
     const [preenrollCatalog, setPreenrollCatalog] = useState(
@@ -124,19 +130,19 @@ const useCourseData = () => {
     }, [selectedCoursePeriod, hasActiveHistoricalPeriod]);
 
     const applyCatalogs = useCallback(catalogs => {
-        setPreenrollCatalog(catalogs.preenrollCatalog);
-        setAdddropCatalog(catalogs.adddropCatalog);
+        setPreenrollCatalog(keepCatalog(catalogs.preenrollCatalog));
+        setAdddropCatalog(keepCatalog(catalogs.adddropCatalog));
     }, []);
 
     const applyPostgraduateCatalog = useCallback(result => {
-        setPostgraduateCatalog(result.catalog);
+        setPostgraduateCatalog(keepCatalog(result.catalog));
     }, []);
 
     useEffect(() => {
         const unsubscribe = subscribeCourseCatalogUpdate((version, catalogs) => {
             if (programmeLevel === PROGRAMME_LEVELS.postgraduate) {
                 if (!catalogs.postgraduateCatalog) return;
-                setPostgraduateCatalog(catalogs.postgraduateCatalog);
+                setPostgraduateCatalog(keepCatalog(catalogs.postgraduateCatalog));
             } else {
                 if (!catalogs.adddropCatalog) return;
                 applyCatalogs(catalogs);
@@ -153,37 +159,32 @@ const useCourseData = () => {
 
     const initCourseData = useCallback(async () => {
         const requestId = ++initRequestIdRef.current;
-        const localFilterOptions = await getLocalStorage(
-            getCourseFilterStorageKey(PROGRAMME_LEVELS.undergraduate),
-        );
+        const localGeneration = catalogGeneration.current;
+        const [localFilterOptions, catalogs] = await Promise.all([
+            getLocalStorage(getCourseFilterStorageKey(PROGRAMME_LEVELS.undergraduate)),
+            session.read(),
+        ]);
         if (requestId !== initRequestIdRef.current) return;
         const nextFilterOptions = localFilterOptions?.mode ? localFilterOptions : defaultFilterOptions;
         setCourseMode(nextFilterOptions.mode);
 
-        const localGeneration = catalogGeneration.current;
-        if (programmeLevel === PROGRAMME_LEVELS.postgraduate) {
-            const result = await getPostgraduateCatalog();
-            if (localGeneration === catalogGeneration.current) applyPostgraduateCatalog(result);
-        } else {
-            const catalogs = await getCourseCatalogs();
-            if (localGeneration === catalogGeneration.current) applyCatalogs(catalogs);
+        if (localGeneration === catalogGeneration.current) {
+            if (programmeLevel === PROGRAMME_LEVELS.postgraduate) applyPostgraduateCatalog(catalogs);
+            else applyCatalogs(catalogs);
         }
-        if (requestId !== initRequestIdRef.current) return;
         setLoadedProgrammes(current => ({ ...current, [programmeLevel]: true }));
         return nextFilterOptions;
-    }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel]);
+    }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel, session]);
 
     const refreshCourseData = useCallback(async ({ force = false } = {}) => {
         const generation = catalogGeneration.current;
-        if (programmeLevel === PROGRAMME_LEVELS.postgraduate) {
-            const result = await refreshPostgraduateCatalog({ force });
-            if (generation === catalogGeneration.current) applyPostgraduateCatalog(result);
-            return result.checkSucceeded === true;
+        const catalogs = await session.refresh({ force });
+        if (generation === catalogGeneration.current) {
+            if (programmeLevel === PROGRAMME_LEVELS.postgraduate) applyPostgraduateCatalog(catalogs);
+            else applyCatalogs(catalogs);
         }
-        const catalogs = await refreshCourseCatalogs({ force });
-        if (generation === catalogGeneration.current) applyCatalogs(catalogs);
         return catalogs.checkSucceeded === true;
-    }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel]);
+    }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel, session]);
 
     const selectCoursePeriod = useCallback(async periodId => {
         const period = coursePeriodOptions.find(option => option.id === periodId);

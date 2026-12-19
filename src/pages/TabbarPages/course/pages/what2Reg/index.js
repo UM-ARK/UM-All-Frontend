@@ -92,25 +92,10 @@ const CourseCardRow = ({
     onResultClick,
     letterShakeTarget,
 }) => {
-    const [measuredHeights, setMeasuredHeights] = useState({});
-    const isRowMeasured = entries.every(entry => measuredHeights[entry.key] > 0);
-    const rowHeight = isRowMeasured
-        ? Math.max(...entries.map(entry => measuredHeights[entry.key]))
-        : undefined;
-
-    const handleMeasureHeight = useCallback((key, height) => {
-        setMeasuredHeights(currentHeights => {
-            if (Math.abs((currentHeights[key] || 0) - height) <= 0.5) {
-                return currentHeights;
-            }
-            return { ...currentHeights, [key]: height };
-        });
-    }, []);
-
     return (
         <View style={{
             flexDirection: 'row',
-            alignItems: 'flex-start',
+            alignItems: 'stretch',
             columnGap: COURSE_CARD_GAP,
             paddingHorizontal: COURSE_GRID_HORIZONTAL_PADDING,
         }}>
@@ -125,8 +110,6 @@ const CourseCardRow = ({
                         courseMode={courseMode}
                         historicalPeriod={historicalPeriod}
                         cardWidth={getCourseCardWidth(entry.span, availableWidth, COURSE_CARD_GAP, columnCount)}
-                        cardHeight={rowHeight}
-                        onMeasureHeight={height => handleMeasureHeight(entry.key, height)}
                         sectionInfo={sectionInfoByCode.get(courseCode)}
                         facultyFilter={facultyFilter}
                         onResultClick={onResultClick}
@@ -203,12 +186,11 @@ const What2Reg = ({ isSplitPane = false }) => {
         programmeLevel,
         courseMode,
         setCourseMode,
-        planScope,
         preenrollCatalog,
         adddropCourseList,
         postgraduateCourseList,
         activeCourseList,
-        courseTimeList,
+        sectionsByCourseCode,
         catalogMetadata,
         coursePeriodOptions,
         activeCoursePeriod,
@@ -247,7 +229,7 @@ const What2Reg = ({ isSplitPane = false }) => {
         adddropCourseList,
         postgraduateCourseList,
         filterOptions,
-        courseTimeList,
+        sectionsByCourseCode,
         timeFilter,
         recommendationOnly,
         planCourseCodes,
@@ -257,13 +239,14 @@ const What2Reg = ({ isSplitPane = false }) => {
     const {
         inputText,
         inputOK,
+        canSearch: meetsSearchThreshold,
         setInputText,
         clearInput,
         searchFilterCourse,
     } = useCourseSearch({
         offerCourseList,
-        adddropCourses: courseTimeList,
-        adddropCourseList: activeCourseList,
+        sectionsByCourseCode,
+        activeCourseList,
     });
 
     // 搜尋時隱藏篩選面板，不套用星期／時段及推薦篩選。
@@ -278,7 +261,7 @@ const What2Reg = ({ isSplitPane = false }) => {
         pendingSearch.current = null;
         logToFirebase('course_search');
     }, []);
-    const canSearch = searchFilterCourse != null && inputText.trim().length > 0;
+    const canSearch = meetsSearchThreshold && inputText.trim().length > 0;
     useEffect(() => {
         if (!canSearch) {
             return;
@@ -596,14 +579,8 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, []);
 
     const renderCourseRow = useCallback(({ item: entries }) => {
-        // 摘要換行會影響自然高度，只有該行顯示內容改變時才重新量度。
-        const rowKey = entries.map(entry => {
-            const info = sectionInfoByCode.get(entry.item['Course Code'] || entry.item.New_code);
-            return [entry.key, entry.span, info?.planned, info?.matches, info?.total].join(':');
-        }).join('_');
         return (
             <CourseCardRow
-                key={`${planScope}-${courseMode}-${entries[0].item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${facultyFilter?.depaName}-${rowKey}`}
                 entries={entries}
                 availableWidth={courseGridWidth}
                 columnCount={courseGridColumnCount}
@@ -616,7 +593,7 @@ const What2Reg = ({ isSplitPane = false }) => {
                 letterShakeTarget={letterShakeTarget}
             />
         );
-    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, onResultClick, planScope, programmeLevel, sectionInfoByCode, facultyFilter]);
+    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, onResultClick, programmeLevel, sectionInfoByCode, facultyFilter]);
 
     const handleSearchChromeScroll = useCallback(event => {
         const offsetY = event.nativeEvent.contentOffset.y;

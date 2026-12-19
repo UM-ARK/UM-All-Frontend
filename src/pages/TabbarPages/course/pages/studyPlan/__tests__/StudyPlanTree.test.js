@@ -16,6 +16,7 @@ let mockCoursePlan;
 let mockMenus;
 let mockButtons;
 let mockSheet;
+let mockRows;
 const mockHideSheet = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
@@ -23,8 +24,10 @@ jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({}),
 }));
 jest.mock('@shopify/flash-list', () => ({
-    FlashList: ({ data, renderItem }) => data.map(item =>
-        jest.requireActual('react').cloneElement(renderItem({ item }), { key: item.path })),
+    FlashList: ({ data, renderItem }) => {
+        mockRows = data;
+        return data.map(item => jest.requireActual('react').cloneElement(renderItem({ item }), { key: item.path }));
+    },
 }));
 jest.mock('@react-native-menu/menu', () => ({
     MenuView: props => {
@@ -152,6 +155,17 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     global.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+});
+
+test('上課時段改變時沿用已攤開的列，切換篩選後重新計算', async () => {
+    const props = { plan, selectedCodes: new Set(), alignedCredits: mockCoursePlan.planCredits, offeringIndex: index };
+    await act(async () => root.render(<StudyPlanTree {...props} currentCodes={new Set()} />));
+    const rows = mockRows;
+    expect(rows).toHaveLength(codes.length);
+    await act(async () => root.render(<StudyPlanTree {...props} currentCodes={new Set(['COMP1000'])} />));
+    expect(mockRows).toBe(rows);
+    await act(async () => root.render(<StudyPlanTree {...props} filter="已修" currentCodes={new Set()} />));
+    expect(mockRows).toEqual([]);
 });
 
 test('本學期開課優先，簡短標籤保留上學期實際課號的班別入口', async () => {

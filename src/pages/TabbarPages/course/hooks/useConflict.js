@@ -117,6 +117,16 @@ export const getSlotKey = slot => {
     ].join('-');
 };
 
+// 同一課號、同一班別不與自己衝突。列表只需知道有沒有衝突，找到第一個便可停止。
+const conflictsWith = (candidate, slot) => (
+    (candidate?.['Course Code'] !== slot?.['Course Code'] || candidate?.Section !== slot?.Section) &&
+    isSlotOverlap(candidate, slot)
+);
+
+export const hasSectionConflict = (candidateSlots, planSlots) =>
+    Array.isArray(candidateSlots) && Array.isArray(planSlots) && planSlots.length > 0 &&
+    candidateSlots.some(candidate => planSlots.some(slot => conflictsWith(candidate, slot)));
+
 /**
  * 計算候選課節與現有課表課節的碰撞。
  *
@@ -135,15 +145,7 @@ export const getSectionConflicts = (candidateSlots, planSlots) => {
 
     candidateSlots.forEach(candidate => {
         planSlots.forEach(planSlot => {
-            // 候選 section 可能已在課表中，同 Course Code + Section 不算撞自己
-            if (
-                candidate?.['Course Code'] === planSlot?.['Course Code'] &&
-                candidate?.Section === planSlot?.Section
-            ) {
-                return;
-            }
-
-            if (!isSlotOverlap(candidate, planSlot)) {
+            if (!conflictsWith(candidate, planSlot)) {
                 return;
             }
 
@@ -220,6 +222,13 @@ export const getSectionFilterStatus = ({
     planSlots = [],
     timeFilter = {day: null, from: '00:00', to: '23:59'},
 }) => {
+    if (!sectionSlots.some(slot => isSlotWithinTimeFilter(slot, timeFilter))) {
+        return null;
+    }
+    if (hasSectionConflict(sectionSlots, planSlots)) {
+        return 'conflict';
+    }
+
     const hasCompleteSchedule =
         sectionSlots.length > 0 &&
         sectionSlots.every(slot => {
@@ -233,14 +242,6 @@ export const getSectionFilterStatus = ({
                 slotFrom < slotTo
             );
         });
-
-    if (!sectionSlots.some(slot => isSlotWithinTimeFilter(slot, timeFilter))) {
-        return null;
-    }
-
-    if (getSectionConflicts(sectionSlots, planSlots).length > 0) {
-        return 'conflict';
-    }
 
     return hasCompleteSchedule ? 'match' : 'time';
 };

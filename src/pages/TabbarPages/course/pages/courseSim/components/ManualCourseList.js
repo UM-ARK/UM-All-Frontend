@@ -16,7 +16,6 @@ import ScalePressable from '../../../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../../utils/trigger';
-import { useCoursePlan } from '../../../context/CoursePlanContext';
 import { hasTimetableSlot } from '../../../utils/resolveCoursePlan';
 import { getCourseDisplayTitle, getCourseSectionDisplayTitle } from '../../what2Reg/utils/courseTitle';
 import { getConflictLabels, getManualCourseResults } from '../utils/manualCourseResults';
@@ -51,13 +50,13 @@ function confirmAction(title, message, label, onPress, cancel, destructive = fal
     ], { cancelable: true });
 }
 
-export default function ManualCourseList({
+function ManualCourseList({
     courses, hasQuery, drilled, searchBar, filters, day, from, to, scrollable, bottomInset,
+    planSlots, sectionsByCourseCode,
     onSelect, onBack, onClose, onAdd, onAddAll, onRemove, replacement,
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('timetable');
-    const { planSlots, sectionsByCourseCode } = useCoursePlan();
     const [availableOnly, setAvailableOnly] = useState(false);
     // 平替已按移除原班別後的課表篩選，不能再用加課邏輯補回其他班別。
     const replacing = Boolean(replacement);
@@ -70,9 +69,9 @@ export default function ManualCourseList({
         courses, sectionsByCourseCode, planSlots, { day, from, to },
     ), [replacing, courses, sectionsByCourseCode, planSlots, day, from, to]);
     const detail = results.length === 1 && (!replacing || drilled) ? results[0] : null;
-    const data = detail ? detail.sections : results.filter(item =>
+    const data = useMemo(() => detail ? detail.sections : results.filter(item =>
         item.sections.length && (!availableOnly || item.counts.match > 0),
-    );
+    ), [detail, results, availableOnly]);
     const { black, tonal, white, featuresScreen } = theme;
     const tint = theme.isLight ? theme.sheetAction : theme.themeColor;
     const tones = {
@@ -333,6 +332,11 @@ export default function ManualCourseList({
         </View>
     );
 }
+
+// 收起時保留捲動位置及篩選，重新開啟才按最新課表更新。換目錄時釋放舊資料。
+export default React.memo(ManualCourseList, (previous, next) =>
+    next.paused && previous.sectionsByCourseCode === next.sectionsByCourseCode,
+);
 
 const styles = StyleSheet.create({
     container: { flex: 1, paddingHorizontal: scale(12) },

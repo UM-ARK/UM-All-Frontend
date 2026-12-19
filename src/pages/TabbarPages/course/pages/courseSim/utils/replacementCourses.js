@@ -1,7 +1,7 @@
 import lodash from 'lodash';
 
 import {
-    getSectionConflicts,
+    hasSectionConflict,
     parseTimeToMinutes,
 } from '../../../hooks/useConflict';
 
@@ -156,8 +156,7 @@ export const getReplacementCourses = ({
 
                     if (
                         !fitsWindow ||
-                        getSectionConflicts(sectionSlots, remainingPlanSlots)
-                            .length > 0
+                        hasSectionConflict(sectionSlots, remainingPlanSlots)
                     ) {
                         return null;
                     }

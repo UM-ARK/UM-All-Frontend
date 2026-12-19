@@ -1,6 +1,8 @@
 import { dirname } from 'node:path';
 import React, { act } from 'react';
+import { StyleSheet } from 'react-native';
 
+import What2Reg from '../index';
 import CourseCard from '../components/CourseCard';
 import FilterPanel from '../components/FilterPanel';
 import { adpeMap, modeENStr, CMGEList, dayList } from '../constants/options';
@@ -9,6 +11,9 @@ import { openLocalCourse } from '../../../utils/courseInfoMenu';
 import { logToFirebase, logScreenViewToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
 import { openLink } from '../../../../../../utils/browser';
+import CoursePlanContext from '../../../context/CoursePlanContext';
+import { getCourseCatalogs, getHistoricalCourseCatalog } from '../../../../../../utils/checkCoursesKits';
+import { getLocalStorage } from '../../../../../../utils/storageKits';
 
 const { createRoot } = require(require.resolve('test-renderer', {
     paths: [dirname(require.resolve('jest-expo/package.json'))],
@@ -24,10 +29,19 @@ const navigation = { navigate: jest.fn(), isFocused: () => true };
 const params = { courseCode: 'GEGA1000', programmeLevel: 'undergraduate', entrySource: 'course_search' };
 
 jest.mock('../../../components/CourseTimeRangePicker', () => () => null);
+jest.mock('../../../components/PlanCapsule', () => () => null);
+jest.mock('../components/SearchBarSection', () => 'SearchInput');
+jest.mock('../components/FirstLetterNav', () => 'Letters');
+jest.mock('../../../../../../components/TopScrollEdgeBackdrop', () => 'Backdrop');
+jest.mock('react-native-keyboard-controller', () => ({ KeyboardToolbar: 'Toolbar', KeyboardAwareScrollView: 'Scroll' }));
+jest.mock('@react-navigation/bottom-tabs', () => ({
+    BottomTabBarHeightContext: jest.requireActual('react').createContext(0),
+}));
 jest.mock('../../../../../../components/TouchableScale', () => 'Button');
 jest.mock('i18next', () => ({ t: key => key }));
 jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: 'GestureRoot' }));
 jest.mock('@react-navigation/native', () => ({
+    useNavigation: () => ({ isFocused: () => true }),
     NavigationContainerRefContext: jest.requireActual('react').createContext(null),
     StackActions: { pop: count => ({ type: 'POP', payload: { count } }) },
     useFocusEffect: callback => jest.requireActual('react').useEffect(callback, [callback]),
@@ -43,7 +57,10 @@ jest.mock('@react-native-menu/menu', () => ({ MenuView: 'Menu' }));
 jest.mock('@shopify/flash-list', () => ({
     FlashList: ({ ref, data, renderItem, keyExtractor, ListHeaderComponent, onLoad }) => {
         const React = jest.requireActual('react');
-        React.useImperativeHandle(ref, () => ({ scrollToIndex: mockScrollToIndex }));
+        React.useImperativeHandle(ref, () => ({
+            scrollToIndex: mockScrollToIndex, getAbsoluteLastScrollOffset: () => 0,
+            getFirstItemOffset: () => 0, getLayout: () => null,
+        }));
         return React.createElement('ListHost', { onLoad }, ListHeaderComponent,
             data.map((item, index) => React.cloneElement(renderItem({ item, index }), { key: keyExtractor(item) })));
     },
@@ -70,14 +87,21 @@ jest.mock('../../../../../../contexts/ProgrammeLevelContext', () => ({ useProgra
 jest.mock('../../../../../../contexts/ReducedMotionContext', () => ({ useAppReducedMotion: () => true }));
 jest.mock('../../../../../../utils/trigger', () => ({ trigger: jest.fn() }));
 jest.mock('../../../../../../utils/glassEffect', () => ({ isLiquidGlassSupported: false }));
-jest.mock('../../../../../../utils/storageKits', () => ({ getLocalStorage: async () => [] }));
+jest.mock('../../../context/CoursePlanContext', () => {
+    const React = jest.requireActual('react');
+    const context = React.createContext(null);
+    return { __esModule: true, default: context, useCoursePlan: () => React.useContext(context) };
+});
+jest.mock('../../../../../../utils/storageKits', () => ({ getLocalStorage: jest.fn(async () => []) }));
 jest.mock('../../../../../../utils/firebaseAnalytics', () => ({ logToFirebase: jest.fn(), logScreenViewToFirebase: jest.fn() }));
 jest.mock('../../../../../../utils/browser', () => ({ openLink: jest.fn() }));
 jest.mock('../../../../../../utils/courseNavigation', () => ({ navigateToCourseTab: jest.fn(), COURSE_SEARCH_SEGMENT: 'CourseSearchSegment' }));
 jest.mock('../../../../../../utils/pathMap', () => ({ WHAT_2_REG: 'https://umeh.top', getOfficialCourseSearchUrl: code => code }));
 jest.mock('../../../../../../utils/checkCoursesKits', () => ({
-    getCourseCatalog: async () => ({ Courses: [mockCourse] }),
-    getHistoricalCourseCatalog: async () => ({ catalog: { Courses: [mockCourse] } }),
+    getCourseCatalogs: jest.fn(async () => ({
+        adddropCatalog: { Courses: [mockCourse] }, preenrollCatalog: { Courses: [mockCourse] },
+    })),
+    getHistoricalCourseCatalog: jest.fn(async () => ({ catalog: { Courses: [mockCourse] } })),
 }));
 // 讓停靠高度和字體縮放使用同一部 390 × 844 手機。
 jest.mock('../../../../../../utils/windowSizeClass', () => ({ useWindowSizeClass: () => ({ width: 390, height: 844 }) }));
@@ -139,6 +163,43 @@ test('並排的選課階段和課程類型仍傳回原有篩選欄位和埋點�
     ]);
 });
 
+test('搵課同行卡片自然等高，搜尋、點選及關閉面板後仍保留搜尋文字', async () => {
+    const courses = ['TEST1000', 'TEST2000'].map((code, index) => ({
+        ...mockCourse, 'Course Code': code, 'Offering Unit': 'FST',
+        'Course Title': index ? 'This title needs more space' : 'Short',
+    }));
+    const shared = {
+        programmeLevel: params.programmeLevel, catalogReady: true, planReady: true, courseMode: 'ad',
+        adddropCourseList: courses, activeCourseList: courses, activeCatalog: { Courses: courses },
+        sectionsByCourseCode: { TEST1000: [courses[0]], TEST2000: [courses[1]] },
+        storedPlanItems: [], planSlots: [], planCourseCodes: [], coursePeriodOptions: [],
+        catalogMetadata: { adddrop: { updateTime: '2026-12-20' } },
+    };
+    getLocalStorage.mockResolvedValueOnce(undefined);
+    await act(async () => root.render(
+        <CoursePlanContext.Provider value={shared}>
+            <What2Reg />
+        </CoursePlanContext.Provider>,
+    ));
+    const grid = root.container.queryAll(node => node.type === 'ListHost')[0].parent;
+    await act(async () => grid.props.onLayout({ nativeEvent: { layout: { width: 390 } } }));
+    const cards = () => root.container.queryAll(node => node.type === 'AnimatedView' && StyleSheet.flatten(node.props.style)?.flexGrow === 1);
+    expect(cards()).toHaveLength(2);
+    const [first, second] = cards();
+    expect(first.parent.parent).toBe(second.parent.parent);
+    expect(first.parent.parent.props.style.alignItems).toBe('stretch');
+    expect(first.props.onLayout).toBeUndefined();
+    expect(StyleSheet.flatten(first.props.style).width).toBe(StyleSheet.flatten(second.props.style).width);
+    await act(async () => find('SearchInput').onChangeText('TEST2'));
+    expect(cards()).toHaveLength(1);
+    await act(async () => cards()[0].parent.props.onPress());
+    expect(find('SheetHost').snapPoints).toEqual([56, 100]);
+    expect(getCourseCatalogs).not.toHaveBeenCalled();
+    await finishClosing();
+    expect(find('SearchInput').inputText).toBe('TEST2');
+    expect(cards()).toHaveLength(1);
+});
+
 test('點課程卡直接開詳情，保留搜尋來源、歷史學期和班別提示', async () => {
     const onResultClick = jest.fn();
     const historicalPeriod = { year: 2025, sem: 2 };
@@ -157,8 +218,45 @@ test('點課程卡直接開詳情，保留搜尋來源、歷史學期和班別�
     expect(onResultClick).toHaveBeenCalledWith(true, { ...params, historicalPeriod, sectionStatuses: statuses });
 });
 
+test('搵課面板沿用當前目錄索引和排課，保留衝突提示及班別操作', async () => {
+    const existing = { ...mockCourse, 'Course Code': 'CISC1000' };
+    const readCourses = jest.fn(() => [mockCourse, existing]);
+    const shared = {
+        programmeLevel: params.programmeLevel, catalogReady: true, planReady: true,
+        activeCatalog: { get Courses() { return readCourses(); } },
+        sectionsByCourseCode: { GEGA1000: [mockCourse] },
+        storedPlanItems: [existing], planSlots: [existing],
+    };
+    await act(async () => root.render(
+        <CoursePlanContext.Provider value={shared}>
+            <LocalCourseSheet navigation={navigation} params={params} onClose={jest.fn()} />
+        </CoursePlanContext.Provider>,
+    ));
+    expect(find('Menu')).toBeDefined();
+    expect(find('Button', '添加至模擬課表 · Section 002')).toBeDefined();
+    expect(getCourseCatalogs).not.toHaveBeenCalled();
+    expect(readCourses).not.toHaveBeenCalled();
+    expect(getLocalStorage.mock.calls).toEqual([['ARK_StudyPlan_v1']]);
+});
+
+test('不同學期的班別不可使用當前目錄', async () => {
+    const shared = {
+        programmeLevel: params.programmeLevel, catalogReady: true, planReady: true,
+        isHistoricalPeriod: true, activeCoursePeriod: { year: 2025, sem: '1' },
+        sectionsByCourseCode: { GEGA1000: [{ ...mockCourse, Section: '003' }] },
+    };
+    await act(async () => root.render(
+        <CoursePlanContext.Provider value={shared}>
+            <LocalCourseSheet navigation={navigation} params={{ ...params, historicalPeriod: { year: 2025, sem: '2' } }} onClose={jest.fn()} />
+        </CoursePlanContext.Provider>,
+    ));
+    expect(getHistoricalCourseCatalog).toHaveBeenCalledTimes(1);
+    expect(find('Button', '添加至模擬課表 · Section 002')).toBeDefined();
+});
+
 test('面板沿用原有 LocalCourse 瀏覽，重複開啟回呼不多算', async () => {
     await open();
+    expect(getCourseCatalogs).toHaveBeenCalledTimes(1);
     find('SheetHost').onOpen();
     find('SheetHost').onOpen();
     await finishClosing();
