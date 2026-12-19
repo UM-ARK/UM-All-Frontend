@@ -10,7 +10,6 @@ import { getImmersiveHeroScreenOptions } from './nativeStackOptions';
 
 import ClubDetail from '../pages/TabbarPages/info/club/ClubDetail';
 import EventDetail from '../pages/TabbarPages/info/club/EventDetail';
-import { CAMPUS_SANDBOX } from '../utils/pathMap';
 import BulletinDetail from '../pages/TabbarPages/info/news/BulletinDetail';
 import NewsDetail from '../pages/TabbarPages/info/news/NewsDetail';
 import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
@@ -244,7 +243,7 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={SettingPage}
                 options={{ headerTitle: t('設置') }}
             />
-            {CAMPUS_SANDBOX ? (
+            {Platform.OS !== 'web' ? (
                 <Stack.Screen
                     name="NotificationSettings"
                     component={NotificationSettingsPage}

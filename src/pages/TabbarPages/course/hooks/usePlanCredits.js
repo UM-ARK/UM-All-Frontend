@@ -1,16 +1,20 @@
 import { useMemo } from 'react';
 
 import { PROGRAMME_LEVELS } from '../../../../utils/courseProgramme';
+import { getBundledUndergraduateCredits } from '../../../../utils/checkCoursesKits';
 
 const normalize = code => String(code ?? '').replace(/\s+/g, '').toUpperCase();
+const hasUnits = value => Boolean(String(value ?? '').trim()) && Number.isFinite(Number(value));
 
-// 計劃與搵課共用同一份模擬課表學分，課節缺少學分時沿用預選目錄估算。
+// 計劃與搵課共用課表學分。部分本科必修科不經預選，須從澳大課程目錄補上。
 export default function usePlanCredits({ planCourseCodes, planSlots, programmeLevel, preenrollCatalog, activeCatalog }) {
     const preenrollCredits = useMemo(() => {
         const credits = new Map();
         if (programmeLevel === PROGRAMME_LEVELS.undergraduate) {
             for (const course of preenrollCatalog?.Courses || []) {
-                credits.set(normalize(course['Course Code']), course['Credit Units']);
+                if (hasUnits(course['Credit Units'])) {
+                    credits.set(normalize(course['Course Code']), Number(course['Credit Units']));
+                }
             }
         }
         return credits;
@@ -21,8 +25,8 @@ export default function usePlanCredits({ planCourseCodes, planSlots, programmeLe
         const codes = new Set(planCourseCodes.map(normalize));
         const credits = new Map();
         for (const slot of planSlots) {
-            if (String(slot['Credit Units'] ?? '').trim()) {
-                credits.set(normalize(slot['Course Code']), slot['Credit Units']);
+            if (hasUnits(slot['Credit Units'])) {
+                credits.set(normalize(slot['Course Code']), Number(slot['Credit Units']));
             }
         }
         let total = 0;
@@ -30,20 +34,26 @@ export default function usePlanCredits({ planCourseCodes, planSlots, programmeLe
         const missingCodes = [];
         let crossTerm = false;
         for (const code of codes) {
-            const raw = credits.get(code) ?? preenrollCredits.get(code);
-            if (!String(raw ?? '').trim() || !Number.isFinite(Number(raw))) {
+            let units = credits.get(code);
+            let source = activeCatalog;
+            if (units == null && programmeLevel === PROGRAMME_LEVELS.undergraduate) {
+                source = preenrollCatalog;
+                units = preenrollCredits.get(code);
+                if (units == null) {
+                    source = getBundledUndergraduateCredits();
+                    units = source.unitsByCode[code];
+                }
+            }
+            if (!Number.isFinite(units)) {
                 missingCodes.push(code);
                 continue;
             }
-            total += Number(raw);
-            unitsByCode.set(code, Number(raw));
-            if (!credits.has(code) && (
-                preenrollCatalog.academicYear !== activeCatalog?.academicYear ||
-                preenrollCatalog.sem !== activeCatalog?.sem
-            )) {
+            total += units;
+            unitsByCode.set(code, units);
+            if (source?.academicYear !== activeCatalog?.academicYear || source?.sem !== activeCatalog?.sem) {
                 crossTerm = true;
             }
         }
         return { codes, courseCount: codes.size, missingCodes, units: total, unitsByCode, estimated: crossTerm };
-    }, [planCourseCodes, planSlots, preenrollCredits, preenrollCatalog, activeCatalog]);
+    }, [planCourseCodes, planSlots, preenrollCredits, preenrollCatalog, activeCatalog, programmeLevel]);
 }

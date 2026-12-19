@@ -111,6 +111,7 @@ const HarborTopicList = ({
     refreshProgressViewOffset = 0,
     onCapabilities,
     isTopicPressAllowed,
+    topicPressDelay,
     onScroll,
     onScrollBeginDrag,
     onScrollEndDrag,
@@ -755,6 +756,7 @@ const HarborTopicList = ({
                     onAuthorPress={handleAuthorPress}
                     onCategoryPress={handleCategoryPress}
                     isPressAllowed={isTopicPressAllowed}
+                    pressDelay={topicPressDelay}
                     isRowLayout={isRowLayout}
                 />
             </>
@@ -764,6 +766,7 @@ const HarborTopicList = ({
             handleAuthorPress,
             handleTopicPress,
             isTopicPressAllowed,
+            topicPressDelay,
             isRowLayout,
             t,
             theme.black.third,

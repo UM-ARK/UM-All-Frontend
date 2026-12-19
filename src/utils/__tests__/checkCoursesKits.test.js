@@ -756,12 +756,14 @@ describe('v2 course catalog adapter', () => {
         const staleStorageKeys = [
             `${HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX}_undergraduate_2024_2`,
             'ARK_Timetable_Storage_history_2024_1',
+            'ARK_Timetable_Storage_history_2024_1_backup',
             'ARK_WeekTimetable_Storage_history_2023_2',
         ];
         getLocalStorageKeys.mockResolvedValue([
             ...staleStorageKeys,
             `${HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX}_undergraduate_2025_2`,
             'ARK_Timetable_Storage_history_2025_1',
+            'ARK_Timetable_Storage_history_2025_1_backup',
             'ARK_WeekTimetable_Storage_history_2025_2',
             `${HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX}_postgraduate_2024_2`,
             'ARK_Timetable_Storage',

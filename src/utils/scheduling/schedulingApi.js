@@ -39,11 +39,13 @@ function shouldReexchangeOnUnauthorized(error) {
  * 帶 Bearer JWT 的請求；遇 401 invalid_token 時 refresh 並最多重試一次。
  */
 export async function requestSchedulingWithAuth(config, hasRetried = false) {
-    const accessToken = await ensureSchedulingAccessToken();
+    // 預期帳號只供本機核對，不傳給伺服器。
+    const {expectedHarborUserId, ...requestConfig} = config;
+    const accessToken = await ensureSchedulingAccessToken(expectedHarborUserId);
 
     try {
         const response = await schedulingHttp.request({
-            ...config,
+            ...requestConfig,
             headers: {
                 ...(config.headers || {}),
                 Authorization: `Bearer ${accessToken}`,
@@ -52,6 +54,9 @@ export async function requestSchedulingWithAuth(config, hasRetried = false) {
         return response.data;
     } catch (error) {
         const normalized = normalizeSchedulingError(error);
+        if (config.signal?.aborted) {
+            throw normalized;
+        }
 
         if (
             !hasRetried &&

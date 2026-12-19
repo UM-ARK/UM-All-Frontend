@@ -356,6 +356,7 @@ const HarborFeedPane = ({
                 preserveItemsUntilRefresh
                 onCapabilities={onCapabilities}
                 isTopicPressAllowed={isTopicPressAllowed}
+                topicPressDelay={80}
                 contentContainerStyle={contentContainerStyle}
                 scrollIndicatorInsets={scrollIndicatorInsets}
                 refreshProgressViewOffset={refreshProgressViewOffset}

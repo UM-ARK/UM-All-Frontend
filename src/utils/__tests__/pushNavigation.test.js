@@ -44,13 +44,17 @@ describe('pushNavigation', () => {
     });
 
     it('每則校園通知只開啟指定內容', () => {
-        const target = key => getCampusPushNavigationTarget({source: 'activity', type: 'campus_event', key});
-        const arkEventId = '0123456789abcdef01234567';
+        const target = (key, body) => getCampusPushNavigationTarget({source: 'activity', type: 'campus_event', key}, body);
+        const arkEventId = '6b1fe53c104c6e8aa046a413';
         expect(target('um:' + arkEventId)).toMatchObject({routeName: 'UMEventDetail', params: {arkEventId}});
         expect(target('ark:event-1')).toMatchObject({routeName: 'EventDetail', params: {eventId: 'event-1'}});
+        const eventId = 'd7ef47d9-b9c2-4623-8635-3fe6e91af632';
+        expect(target('ark:' + eventId)).toMatchObject({routeName: 'EventDetail', params: {eventId}});
         expect(target('harbor:123')).toMatchObject({routeName: 'HarborTopicDetail', params: {topicId: 123}});
-        expect(target('um_bulletin:123')).toMatchObject({
-            routeName: 'BulletinDetail', params: {bulletin: {id: 123, url: 'https://e-bulletin.um.edu.mo/notice/123/'}},
+        expect(target('um_bulletin:567000', '學生公告標題')).toMatchObject({
+            routeName: 'BulletinDetail', params: {bulletin: {
+                id: 567000, url: 'https://e-bulletin.um.edu.mo/notice/567000/', titleZh: '學生公告標題',
+            }},
         });
         expect(target('um_bulletin:../other')).toBeNull();
         expect(target('harbor:1,harbor:2')).toBeNull();

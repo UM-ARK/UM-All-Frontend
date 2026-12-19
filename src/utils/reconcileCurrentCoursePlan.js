@@ -1,5 +1,6 @@
 import {getLocalStorage, setLocalStorage} from './storageKits';
 import {
+    getCoursePlanBackupStorageKey,
     getCoursePlanPeriodStorageKey,
     getCoursePlanStorageKey,
     getCourseWeekPlanStorageKey,
@@ -77,7 +78,7 @@ const isHistoricalPlanEmpty = storedPlan =>
  * @param {string} params.programmeLevel 本科／研究生
  * @param {{year: number, sem: string|number, academicYear?: string}} params.currentPeriod 當前學期
  * @param {Array<Object>} params.catalogCourses 當前學期含時間的課節
- * @returns {Promise<{planList: Array, didArchive: boolean, archivedPeriod: {year: number, sem: string}|null}>}
+ * @returns {Promise<{planList: Array, didArchive: boolean, archivedPeriod: {year: number, sem: string, hasBackup?: boolean}|null}>}
  */
 export async function reconcileCurrentCoursePlan({
     programmeLevel,
@@ -145,6 +146,7 @@ export async function reconcileCurrentCoursePlan({
     }
 
     const archivedPeriod = stamp || getPreviousCoursePeriod(current);
+    let hasBackup = false;
     if (archivedPeriod && !periodsEqual(archivedPeriod, current)) {
         const historicalPeriod = {
             ...archivedPeriod,
@@ -155,17 +157,27 @@ export async function reconcileCurrentCoursePlan({
             historicalPeriod,
         );
         const existingHistoricalPlan = await readPlanData(historicalPlanKey);
+        const historicalWeekKey = getCourseWeekPlanStorageKey(programmeLevel, historicalPeriod);
         if (isHistoricalPlanEmpty(existingHistoricalPlan)) {
-            await writePlanData(historicalPlanKey, planList);
             if (storedWeekPlan && typeof storedWeekPlan === 'object') {
-                await writePlanData(
-                    getCourseWeekPlanStorageKey(programmeLevel, historicalPeriod),
-                    storedWeekPlan,
-                );
+                await writePlanData(historicalWeekKey, storedWeekPlan);
             }
+            await writePlanData(historicalPlanKey, planList);
         } else if (existingHistoricalPlan.length !== planList.length ||
             !isPlanFullyInCatalog(planList, existingHistoricalPlan)) {
-            throw new Error('歷史課表已有另一份排課，已保留兩份課表，未切換學期。');
+            // 保留用戶在歷史學期編輯的版本。另存成功後才可清空現行課表。
+            const backupKey = getCoursePlanBackupStorageKey(programmeLevel, historicalPeriod);
+            const backup = await readPlanData(backupKey);
+            // 上次若在清空週課表後中斷，重試時沿用完整備份。
+            if (backup?.planList?.length !== planList.length ||
+                !isPlanFullyInCatalog(planList, backup.planList)) {
+                await writePlanData(backupKey, {planList, weekPlan: storedWeekPlan});
+            }
+            hasBackup = true;
+        } else if (storedWeekPlan && typeof storedWeekPlan === 'object' &&
+            !(await readPlanData(historicalWeekKey))) {
+            // 舊版可能在寫好歷史清單後中斷，補回尚未封存的上課時間。
+            await writePlanData(historicalWeekKey, storedWeekPlan);
         }
     } else {
         throw new Error('未能識別舊課表的學期，已保留原有排課。');
@@ -178,9 +190,11 @@ export async function reconcileCurrentCoursePlan({
     return {
         planList: [],
         didArchive: true,
-        archivedPeriod: archivedPeriod && !periodsEqual(archivedPeriod, current)
-            ? {year: Number(archivedPeriod.year), sem: String(archivedPeriod.sem)}
-            : null,
+        archivedPeriod: {
+            year: Number(archivedPeriod.year),
+            sem: String(archivedPeriod.sem),
+            ...(hasBackup ? {hasBackup: true} : {}),
+        },
     };
 }
 

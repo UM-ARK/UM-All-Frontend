@@ -57,6 +57,7 @@ const SettingPage = ({ navigation }) => {
     const { bg_color, black, themeColor, featureIconTones } = theme;
     const { t, i18n } = useTranslation(['setting', 'about', 'common', 'my']);
     const { status, user, login } = useHarborSession();
+    const showNotifications = CAMPUS_SANDBOX || (Platform.OS !== 'web' && status === 'signedIn');
     const { openSupportUs } = useSupportUs();
     const { programmeLevel, setProgrammeLevel } = useProgrammeLevel();
     const {
@@ -380,7 +381,7 @@ const SettingPage = ({ navigation }) => {
                 </SettingSectionCard>
 
                 <SettingSection
-                    title={t(CAMPUS_SANDBOX ? '內容與通知' : '內容偏好', { ns: 'common' })}
+                    title={t(showNotifications ? '內容與通知' : '內容偏好', { ns: 'common' })}
                     icon="sliders-horizontal"
                 />
 
@@ -394,7 +395,7 @@ const SettingPage = ({ navigation }) => {
                             navigation.navigate('ContentPreferences')
                         }
                     />
-                    {CAMPUS_SANDBOX ? (
+                    {showNotifications ? (
                         <SettingItem
                             grouped
                             icon="bell"

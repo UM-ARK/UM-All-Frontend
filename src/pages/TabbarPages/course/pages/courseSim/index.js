@@ -21,8 +21,8 @@ import {
 
 import { scale, verticalScale } from 'react-native-size-matters';
 import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
+import { CalendarDots } from 'phosphor-react-native/src/icons/CalendarDots';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
-import * as Clipboard from 'expo-clipboard';
 import moment from 'moment';
 import Toast from 'react-native-simple-toast';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,7 +61,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../../utils/browser';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
-import { UM_ISW } from '../../../../../utils/pathMap';
+import { UM_ISW, UM_ISW_NEW } from '../../../../../utils/pathMap';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
 import {
@@ -80,6 +80,7 @@ import {
     getSlotKey,
 } from '../../hooks/useConflict';
 import { normalizeImportText } from '../../utils/parseImportData';
+import { importTimetable, showPlanError } from './utils/importTimetable';
 import AddCourseFab from '../../components/AddCourseFab';
 import CourseActionMenuCard from '../../components/CourseActionMenuCard';
 import CourseTimeRangePicker from '../../components/CourseTimeRangePicker';
@@ -252,10 +253,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         }
     }, [academicYear, planList, programmeLevel, semester]);
 
-    const addCourseToTimetable = useCallback((courseRow, source, entrySource) => {
-        const nextSlots = addCourse(courseRow);
-        logAddedCourseSections(courseRow['Course Code'], nextSlots, source, entrySource);
-        return nextSlots;
+    const addCourseToTimetable = useCallback(async (courseRow, source, entrySource) => {
+        const result = await addCourse(courseRow);
+        if (result.status === 'saved') {
+            logAddedCourseSections(courseRow['Course Code'], result.slots, source, entrySource);
+        }
+        return result;
     }, [addCourse, logAddedCourseSections]);
 
     // 首次 lazy 掛載若已帶 check，必須用初始 index 打開 sheet。
@@ -267,6 +270,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     // state
     const [importTimeTableText, setImportTimeTableText] = useState(''); // 空課表引導的貼上導入
+    const [useSIWeb, setUseSIWeb] = useState(true);
     // 必須是字串：web 的 <input> 收到 value={null} 會報錯並退化成非受控
     const [searchText, setSearchText] = useState(initialCheckCode ?? '');
     const [perSearchText, setPerSearchText] = useState(null);
@@ -290,11 +294,19 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         startDelay: COURSE_PARTICLE_DELAY,
     });
     const { play: playTimetableCourseChange } = courseChange;
-    const playCourseChange = useCallback((updatePlan, options) => {
-        const started = playTimetableCourseChange(updatePlan, options);
+    const playCourseChange = useCallback(async (updatePlan, options) => {
+        const started = await playTimetableCourseChange(async () => {
+            const result = await updatePlan();
+            if (result.status !== 'saved') {
+                showPlanError(result.status);
+                return null;
+            }
+            return result.slots;
+        }, options);
         if (started) {
             setCourseRemoval(null);
         }
+        return started !== null;
     }, [playTimetableCourseChange]);
     const visibleRemoval = courseRemoval?.scope === timetableScope ? courseRemoval : null;
     const visibleSnapshot = visibleRemoval ?? courseChange.snapshot;
@@ -642,8 +654,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     };
 
     /** 立即更新排課資料，保留原卡位與顏色直到刪除動畫結束。 */
-    const handleDropCourse = (courseCode, section = null, fromSearch = false) => {
-        const startAt = Date.now() + COURSE_PARTICLE_DELAY;
+    const handleDropCourse = async (courseCode, section = null, fromSearch = false) => {
         trigger();
         courseChange.cancel();
 
@@ -662,11 +673,14 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             }
         };
 
-        if (removesAllSections) {
-            dropAllSections(courseCode);
-        } else {
-            dropCourse({ 'Course Code': courseCode, Section: section });
+        const result = removesAllSections
+            ? await dropAllSections(courseCode)
+            : await dropCourse({ 'Course Code': courseCode, Section: section });
+        if (result.status !== 'saved') {
+            showPlanError(result.status);
+            return;
         }
+        const startAt = Date.now() + COURSE_PARTICLE_DELAY;
 
         if (slotKeys.size === 0 || !timetableView) {
             onComplete();
@@ -1243,9 +1257,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         bottomSheetRef.current?.close();
     };
 
-    const showAddedCourses = updatePlan => {
-        playCourseChange(updatePlan);
-        collapseCourseSearch();
+    const showAddedCourses = async updatePlan => {
+        if (await playCourseChange(updatePlan)) collapseCourseSearch();
     };
 
     /**
@@ -1268,7 +1281,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             toCode: courseOption['Course Code'],
             toSection: sectionOption.section,
         });
-        const onConfirm = () => {
+        const onConfirm = async () => {
             trigger();
             const replaceSection = () => commitPlan(currentPlan => [
                 ...lodash.filter(
@@ -1285,7 +1298,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     Section: courseInfo.Section,
                 },
             ]);
-            playCourseChange(replaceSection, {
+            const saved = await playCourseChange(replaceSection, {
                 onComplete: () => Toast.show(
                     t('已替換課程', {
                         ns: 'timetable',
@@ -1295,6 +1308,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     }),
                 ),
             });
+            if (!saved) return;
             logToFirebase('replaceCourse', {
                 fromCourseCode: replacementTarget['Course Code'],
                 fromSection: replacementTarget.Section,
@@ -1342,33 +1356,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         trigger();
         Keyboard.dismiss();
 
-        let text = normalizeImportText(importTimeTableText || '').trim();
-        if (!text) {
-            text = normalizeImportText(
-                (await Clipboard.getStringAsync()) || '',
-            ).trim();
-        }
-
-        if (text && text !== importTimeTableText) {
-            // 貼上／剪貼簿若出現編碼亂碼，先還原成可讀文字
-            setImportTimeTableText(text);
-        }
-
-        if (!text) {
-            Alert.alert(
-                '',
-                t('↑記得先粘貼課表數據，再點擊導入哦', { ns: 'timetable' }),
-            );
-            return;
-        }
-
-        if (!importFromISW(text)) {
-            Alert.alert('', t('導入格式錯誤', { ns: 'timetable' }));
-            return;
-        }
-
-        setImportTimeTableText('');
-        Toast.show(t('已導入到模擬課表', { ns: 'timetable' }));
+        await importTimetable(importTimeTableText, setImportTimeTableText, importFromISW);
     };
 
     // 渲染首次使用引導頁面
@@ -1463,17 +1451,42 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             color={themeColor}
                         />
                         <Text style={s.cardDescription}>
-                            {`${t('全選、複製Timetable，', { ns: 'timetable' })}\n${t('粘貼到下方輸入框，', { ns: 'timetable' })}${t('一鍵導入！', { ns: 'timetable' })}`}
+                            {t('從 ISW 複製整週課表', { ns: 'timetable' })}
                         </Text>
                     </View>
 
                     {/* Step 2.1: 跳轉 ISW；已貼上內容時收起，減少干擾 */}
                     {canImport ? null : (
+                        <View style={{ marginBottom: scale(10) }}>
+                            <SegmentedTabControl
+                                options={[
+                                    { key: 'siapp', label: 'SIAPP' },
+                                    { key: 'siweb', label: 'SIWeb' },
+                                ]}
+                                selectedIndex={useSIWeb ? 1 : 0}
+                                onChange={index => {
+                                    if ((index === 1) === useSIWeb) return;
+                                    trigger('selection');
+                                    setUseSIWeb(index === 1);
+                                }}
+                                inset
+                                medium
+                                fullWidth
+                            />
+                            {useSIWeb && (
+                                <Text style={[s.inputLabel, { marginTop: scale(10), marginBottom: 0 }]}>
+                                    {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。', { ns: 'timetable' })}
+                                </Text>
+                            )}
+                        </View>
+                    )}
+                    {canImport ? null : (
                         <TouchableScale
                             style={s.stepButton}
                             onPress={() => {
                                 trigger();
-                                openLink(UM_ISW);
+                                logToFirebase('funcUse', { funcName: 'timetable_isw' });
+                                openLink(useSIWeb ? UM_ISW : UM_ISW_NEW);
                             }}>
                             <View
                                 style={{
@@ -1489,7 +1502,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                                     style={{ marginRight: scale(6) }}
                                 />
                                 <Text style={s.stepButtonText}>
-                                    {`2.1 ${t('進入舊ISW複製', { ns: 'timetable' })}`}
+                                    {`2.1 ${t(useSIWeb ? '登入 SIWeb' : '登入 SIAPP', { ns: 'timetable' })}`}
                                 </Text>
                             </View>
                         </TouchableScale>
@@ -1497,8 +1510,29 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
                     <View style={s.guideDivider} />
 
+                    {canImport ? null : (
+                        <>
+                            <Text style={s.inputLabel}>
+                                {`2.2 ${t('複製課表', { ns: 'timetable' })}`}
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                {useSIWeb ? (
+                                    <ClipboardText weight="duotone" size={scale(28)} color={themeColor} />
+                                ) : (
+                                    <CalendarDots weight="duotone" size={scale(28)} color={themeColor} />
+                                )}
+                                <Text style={s.cardDescription}>
+                                    {t(useSIWeb
+                                        ? '登入後，點擊左側選單的「Timetable」，全選並複製課表。'
+                                        : '開啟 Timetable Calendar，點擊周視圖，全選並複製課表。', { ns: 'timetable' })}
+                                </Text>
+                            </View>
+                            <View style={s.guideDivider} />
+                        </>
+                    )}
+
                     <Text style={s.inputLabel}>
-                        {`2.2 ${t('粘貼課表數據', { ns: 'timetable' })}`}
+                        {`2.3 ${t('貼上課表', { ns: 'timetable' })}`}
                     </Text>
                     <TextInput
                         selectTextOnFocus
@@ -1507,12 +1541,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                         onChangeText={text =>
                             setImportTimeTableText(normalizeImportText(text))
                         }
-                        placeholder={`Click here and enter your timetable:
-Example：
-TimeDay  Mon  Tue  Wed  Thur  Fri  Sat  Sun
-9:00  09:00-10:45 ECEN0000(001)
-E11-0000
-(Lecture)  -  -  09:00-10:45 ...`}
+                        placeholder={t('在這裏貼上複製的課表', { ns: 'timetable' })}
                         placeholderTextColor={black.third}
                         value={importTimeTableText}
                         style={s.guideTextInput}
@@ -1523,7 +1552,7 @@ E11-0000
                     />
 
                     <Text style={s.inputHint}>
-                        {t('↑記得先粘貼課表數據，再點擊導入哦', {
+                        {t('請先貼上課表，再點選導入。', {
                             ns: 'timetable',
                         })}
                     </Text>
@@ -2380,9 +2409,7 @@ E11-0000
         if (haveSearchResult) {
             filterCourseList.forEach(i => {
                 const codeRes = courseTimeList.filter(itm =>
-                    itm['Course Code']
-                        .toUpperCase()
-                        .includes(i['Course Code'].toUpperCase()),
+                    itm['Course Code'].toUpperCase() === i['Course Code'].toUpperCase(),
                 );
                 const sectionObj = lodash.groupBy(codeRes, 'Section');
                 courseCodeObj[i['Course Code']] = sectionObj;
@@ -2555,11 +2582,13 @@ E11-0000
                                         ]}
                                         onPress={() => {
                                             trigger();
-                                            showAddedCourses(() => {
+                                            showAddedCourses(async () => {
                                                 const courseCode = i['Course Code'];
-                                                const nextSlots = addAllSections(courseCode, sectionObj);
-                                                logAddedCourseSections(courseCode, nextSlots, 'timetable_add_all');
-                                                return nextSlots;
+                                                const result = await addAllSections(courseCode, sectionObj);
+                                                if (result.status === 'saved') {
+                                                    logAddedCourseSections(courseCode, result.slots, 'timetable_add_all');
+                                                }
+                                                return result;
                                             });
                                             setSearchText(i['Course Code']);
                                             verScroll.current?.scrollTo({

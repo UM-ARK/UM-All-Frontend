@@ -56,7 +56,6 @@ const FilterPanel = ({
     onUpdateFilterOptions,
     onUpdateTimeFilter,
     onToggleRecommendation,
-    onSetCourseMode,
     onSelectCoursePeriod,
     onPressProgrammeLevel,
     trigger,
@@ -262,7 +261,6 @@ const FilterPanel = ({
                         }}
                         onPress={() => {
                             trigger();
-                            onSetCourseMode(item);
                             LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
                             onUpdateFilterOptions({ ...filterOptions, mode: item }, 'mode');
                         }}

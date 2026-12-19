@@ -1,4 +1,5 @@
 import {
+    getCoursePlanBackupStorageKey,
     getCoursePlanPeriodStorageKey,
     getCoursePlanStorageKey,
     getCourseWeekPlanStorageKey,
@@ -242,12 +243,13 @@ describe('reconcileCurrentCoursePlan', () => {
         await expect(getLocalStorage(getCoursePlanStorageKey(undergraduate))).resolves.toEqual(s1Plan);
     });
 
-    test('歷史課表已有另一份排課時保留兩份資料', async () => {
+    test('歷史課表已有另一份排課時先另存備份，再切換學期', async () => {
         const existingHistorical = [
             {'Course Code': 'HIST1000', Section: '002'},
         ];
         createStorage({
             [getCoursePlanStorageKey(undergraduate)]: s1Plan,
+            [getCourseWeekPlanStorageKey(undergraduate)]: s1WeekPlan,
             [getCoursePlanPeriodStorageKey(undergraduate)]: {
                 year: 2026,
                 sem: '1',
@@ -265,7 +267,11 @@ describe('reconcileCurrentCoursePlan', () => {
                 currentPeriod: currentS2,
                 catalogCourses: s2Catalog,
             }),
-        ).rejects.toThrow('歷史課表已有另一份排課');
+        ).resolves.toEqual({
+            planList: [],
+            didArchive: true,
+            archivedPeriod: {year: 2026, sem: '1', hasBackup: true},
+        });
         await expect(
             getLocalStorage(
                 getCoursePlanStorageKey(undergraduate, {
@@ -276,7 +282,20 @@ describe('reconcileCurrentCoursePlan', () => {
             ),
         ).resolves.toEqual(existingHistorical);
         await expect(
+            getLocalStorage(getCoursePlanBackupStorageKey(undergraduate, {
+                isHistorical: true,
+                year: 2026,
+                sem: '1',
+            })),
+        ).resolves.toEqual({planList: s1Plan, weekPlan: s1WeekPlan});
+        await expect(
             getLocalStorage(getCoursePlanStorageKey(undergraduate)),
-        ).resolves.toEqual(s1Plan);
+        ).resolves.toEqual([]);
+        await expect(
+            getLocalStorage(getCourseWeekPlanStorageKey(undergraduate)),
+        ).resolves.toEqual([]);
+        await expect(
+            getLocalStorage(getCoursePlanPeriodStorageKey(undergraduate)),
+        ).resolves.toEqual({year: 2026, sem: '2'});
     });
 });

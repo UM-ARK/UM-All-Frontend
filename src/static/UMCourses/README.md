@@ -2,6 +2,7 @@
 - `preenrollCatalog.json`：隨 APP 打包的 Pre-enrollment v2 catalog
 - `adddropCatalog.json`：隨 APP 打包的本科 Add Drop v2 catalog，保留完整 Section／Day／Time
 - `adddropCatalogPG.json`：隨 APP 打包的研究生 Add Drop v2 catalog
+- `undergraduateCredits.json`：本科課節與預選目錄均缺學分時使用。更新內置本科課表時，從澳大 Open Data `course_catalog/all` 分頁取得 `offering_prog_level=UG` 的 `courseCode` 和 `credits`，課號去空白轉大寫，保留零學分及小數。目錄本身不分學期，`academicYear` 和 `sem` 記錄打包時對應的增退選學期，跨學期使用時標示為估算。
 - `courseCatalogs.js`：統一匯出上述 bundled catalogs
 - `courseOfferings.json`：歷史開課索引，由 `course-data-parse` 的 `worker/data/course-offerings.json` 原樣複製。更新隨 App 打包的正式課表時，一併帶入對應版本的索引。
 

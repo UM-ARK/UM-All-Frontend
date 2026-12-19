@@ -1,10 +1,13 @@
 jest.mock('axios');
+jest.mock('../scheduling/schedulingAuthStorage', () => ({getSchedulingDeviceId: async () => 'test-install'}));
+jest.mock('../scheduling/schedulingApi', () => ({requestSchedulingWithAuth: jest.fn()}));
 jest.mock('../pathMap', () => ({
     CAMPUS_SANDBOX: true,
     SANDBOX_BASE: 'http://127.0.0.1:8019/api/v2',
 }));
 
 const axios = require('axios');
+const { requestSchedulingWithAuth } = require('../scheduling/schedulingApi');
 const pathMap = require('../pathMap');
 const {
     getNotificationPreferences,
@@ -84,11 +87,15 @@ describe('notificationPreferences', () => {
         );
     });
 
-    it('非沙盒時拒絕請求，不連正式服務', async () => {
+    it('正式偏好使用已登入帳號及本機安裝識別碼', async () => {
         pathMap.CAMPUS_SANDBOX = false;
-
-        await expect(getNotificationPreferences()).rejects.toThrow('只在校園沙盒');
-        await expect(setNotificationPreference('campus_events', true)).rejects.toThrow('只在校園沙盒');
+        requestSchedulingWithAuth.mockResolvedValue(sampleData());
+        await getNotificationPreferences();
+        await setNotificationPreference('bulletin_student', false);
+        expect(requestSchedulingWithAuth.mock.calls).toEqual([
+            [{method: 'get', url: '/push/preferences', params: {installationId: 'test-install'}}],
+            [{method: 'patch', url: '/push/preferences', data: {installationId: 'test-install', bulletin_student: false}}],
+        ]);
         expect(axios.get).not.toHaveBeenCalled();
         expect(axios.patch).not.toHaveBeenCalled();
     });

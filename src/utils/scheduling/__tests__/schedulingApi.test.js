@@ -31,6 +31,7 @@ import {
     getTeamSharedTimetables,
     listMyTeamEvents,
     putMySharedTimetable,
+    requestSchedulingWithAuth,
     requestSchedulingWithVerifiedSession,
     schedulingHttp,
 } from '../schedulingApi';
@@ -73,6 +74,48 @@ describe('schedulingApi 授權與重試', () => {
     function mockAuthResponse(accessToken = 'jwt-1') {
         return {data: makeSession({accessToken})};
     }
+
+    it('指定帳號時先替換舊 Bearer，不將預期帳號送到伺服器', async () => {
+        setSchedulingSession(makeSession({user: {harborUserId: 6}}));
+        axiosPostSpy.mockResolvedValue(mockAuthResponse('current-jwt'));
+        httpRequestSpy.mockResolvedValue({data: {ok: true}});
+
+        await requestSchedulingWithAuth({
+            method: 'get', url: '/supporter/me', expectedHarborUserId: 7,
+        });
+
+        expect(axiosPostSpy.mock.calls[0][0]).toMatch(/\/auth\/harbor\/exchange$/);
+        expect(httpRequestSpy).toHaveBeenCalledWith({
+            method: 'get', url: '/supporter/me',
+            headers: {Authorization: 'Bearer current-jwt'},
+        });
+    });
+
+    it('換票結果仍屬其他帳號時不送出會員請求', async () => {
+        axiosPostSpy.mockResolvedValue(mockAuthResponse());
+        httpRequestSpy.mockResolvedValue({data: {}});
+
+        await expect(requestSchedulingWithAuth({
+            method: 'get', url: '/supporter/me', expectedHarborUserId: 8,
+        })).rejects.toMatchObject({code: 'session_changed'});
+        expect(httpRequestSpy).not.toHaveBeenCalled();
+    });
+
+    it('舊帳號的請求取消後收到 401 不會刷新新帳號的憑證', async () => {
+        setSchedulingSession(makeSession());
+        const controller = new AbortController();
+        httpRequestSpy.mockImplementation(async () => {
+            controller.abort();
+            setSchedulingSession(makeSession({user: {harborUserId: 8}}));
+            throw {response: {status: 401, data: {error: {code: 'invalid_token'}}}};
+        });
+
+        await expect(requestSchedulingWithAuth({
+            method: 'get', url: '/supporter/me', expectedHarborUserId: 7, signal: controller.signal,
+        })).rejects.toMatchObject({code: 'invalid_token'});
+        expect(axiosPostSpy).not.toHaveBeenCalled();
+        expect(getSchedulingSession().user.harborUserId).toBe(8);
+    });
 
     it('固定 session 請求不會改用全域 Bearer', async () => {
         setSchedulingSession(makeSession({accessToken: 'global-jwt'}));

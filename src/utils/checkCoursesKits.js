@@ -14,6 +14,7 @@ import {
 } from './pathMap';
 import { getLocalAppVersion } from './appUpdateKits';
 import {
+    getCoursePlanBackupStorageKey,
     getCoursePlanStorageKey,
     getCourseProgrammeLevel,
     getCourseWeekPlanStorageKey,
@@ -25,7 +26,7 @@ import {
     preenrollCatalog as bundledPreenrollCatalog,
 } from '../static/UMCourses/courseCatalogs';
 
-export { getBundledCourseOfferings } from '../static/UMCourses/courseCatalogs';
+export { getBundledCourseOfferings, getBundledUndergraduateCredits } from '../static/UMCourses/courseCatalogs';
 
 export const COURSE_CATALOG_STORAGE_KEYS = {
     preenroll: 'ARK_CourseCatalog_v2_preEnroll',
@@ -169,6 +170,7 @@ export async function pruneHistoricalCourseData(programmeLevel, currentCatalog) 
             period.sem,
         ));
         allowedStorageKeys.add(getCoursePlanStorageKey(programmeLevel, period));
+        allowedStorageKeys.add(getCoursePlanBackupStorageKey(programmeLevel, period));
         allowedStorageKeys.add(getCourseWeekPlanStorageKey(programmeLevel, period));
     });
 

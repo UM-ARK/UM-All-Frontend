@@ -3,6 +3,7 @@ import {
     ActivityIndicator,
     Alert,
     Linking,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -23,14 +24,12 @@ import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {ARK_HARBOR, CAMPUS_SANDBOX} from '../../../../utils/pathMap';
 import {PUSH_SERVICE_UNAVAILABLE_ERROR_CODE} from '../../../../utils/pushRegistration';
 import {trigger} from '../../../../utils/trigger';
-import {campusAvailable, campusRequest} from '../../../../utils/campusSubscription';
 import {
     SettingItem,
     SettingSection,
     SettingSectionCard,
 } from '../../../Features/components/SettingPrimitives';
 
-const campusSettingsAvailable = campusAvailable && !CAMPUS_SANDBOX;
 
 const HarborAccountSettingsPage = ({navigation}) => {
     const {theme} = useTheme();
@@ -53,21 +52,6 @@ const HarborAccountSettingsPage = ({navigation}) => {
     const [isPushActionLoading, setIsPushActionLoading] =
         React.useState(false);
     const pushActionInFlightRef = React.useRef(false);
-    const [campus, setCampus] = React.useState(null);
-    const [savingCampus, setSavingCampus] = React.useState(false);
-    React.useEffect(() => {
-        if (!campusSettingsAvailable || !username) {
-            return undefined;
-        }
-        let live = true;
-        setCampus(null);
-        campusRequest('status').then(result => {
-            if (live) {setCampus(result);}
-        }).catch(() => {
-            if (live) {setCampus({failed: true});}
-        });
-        return () => {live = false;};
-    }, [username]);
 
     React.useEffect(() => {
         navigation.setOptions({headerTitle: t('Harbor 帳號')});
@@ -259,53 +243,6 @@ const HarborAccountSettingsPage = ({navigation}) => {
         );
     };
 
-    const saveCampus = async sources => {
-        setSavingCampus(true);
-        try {
-            const result = await campusRequest(sources ? 'subscribe' : 'status', {sources});
-            setCampus(result);
-            trigger('success');
-            logToFirebase('harbor_account_setting', {
-                action: 'campus_digest_save',
-                enabled: sources?.length ? 1 : 0,
-                outcome: 'success',
-            });
-        } catch (error) {
-            logToFirebase('harbor_account_setting', {
-                action: 'campus_digest_save',
-                enabled: sources?.length ? 1 : 0,
-                outcome: 'failure',
-            });
-            showOperationError(error);
-        } finally {
-            setSavingCampus(false);
-        }
-    };
-    const editCampus = () => {
-        if (!campus || savingCampus) {return;}
-        trigger('tap');
-        if (campus.failed) {
-            saveCampus(null);
-            return;
-        }
-        const enabled = campus.sources.length > 0;
-        const canReceive = isPushEnabled;
-        if (!enabled && !canReceive) {
-            Alert.alert(t('請先開啟推送通知'));
-            return;
-        }
-        logToFirebase('harbor_account_setting', {
-            action: 'campus_digest_edit',
-        });
-        Alert.alert(t('校園動態通知'), t('每日最多收到兩則校園通知，每則介紹一個活動或一篇 Harbor 話題。登入後會同步活動、新聞及 Harbor 話題的內容編號、閱讀時間和已讀樓層，保留 30 日。關閉校園通知後，閱讀紀錄會繼續同步。'), [
-            {text: t('暫不更改'), style: 'cancel'},
-            ...(enabled ? [{text: t('關閉校園通知'), onPress: () => saveCampus([])}] : []),
-            ...(!enabled || (!campus.current && canReceive) ? [{
-                text: t('在此裝置接收'),
-                onPress: () => saveCampus(['um', 'ark', 'harbor']),
-            }] : []),
-        ]);
-    };
 
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
@@ -360,15 +297,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
 
                 <SettingSection title={t('通知')} icon="bell" />
                 <SettingSectionCard>
-                    {CAMPUS_SANDBOX ? (
-                        <SettingItem
-                            grouped
-                            icon="bell"
-                            iconColor={theme.themeColor}
-                            title={t('通知設定', {ns: 'common'})}
-                            onPress={() => navigation.navigate('NotificationSettings')}
-                        />
-                    ) : (
+                    {!CAMPUS_SANDBOX ? (
                         <SettingItem
                             grouped
                             icon="bell"
@@ -418,19 +347,14 @@ const HarborAccountSettingsPage = ({navigation}) => {
                                 </Pressable>
                             }
                         />
-                    )}
-                    {campusSettingsAvailable ? (
+                    ) : null}
+                    {Platform.OS !== 'web' ? (
                         <SettingItem
                             grouped
                             icon="bell"
                             iconColor={theme.themeColor}
-                            title={t('校園動態通知')}
-                            subtitle={!campus || savingCampus ? '…' : campus.failed
-                                ? t('點按重試')
-                                : campus.sources.length
-                                    ? t(campus.current ? '此裝置接收' : '其他裝置接收')
-                                    : t('未開啟校園通知')}
-                            onPress={editCampus}
+                            title={t('通知設定', {ns: 'common'})}
+                            onPress={() => navigation.navigate('NotificationSettings')}
                         />
                     ) : null}
                     {!CAMPUS_SANDBOX && harborDisplayStatus === 'silent' ? (

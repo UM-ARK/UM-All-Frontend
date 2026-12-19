@@ -23,7 +23,6 @@ import { trigger } from '../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../utils/browser';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
-import { getLocalStorage, setLocalStorage } from '../../../../../utils/storageKits';
 import { USER_AGREE, getOfficialCourseSearchUrl, WHAT_2_REG } from '../../../../../utils/pathMap';
 import { COURSE_TIMETABLE_SEGMENT } from '../../../../../utils/courseNavigation';
 import {
@@ -41,6 +40,7 @@ import CourseCard from './components/CourseCard';
 import useCourseFiltering, {
     getSectionFilterStatus,
 } from './hooks/useCourseFiltering';
+import useCourseFilterStorage from './hooks/useCourseFilterStorage';
 import useCourseSearch from './hooks/useCourseSearch';
 import useFirstLetterNav from './hooks/useFirstLetterNav';
 import FilterPanel from './components/FilterPanel';
@@ -160,14 +160,12 @@ const What2Reg = ({ isSplitPane = false }) => {
             ? paneWidth >= WINDOW_BREAKPOINTS.expanded
             : isWindowExpanded;
 
-    const [filterOptions, setFilterOptions] = useState(defaultFilterOptions);
     // 星期／時段篩選不持久化：若寫入 ARK_Courses_filterOptions，下次開 APP 會殘留看不見的條件而顯示空列表
     const [timeFilter, setTimeFilter] = useState(defaultTimeFilter);
     const [recommendationOnly, setRecommendationOnly] = useState(false);
     const [courseGridWidth, setCourseGridWidth] = useState(0);
     // 可用寬度每 440px 開一條「車道」，卡片仍維持手機上的 1/3、1/2、全寬三檔
     const courseGridColumnCount = getLaneCount(courseGridWidth) * LANE_COLUMN_COUNT;
-    const [loadedFilterStorageKey, setLoadedFilterStorageKey] = useState(null);
     // 右側首字母跳轉後，讓該字母第一張課程卡短抖一次（nonce 可重複點同一字母）
     const [letterShakeTarget, setLetterShakeTarget] = useState(null);
     const letterShakeTimerRef = useRef(null);
@@ -226,6 +224,7 @@ const What2Reg = ({ isSplitPane = false }) => {
         })
         : '';
     const filterStorageKey = getCourseFilterStorageKey(programmeLevel);
+    const { options: filterOptions, save: saveFilters } = useCourseFilterStorage(filterStorageKey, defaultFilterOptions);
 
     const {
         offerCourseList,
@@ -430,13 +429,20 @@ const What2Reg = ({ isSplitPane = false }) => {
      * 更新篩選選項並同步到本地緩存
      */
     const updateFilterOptions = useCallback(async (nextOptions, filterType) => {
-        if (lodash.isEqual(nextOptions, filterOptions)) {
+        if (filterType === 'mode' ? nextOptions.mode === courseMode : lodash.isEqual(nextOptions, normalizedFilterOptions)) {
             return;
         }
+        const result = await saveFilters(nextOptions);
+        if (result === 'cancelled') return;
+        if (result !== 'saved') {
+            Alert.alert('', t(result === 'retry'
+                ? '篩選設定尚未就緒，請稍後再試。'
+                : '未能儲存篩選設定，請再試一次。', { ns: 'catalog' }));
+            return;
+        }
+        if (filterType === 'mode') setCourseMode(nextOptions.mode);
         trackFilter(filterType);
-        setFilterOptions(nextOptions);
-        await setLocalStorage(filterStorageKey, nextOptions);
-    }, [filterOptions, filterStorageKey, trackFilter]);
+    }, [courseMode, normalizedFilterOptions, saveFilters, setCourseMode, trackFilter]);
 
     const updateTimeFilter = useCallback(nextTimeFilter => {
         if (!lodash.isEqual(nextTimeFilter, timeFilter)) {
@@ -445,39 +451,10 @@ const What2Reg = ({ isSplitPane = false }) => {
         setTimeFilter(nextTimeFilter);
     }, [timeFilter, trackFilter]);
 
-    // 課程資料的載入與版本同步已上移到容器，此處只還原本段落自己的篩選條件
+    // 只將正規化結果用於畫面，避免目錄未載入或切換歷史學期時覆蓋原有篩選。
     useEffect(() => {
-        let cancelled = false;
-
         hasManualFilter.current = false;
-        setLoadedFilterStorageKey(null);
-        setFilterOptions(defaultFilterOptions);
-        getLocalStorage(filterStorageKey).then(storedFilterOptions => {
-            if (cancelled) {
-                return;
-            }
-            setFilterOptions(storedFilterOptions || defaultFilterOptions);
-            setLoadedFilterStorageKey(filterStorageKey);
-        });
-
-        return () => {
-            cancelled = true;
-        };
     }, [filterStorageKey]);
-
-    /**
-     * 當資料版本更新導致篩選值失效時，
-     * 自動修正為合法值並回寫緩存，避免空列表卡死。
-     */
-    useEffect(() => {
-        if (loadedFilterStorageKey !== filterStorageKey) {
-            return;
-        }
-        if (!lodash.isEqual(filterOptions, normalizedFilterOptions)) {
-            setFilterOptions(normalizedFilterOptions);
-            setLocalStorage(filterStorageKey, normalizedFilterOptions);
-        }
-    }, [filterOptions, filterStorageKey, loadedFilterStorageKey, normalizedFilterOptions]);
 
     // 預選課沒有上課時間資料，切到該模式時清空星期／時段，避免留下不可見卻仍在生效的篩選
     useEffect(() => {
@@ -693,7 +670,7 @@ const What2Reg = ({ isSplitPane = false }) => {
             theme={theme}
             programmeLevel={programmeLevel}
             courseMode={courseMode}
-            filterOptions={filterOptions}
+            filterOptions={normalizedFilterOptions}
             offerFacultyList={offerFacultyList}
             offerGEList={offerGEList}
             offerFacultyDepaListObj={offerFacultyDepaListObj}
@@ -719,7 +696,6 @@ const What2Reg = ({ isSplitPane = false }) => {
                 }
                 setRecommendationOnly(value);
             }}
-            onSetCourseMode={setCourseMode}
             onSelectCoursePeriod={handleSelectCoursePeriod}
             onPressProgrammeLevel={() => {
                 navigation.navigate('SettingPage');
