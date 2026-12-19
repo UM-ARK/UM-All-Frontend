@@ -1,7 +1,6 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
-import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
@@ -14,7 +13,7 @@ import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {trigger} from '../../../../utils/trigger';
 import {formatJoinedAt} from '../utils/harborUi';
-import {useProfileOrigin} from './HarborAvatarTransition';
+import {SharedHarborAvatar} from './HarborAvatarTransition';
 import {ProfileLevel} from './HarborProfileHeader';
 
 const AVATAR_SOURCE = require('../../../../static/img/logo_round.png');
@@ -29,7 +28,6 @@ const HarborProfileCard = ({
     const {t, i18n} = useTranslation(['my', 'common']);
     const joinedAt = formatJoinedAt(user.joinedAt, i18n.language);
     const onAvatarPress = onProfilePress || onEditProfilePress;
-    const {anchor, style: avatarMotion, open} = useProfileOrigin(onAvatarPress);
     const reduced = useAppReducedMotion();
     const turns = useSharedValue(0);
     const gearStyle = useAnimatedStyle(() => ({
@@ -37,30 +35,27 @@ const HarborProfileCard = ({
     }));
     const openProfile = () => {
         trigger();
-        open();
+        onAvatarPress?.();
     };
 
     return (
         <View style={styles.container}>
-            <View ref={anchor} collapsable={false} style={styles.avatarButton}>
-                <Animated.View style={avatarMotion}>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('Harbor 個人資料')}
-                        disabled={!onAvatarPress}
-                        onPress={openProfile}>
-                        <Image
-                            source={user.profileAvatarUrl || user.avatarUrl
-                                ? {uri: user.profileAvatarUrl || user.avatarUrl}
-                                : AVATAR_SOURCE}
-                            placeholder={user.avatarUrl ? {uri: user.avatarUrl} : undefined}
-                            placeholderContentFit="cover"
-                            style={styles.avatar}
-                            contentFit="cover"
-                        />
-                    </ScalePressable>
-                </Animated.View>
-            </View>
+            <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={t('Harbor 個人資料')}
+                disabled={!onAvatarPress}
+                style={styles.avatarButton}
+                onPress={openProfile}>
+                <SharedHarborAvatar
+                    userId={user.id}
+                    source={user.profileAvatarUrl || user.avatarUrl
+                        ? {uri: user.profileAvatarUrl || user.avatarUrl}
+                        : AVATAR_SOURCE}
+                    placeholder={user.avatarUrl ? {uri: user.avatarUrl} : undefined}
+                    placeholderContentFit="cover"
+                    style={styles.avatar}
+                />
+            </ScalePressable>
 
             <View style={styles.identity}>
                 <ScalePressable
@@ -155,7 +150,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     avatarButton: {
-        zIndex: 1,
         minWidth: 44,
         minHeight: 44,
     },

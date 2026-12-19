@@ -106,11 +106,11 @@ const HarborProfileOverview = ({
         <View style={styles.container}>
             <HarborProfileCard
                 user={user}
-                onProfilePress={avatarOrigin =>
+                onProfilePress={() =>
                     navigation.navigate('HarborProfile', {
                         username: user.username,
                         mode: 'preview',
-                        avatarOrigin,
+                        fromMy: true,
                     })
                 }
                 onEditProfilePress={

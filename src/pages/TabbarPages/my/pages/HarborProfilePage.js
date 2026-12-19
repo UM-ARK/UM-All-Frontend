@@ -21,8 +21,10 @@ import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-
 import PagerView from 'react-native-pager-view';
 import Animated, {
     useAnimatedScrollHandler,
+    useDerivedValue,
     useSharedValue,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -37,6 +39,8 @@ import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useSchedulingSession } from '../../../../contexts/SchedulingSessionContext';
 import HarborAvatarPickerModal from '../components/HarborAvatarPickerModal';
+import { withHarborAvatarBoundary } from '../components/HarborAvatarTransition';
+import { AVATAR_SIZE, AVATAR_TOP, MINI_SIZE, ProfileAvatarLayer } from '../components/HarborProfileAvatar';
 import HarborProfileHeader, { ProfileHeaderTitle, ProfileMedal } from '../components/HarborProfileHeader';
 import HarborBadgeIcon from '../components/HarborBadgeIcon';
 import HarborUsernameEditorModal from '../components/HarborUsernameEditorModal';
@@ -513,9 +517,14 @@ const HarborProfilePage = ({ navigation, route }) => {
         username,
     );
     const scrollY = useSharedValue(0);
-    const miniFrame = useSharedValue(null);
+    const { top: topInset } = useSafeAreaInsets();
+    const titleWidth = useSharedValue(MINI_SIZE);
+    const miniFrame = useDerivedValue(() => ({
+        x: (MINI_SIZE - titleWidth.get()) / 2,
+        y: (topInset - headerHeight - AVATAR_SIZE) / 2 - AVATAR_TOP,
+    }));
     const handleScroll = useAnimatedScrollHandler(event => {
-        scrollY.set(Math.max(0, event.contentOffset.y));
+        scrollY.set(event.contentOffset.y);
     });
     const avatarSource = React.useMemo(() => {
         const uri = viewedUser?.profileAvatarUrl || viewedUser?.avatarUrl;
@@ -523,6 +532,16 @@ const HarborProfilePage = ({ navigation, route }) => {
     }, [viewedUser?.profileAvatarUrl, viewedUser?.avatarUrl]);
     const name = viewedUser?.displayName || username;
     const showProfile = !isEditing && !profileError && !isLoadingProfile;
+    const shareAvatar = Boolean(showProfile && isOwnProfile && user?.id != null &&
+        route?.params?.fromMy && !reducedMotion);
+    const transparentHeader = isLiquidGlassSupported || shareAvatar;
+    React.useLayoutEffect(() => {
+        if (Platform.OS !== 'ios' || !route.params?.fromMy || reducedMotion) return undefined;
+        // 保留進場淡入。iOS 的自訂淡出未能連續帶動共享頭像，回程沿用系統導航進度。
+        return navigation.addListener('transitionEnd', event => {
+            if (!event.data.closing) navigation.setOptions({ animation: 'default' });
+        });
+    }, [navigation, reducedMotion, route.params?.fromMy]);
     const ProfileScrollView = isEditing ? KeyboardAwareScrollView : Animated.ScrollView;
     React.useLayoutEffect(() => {
         scrollY.set(0);
@@ -666,11 +685,13 @@ const HarborProfilePage = ({ navigation, route }) => {
         const canPressHeaderSave = isEditing ? canSave : true;
 
         navigation.setOptions({
-            headerTitle: showProfile
-                ? () => <ProfileHeaderTitle scrollY={scrollY} source={avatarSource} name={name} miniFrame={miniFrame} />
+            headerTitle: shareAvatar ? '' : showProfile
+                ? () => <ProfileHeaderTitle scrollY={scrollY} source={avatarSource} name={name} />
                 : isEditing ? t('編輯個人資料') : t('Harbor 個人資料'),
+            headerTransparent: transparentHeader,
+            headerBlurEffect: transparentHeader ? null : 'systemThinMaterial',
             headerStyle: {
-                backgroundColor: isLiquidGlassSupported
+                backgroundColor: transparentHeader
                     ? 'transparent'
                     : showProfile ? theme.serviceCoast.day.shallow : theme.bg_color,
             },
@@ -776,7 +797,8 @@ const HarborProfilePage = ({ navigation, route }) => {
         canSave,
         isEditing,
         justSaved,
-        miniFrame,
+        shareAvatar,
+        transparentHeader,
         name,
         scrollY,
         showProfile,
@@ -1024,8 +1046,22 @@ const HarborProfilePage = ({ navigation, route }) => {
 
     return (
         <View style={[styles.container, { backgroundColor: theme.bg_color }]}>
-            {showProfile && isLiquidGlassSupported ? (
-                <View style={{ height: headerHeight, backgroundColor: theme.serviceCoast.day.shallow }} />
+            {showProfile && transparentHeader ? (
+                <View style={{
+                    height: headerHeight,
+                    paddingTop: topInset,
+                    backgroundColor: theme.serviceCoast.day.shallow,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                }}>
+                    {shareAvatar ? (
+                        <ProfileHeaderTitle
+                            scrollY={scrollY}
+                            name={name}
+                            onLayout={event => titleWidth.set(event.nativeEvent.layout.width)}
+                        />
+                    ) : null}
+                </View>
             ) : null}
             <ProfileScrollView
                 {...(isEditing ? { bottomOffset: verticalScale(72) } : {
@@ -1042,7 +1078,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                         : undefined
                 }
                 contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
+                    transparentHeader ? 'never' : 'automatic'
                 }
                 contentContainerStyle={[styles.content, showProfile && styles.previewContent]}
                 directionalLockEnabled={!isEditing}
@@ -1057,8 +1093,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                         user={viewedUser}
                         username={username}
                         source={avatarSource}
-                        avatarOrigin={isOwnProfile ? route?.params?.avatarOrigin : null}
-                        miniFrame={miniFrame}
+                        miniFrame={shareAvatar ? miniFrame : null}
                         isOwnProfile={isOwnProfile}
                         scrollY={scrollY}
                         summaryVisible={isSummaryVisible}
@@ -1653,6 +1688,15 @@ const HarborProfilePage = ({ navigation, route }) => {
                     onPress={isEditing ? openHarborProfileSettings : openHarborProfile}
                 />
             </ProfileScrollView>
+            {shareAvatar ? (
+                <ProfileAvatarLayer
+                    userId={user.id}
+                    source={avatarSource}
+                    scrollY={scrollY}
+                    miniFrame={miniFrame}
+                    headerHeight={headerHeight}
+                />
+            ) : null}
             <ProfileBadgeSheet
                 badge={badgeRows.find(badge => badge.id === selectedBadgeId)}
                 onClose={() => setSelectedBadgeId(null)}
@@ -2039,4 +2083,4 @@ const styles = StyleSheet.create({
     },
 });
 
-export default HarborProfilePage;
+export default withHarborAvatarBoundary(HarborProfilePage);

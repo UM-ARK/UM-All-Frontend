@@ -306,10 +306,12 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen
                 name="HarborProfile"
                 component={HarborProfilePage}
-                options={({ route }) => route.params?.avatarOrigin ? {
+                options={({ route }) => route.params?.fromMy ? {
                     animation: 'fade',
                     animationDuration: PROFILE_FADE_DURATION,
-                    animationMatchesGesture: true,
+                    headerTransparent: true,
+                    headerBlurEffect: null,
+                    headerStyle: { backgroundColor: 'transparent' },
                 } : {}}
             />
             <Stack.Screen

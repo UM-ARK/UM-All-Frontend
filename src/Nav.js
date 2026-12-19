@@ -15,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 
 // 本地頁面，首字母需大寫
 import Tabbar from './Tabbar';
-import { HarborAvatarProvider, useProfileReturn } from './pages/TabbarPages/my/components/HarborAvatarTransition';
 import { getNativeStackScreenOptions } from './navigation/nativeStackOptions';
 import { dismissModalsAndRun, navigateAfterDismissingModals } from './navigation/modalNavigation';
 import { renderSharedStackScreens } from './navigation/sharedScreens';
@@ -32,11 +31,6 @@ import { isCampusDigestEnabled, setPendingCampusDigest } from './utils/campusDig
 import { useWindowSizeClass } from './utils/windowSizeClass';
 
 const Stack = createNativeStackNavigator();
-
-function RootTabs() {
-    useProfileReturn();
-    return <Tabbar />;
-}
 
 function openPushTarget(navigation, target) {
     const { routeName, params } = target;
@@ -395,7 +389,7 @@ const Nav = () => {
                 })}>
                 <Stack.Screen
                     name="Tabbar"
-                    component={RootTabs}
+                    component={Tabbar}
                     options={{ headerShown: false }}
                 />
 
@@ -405,10 +399,4 @@ const Nav = () => {
     );
 };
 
-export default function AppNavigation() {
-    return (
-        <HarborAvatarProvider>
-            <Nav />
-        </HarborAvatarProvider>
-    );
-}
+export default Nav;

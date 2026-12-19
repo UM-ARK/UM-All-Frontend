@@ -33,6 +33,7 @@ import TeamSchedulePreviewSection from '../../TeamSchedule/components/TeamSchedu
 import HarborGuestState from './components/HarborGuestState';
 import HarborPageHeader from './components/HarborPageHeader';
 import HarborProfileOverview from './components/HarborProfileOverview';
+import { withHarborAvatarBoundary } from './components/HarborAvatarTransition';
 import HarborRestoringState from './components/HarborRestoringState';
 import SupportUsSection from './components/SupportUsSection';
 
@@ -361,4 +362,4 @@ const styles = StyleSheet.create({
     },
 });
 
-export default MyScreen;
+export default withHarborAvatarBoundary(MyScreen);

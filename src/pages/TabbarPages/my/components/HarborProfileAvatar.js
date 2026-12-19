@@ -14,9 +14,41 @@ import { useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import { trigger } from '../../../../utils/trigger';
-import { profileAvatarLayout } from './HarborAvatarTransition';
+import { profileAvatarLayout, SharedHarborAvatar } from './HarborAvatarTransition';
 
 export const AVATAR_SIZE = scale(94);
+export const AVATAR_TOP = scale(14);
+export const MINI_SIZE = scale(28);
+
+function sharedAvatarTransform(offset, target, inScrollView) {
+    'worklet';
+    if (offset < 0) return [{ translateY: inScrollView ? 0 : -offset }];
+    const p = Math.min(1, offset / AVATAR_SIZE);
+    return [
+        { translateX: target.x * p },
+        { translateY: target.y * p + (inScrollView ? offset : 0) },
+        { scale: 1 + (MINI_SIZE / AVATAR_SIZE - 1) * p },
+    ];
+}
+
+// 共用頭像留在頁面內，捲動時移到透明導覽列下方。觸控區仍在捲動容器內。
+export function ProfileAvatarLayer({ userId, source, scrollY, miniFrame, headerHeight }) {
+    const { theme } = useTheme();
+    const motion = useAnimatedStyle(() => ({
+        transform: sharedAvatarTransform(scrollY.get(), miniFrame.get(), false),
+    }));
+    return (
+        <Animated.View
+            pointerEvents="none"
+            style={[styles.layer, { top: headerHeight + AVATAR_TOP }, motion]}>
+            <SharedHarborAvatar
+                userId={userId}
+                source={source}
+                style={[styles.avatar, { borderColor: theme.white }]}
+            />
+        </Animated.View>
+    );
+}
 
 function AvatarPreview({ source, origin, onClose }) {
     const { theme } = useTheme();
@@ -109,13 +141,20 @@ function AvatarPreview({ source, origin, onClose }) {
     );
 }
 
-export default function HarborProfileAvatar({ source, scrollY }) {
+export default function HarborProfileAvatar({ source, scrollY, miniFrame }) {
     const { theme } = useTheme();
     const { t } = useTranslation('my');
     const reduced = useAppReducedMotion();
     const ref = React.useRef(null);
     const [origin, setOrigin] = React.useState(null);
     const collapse = useAnimatedStyle(() => {
+        if (miniFrame) {
+            const offset = scrollY.get();
+            return {
+                opacity: 1,
+                transform: sharedAvatarTransform(Math.min(offset, AVATAR_SIZE), miniFrame.get(), true),
+            };
+        }
         const layout = profileAvatarLayout(scrollY.get(), AVATAR_SIZE);
         return {
             opacity: layout.opacity,
@@ -138,7 +177,11 @@ export default function HarborProfileAvatar({ source, scrollY }) {
                             if (width > 0) setOrigin({ x: x + width / 2, y: y + height / 2, size: width });
                         });
                     }}>
-                    <Image source={source} style={[styles.avatar, { borderColor: theme.white }]} />
+                    {miniFrame ? (
+                        <View style={styles.slot} />
+                    ) : (
+                        <Image source={source} style={[styles.avatar, { borderColor: theme.white }]} />
+                    )}
                 </ScalePressable>
             </Animated.View>
             {origin ? (
@@ -149,6 +192,8 @@ export default function HarborProfileAvatar({ source, scrollY }) {
 }
 
 const styles = StyleSheet.create({
+    layer: { position: 'absolute', alignSelf: 'center' },
+    slot: { width: AVATAR_SIZE, height: AVATAR_SIZE },
     preview: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     avatar: {
         width: AVATAR_SIZE,

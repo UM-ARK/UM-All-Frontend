@@ -15,8 +15,8 @@ import SheetActionButton from '../../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { trigger } from '../../../../utils/trigger';
-import HarborProfileAvatar, { AVATAR_SIZE } from './HarborProfileAvatar';
-import { ProfileAvatarTarget, profileAvatarLayout, useProfileTargetStyle } from './HarborAvatarTransition';
+import HarborProfileAvatar, { AVATAR_SIZE, AVATAR_TOP, MINI_SIZE } from './HarborProfileAvatar';
+import { profileAvatarLayout } from './HarborAvatarTransition';
 
 const arrive = {
     from: { transform: [{ translateX: 42 }, { translateY: 4 }, { rotate: '9deg' }] },
@@ -177,27 +177,14 @@ export function ProfileLevel({ level, own = true, inline = false }) {
     );
 }
 
-export function ProfileHeaderTitle({ scrollY, source, name, miniFrame }) {
+export function ProfileHeaderTitle({ scrollY, source, name, onLayout }) {
     const { theme } = useTheme();
-    const motion = useProfileTargetStyle(true);
-    const anchor = React.useRef(null);
-    const measureMini = () => {
-        anchor.current?.measureInWindow((x, y, size, height) => {
-            if (size && height) {
-                miniFrame.set({ x: x + size / 2, y: y + height / 2, size });
-            }
-        });
-    };
     const appear = useAnimatedStyle(() => ({
         opacity: profileAvatarLayout(scrollY.get(), AVATAR_SIZE).titleOpacity,
     }));
     return (
-        <Animated.View style={[styles.title, appear]} pointerEvents="none">
-            <View ref={anchor} collapsable={false} onLayout={measureMini}>
-                <Animated.View style={motion}>
-                    <Image source={source} style={styles.mini} />
-                </Animated.View>
-            </View>
+        <Animated.View style={[styles.title, appear]} pointerEvents="none" onLayout={onLayout}>
+            {source ? <Image source={source} style={styles.mini} /> : <View style={styles.mini} />}
             <Text numberOfLines={1} style={[styles.titleText, { color: theme.black.main }]}>{name}</Text>
         </Animated.View>
     );
@@ -236,7 +223,7 @@ function ChatAction({ busy, restricted, onPress }) {
 }
 
 export default function HarborProfileHeader({
-    user, username, source, avatarOrigin, miniFrame, isOwnProfile, scrollY, summaryVisible, badgesVisible,
+    user, username, source, miniFrame, isOwnProfile, scrollY, summaryVisible, badgesVisible,
     onTopics, onBadges, onChat, openingChat, chatRestriction,
 }) {
     const { theme } = useTheme();
@@ -249,7 +236,6 @@ export default function HarborProfileHeader({
         !/^(?:trust[ _-]?level|信任等級|TL|LV)[ _-]*\d+$/i.test(role) &&
         !(umer && (role === 'Harbor 會員' || role === 'UMer'));
     const accent = theme.isLight ? theme.sheetAction : theme.accentForeground;
-    const avatar = <HarborProfileAvatar source={source} scrollY={scrollY} />;
     const stats = [
         { key: 'topicsCreated', label: t('話題'), onPress: onTopics },
         { key: 'likesReceived', label: t('收到的讚') },
@@ -259,11 +245,7 @@ export default function HarborProfileHeader({
     return (
         <View style={[styles.hero, { backgroundColor: theme.white }]}>
             <HarborCoast />
-            {avatarOrigin ? (
-                <ProfileAvatarTarget origin={avatarOrigin} scrollY={scrollY} miniFrame={miniFrame}>
-                    {avatar}
-                </ProfileAvatarTarget>
-            ) : avatar}
+            <HarborProfileAvatar source={source} scrollY={scrollY} miniFrame={miniFrame} />
             <View style={styles.nameRow}>
                 <Text numberOfLines={1} style={[styles.name, { color: theme.black.main }]}>
                     {user?.displayName || username}
@@ -315,14 +297,14 @@ const styles = StyleSheet.create({
     hero: {
         marginHorizontal: scale(-14),
         paddingHorizontal: scale(14),
-        paddingTop: scale(14),
+        paddingTop: AVATAR_TOP,
         paddingBottom: scale(9),
         alignItems: 'center',
     },
     coast: { position: 'absolute', top: 0, left: 0, right: 0, height: scale(132), overflow: 'hidden' },
     ship: { position: 'absolute', right: '10%', top: scale(43) },
     title: { flexDirection: 'row', alignItems: 'center', gap: scale(7), maxWidth: scale(180) },
-    mini: { width: scale(28), height: scale(28), borderRadius: scale(14) },
+    mini: { width: MINI_SIZE, height: MINI_SIZE, borderRadius: MINI_SIZE / 2 },
     titleText: { ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '650', flexShrink: 1 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: scale(8), marginTop: scale(11) },
     name: { ...uiStyle.defaultText, fontSize: scale(21), fontWeight: '750', flexShrink: 1, textAlign: 'center' },
