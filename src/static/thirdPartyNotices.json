@@ -829,7 +829,7 @@
         {
             "group": "direct",
             "name": "react-native-reanimated",
-            "version": "4.7.1",
+            "version": "4.8.1",
             "license": "MIT",
             "ids": [
                 42
@@ -946,7 +946,7 @@
         {
             "group": "direct",
             "name": "react-native-worklets",
-            "version": "0.13.3",
+            "version": "0.14.2",
             "license": "MIT",
             "ids": [
                 64
