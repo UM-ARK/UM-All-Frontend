@@ -1032,7 +1032,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     {...listProps}
                     ref={listRef}
                     masonry
-                    optimizeItemArrangement={false}
+                    optimizeItemArrangement
                     numColumns={numColumns}
                     data={listData}
                     viewabilityConfig={feedViewability}
@@ -1045,7 +1045,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     contentContainerStyle={{ paddingTop: topPadding + FEED_GAP, paddingBottom: bottomPadding }}
                     drawDistance={500}
                     onEndReached={handleEndReached}
-                    onEndReachedThreshold={0.6}
+                    onEndReachedThreshold={1.5}
                     ListHeaderComponent={header}
                     ListEmptyComponent={isLoading ? renderSkeletonPage() : eventRawList.length === 0 ? (
                         <Text style={s.archiveTitle}>{sessionIdRef.current ? t('暫時沒有新推薦') : '活動資料暫時無法載入，請下拉刷新'}</Text>
