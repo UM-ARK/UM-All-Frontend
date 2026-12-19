@@ -8,10 +8,11 @@ const CourseChromeContext = createContext({
 export const CourseChromeProvider = ({
     topChromeHeight = 0,
     useNativeLiquidGlassHeader = false,
+    moreMenuRef,
     children,
 }) => (
     <CourseChromeContext.Provider
-        value={{ topChromeHeight, useNativeLiquidGlassHeader }}>
+        value={{ topChromeHeight, useNativeLiquidGlassHeader, moreMenuRef }}>
         {children}
     </CourseChromeContext.Provider>
 );

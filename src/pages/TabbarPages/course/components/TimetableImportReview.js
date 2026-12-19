@@ -1,0 +1,251 @@
+import React, { useMemo, useState } from 'react';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import moment from 'moment';
+import { X } from 'phosphor-react-native/src/icons/X';
+import { useTranslation } from 'react-i18next';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { scale, verticalScale } from 'react-native-size-matters';
+
+import Text from '../../../../components/AppText';
+import TextInput from '../../../../components/AppTextInput';
+import ScalePressable from '../../../../components/ScalePressable';
+import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { openLink } from '../../../../utils/browser';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import { UM_ISW, UM_ISW_NEW } from '../../../../utils/pathMap';
+import { trigger } from '../../../../utils/trigger';
+import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
+import { useCoursePlan } from '../context/CoursePlanContext';
+import { importTimetable } from '../pages/courseSim/utils/importTimetable';
+import { normalizeImportText, parseTimetableImport } from '../utils/parseImportData';
+import { resolveCoursePlan } from '../utils/resolveCoursePlan';
+import courseImportStyles from './courseImportStyles';
+
+function Header({ title, onClose }) {
+    const { theme } = useTheme();
+    const { t } = useTranslation('timetable');
+    return (
+        <View style={styles.header}>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.black.main }]}>{title}</Text>
+            <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={t('關閉')}
+                hitSlop={scale(10)}
+                onPress={() => {
+                    trigger();
+                    onClose();
+                }}>
+                <X size={scale(20)} color={theme.black.second} weight="regular" />
+            </ScalePressable>
+        </View>
+    );
+}
+
+function MeetingValues({ meetings, counterparts, byDay }) {
+    const { theme } = useTheme();
+    const highlight = [styles.highlight, { color: theme.unread }];
+    const value = (current, other) => current && other && current !== other
+        ? <Text style={highlight}>{current}</Text>
+        : current;
+
+    return (
+        <Text style={[styles.body, styles.value, { color: theme.black.second }]}>
+            {meetings.map((meeting, index) => {
+                const other = counterparts[index];
+                return (
+                    <React.Fragment key={index}>
+                        {index > 0 && '\n'}
+                        {byDay && <>{value(meeting.day, other?.day)}{'  '}</>}
+                        {value(meeting.from, other?.from)}–{value(meeting.to, other?.to)}
+                        {meeting.room && <>{'  '}{value(meeting.room, other?.room)}</>}
+                    </React.Fragment>
+                );
+            })}
+        </Text>
+    );
+}
+
+export function TimetableDifferences({ onClose, children }) {
+    const { theme } = useTheme();
+    const { t } = useTranslation('timetable');
+    const { height } = useWindowSizeClass();
+    const { timetableDifferences, catalogMetadata } = useCoursePlan();
+    const first = timetableDifferences[0];
+    const labels = { day: t('星期'), time: t('時間'), room: t('課室') };
+    const body = [styles.body, { color: theme.black.second }];
+    const caption = [styles.caption, { color: theme.black.third }];
+
+    return (
+        <View style={[styles.content, { height: height * 0.73 }]}>
+            <Header title={t('課表資料有出入')} onClose={onClose} />
+            <FlashList
+                data={timetableDifferences}
+                keyExtractor={item => `${item.code}-${item.section}-${item.type}`}
+                ListHeaderComponent={first ? (
+                    <View style={styles.summary}>
+                        <Text style={body}>
+                            {t('校方資料可能尚未同步，或導入後安排有變。模擬課表沿用 ARK 資料，上課前請查看最新 Timetable 和校方電郵。')}
+                        </Text>
+                        {timetableDifferences.some(item => !item.byDay) && (
+                            <Text style={body}>{t('部分課節未能辨認星期，只比對時間和課室。')}</Text>
+                        )}
+                        <Text style={caption}>
+                            {t('{{source}} 導入於 {{date}}', {
+                                source: first.source, date: moment(first.importedAt).format('YYYY-MM-DD HH:mm'),
+                            })}
+                            {`  ·  ARK ${catalogMetadata.active.updateTime}`}
+                        </Text>
+                    </View>
+                ) : null}
+                ListEmptyComponent={<Text style={body}>{t('目前沒有課表差異。')}</Text>}
+                renderItem={({ item }) => (
+                    <View style={[styles.card, { backgroundColor: theme.white }]}>
+                        <Text style={[styles.heading, { color: theme.black.main }]}>
+                            {`${item.code} (${item.section}) · ${item.type}`}
+                        </Text>
+                        <Text style={caption}>
+                            {t('{{fields}}不同', { fields: item.fields.map(key => labels[key]).join(' / ') })}
+                        </Text>
+                        <View style={styles.row}>
+                            <Text style={[styles.source, { color: theme.themeColor }]}>{item.source}</Text>
+                            <MeetingValues meetings={item.imported} counterparts={item.catalog} byDay={item.byDay} />
+                        </View>
+                        <View style={styles.row}>
+                            <Text style={[styles.source, { color: theme.black.second }]}>ARK</Text>
+                            <MeetingValues meetings={item.catalog} counterparts={item.imported} byDay={item.byDay} />
+                        </View>
+                    </View>
+                )}
+                ListFooterComponent={<>{children}</>}
+            />
+        </View>
+    );
+}
+
+const sectionLabel = item => `${item['Course Code']} (${item.Section})`;
+
+export function TimetableReimport({ onClose, runAction }) {
+    const { t } = useTranslation('timetable');
+    const { theme } = useTheme();
+    const { height } = useWindowSizeClass();
+    const { planScope, activeCoursePeriod, storedPlanItems, sectionsByCourseCode, importFromISW } = useCoursePlan();
+    const [text, setText] = useState('');
+    const [saving, setSaving] = useState(false);
+    const form = courseImportStyles(theme);
+    const preview = useMemo(() => {
+        const { items, status } = parseTimetableImport(text, activeCoursePeriod);
+        if (!items) return { status };
+        const { planList } = resolveCoursePlan({ scope: planScope, items }, planScope, sectionsByCourseCode);
+        const incoming = new Set(items.map(sectionLabel));
+        return {
+            count: items.length,
+            unmatched: items.filter(item => !planList.includes(item)).map(sectionLabel),
+            removed: storedPlanItems.map(sectionLabel).filter(label => !incoming.has(label)),
+            canSave: planList.length > 0,
+        };
+    }, [text, activeCoursePeriod, storedPlanItems, planScope, sectionsByCourseCode]);
+
+    const submit = async () => {
+        if (!preview.canSave || saving) return;
+        trigger();
+        Keyboard.dismiss();
+        setSaving(true);
+        try {
+            if (await importTimetable(text, setText, importFromISW)) onClose();
+        } finally {
+            setSaving(false);
+        }
+    };
+    const openISW = url => runAction(() => {
+        logToFirebase('funcUse', { funcName: 'timetable_isw' });
+        openLink(url);
+    }, 'isw');
+    const body = [styles.body, { color: theme.black.second }];
+
+    return (
+        <View style={[styles.content, { maxHeight: height * 0.8 }]}>
+            <Header title={t('重新導入課表')} onClose={onClose} />
+            <KeyboardAwareScrollView
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                bounces={false}
+                contentContainerStyle={styles.summary}>
+                <Text style={body}>{t('貼上最新的整週課表。確認後會替換目前的模擬課表，包括手動加入的課程。')}</Text>
+                {!text && (
+                    <>
+                        <View style={styles.row}>
+                            <ScalePressable style={[form.stepButton, styles.link]} onPress={() => openISW(UM_ISW)}>
+                                <Text style={form.stepButtonText}>{t('登入 SIWeb')}</Text>
+                            </ScalePressable>
+                            <ScalePressable style={[form.stepButton, styles.link]} onPress={() => openISW(UM_ISW_NEW)}>
+                                <Text style={form.stepButtonText}>{t('登入 SIAPP')}</Text>
+                            </ScalePressable>
+                        </View>
+                        <Text style={[styles.caption, { color: theme.black.third }]}>
+                            {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。')}
+                        </Text>
+                    </>
+                )}
+                <TextInput
+                    multiline
+                    selectTextOnFocus
+                    editable={!saving}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    placeholder={t('在這裏貼上複製的課表')}
+                    placeholderTextColor={theme.black.third}
+                    value={text}
+                    onChangeText={value => setText(normalizeImportText(value))}
+                    style={[form.guideTextInput, { backgroundColor: theme.white }]}
+                />
+                {!!text && (
+                    <Text style={body}>
+                        {preview.status === 'wrongPeriod'
+                            ? t('貼上的課表與目前學期不同，請先切換學期。')
+                            : preview.status === 'invalid' ? t('導入格式錯誤')
+                                : t('將導入 {{num}} 個班別', { num: preview.count })}
+                    </Text>
+                )}
+                {preview.unmatched?.length > 0 && (
+                    <Text style={body}>{t('未能顯示的班別：{{sections}}', { sections: preview.unmatched.join('、') })}</Text>
+                )}
+                {preview.canSave && preview.removed.length > 0 && (
+                    <Text style={[styles.body, { color: theme.unread }]}>
+                        {t('將移除：{{sections}}', { sections: preview.removed.join('、') })}
+                    </Text>
+                )}
+                <ScalePressable
+                    accessibilityRole="button"
+                    disabled={!preview.canSave || saving}
+                    style={[form.importButton, { backgroundColor: theme.themeColor }, (!preview.canSave || saving) && styles.disabled]}
+                    onPress={submit}>
+                    <Text style={[form.importButtonText, { color: theme.trueWhite }]}>{t('確認替換課表')}</Text>
+                </ScalePressable>
+            </KeyboardAwareScrollView>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    content: { paddingHorizontal: scale(14), paddingBottom: verticalScale(10) },
+    header: {
+        flexDirection: 'row', alignItems: 'center', columnGap: scale(12),
+        paddingVertical: verticalScale(10), paddingHorizontal: scale(4),
+    },
+    title: { ...uiStyle.defaultText, flex: 1, fontSize: scale(18), fontWeight: '700' },
+    body: { ...uiStyle.defaultText, fontSize: scale(13), lineHeight: scale(19) },
+    caption: { ...uiStyle.defaultText, fontSize: scale(12) },
+    summary: { rowGap: verticalScale(8), paddingBottom: verticalScale(12) },
+    card: {
+        borderRadius: scale(14), padding: scale(14),
+        marginBottom: verticalScale(10), rowGap: verticalScale(4),
+    },
+    heading: { ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600' },
+    row: { flexDirection: 'row', columnGap: scale(8), marginTop: verticalScale(4) },
+    source: { ...uiStyle.defaultText, width: scale(50), fontSize: scale(13), lineHeight: scale(19), fontWeight: '600' },
+    value: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    highlight: { fontWeight: '700' },
+    link: { flex: 1, alignItems: 'center' },
+    disabled: { opacity: 0.45 },
+});

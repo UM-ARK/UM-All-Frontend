@@ -23,6 +23,8 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
 import { CalendarDots } from 'phosphor-react-native/src/icons/CalendarDots';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
+import { Warning } from 'phosphor-react-native/src/icons/Warning';
+import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 import moment from 'moment';
 import Toast from 'react-native-simple-toast';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -221,6 +223,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         dropCourse,
         dropAllSections,
         conflictSlotKeys,
+        timetableDifferences,
         importFromISW,
     } = useCoursePlan();
 
@@ -339,6 +342,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const [overviewViewportWidth, setOverviewViewportWidth] = useState(0);
     const [overviewWeekdayHeight, setOverviewWeekdayHeight] = useState(0);
     const [overviewReminderHeight, setOverviewReminderHeight] = useState(0);
+    const [noticeHeight, setNoticeHeight] = useState(0);
+    const differenceCount = new Set(timetableDifferences.map(item => item.code)).size;
     const [viewSwitcherHeight, setViewSwitcherHeight] = useState(0);
 
     useEffect(() => {
@@ -395,6 +400,14 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     // ref
     const verScroll = useRef();
+    // 導入框在引導頁底部，沿用原本的捲動位置會看不到新出現的差異提示。
+    const differenceImportTime = timetableDifferences[0]?.importedAt;
+    useEffect(() => {
+        if (differenceImportTime) {
+            verScroll.current?.scrollTo({ y: 0, animated: false });
+        }
+    }, [differenceImportTime]);
+
     const textSearchRef = useRef();
     const bottomSheetRef = useRef();
     const replacementListScrollable = useBottomSheetScrollableCreator({
@@ -419,7 +432,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const insets = useSafeAreaInsets();
     const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-    const { topChromeHeight, useNativeLiquidGlassHeader } = useCourseChrome();
+    const { topChromeHeight, useNativeLiquidGlassHeader, moreMenuRef } = useCourseChrome();
     const courseSimTopInset = topChromeHeight;
     const scrollY = useRef(new Animated.Value(0)).current;
     const handleTopScroll = useCallback(event => {
@@ -430,6 +443,20 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const floatingBottom = overlayTabBarOffset(tabBarHeight) + verticalScale(10);
 
     const s = StyleSheet.create({
+        differenceNotice: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            columnGap: scale(8),
+            padding: scale(10),
+            borderRadius: scale(12),
+            backgroundColor: `${warning}18`,
+        },
+        differenceLabel: {
+            ...uiStyle.defaultText,
+            flex: 1,
+            fontSize: scale(13),
+            color: black.main,
+        },
         firstUseText: {
             ...uiStyle.defaultText,
             color: black.third,
@@ -554,6 +581,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             courseSimTopInset -
             overviewWeekdayHeight -
             overviewReminderHeight -
+            (differenceCount ? noticeHeight : 0) -
             floatingBottom -
             viewSwitcherHeight -
             scale(5) -
@@ -3090,6 +3118,22 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 }}>
                 {/* 渲染課表或首次使用提示 */}
                 <View style={{ flex: 1 }}>
+                    {differenceCount > 0 && (
+                        <View
+                            onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)}
+                            style={{ paddingHorizontal: scale(10), paddingVertical: verticalScale(5) }}>
+                            <ScalePressable
+                                accessibilityRole="button"
+                                style={s.differenceNotice}
+                                onPress={() => moreMenuRef.current?.openDifferences()}>
+                                <Warning size={scale(20)} color={warning} weight="duotone" />
+                                <Text style={s.differenceLabel}>
+                                    {t('有 {{num}} 門課與導入的課表不一致', { ns: 'timetable', num: differenceCount })}
+                                </Text>
+                                <CaretRight size={scale(14)} color={black.third} weight="regular" />
+                            </ScalePressable>
+                        </View>
+                    )}
                     {isHistoricalPeriod && visiblePlanSlots.length === 0
                         ? renderReminder()
                         : null}

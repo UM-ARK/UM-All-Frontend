@@ -18,7 +18,8 @@ import {
     useConflict,
 } from '../hooks/useConflict';
 import { resolveCoursePlan } from '../utils/resolveCoursePlan';
-import parseImportData from '../utils/parseImportData';
+import { parseTimetableImport } from '../utils/parseImportData';
+import { getTimetableDifferences } from '../utils/importedTimetable';
 import { buildAdddropCourseList } from '../utils/courseCatalog';
 import { getLocalStorage, setLocalStorage } from '../../../../utils/storageKits';
 import { useProgrammeLevel } from '../../../../contexts/ProgrammeLevelContext';
@@ -149,6 +150,10 @@ export const CoursePlanProvider = ({ children }) => {
     const { planList, planSlots, planCourseCodes } = useMemo(
         () => resolveCoursePlan(savedPlan, planScope, sectionsByCourseCode),
         [savedPlan, planScope, sectionsByCourseCode],
+    );
+    const timetableDifferences = useMemo(
+        () => getTimetableDifferences(planList, planSlots),
+        [planList, planSlots],
     );
     const planCredits = usePlanCredits({
         planCourseCodes, planSlots, programmeLevel, preenrollCatalog, activeCatalog,
@@ -417,11 +422,11 @@ export const CoursePlanProvider = ({ children }) => {
     const clearPlan = useCallback(() => commitPlan([]), [commitPlan]);
 
     const importFromISW = useCallback(async text => {
-        const items = parseImportData(text);
-        if (!items) return 'invalid';
+        const { status, items } = parseTimetableImport(text, activeCoursePeriod);
+        if (status !== 'ready') return status;
         const result = await commitPlan(items, { importing: true });
         return result.status;
-    }, [commitPlan]);
+    }, [activeCoursePeriod, commitPlan]);
 
     const { conflictPairs, conflictCount, hasConflict, conflictSlotKeys } =
         useConflict(planSlots);
@@ -473,6 +478,7 @@ export const CoursePlanProvider = ({ children }) => {
             catalogReady,
             planScope,
             planReady,
+            storedPlanItems: planReady ? savedPlan.items : [],
             previousCoursePeriod,
             courseMode,
             setCourseMode,
@@ -504,6 +510,7 @@ export const CoursePlanProvider = ({ children }) => {
             dropAllSections,
             clearPlan,
             importFromISW,
+            timetableDifferences,
             conflictPairs,
             conflictCount,
             hasConflict,
@@ -519,6 +526,7 @@ export const CoursePlanProvider = ({ children }) => {
             catalogReady,
             planScope,
             planReady,
+            savedPlan,
             previousCoursePeriod,
             courseMode,
             setCourseMode,
@@ -550,6 +558,7 @@ export const CoursePlanProvider = ({ children }) => {
             dropAllSections,
             clearPlan,
             importFromISW,
+            timetableDifferences,
             conflictPairs,
             conflictCount,
             hasConflict,

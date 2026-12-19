@@ -1,5 +1,6 @@
 import lodash from 'lodash';
 import {normalizeCourseIdentities} from '../../../../utils/courseIdentity';
+import { captureImportedTimetable } from './importedTimetable';
 
 /**
  * 修復剪貼簿常見的 UTF-16 位元組序錯亂。
@@ -109,7 +110,7 @@ const COURSE_SECTION_PATTERN =
 
 // SI 週曆的 Lecture 和 Lab 共用班別，例如 CSCI2005-001-LAB-L02 (Lecture)。
 const SI_CALENDAR_PATTERN =
-    /\b([A-Z]{4}[0-9]{4})-([0-9]{3})(?:-LAB-L[0-9]+)?\s*\((?:Lecture|Lab)\)/g;
+    /\b([A-Z]{4}[0-9]{4})-([0-9]{3})(?:-LAB-L[0-9]+)?\s*\((?:Lecture|Lab|Tutorial)\)/g;
 
 /**
  * 有週課表標題時只解析標題之後，避免把上方「withdrawn from the course」的舊課號一併導入。
@@ -140,8 +141,11 @@ const parseImportData = inputText => {
         return null;
     }
 
-    const normalized = normalizeImportText(inputText);
-    const matchRes = getImportScanText(normalized)
+    return parseSections(getImportScanText(normalizeImportText(inputText)));
+};
+
+const parseSections = scanText => {
+    const matchRes = scanText
         .replace(SI_CALENDAR_PATTERN, '$1($2)')
         .match(COURSE_SECTION_PATTERN);
 
@@ -174,6 +178,12 @@ const parseImportData = inputText => {
         parsed,
         item => `${item['Course Code']}-${item.Section}`,
     );
+};
+
+export const parseTimetableImport = (inputText, period) => {
+    const text = getImportScanText(normalizeImportText(inputText));
+    const items = parseSections(text);
+    return items ? captureImportedTimetable(items, text, period) : { status: 'invalid' };
 };
 
 /**

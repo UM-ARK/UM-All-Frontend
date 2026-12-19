@@ -7,6 +7,7 @@ import { normalizeImportText } from '../../../utils/parseImportData';
 export function showPlanError(status) {
     const messages = {
         invalid: t('導入格式錯誤', { ns: 'timetable' }),
+        wrongPeriod: t('貼上的課表與目前學期不同，請先切換學期。', { ns: 'timetable' }),
         unavailable: t('課表尚未就緒，請稍後再試。', { ns: 'timetable' }),
         unmatched: t('找不到可顯示的課節，請確認學期及課程資料。', { ns: 'timetable' }),
         failed: t('未能儲存課表，請再試一次。', { ns: 'timetable' }),
@@ -40,8 +41,9 @@ export async function importTimetable(input, setInput, importFromISW) {
 
     const result = await importFromISW(text);
     if (result === 'partial') {
+        setInput('');
         Alert.alert('', t('已儲存課表，部分課節未能顯示，請確認學期及課程資料。', { ns: 'timetable' }));
-        return;
+        return true;
     }
     if (result !== 'saved') {
         showPlanError(result);
@@ -50,4 +52,5 @@ export async function importTimetable(input, setInput, importFromISW) {
 
     setInput('');
     Toast.show(t('已導入到模擬課表', { ns: 'timetable' }));
+    return true;
 }

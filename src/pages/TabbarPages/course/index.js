@@ -28,6 +28,7 @@ import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { trigger } from '../../../utils/trigger';
 import { openLink } from '../../../utils/browser';
+import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { UM_PRE_ENROLMENT_EXCEL } from '../../../utils/pathMap';
 import {
     COURSE_STUDY_PLAN_SEGMENT,
@@ -286,6 +287,7 @@ const CourseTabContent = () => {
     }, [refreshCourseData]);
 
     const handleOpenSharePoint = useCallback(() => {
+        logToFirebase('funcUse', { funcName: 'timetable_sharepoint' });
         openLink(UM_PRE_ENROLMENT_EXCEL);
     }, []);
 
@@ -501,6 +503,7 @@ const CourseTabContent = () => {
     return (
         <View style={{ backgroundColor: bg_color, flex: 1 }}>
             <CourseChromeProvider
+                moreMenuRef={moreMenuRef}
                 topChromeHeight={topChromeHeight}
                 useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}>
                 {isLarge ? (

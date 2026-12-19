@@ -86,6 +86,38 @@ afterEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = originalAct;
 });
 
+test('導入快照可重開，不取代 ARK 課室，不影響撞堂；目錄更新後重新比對', async () => {
+    const text = '09:00-10:00, CISC1000-001 (Lecture) -- E4-1051';
+    const course = { ...first, ...slot, 'Lecture / Lab': 'Lecture', Classroom: 'E4-1052' };
+    mockData.activeCatalog = { Courses: [course] };
+    await openPlan();
+    await act(async () => {
+        expect(await plan.importFromISW(text)).toBe('saved');
+    });
+    await openPlan();
+    expect(plan.conflictCount).toBe(0);
+    expect(mockStorage.get(week).MON[0].Classroom).toBe('E4-1052');
+    expect(plan.timetableDifferences).toMatchObject([{ fields: ['room'], source: 'SIAPP' }]);
+    const saved = mockStorage.get(current);
+    mockFailedKey = current;
+    expect(await plan.importFromISW(text.replace('1051', '1052'))).toBe('failed');
+    expect(await plan.importFromISW('無效')).toBe('invalid');
+    expect(await plan.importFromISW('Class Timetable (1st Semester of Academic Year 2026/2027)\n' + text)).toBe('wrongPeriod');
+    expect(mockStorage.get(current)).toEqual(saved);
+    expect(plan.timetableDifferences).toHaveLength(1);
+    mockFailedKey = null;
+    mockData.activeCatalog = { Courses: [{ ...course, Classroom: 'E4-1051' }] };
+    await act(async () => root.render(<CoursePlanProvider><Consumer /></CoursePlanProvider>));
+    expect(plan.timetableDifferences).toEqual([]);
+    await act(async () => {
+        expect(await plan.importFromISW(text.replace('1051', '1053'))).toBe('saved');
+    });
+    expect(plan.timetableDifferences).toHaveLength(1);
+    await act(async () => { await plan.dropCourse(first); });
+    expect(plan.timetableDifferences).toEqual([]);
+    expect(mockStorage.get(current)).toEqual([]);
+});
+
 test('27.1.2 升級遇到兩份 S1 排課：保留兩份、S2 可導入及加課，重開不再搬移', async () => {
     mockStorage.set(current, [first]);
     mockStorage.set(stamp, { year: 2026, sem: '1' });
