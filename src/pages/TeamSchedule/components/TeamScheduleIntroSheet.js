@@ -11,9 +11,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
 import ActionSheet from '../../../components/ControlledActionSheet';
-import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
 
 const TeamScheduleIntroSheet = ({visible, onClose}) => {
     const {theme} = useTheme();
@@ -123,26 +122,12 @@ const TeamScheduleIntroSheet = ({visible, onClose}) => {
                     </Text>
                 </View>
 
-                <ScalePressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                        trigger();
-                        sheetRef.current?.hide();
-                    }}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.trueWhite},
-                        ]}>
-                        {t('知道了')}
-                    </Text>
-                </ScalePressable>
+                <SheetActionButton
+                    style={{marginTop: verticalScale(16)}}
+                    label={t('知道了')}
+                    checked
+                    onPress={() => sheetRef.current?.hide()}
+                />
             </View>
         </ActionSheet>
     );
@@ -200,17 +185,6 @@ const styles = StyleSheet.create({
         fontSize: scale(12),
         lineHeight: verticalScale(18),
         marginTop: verticalScale(3),
-    },
-    action: {
-        alignItems: 'center',
-        borderRadius: scale(10),
-        marginTop: verticalScale(16),
-        paddingVertical: verticalScale(11),
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
     },
 });
 

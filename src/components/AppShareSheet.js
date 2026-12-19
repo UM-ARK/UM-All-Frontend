@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import * as Clipboard from 'expo-clipboard';
+import {PaperPlaneTilt} from 'phosphor-react-native/src/icons/PaperPlaneTilt';
 import {FlashList} from '@shopify/flash-list';
 import {Image} from 'expo-image';
 import Ionicons from '@react-native-vector-icons/ionicons';
@@ -35,6 +36,7 @@ import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import AnimatedActionIcon from './AnimatedActionIcon';
 import ScalePressable from './ScalePressable';
+import SheetActionButton from './SheetActionButton';
 import {uiStyle, useTheme} from './ThemeContext';
 
 const getShareEventParams = sharePayload => {
@@ -284,7 +286,6 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         if (!message || !selectedChannel || isSending) {
             return;
         }
-        trigger();
         setIsSending(true);
         try {
             await sendHarborChatMessage(selectedChannel.id, message);
@@ -448,27 +449,14 @@ const AppShareSheet = ({visible, payload, onClose}) => {
                 </View>
 
                 {selectedChannel ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        disabled={isSending}
+                    <SheetActionButton
+                        style={{marginTop: verticalScale(16)}}
+                        label={t('傳送給 {{name}}', {name: selectedChannel.title})}
+                        leadingIcon={<PaperPlaneTilt size={scale(17)} weight="duotone" color={theme.trueWhite} />}
+                        numberOfLines={1}
+                        busy={isSending}
                         onPress={handleSend}
-                        style={[
-                            styles.sendButton,
-                            {
-                                backgroundColor: theme.themeColor,
-                            },
-                            isSending && {opacity: 0.65},
-                        ]}>
-                        {isSending ? (
-                            <ActivityIndicator color={theme.trueWhite} size="small" />
-                        ) : (
-                            <Text
-                                numberOfLines={1}
-                                style={[styles.sendText, {color: theme.trueWhite}]}>
-                                {t('傳送給 {{name}}', {name: selectedChannel.title})}
-                            </Text>
-                        )}
-                    </ScalePressable>
+                    />
                 ) : null}
             </View>
         </ActionSheet>
@@ -495,8 +483,6 @@ const styles = StyleSheet.create({
     actionItem: {alignItems: 'center', width: scale(68)},
     actionIcon: {alignItems: 'center', borderRadius: scale(25), height: scale(50), justifyContent: 'center', width: scale(50)},
     actionText: {...uiStyle.defaultText, fontSize: scale(11), marginTop: verticalScale(5), textAlign: 'center'},
-    sendButton: {alignItems: 'center', borderRadius: scale(11), justifyContent: 'center', marginTop: verticalScale(16), minHeight: verticalScale(44), paddingHorizontal: scale(14)},
-    sendText: {...uiStyle.defaultText, fontSize: scale(13), fontWeight: '700'},
 });
 
 export default AppShareSheet;

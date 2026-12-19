@@ -84,16 +84,5 @@ export default function courseImportStyles({ black, white, themeColor, themeColo
             marginTop: scale(6),
             marginBottom: scale(10),
         },
-        importButton: {
-            borderRadius: scale(10),
-            paddingVertical: scale(12),
-            paddingHorizontal: scale(20),
-            alignItems: 'center',
-        },
-        importButtonText: {
-            ...uiStyle.defaultText,
-            fontWeight: 'bold',
-            fontSize: scale(16),
-        },
     };
 }

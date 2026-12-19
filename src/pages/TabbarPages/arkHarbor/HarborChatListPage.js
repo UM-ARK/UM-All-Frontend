@@ -20,6 +20,7 @@ import {useTranslation} from 'react-i18next';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
@@ -207,7 +208,6 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
         ) {
             return;
         }
-        trigger();
         setIsSaving(true);
         setSaveError(false);
         try {
@@ -390,49 +390,21 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                             styles.settingsActions,
                             {borderTopColor: theme.themeColorUltraLight},
                         ]}>
-                        <ScalePressable
-                            accessibilityRole="button"
+                        <SheetActionButton
+                            style={{flex: 1}}
+                            variant="secondary"
+                            label={t('取消')}
                             disabled={isSaving}
+                            haptic={false}
                             onPress={handleClose}
-                            style={[
-                                styles.settingsAction,
-                                {backgroundColor: theme.tonal.primary08},
-                            ]}>
-                            <Text
-                                style={[
-                                    styles.settingsActionText,
-                                    {color: theme.black.second},
-                                ]}>
-                                {t('取消')}
-                            </Text>
-                        </ScalePressable>
-                        <ScalePressable
-                            accessibilityRole="button"
+                        />
+                        <SheetActionButton
+                            style={{flex: 1}}
+                            label={t('儲存')}
                             disabled={!canSave}
+                            busy={isSaving}
                             onPress={handleSave}
-                            style={[
-                                styles.settingsAction,
-                                {
-                                    backgroundColor: canSave
-                                        ? theme.themeColor
-                                        : theme.disabled,
-                                },
-                            ]}>
-                            {isSaving ? (
-                                <ActivityIndicator
-                                    color={theme.trueWhite}
-                                    size="small"
-                                />
-                            ) : (
-                                <Text
-                                    style={[
-                                        styles.settingsActionText,
-                                        {color: theme.trueWhite},
-                                    ]}>
-                                    {t('儲存')}
-                                </Text>
-                            )}
-                        </ScalePressable>
+                        />
                     </View>
                 </View>
             </View>
@@ -790,25 +762,12 @@ const styles = StyleSheet.create({
         lineHeight: verticalScale(15),
         marginTop: verticalScale(12),
     },
-    settingsAction: {
-        flex: 1,
-        minHeight: verticalScale(42),
-        borderRadius: scale(13),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(14),
-    },
     settingsActions: {
         flexDirection: 'row',
         gap: scale(10),
         borderTopWidth: StyleSheet.hairlineWidth,
         paddingHorizontal: scale(16),
         paddingVertical: verticalScale(12),
-    },
-    settingsActionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '680',
     },
     settingsHeader: {
         minHeight: verticalScale(64),

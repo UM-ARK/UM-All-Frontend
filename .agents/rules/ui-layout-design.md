@@ -3,10 +3,27 @@
 ## 一、配色、文字與圖標
 
 - **禁止硬編碼色值**（`#fff`、`rgba(...)` 等）：所有顏色一律取自 `useTheme()`（鍵名以 `src/components/ThemeContext.js` 為準）。
-- **Tonal 淺色層級優先**：日常按鈕／容器用 `theme.tonal` 淺色調底配原色前景，僅最高優先 CTA 與選中態用實色 `themeColor`（搭 `trueWhite` 文字），減少高飽和視覺疲勞。
+- **Tonal 淺色層級優先**：日常按鈕／容器用 `theme.tonal` 淺色調底配原色前景。選中態沿用 `themeColor`，大按鈕的實心藍底由 `SheetActionButton` 統一提供。
 - **陰影與圓角**：卡片圓角常用 `scale(12)`–`scale(16)`；跨平台陰影一律用 `theme.viewShadow`，取代舊版手寫 `shadowColor`／`elevation`。
 - **文字基線與縮放**：文字套用 `uiStyle.defaultText`；尺寸用 `react-native-size-matters`（`scale`／`verticalScale`／`moderateScale`），但 `scale()` 絕不可用於寬屏佈局判斷。
 - **Phosphor 圖標權重**：功能／語義圖標預設 `weight="duotone"`（搭 `theme.featureIconTones`）；列表箭頭、折疊指示器等純指示圖標強制 `weight="regular"`，避免 `duotone` 畫成實心三角。
+
+### 大按鈕的操作層級
+
+表單、空狀態、面板和頁底的大按鈕共用 `src/components/SheetActionButton.js`。列表列、工具列圖標、分段切換和篩選標籤沿用各自的元件。
+
+| 操作 | `variant` | 例子 |
+| --- | --- | --- |
+| 主要下一步，最多一個 | `primary`（預設） | 加入、匯入、儲存、知道了 |
+| 輔助入口 | `tonal` | 從剪貼板貼上、重新匯入、前往 Harbor |
+| 並排取消 | `secondary` | 取消、複製連結 |
+| 有損失風險，保留原有確認步驟 | `destructive` | 停止共享、更換邀請連結 |
+| 同級輸出中的綠色操作 | `positive` | 課表分享中的儲存圖片 |
+| 獨佔一行的低優先操作 | `text` | 稍後再說、關閉、取消 |
+
+- 以 `style` 設定外距、寬度或 flex。預設最小高度 50，三鍵並排或短屏可用 `compact`（最小高度 44）。長文案容許換行，動態人名可用 `numberOfLines` 並保留完整無障礙標籤。
+- `busy` 只給正在執行的操作，互斥操作用 `disabled`。多種同級輸出可全部用淺底。資料可提交時用主色，成功才顯示完成剔號。失敗保留輸入並提示重試。
+- 元件預設處理按壓和一次 `trigger()`。共用回調已有觸覺回饋時傳 `haptic={false}`。圖標用 `leadingIcon`／`trailingIcon`，分享、連結和外連優先用 `AnimatedActionIcon`。
 
 ## 二、按壓、動效與液態玻璃
 

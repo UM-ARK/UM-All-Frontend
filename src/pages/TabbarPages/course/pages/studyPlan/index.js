@@ -12,6 +12,7 @@ import { useProgrammeLevel } from '../../../../../contexts/ProgrammeLevelContext
 import { PROGRAMME_LEVELS } from '../../../../../utils/courseProgramme';
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
+import SheetActionButton from '../../../../../components/SheetActionButton';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage, setLocalStorageSilently } from '../../../../../utils/storageKits';
@@ -416,18 +417,16 @@ export default function StudyPlan() {
                     ) : null}
                     listFooter={(
                         <View style={styles.listFooter}>
-                            <ScalePressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                variant="tonal"
+                                label={t('重新匯入')}
                                 disabled={busy}
-                                style={[styles.reimport, { backgroundColor: theme.tonal.primary15 }]}
                                 onPress={() => {
-                                    trigger();
                                     setError('');
                                     logToFirebase('study_plan_manage', { action: 'reimport' });
                                     setEditing(true);
-                                }}>
-                                <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>
-                            </ScalePressable>
+                                }}
+                            />
                             <View style={styles.row}>
                                 {action('刪除 study plan', confirmDelete, theme.unreadForeground)}
                             </View>
@@ -452,7 +451,5 @@ const styles = StyleSheet.create({
     text: { ...uiStyle.defaultText, fontSize: scale(13) },
     caption: { ...uiStyle.defaultText, fontSize: scale(12) },
     action: { padding: scale(12) },
-    reimport: { minHeight: scale(44), alignItems: 'center', justifyContent: 'center', borderRadius: scale(12) },
-    reimportLabel: { ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '600' },
     error: { padding: scale(12), marginHorizontal: scale(16), marginBottom: scale(10), borderRadius: scale(12) },
 });

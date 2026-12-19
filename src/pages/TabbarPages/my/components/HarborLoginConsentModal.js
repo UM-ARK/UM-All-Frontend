@@ -13,6 +13,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
@@ -46,7 +47,6 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
         if (!agreed) {
             return;
         }
-        trigger();
         logToFirebase('harbor_login_consent', {
             action: 'accept',
             source: 'consent_modal',
@@ -195,50 +195,19 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
                     </Pressable>
 
                     <View style={styles.actions}>
-                        <ScalePressable
-                            accessibilityRole="button"
-                            style={[
-                                styles.secondaryButton,
-                                {
-                                    backgroundColor: theme.tonal.primary15,
-                                },
-                            ]}
-                            onPress={handleCancel}>
-                            <Text
-                                style={[
-                                    styles.secondaryButtonText,
-                                    {color: theme.themeColor},
-                                ]}>
-                                {t('取消')}
-                            </Text>
-                        </ScalePressable>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={{disabled: !agreed}}
+                        <SheetActionButton
+                            style={{flex: 1}}
+                            variant="secondary"
+                            label={t('取消')}
+                            haptic={false}
+                            onPress={handleCancel}
+                        />
+                        <SheetActionButton
+                            style={{flex: 1.2}}
+                            label={t('繼續登入')}
                             disabled={!agreed}
-                            style={({pressed}) => [
-                                styles.primaryButton,
-                                {
-                                    backgroundColor: agreed
-                                        ? theme.themeColor
-                                        : theme.tonal.primary30,
-                                },
-                                pressed &&
-                                    agreed && {opacity: 0.85},
-                            ]}
-                            onPress={handleConfirm}>
-                            <Text
-                                style={[
-                                    styles.primaryButtonText,
-                                    {
-                                        color: agreed
-                                            ? theme.trueWhite
-                                            : theme.black.third,
-                                    },
-                                ]}>
-                                {t('繼續登入')}
-                            </Text>
-                        </Pressable>
+                            onPress={handleConfirm}
+                        />
                     </View>
                 </View>
             </View>
@@ -315,34 +284,6 @@ const styles = StyleSheet.create({
     actions: {
         flexDirection: 'row',
         gap: scale(10),
-    },
-    secondaryButton: {
-        flex: 1,
-        minHeight: verticalScale(44),
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(12),
-    },
-    secondaryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '650',
-    },
-    primaryButton: {
-        flex: 1.2,
-        minHeight: verticalScale(44),
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(12),
-    },
-    primaryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
 });
 

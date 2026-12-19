@@ -1,18 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { scale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
-import { ArrowSquareOut } from 'phosphor-react-native/src/icons/ArrowSquareOut';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import Text from '../../../../../components/AppText';
 import TextInput from '../../../../../components/AppTextInput';
-import ScalePressable from '../../../../../components/ScalePressable';
+import SheetActionButton from '../../../../../components/SheetActionButton';
+import AnimatedActionIcon from '../../../../../components/AnimatedActionIcon';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../../utils/trigger';
 
 import courseImportStyles from '../../components/courseImportStyles';
 import openStudyPlan from './openStudyPlan';
@@ -20,7 +19,7 @@ import openStudyPlan from './openStudyPlan';
 export default function StudyPlanImport({ onImport, busy, onCancel }) {
     const { t } = useTranslation('studyPlan');
     const { theme } = useTheme();
-    const { black, tonal, themeColor, success } = theme;
+    const { black, themeColor } = theme;
     const guide = courseImportStyles(theme);
     const [text, setText] = useState('');
     const inputLogged = useRef(false);
@@ -28,7 +27,6 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
     const canImport = Boolean(text.trim()) && !busy;
 
     const importStudyPlan = async () => {
-        trigger();
         Keyboard.dismiss();
         if (await onImport(text)) {
             setText('');
@@ -55,14 +53,14 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
                         {t('在 Print 頁面全選並複製，再貼到下方：')}
                     </Text>
                 </View>
-                <ScalePressable
-                    accessibilityRole="button"
+                <SheetActionButton
+                    variant="tonal"
+                    label={t('開啟 ISW Study Plan')}
+                    leadingIcon={<AnimatedActionIcon name="open" size={scale(16)} color={theme.accentForeground} />}
                     disabled={busy}
+                    haptic={false}
                     onPress={() => openStudyPlan(mode)}
-                    style={[guide.stepButton, styles.button]}>
-                    <ArrowSquareOut weight="regular" size={scale(16)} color={themeColor} />
-                    <Text style={guide.stepButtonText}>{t('開啟 ISW Study Plan')}</Text>
-                </ScalePressable>
+                />
             </View>
             <View style={guide.methodCard}>
                 <View style={styles.heading}>
@@ -95,27 +93,14 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
                         {t('匯入後會取代原有 Study Plan，同一專業仍可保留待修科目的勾選。')}
                     </Text>
                 )}
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('一鍵匯入')}
-                    accessibilityState={{ disabled: !canImport, busy: Boolean(busy) }}
+                <SheetActionButton
+                    style={{ marginTop: onCancel ? 0 : scale(12) }}
+                    label={t('一鍵匯入')}
+                    leadingIcon={<DownloadSimple weight="duotone" size={scale(18)} color={theme.trueWhite} />}
                     disabled={!canImport}
+                    busy={busy}
                     onPress={importStudyPlan}
-                    style={[guide.importButton, styles.button, {
-                        marginTop: onCancel ? 0 : scale(12),
-                        backgroundColor: canImport ? tonal.success30 : tonal.primary30,
-                    }]}>
-                    {busy ? (
-                        <ActivityIndicator color={themeColor} />
-                    ) : (
-                        <>
-                            <DownloadSimple weight="duotone" size={scale(18)} color={canImport ? success : themeColor} />
-                            <Text style={[guide.importButtonText, { color: canImport ? success : themeColor }]}>
-                                {t('一鍵匯入')}
-                            </Text>
-                        </>
-                    )}
-                </ScalePressable>
+                />
                 {!onCancel && (
                     <Text style={[styles.notice, { color: black.third }]}>
                         {t('勾選課程僅供個人規劃，不會同步至校方系統。')}
@@ -123,19 +108,15 @@ export default function StudyPlanImport({ onImport, busy, onCancel }) {
                 )}
             </View>
             {onCancel && (
-                <ScalePressable
-                    accessibilityRole="button"
+                <SheetActionButton
+                    variant="text"
+                    label={t('取消', { ns: 'common' })}
                     disabled={busy}
                     onPress={() => {
-                        trigger();
                         Keyboard.dismiss();
                         onCancel();
                     }}
-                    style={[guide.importButton, styles.button]}>
-                    <Text style={guide.stepButtonText}>
-                        {t('取消', { ns: 'common' })}
-                    </Text>
-                </ScalePressable>
+                />
             )}
         </KeyboardAwareScrollView>
     );
@@ -164,10 +145,4 @@ const styles = StyleSheet.create({
         marginVertical: scale(12),
     },
     notice: { ...uiStyle.defaultText, fontSize: scale(11), lineHeight: scale(16), marginTop: scale(8), textAlign: 'center' },
-    button: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: scale(6),
-    },
 });

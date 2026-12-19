@@ -140,6 +140,15 @@ describe('ARK ALL 程式碼規範靜態守門', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('大按鈕主色只由 SheetActionButton 套用，頁面及其他元件使用 variant', () => {
+        const offenders = findOffenders(
+            allAppFiles,
+            /\.sheetAction\b/,
+            new Set(['src/components/ThemeContext.js', 'src/components/SheetActionButton.js']),
+        );
+        expect(offenders).toEqual([]);
+    });
+
     it('僅 src/components/ControlledActionSheet.js 可直接匯入 react-native-actions-sheet', () => {
         const offenders = findOffenders(
             allAppFiles,

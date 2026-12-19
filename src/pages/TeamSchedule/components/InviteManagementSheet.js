@@ -14,7 +14,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
 import ActionSheet from '../../../components/ControlledActionSheet';
-import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
+import AnimatedActionIcon from '../../../components/AnimatedActionIcon';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useAppShare} from '../../../contexts/AppShareContext';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
@@ -94,7 +95,6 @@ const InviteManagementSheet = ({
     };
 
     const handleShare = () => {
-        trigger();
         if (eventClosed) {
             alertEventClosed();
             return;
@@ -127,7 +127,6 @@ const InviteManagementSheet = ({
     };
 
     const handleToggleStatus = async () => {
-        trigger();
         if (eventClosed) {
             alertEventClosed();
             return;
@@ -174,7 +173,6 @@ const InviteManagementSheet = ({
     };
 
     const handleRotate = () => {
-        trigger();
         if (eventClosed) {
             alertEventClosed();
             return;
@@ -282,88 +280,33 @@ const InviteManagementSheet = ({
                     </>
                 )}
 
-                <ScalePressable
-                    accessibilityRole="button"
+                <SheetActionButton
+                    style={styles.action}
+                    label={t('分享邀請')}
+                    leadingIcon={<AnimatedActionIcon name="share" size={scale(17)} color={theme.trueWhite} />}
                     disabled={actionsDisabled}
                     onPress={handleShare}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.themeColor,
-                            opacity: actionsDisabled ? 0.6 : 1,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.trueWhite},
-                        ]}>
-                        {t('分享邀請')}
-                    </Text>
-                </ScalePressable>
-
-                <ScalePressable
-                    accessibilityRole="button"
+                />
+                <SheetActionButton
+                    style={styles.action}
+                    variant="tonal"
+                    label={isOpen ? t('關閉邀請') : t('開啟邀請')}
                     disabled={actionsDisabled || !inviteStatus}
                     onPress={handleToggleStatus}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.tonal.primary15,
-                            opacity:
-                                actionsDisabled || !inviteStatus ? 0.6 : 1,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.themeColor},
-                        ]}>
-                        {isOpen ? t('關閉邀請') : t('開啟邀請')}
-                    </Text>
-                </ScalePressable>
-
-                <ScalePressable
-                    accessibilityRole="button"
+                />
+                <SheetActionButton
+                    style={styles.action}
+                    variant="destructive"
+                    label={t('更換邀請連結')}
                     disabled={actionsDisabled}
                     onPress={handleRotate}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.tonal.unread15,
-                            opacity: actionsDisabled ? 0.6 : 1,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.unread || theme.themeColor},
-                        ]}>
-                        {t('更換邀請連結')}
-                    </Text>
-                </ScalePressable>
-
-                <ScalePressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                        trigger();
-                        sheetRef.current?.hide();
-                    }}
-                    style={[
-                        styles.cancel,
-                        {
-                            backgroundColor: theme.white,
-                            borderColor: theme.themeColorUltraLight,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.black.second},
-                        ]}>
-                        {t('關閉')}
-                    </Text>
-                </ScalePressable>
+                />
+                <SheetActionButton
+                    style={styles.action}
+                    variant="text"
+                    label={t('關閉')}
+                    onPress={() => sheetRef.current?.hide()}
+                />
             </View>
         </ActionSheet>
     );
@@ -403,22 +346,7 @@ const styles = StyleSheet.create({
         marginBottom: verticalScale(8),
     },
     action: {
-        alignItems: 'center',
-        borderRadius: scale(12),
         marginTop: verticalScale(8),
-        paddingVertical: verticalScale(12),
-    },
-    cancel: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        marginTop: verticalScale(8),
-        paddingVertical: verticalScale(12),
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
 });
 

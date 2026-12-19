@@ -15,6 +15,7 @@ import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {trigger} from '../../../../utils/trigger';
 
@@ -237,62 +238,21 @@ const HarborAvatarPickerModal = ({
                             </Pressable>
                         ) : null}
                         <View style={styles.actionRow}>
-                            <Pressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                style={{flex: 1}}
+                                variant="secondary"
+                                label={t('取消')}
                                 disabled={isSubmitting}
+                                haptic={false}
                                 onPress={handleClose}
-                                style={({pressed}) => [
-                                    styles.actionButton,
-                                    {
-                                        backgroundColor:
-                                            theme.tonal.primary08,
-                                    },
-                                    pressed && {opacity: 0.78},
-                                ]}>
-                                <Text
-                                    style={[
-                                        styles.actionText,
-                                        {color: theme.black.second},
-                                    ]}>
-                                    {t('取消')}
-                                </Text>
-                            </Pressable>
-                            <Pressable
-                                accessibilityRole="button"
-                                disabled={
-                                    !selectedAvatar ||
-                                    isLoading ||
-                                    isSubmitting
-                                }
-                                onPress={() => {
-                                    trigger();
-                                    onConfirm();
-                                }}
-                                style={({pressed}) => [
-                                    styles.actionButton,
-                                    {
-                                        backgroundColor:
-                                            selectedAvatar && !isLoading
-                                                ? theme.themeColor
-                                                : theme.disabled,
-                                    },
-                                    pressed && {opacity: 0.78},
-                                ]}>
-                                {isSubmitting ? (
-                                    <ActivityIndicator
-                                        color={theme.trueWhite}
-                                        size="small"
-                                    />
-                                ) : (
-                                    <Text
-                                        style={[
-                                            styles.actionText,
-                                            {color: theme.trueWhite},
-                                        ]}>
-                                        {t('確定')}
-                                    </Text>
-                                )}
-                            </Pressable>
+                            />
+                            <SheetActionButton
+                                style={{flex: 1}}
+                                label={t('確定')}
+                                disabled={!selectedAvatar || isLoading}
+                                busy={isSubmitting}
+                                onPress={onConfirm}
+                            />
                         </View>
                     </View>
                 </View>
@@ -414,18 +374,6 @@ const styles = StyleSheet.create({
     actionRow: {
         flexDirection: 'row',
         gap: scale(10),
-    },
-    actionButton: {
-        flex: 1,
-        minHeight: verticalScale(40),
-        borderRadius: scale(12),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
 });
 

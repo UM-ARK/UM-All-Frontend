@@ -33,6 +33,8 @@ import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
+import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import TextInput from '../../../../components/AppTextInput';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
@@ -1041,7 +1043,6 @@ const HarborProfilePage = ({ navigation, route }) => {
     };
 
     const openHarborProfileSettings = () => {
-        trigger();
         openLink({
             URL: `${ARK_HARBOR}/u/${encodeURIComponent(
                 username,
@@ -1103,7 +1104,6 @@ const HarborProfilePage = ({ navigation, route }) => {
     };
 
     const openHarborProfile = () => {
-        trigger();
         openLink({
             URL: `${ARK_HARBOR}/u/${encodeURIComponent(username)}/summary`,
             mode: 'fullScreen',
@@ -1866,33 +1866,14 @@ const HarborProfilePage = ({ navigation, route }) => {
                     </>
                 )}
 
-                <ScalePressable
+                <SheetActionButton
+                    variant="tonal"
                     accessibilityRole="link"
-                    disabled={isLoadingProfile || profileError}
-                    onPress={
-                        isEditing
-                            ? openHarborProfileSettings
-                            : openHarborProfile
-                    }
-                    style={[
-                        styles.webButton,
-                        { borderColor: theme.themeColorUltraLight },
-                    ]}>
-                    <Ionicons
-                        name="open-outline"
-                        size={scale(17)}
-                        color={theme.themeColor}
-                    />
-                    <Text
-                        style={[
-                            styles.webButtonText,
-                            { color: theme.themeColor },
-                        ]}>
-                        {isEditing
-                            ? t('在 Harbor Web 編輯更多資料')
-                            : t('在 Harbor Web 查看個人資料')}
-                    </Text>
-                </ScalePressable>
+                    label={isEditing ? t('在 Harbor Web 編輯更多資料') : t('在 Harbor Web 查看個人資料')}
+                    leadingIcon={<AnimatedActionIcon name="open" size={scale(17)} color={theme.accentForeground} />}
+                    disabled={isLoadingProfile || !!profileError}
+                    onPress={isEditing ? openHarborProfileSettings : openHarborProfile}
+                />
             </KeyboardAwareScrollView>
             {isEditing ? <KeyboardToolbar /> : null}
             <HarborUsernameEditorModal
@@ -2326,21 +2307,6 @@ const styles = StyleSheet.create({
         fontSize: scale(9.5),
         lineHeight: verticalScale(13),
         marginTop: verticalScale(2),
-    },
-    webButton: {
-        minHeight: verticalScale(46),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(14),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(7),
-        paddingHorizontal: scale(16),
-    },
-    webButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        fontWeight: '650',
     },
 });
 

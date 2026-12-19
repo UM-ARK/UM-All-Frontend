@@ -25,6 +25,7 @@ import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
+import SheetActionButton from '../../components/SheetActionButton';
 import TextInput from '../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
@@ -300,7 +301,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
         if (submittingRef.current) {
             return;
         }
-        trigger();
         const localError = validateLocal();
         if (localError) {
             Alert.alert(t('無法建立'), localError);
@@ -668,36 +668,13 @@ const TeamScheduleCreatePage = ({navigation}) => {
                     </View>
                 )}
 
-                <ScalePressable
-                    disabled={isSubmitting}
+                <SheetActionButton
+                    style={{marginTop: verticalScale(20)}}
+                    label={t('建立組隊')}
+                    leadingIcon={<PhosphorFeatureIcon name="plus-circle" size={scale(18)} color={theme.trueWhite} />}
+                    busy={isSubmitting}
                     onPress={handleSubmit}
-                    style={[
-                        styles.submitButton,
-                        {
-                            backgroundColor: theme.white,
-                            opacity: isSubmitting ? 0.7 : 1,
-                        },
-                        theme.viewShadow,
-                    ]}>
-                    {isSubmitting ? (
-                        <ActivityIndicator color={theme.accentForeground} />
-                    ) : (
-                        <>
-                            <PhosphorFeatureIcon
-                                name="plus-circle"
-                                size={scale(18)}
-                                color={theme.themeColor}
-                            />
-                            <Text
-                                style={[
-                                    styles.submitButtonText,
-                                    {color: theme.accentForeground},
-                                ]}>
-                                {t('建立組隊')}
-                            </Text>
-                        </>
-                    )}
-                </ScalePressable>
+                />
             </KeyboardAwareScrollView>
             <KeyboardToolbar />
 
@@ -871,22 +848,6 @@ const styles = StyleSheet.create({
         borderCurve: 'continuous',
         height: verticalScale(385),
         justifyContent: 'center',
-    },
-    submitButton: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        flexDirection: 'row',
-        gap: scale(6),
-        justifyContent: 'center',
-        marginTop: verticalScale(20),
-        minHeight: verticalScale(44),
-        paddingVertical: verticalScale(10),
-    },
-    submitButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
 });
 

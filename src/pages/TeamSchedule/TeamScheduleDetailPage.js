@@ -30,6 +30,7 @@ import {useHarborSession} from '../../contexts/HarborSessionContext';
 import {useSchedulingSession} from '../../contexts/SchedulingSessionContext';
 import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
+import SheetActionButton from '../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
@@ -1873,34 +1874,11 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                             ),
                         },
                     ]}>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            trigger();
-                            editor.enterEdit();
-                        }}
-                        style={[
-                            styles.editCta,
-                            {
-                                backgroundColor: theme.white,
-                            },
-                            theme.viewShadow,
-                        ]}>
-                        <PhosphorFeatureIcon
-                            name="pencil-simple"
-                            size={scale(17)}
-                            color={theme.themeColor}
-                        />
-                        <Text
-                            style={[
-                                styles.editCtaText,
-                                {color: theme.accentForeground},
-                            ]}>
-                            {hasSubmitted
-                                ? t('修改我的時間')
-                                : t('填寫我的時間')}
-                        </Text>
-                    </ScalePressable>
+                    <SheetActionButton
+                        label={hasSubmitted ? t('修改我的時間') : t('填寫我的時間')}
+                        leadingIcon={<PhosphorFeatureIcon name="pencil-simple" size={scale(17)} color={theme.trueWhite} />}
+                        onPress={() => editor.enterEdit()}
+                    />
                 </View>
             ) : null}
 
@@ -2059,21 +2037,6 @@ const styles = StyleSheet.create({
     editCtaBar: {
         paddingHorizontal: scale(14),
         paddingTop: verticalScale(10),
-    },
-    editCta: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        flexDirection: 'row',
-        gap: scale(6),
-        justifyContent: 'center',
-        minHeight: verticalScale(42),
-        paddingVertical: verticalScale(10),
-    },
-    editCtaText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
     sharedTimetableCta: {
         alignItems: 'center',

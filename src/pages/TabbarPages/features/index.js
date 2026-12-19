@@ -188,7 +188,7 @@ function ServiceBeach({ color, children }) {
     );
 }
 
-function CopyServiceLinkButton({ url, backgroundColor }) {
+function CopyServiceLinkButton({ url }) {
     const { theme } = useTheme();
     const { t } = useTranslation('common');
     const [status, setStatus] = useState('idle');
@@ -216,30 +216,22 @@ function CopyServiceLinkButton({ url, backgroundColor }) {
     };
 
     return (
-        <ScalePressable
-            accessibilityRole="button"
-            accessibilityState={{ busy: status === 'copying' }}
-            disabled={status === 'copying'}
-            style={[featuresPageStyles.copyButton, { backgroundColor }]}
-            onPress={copyLink}>
-            {copied ? (
-                <IconMotion delay={0}>
-                    <Check size={scale(15)} color={color} weight="bold" />
-                </IconMotion>
-            ) : (
-                <AnimatedActionIcon name="link" size={scale(15)} color={color} />
-            )}
-            <Text accessibilityLiveRegion="polite" style={[featuresPageStyles.copyLabel, { color }]}>
-                {copied ? t('已複製連結') : t('複製連結')}
-            </Text>
-        </ScalePressable>
+        <SheetActionButton
+            style={{ flex: 1 }}
+            variant="secondary"
+            label={copied ? t('已複製連結') : t('複製連結')}
+            leadingIcon={<AnimatedActionIcon name="link" size={scale(15)} color={color} />}
+            checked={copied}
+            busy={status === 'copying'}
+            haptic={false}
+            onPress={copyLink}
+        />
     );
 }
 
 function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress }) {
     const { theme } = useTheme();
     const {
-        isLight,
         white,
         trueWhite,
         black,
@@ -247,7 +239,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         featuresScreen,
         coastCalendar,
         viewShadow,
-        pressOverlay,
     } = theme;
     const { status: harborStatus, user: harborUser, login } = useHarborSession();
     const { t, i18n } = useTranslation(['common', 'home', 'features']);
@@ -942,7 +933,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         const { go_where, webview_param, describe, fn_name } = bottomSheetInfo;
         const haveLink = (go_where === 'Webview' || go_where === 'Linking') && Boolean(webview_param?.url);
         const urlHost = haveLink ? getUrlHost(webview_param.url) : '';
-        const secondaryButtonBackground = isLight ? featuresScreen.bg_color : pressOverlay;
         const iconComponent = !reducedMotion && serviceIconAnimations[bottomSheetInfo.phosphorIcon];
         const icon = (
             <FeatureIcon
@@ -1030,7 +1020,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                         marginTop: verticalScale(16),
                     }}>
                     {haveLink ? (
-                        <CopyServiceLinkButton url={webview_param.url} backgroundColor={secondaryButtonBackground} />
+                        <CopyServiceLinkButton url={webview_param.url} />
                     ) : null}
                     <SheetActionButton
                         label={t('開啟服務', { ns: 'features' })}
@@ -1811,23 +1801,6 @@ const featuresNativeHeaderStyles = StyleSheet.create({
 });
 
 const featuresPageStyles = StyleSheet.create({
-    copyButton: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        columnGap: scale(5),
-        paddingVertical: verticalScale(11),
-        paddingHorizontal: scale(12),
-        borderRadius: scale(50),
-    },
-    copyLabel: {
-        ...uiStyle.defaultText,
-        flexShrink: 1,
-        textAlign: 'center',
-        fontSize: verticalScale(13),
-        fontWeight: '500',
-    },
     dateResult: { flexDirection: 'row', alignItems: 'center', gap: scale(10), padding: scale(14), borderRadius: scale(14) },
     hiddenCoast: {
         display: 'none',

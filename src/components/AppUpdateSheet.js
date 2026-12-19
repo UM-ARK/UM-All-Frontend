@@ -19,6 +19,8 @@ import {
 import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
+import SheetActionButton from './SheetActionButton';
+import AnimatedActionIcon from './AnimatedActionIcon';
 import {uiStyle, useTheme} from './ThemeContext';
 
 const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = false, onDismissLater, onPressUpdate}) => {
@@ -188,26 +190,26 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
 
                 <View style={[styles.footer, {paddingBottom: insets.bottom + verticalScale(12)}]}>
                     <View style={[styles.updateActions, compactHeight && styles.compactUpdateActions]}>
-                        <ScalePressable
-                            accessibilityRole="button"
+                        <SheetActionButton
+                            label={primaryLabel}
+                            haptic={false}
+                            compact={compactHeight}
+                            style={compactHeight && styles.compactUpdateButton}
+                            leadingIcon={isAndroid ? <Ionicons name={googlePlayAvailable ? 'logo-google-playstore' : 'globe-outline'} size={scale(18)} color={theme.trueWhite} accessible={false} /> : null}
+                            trailingIcon={!isAndroid ? <AnimatedActionIcon name="open" size={scale(17)} color={theme.trueWhite} /> : null}
                             onPress={() => handlePressUpdate(primaryUrl)}
-                            style={[styles.button, styles.updateButton, compactHeight && styles.compactUpdateButton, {backgroundColor: theme.themeColor}]}>
-                            {isAndroid ? (
-                                <Ionicons name={googlePlayAvailable ? 'logo-google-playstore' : 'globe-outline'} size={scale(18)} color={theme.trueWhite} accessible={false} />
-                            ) : null}
-                            <Text style={[styles.buttonText, {color: theme.trueWhite}]}>{primaryLabel}</Text>
-                        </ScalePressable>
+                        />
 
                         {secondaryChannel ? (
-                            <ScalePressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                variant="tonal"
+                                label={googlePlayAvailable ? t('前往官網下載更新') : t('前往 GitHub 下載 APK')}
+                                haptic={false}
+                                compact={compactHeight}
+                                style={compactHeight && styles.compactUpdateButton}
+                                leadingIcon={<Ionicons name={secondaryChannel.icon} size={scale(18)} color={theme.accentForeground} accessible={false} />}
                                 onPress={() => handlePressUpdate(secondaryChannel.url)}
-                                style={[styles.button, styles.updateButton, compactHeight && styles.compactUpdateButton, {backgroundColor: theme.tonal.primary15}]}>
-                                <Ionicons name={secondaryChannel.icon} size={scale(18)} color={theme.themeColor} accessible={false} />
-                                <Text style={[styles.buttonText, {color: theme.themeColor}]}>
-                                    {googlePlayAvailable ? t('前往官網下載更新') : t('前往 GitHub 下載 APK')}
-                                </Text>
-                            </ScalePressable>
+                            />
                         ) : null}
                     </View>
 
@@ -231,9 +233,12 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                         </View>
                     ) : null}
 
-                    <ScalePressable accessibilityRole="button" onPress={() => hideSheet(onDismissLater)} style={styles.button}>
-                        <Text style={[styles.body, styles.center, {color: theme.black.third}]}>{t('稍後再說')}</Text>
-                    </ScalePressable>
+                    <SheetActionButton
+                        variant="text"
+                        label={t('稍後再說')}
+                        haptic={false}
+                        onPress={() => hideSheet(onDismissLater)}
+                    />
                     {isPreviewMode ? (
                         <Text style={[styles.detail, styles.center, {color: theme.black.third}]}>
                             {t('目前為測試預覽模式，可於設定頁隨時關閉。')}
@@ -271,12 +276,9 @@ const styles = StyleSheet.create({
     highlightText: {flex: 1, lineHeight: scale(18)},
     body: {...uiStyle.defaultText, fontSize: scale(13)},
     detail: {...uiStyle.defaultText, fontSize: scale(11)},
-    button: {alignItems: 'center', borderRadius: scale(12), justifyContent: 'center', minHeight: tapHeight, paddingHorizontal: scale(12), paddingVertical: verticalScale(6)},
-    updateButton: {flexDirection: 'row', gap: scale(8)},
     updateActions: {gap: verticalScale(8)},
     compactUpdateActions: {flexDirection: 'row'},
     compactUpdateButton: {flex: 1},
-    buttonText: {...uiStyle.defaultText, flexShrink: 1, fontSize: scale(14), fontWeight: '700', textAlign: 'center'},
     footer: {gap: verticalScale(8)},
     downloadOptions: {gap: verticalScale(2)},
     channelRow: {flexDirection: 'row', flexWrap: 'wrap', gap: scale(8), justifyContent: 'center'},

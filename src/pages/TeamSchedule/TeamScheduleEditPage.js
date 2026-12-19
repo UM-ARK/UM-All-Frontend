@@ -3,7 +3,6 @@
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-    ActivityIndicator,
     Alert,
     StyleSheet,
     View,
@@ -23,6 +22,7 @@ import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
+import SheetActionButton from '../../components/SheetActionButton';
 import TextInput from '../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
 import {logToFirebase} from '../../utils/firebaseAnalytics';
@@ -150,7 +150,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
     }, [responseDeadlineAt, timezone]);
 
     const handleSave = useCallback(async () => {
-        trigger();
         if (submittingRef.current || !eventId) {
             return;
         }
@@ -321,28 +320,12 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                     ) : null}
                 </View>
 
-                <ScalePressable
-                    disabled={isSubmitting}
+                <SheetActionButton
+                    style={{marginTop: verticalScale(24)}}
+                    label={t('儲存')}
+                    busy={isSubmitting}
                     onPress={handleSave}
-                    style={[
-                        styles.submitButton,
-                        {
-                            backgroundColor: theme.themeColor,
-                            opacity: isSubmitting ? 0.7 : 1,
-                        },
-                    ]}>
-                    {isSubmitting ? (
-                        <ActivityIndicator color={theme.trueWhite} />
-                    ) : (
-                        <Text
-                            style={[
-                                styles.submitButtonText,
-                                {color: theme.trueWhite},
-                            ]}>
-                            {t('儲存')}
-                        </Text>
-                    )}
-                </ScalePressable>
+                />
             </KeyboardAwareScrollView>
             <KeyboardToolbar />
 
@@ -432,19 +415,6 @@ const styles = StyleSheet.create({
         ...uiStyle.defaultText,
         fontSize: scale(13),
         fontWeight: '600',
-    },
-    submitButton: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        justifyContent: 'center',
-        marginTop: verticalScale(24),
-        minHeight: verticalScale(48),
-        paddingVertical: verticalScale(12),
-    },
-    submitButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(15),
-        fontWeight: '700',
     },
 });
 

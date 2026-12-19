@@ -16,12 +16,11 @@ import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 
 import Text from '../../../components/AppText';
 import ActionSheet from '../../../components/ControlledActionSheet';
-import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
 import TextInput from '../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {parseTeamInviteLink} from '../../../utils/scheduling/teamInviteLink';
-import {trigger} from '../../../utils/trigger';
 
 /**
  * @param {object} props
@@ -62,7 +61,6 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
     }, [visible]);
 
     const handlePaste = async () => {
-        trigger();
         try {
             const clip = (await Clipboard.getStringAsync()) || '';
             if (!clip.trim()) {
@@ -79,7 +77,6 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
     };
 
     const handleJoin = () => {
-        trigger();
         const parsed = parseTeamInviteLink(linkText);
         if (!parsed) {
             Alert.alert(
@@ -175,68 +172,23 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
                         />
                     </View>
 
-                    <ScalePressable
-                        accessibilityRole="button"
+                    <SheetActionButton
+                        variant="tonal"
+                        label={t('從剪貼板貼上')}
+                        leadingIcon={<PhosphorFeatureIcon name="clipboard-check" size={scale(18)} color={theme.accentForeground} />}
                         onPress={handlePaste}
-                        style={[
-                            styles.secondary,
-                            {
-                                backgroundColor: theme.white,
-                                borderColor: theme.disabled,
-                            },
-                        ]}>
-                        <PhosphorFeatureIcon
-                            name="clipboard-check"
-                            size={scale(18)}
-                            color={theme.themeColor}
-                        />
-                        <Text
-                            style={[
-                                styles.actionText,
-                                {color: theme.accentForeground},
-                            ]}>
-                            {t('從剪貼板貼上')}
-                        </Text>
-                    </ScalePressable>
-
-                    <ScalePressable
-                        accessibilityRole="button"
+                    />
+                    <SheetActionButton
+                        style={{marginTop: verticalScale(8)}}
+                        label={t('加入')}
+                        leadingIcon={<PhosphorFeatureIcon name="sign-in" size={scale(18)} color={theme.trueWhite} />}
                         onPress={handleJoin}
-                        style={[
-                            styles.primary,
-                            {
-                                backgroundColor: theme.tonal.primary15,
-                            },
-                        ]}>
-                        <PhosphorFeatureIcon
-                            name="sign-in"
-                            size={scale(18)}
-                            color={theme.themeColor}
-                        />
-                        <Text
-                            style={[
-                                styles.actionText,
-                                {color: theme.accentForeground},
-                            ]}>
-                            {t('加入')}
-                        </Text>
-                    </ScalePressable>
-
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            trigger();
-                            sheetRef.current?.hide();
-                        }}
-                        style={styles.cancel}>
-                        <Text
-                            style={[
-                                styles.cancelText,
-                                {color: theme.black.third},
-                            ]}>
-                            {t('取消')}
-                        </Text>
-                    </ScalePressable>
+                    />
+                    <SheetActionButton
+                        variant="text"
+                        label={t('取消')}
+                        onPress={() => sheetRef.current?.hide()}
+                    />
                 </View>
             </KeyboardAwareScrollView>
         </ActionSheet>
@@ -286,44 +238,6 @@ const styles = StyleSheet.create({
         fontSize: scale(13),
         padding: 0,
         textAlignVertical: 'top',
-    },
-    primary: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        marginTop: verticalScale(8),
-        paddingVertical: verticalScale(12),
-        gap: scale(6),
-    },
-    secondary: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        borderWidth: StyleSheet.hairlineWidth,
-        marginTop: verticalScale(10),
-        paddingVertical: verticalScale(12),
-        gap: scale(6),
-    },
-    cancel: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: 44,
-        marginTop: verticalScale(6),
-        paddingVertical: verticalScale(10),
-    },
-    cancelText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '600',
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
 });
 
