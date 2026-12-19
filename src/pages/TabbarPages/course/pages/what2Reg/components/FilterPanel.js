@@ -9,7 +9,7 @@ import { uiStyle } from '../../../../../../components/ThemeContext';
 import TouchableScale from '../../../../../../components/TouchableScale';
 import CourseFilterChip from '../../../components/CourseFilterChip';
 import CourseTimeRangePicker from '../../../components/CourseTimeRangePicker';
-import { TIME_RANGE_PRESETS } from '../../../constants';
+import CourseTimeFilter from '../../../components/CourseTimeFilter';
 import {
     DEPARTMENT_ALL,
     DEPARTMENT_UNSPECIFIED,
@@ -78,7 +78,7 @@ const FilterPanel = ({
     const classItmTitleTextStyle = {
         ...uiStyle.defaultText,
         fontSize: scale(13),
-        color: activeColor,
+        color: black.second,
         fontWeight: '600',
         alignSelf: 'center',
         marginLeft: scale(5),
@@ -96,9 +96,10 @@ const FilterPanel = ({
                 marginHorizontal: 0,
                 flexDirection: 'row',
                 alignItems: 'center',
-                paddingHorizontal: scale(5),
-                paddingVertical: verticalScale(2),
-                backgroundColor: tonal.primary15,
+                paddingHorizontal: scale(10),
+                paddingVertical: scale(6),
+                borderRadius: scale(18),
+                backgroundColor: white,
             }}
             hitSlop={{ top: scale(8), bottom: scale(8), left: scale(8), right: scale(8) }}
             onPress={() => {
@@ -109,10 +110,11 @@ const FilterPanel = ({
             accessibilityLabel={programmeLevelLabel}
             accessibilityHint={t('前往設置切換課表模式', { ns: 'catalog' })}
         >
+            <PhosphorFeatureIcon name="graduation-cap" size={scale(16)} color={themeColor} style={{ marginRight: scale(4) }} />
             <Text style={{
                 ...uiStyle.defaultText,
                 color: themeColor,
-                fontWeight: '900',
+                fontWeight: '600',
                 fontSize: scale(12),
             }}>
                 {programmeLevelLabel}
@@ -147,12 +149,10 @@ const FilterPanel = ({
                     marginHorizontal: 0,
                     flexDirection: 'row',
                     alignItems: 'center',
-                    paddingHorizontal: scale(6),
-                    paddingVertical: verticalScale(2),
-                    borderColor: accentColor,
-                    backgroundColor: isHistorical
-                        ? `${warning}15`
-                        : tonal.primary15,
+                    paddingHorizontal: scale(10),
+                    paddingVertical: scale(6),
+                    borderRadius: scale(18),
+                    backgroundColor: isHistorical ? `${warning}15` : white,
                 }}>
                 {isLoading ? (
                     <ActivityIndicator
@@ -163,7 +163,7 @@ const FilterPanel = ({
                 ) : (
                     <PhosphorFeatureIcon
                         name={isHistorical ? 'clock' : 'calendar'}
-                        size={scale(12)}
+                        size={scale(16)}
                         color={accentColor}
                         style={{ marginRight: scale(3) }}
                     />
@@ -171,8 +171,8 @@ const FilterPanel = ({
                 <Text style={{
                     ...uiStyle.defaultText,
                     color: accentColor,
-                    fontWeight: '900',
-                    fontSize: scale(11),
+                    fontWeight: '600',
+                    fontSize: scale(12),
                 }}>
                     {periodLabel}
                 </Text>
@@ -237,84 +237,27 @@ const FilterPanel = ({
         });
     };
 
-    const renderADPESwitch = () => {
-        const modeList = Object.keys(adpeMap);
-
-        return (
-            <FlatList
-                data={modeList}
-                style={FLAT_LIST_STYLE}
-                keyExtractor={item => item}
-                numColumns={modeList.length}
-                key={`flatList_mode_${modeList.length}`}
-                contentContainerStyle={{ alignItems: 'center' }}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
-                    <TouchableScale
-                        style={{
-                            ...classItmStyle,
-                            paddingHorizontal: scale(5),
-                            paddingVertical: verticalScale(2),
-                            backgroundColor: courseMode === item
-                                ? activeBackgroundColor
-                                : null,
-                        }}
+    const renderModeGroup = (title, items, selected, field, filterType) => (
+        <View style={{ flex: field === 'mode' ? 3 : 2 }}>
+            <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), color: black.third, marginBottom: scale(3), textAlign: 'center' }}>
+                {title}
+            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
+                {items.map(item => (
+                    <CourseFilterChip
+                        key={item}
+                        label={field === 'mode' ? modeENStr[item] : item}
+                        selected={selected === item}
+                        color={activeColor}
                         onPress={() => {
                             trigger();
                             LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
-                            onUpdateFilterOptions({ ...filterOptions, mode: item }, 'mode');
+                            onUpdateFilterOptions({ ...filterOptions, [field]: item }, filterType);
                         }}
-                    >
-                        <Text style={{
-                            ...uiStyle.defaultText,
-                            color: courseMode === item
-                                ? activeColor
-                                : black.third,
-                            fontWeight: courseMode === item ? '900' : 'normal',
-                            fontSize: scale(12),
-                        }}>
-                            {modeENStr[item]}
-                        </Text>
-                    </TouchableScale>
-                )}
-                ListHeaderComponent={() => (
-                    <Text style={classItmTitleTextStyle}>
-                        {adpeMap[courseMode]}
-                    </Text>
-                )}
-            />
-        );
-    };
-
-    const renderCMGESwitch = () => (
-        <FlatList
-            data={CMGEList}
-            style={FLAT_LIST_STYLE}
-            keyExtractor={item => item}
-            numColumns={CMGEList.length}
-            key={`flatList_cmge_${CMGEList.length}`}
-            contentContainerStyle={{ alignItems: 'center' }}
-            renderItem={({ item }) => (
-                <CourseFilterChip
-                    label={item}
-                    selected={filterOptions.option === item}
-                    color={activeColor}
-                    onPress={() => {
-                        trigger();
-                        LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
-                        onUpdateFilterOptions({ ...filterOptions, option: item }, 'category');
-                    }}
-                />
-            )}
-            ListHeaderComponent={() => (
-                <Text style={classItmTitleTextStyle}>
-                    {filterOptions.option === 'GE'
-                        ? t('通識課', { ns: 'catalog' })
-                        : t('必修課 與 選修課', { ns: 'catalog' })}
-                </Text>
-            )}
-            scrollEnabled={false}
-        />
+                    />
+                ))}
+            </View>
+        </View>
     );
 
     const renderFacultySwitch = () => (
@@ -346,7 +289,7 @@ const FilterPanel = ({
                     <Text style={{
                         ...uiStyle.defaultText,
                         color: item === filterOptions.facultyName ? activeColor : black.third,
-                        fontWeight: item === filterOptions.facultyName ? '900' : 'normal',
+                        fontWeight: item === filterOptions.facultyName ? '600' : 'normal',
                         fontSize: scale(12),
                     }}>
                         {item}
@@ -380,7 +323,7 @@ const FilterPanel = ({
                 ...uiStyle.defaultText,
                 alignSelf: 'center',
                 color: filterOptions.depaName === item ? activeColor : black.third,
-                fontWeight: filterOptions.depaName === item ? '900' : 'normal',
+                fontWeight: filterOptions.depaName === item ? '600' : 'normal',
                 fontSize: scale(12),
             }}>
                 {item === DEPARTMENT_ALL
@@ -407,196 +350,50 @@ const FilterPanel = ({
 
     const isTimeRangeDefault = timeFilter.from === DEFAULT_TIME_FROM && timeFilter.to === DEFAULT_TIME_TO;
 
-    const renderDayFilter = () => (
-        <View style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginVertical: verticalScale(5),
-        }}>
+    const renderTimeFilter = () => (
+        <View style={{ marginTop: scale(5), width: '100%' }}>
+            <CourseTimeFilter
+                dayList={dayList}
+                day={timeFilter.day}
+                from={timeFilter.from}
+                to={timeFilter.to}
+                isTimeRangeDefault={isTimeRangeDefault}
+                onClearDay={() => {
+                    trigger();
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
+                    onUpdateTimeFilter(defaultTimeFilter);
+                }}
+                onSelectDay={day => {
+                    trigger();
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
+                    // 取消星期時一併還原時段，避免留下看不見卻仍在生效的時段條件
+                    onUpdateTimeFilter(day === timeFilter.day
+                        ? defaultTimeFilter
+                        : { ...timeFilter, day });
+                }}
+                onSelectPreset={(preset, isSelected) => {
+                    trigger();
+                    // 再次點擊已選預設，還原全天
+                    onUpdateTimeFilter({
+                        ...timeFilter,
+                        from: isSelected ? DEFAULT_TIME_FROM : preset.from,
+                        to: isSelected ? DEFAULT_TIME_TO : preset.to,
+                    });
+                }}
+                onClearTime={() => {
+                    trigger();
+                    onUpdateTimeFilter({
+                        ...timeFilter,
+                        from: DEFAULT_TIME_FROM,
+                        to: DEFAULT_TIME_TO,
+                    });
+                }}
+                onEditTime={() => {
+                    trigger();
+                    setShowTimePicker(true);
+                }}
+            />
             {timeFilter.day ? (
-                <TouchableScale
-                    style={{
-                        ...classItmStyle,
-                        paddingHorizontal: scale(4),
-                        paddingVertical: scale(3),
-                        backgroundColor: tonal.primary15,
-                        marginRight: scale(2),
-                    }}
-                    onPress={() => {
-                        trigger();
-                        LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
-                        // 清空星期與時段，隱藏下方時段篩選列
-                        onUpdateTimeFilter(defaultTimeFilter);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('清除', { ns: 'timetable' })}
-                >
-                    <PhosphorFeatureIcon
-                        name="x"
-                        weight="regular"
-                        size={scale(14)}
-                        color={themeColor}
-                    />
-                </TouchableScale>
-            ) : null}
-            {dayList.map(day => {
-                const isSelected = day === timeFilter.day;
-
-                return (
-                    <TouchableScale
-                        key={day}
-                        style={{
-                            ...classItmStyle,
-                            paddingHorizontal: scale(5),
-                            paddingVertical: scale(3),
-                            backgroundColor: isSelected ? tonal.primary15 : null,
-                        }}
-                        onPress={() => {
-                            trigger();
-                            LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
-                            // 取消星期時一併還原時段，避免留下看不見卻仍在生效的時段條件
-                            onUpdateTimeFilter(isSelected
-                                ? defaultTimeFilter
-                                : { ...timeFilter, day });
-                        }}
-                    >
-                        <Text style={{
-                            ...uiStyle.defaultText,
-                            color: isSelected ? themeColor : black.third,
-                            fontWeight: isSelected ? '900' : 'normal',
-                            fontSize: scale(12),
-                        }}>
-                            {day}
-                        </Text>
-                    </TouchableScale>
-                );
-            })}
-        </View>
-    );
-
-    const renderTimeRangeFilter = () => {
-        const renderTimeButton = mode => {
-            const isDefault = mode === 'from'
-                ? timeFilter.from === DEFAULT_TIME_FROM
-                : timeFilter.to === DEFAULT_TIME_TO;
-
-            return (
-                <TouchableScale
-                    style={{
-                        ...classItmStyle,
-                        paddingHorizontal: scale(8),
-                        paddingVertical: scale(3),
-                        backgroundColor: isDefault ? tonal.primary15 : tonal.primary30,
-                    }}
-                    onPress={() => {
-                        trigger();
-                        setShowTimePicker(true);
-                    }}
-                >
-                    <Text style={{
-                        ...uiStyle.defaultText,
-                        color: isDefault ? black.third : themeColor,
-                        fontWeight: isDefault ? 'normal' : '900',
-                        fontSize: scale(12),
-                    }}>
-                        {mode === 'from' ? timeFilter.from : timeFilter.to}
-                    </Text>
-                </TouchableScale>
-            );
-        };
-
-        return (
-            <View style={{ alignItems: 'center' }}>
-                {/* 預設上午／下午／晚上 */}
-                <View style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginBottom: verticalScale(4),
-                }}>
-                    {TIME_RANGE_PRESETS.map(preset => {
-                        const isSelected =
-                            timeFilter.from === preset.from &&
-                            timeFilter.to === preset.to;
-                        return (
-                            <TouchableScale
-                                key={preset.id}
-                                style={{
-                                    ...classItmStyle,
-                                    paddingHorizontal: scale(8),
-                                    paddingVertical: scale(3),
-                                    backgroundColor: isSelected
-                                        ? tonal.primary30
-                                        : tonal.primary15,
-                                    marginHorizontal: scale(3),
-                                }}
-                                onPress={() => {
-                                    trigger();
-                                    // 再次點擊已選預設 → 取消，還原全天
-                                    onUpdateTimeFilter({
-                                        ...timeFilter,
-                                        from: isSelected
-                                            ? DEFAULT_TIME_FROM
-                                            : preset.from,
-                                        to: isSelected
-                                            ? DEFAULT_TIME_TO
-                                            : preset.to,
-                                    });
-                                }}
-                            >
-                                <Text style={{
-                                    ...uiStyle.defaultText,
-                                    color: isSelected ? themeColor : black.third,
-                                    fontWeight: isSelected ? '900' : 'normal',
-                                    fontSize: scale(12),
-                                }}>
-                                    {t(preset.labelKey, { ns: 'timetable' })}
-                                </Text>
-                            </TouchableScale>
-                        );
-                    })}
-                </View>
-
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-                    {isTimeRangeDefault ? null : (
-                        <TouchableScale
-                            style={{
-                                ...classItmStyle,
-                                paddingHorizontal: scale(4),
-                                paddingVertical: scale(3),
-                                backgroundColor: tonal.primary15,
-                                marginRight: scale(4),
-                            }}
-                            onPress={() => {
-                                trigger();
-                                onUpdateTimeFilter({
-                                    ...timeFilter,
-                                    from: DEFAULT_TIME_FROM,
-                                    to: DEFAULT_TIME_TO,
-                                });
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={t('清除', { ns: 'timetable' })}
-                        >
-                            <PhosphorFeatureIcon
-                                name="x"
-                                weight="regular"
-                                size={scale(14)}
-                                color={themeColor}
-                            />
-                        </TouchableScale>
-                    )}
-
-                    {renderTimeButton('from')}
-                    <Text style={{ ...uiStyle.defaultText, color: black.third, fontSize: scale(12) }}>
-                        {' - '}
-                    </Text>
-                    {renderTimeButton('to')}
-                </View>
-
                 <CourseTimeRangePicker
                     visible={showTimePicker}
                     from={timeFilter.from}
@@ -607,9 +404,9 @@ const FilterPanel = ({
                     }}
                     onCancel={() => setShowTimePicker(false)}
                 />
-            </View>
-        );
-    };
+            ) : null}
+        </View>
+    );
 
     const offerDepaList = filterOptions.option !== 'GE' && filterOptions.facultyName in offerFacultyDepaListObj
         ? offerFacultyDepaListObj[filterOptions.facultyName]
@@ -643,7 +440,7 @@ const FilterPanel = ({
                 <Text style={{
                     ...uiStyle.defaultText,
                     color: recommendationOnly ? themeColor : black.third,
-                    fontWeight: recommendationOnly ? '900' : 'normal',
+                    fontWeight: recommendationOnly ? '600' : 'normal',
                     fontSize: scale(12),
                     marginRight: scale(4),
                 }}>
@@ -677,27 +474,21 @@ const FilterPanel = ({
         </View>
     );
 
-    return (
-        <View style={{
-            backgroundColor: white,
-            borderRadius: scale(10),
-            marginHorizontal: scale(10),
-            padding: scale(5),
-        }}>
-            <View style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-                marginBottom: scale(4),
-            }}>
-                {renderProgrammeLevelChip()}
-                {renderCoursePeriodSelector()}
-            </View>
-            {isPostgraduate || isHistoricalPeriod ? null : renderADPESwitch()}
+    const filterBody = (
+        <View style={{ backgroundColor: white, borderRadius: scale(16), padding: scale(8) }}>
             {isPostgraduate ? null : (
-                <View style={{ width: '100%', marginTop: scale(10) }}>
-                    {renderCMGESwitch()}
+                <View style={{
+                    flexDirection: 'row',
+                    alignItems: 'flex-end',
+                    paddingBottom: scale(8),
+                    borderBottomWidth: scale(0.5),
+                    borderBottomColor: theme.pressOverlay,
+                }}>
+                    {isHistoricalPeriod ? null : renderModeGroup(adpeMap[courseMode], Object.keys(adpeMap), courseMode, 'mode', 'mode')}
+                    {renderModeGroup(
+                        filterOptions.option === 'GE' ? t('通識課', { ns: 'catalog' }) : t('必修課 與 選修課', { ns: 'catalog' }),
+                        CMGEList, filterOptions.option, 'option', 'category',
+                    )}
                 </View>
             )}
 
@@ -724,7 +515,7 @@ const FilterPanel = ({
                                 <Text style={{
                                     ...uiStyle.defaultText,
                                     color: filterOptions.GE === item ? activeColor : black.third,
-                                    fontWeight: filterOptions.GE === item ? '900' : 'normal',
+                                    fontWeight: filterOptions.GE === item ? '600' : 'normal',
                                     fontSize: scale(12),
                                 }}>
                                     {item}
@@ -751,18 +542,26 @@ const FilterPanel = ({
                 </View>
             )}
 
-            {!isPostgraduate && courseMode === 'preEnroll' ? null : (
-                <View style={{ marginTop: scale(5), width: '100%', alignItems: 'center' }}>
-                    <Text style={classItmTitleTextStyle}>
-                        {t('上課星期與時段', { ns: 'catalog' })}
-                    </Text>
-                    {renderDayFilter()}
-                    {timeFilter.day ? renderTimeRangeFilter() : null}
-                </View>
-            )}
+            {!isPostgraduate && courseMode === 'preEnroll' ? null : renderTimeFilter()}
             {!isPostgraduate && courseMode === 'preEnroll'
                 ? null
                 : renderRecommendationFilter()}
+        </View>
+    );
+
+    return (
+        <View style={{ marginHorizontal: scale(10) }}>
+            <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                marginBottom: scale(7),
+            }}>
+                {renderProgrammeLevelChip()}
+                {renderCoursePeriodSelector()}
+            </View>
+            {filterBody}
         </View>
     );
 };

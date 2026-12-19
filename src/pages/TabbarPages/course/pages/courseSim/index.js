@@ -76,14 +76,13 @@ import { showPlanError } from './utils/importTimetable';
 import AddCourseFab from '../../components/AddCourseFab';
 import CourseActionMenuCard from '../../components/CourseActionMenuCard';
 import CourseTimeRangePicker from '../../components/CourseTimeRangePicker';
-import { TIME_RANGE_PRESETS } from '../../constants';
+import CourseTimeFilter from '../../components/CourseTimeFilter';
 import {
     getCourseInfoMenuActions,
     handleCourseInfoMenuAction,
 } from '../../utils/courseInfoMenu';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import TimetableEmptyState from '../../components/TimetableEmptyState';
-import CourseFilterChip from '../../components/CourseFilterChip';
 import ManualCourseList from './components/ManualCourseList';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { COURSE_SEARCH_SEGMENT } from '../../../../../utils/courseNavigation';
@@ -452,12 +451,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             fontWeight: 'bold',
             fontSize: scale(20),
             textAlign: 'center',
-        },
-        // 與搵課 FilterPanel classItmStyle 對齊
-        filterButtonContainer: {
-            borderRadius: scale(10),
-            borderColor: black.third,
-            marginHorizontal: scale(2),
         },
         courseCard: {
             margin: scale(3),
@@ -1339,183 +1332,65 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         );
     };
 
-    const renderDayFilter = () => {
-        const labels = ['一', '二', '三', '四', '五', '六', '日'];
-        return (
-            <View style={{
-                flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                flexWrap: 'wrap', marginTop: verticalScale(10), marginBottom: verticalScale(5), rowGap: scale(6),
-            }}>
-                {[null, ...dayList].map((day, index) => (
-                    <CourseFilterChip
-                        key={day ?? 'all'}
-                        label={t(day ? labels[index - 1] : '全部', { ns: 'timetable' })}
-                        selected={day === dayFilterChoice}
-                        color={isLight ? theme.sheetAction : themeColor}
-                        onPress={() => {
-                            trigger('selection');
-                            const next = day === dayFilterChoice ? null : day;
-                            setDayFilterChoice(next);
-                            if (!next) {
-                                setTimeFilterFrom(timeFrom);
-                                setTimeFilterTo(timeTo);
-                            }
-                        }}
-                    />
-                ))}
-            </View>
-        );
+    const handleDayPress = day => {
+        trigger('selection');
+        const next = day === dayFilterChoice ? null : day;
+        setDayFilterChoice(next);
+        if (!next) {
+            setTimeFilterFrom(timeFrom);
+            setTimeFilterTo(timeTo);
+        }
     };
 
     const renderTimeFilter = () => {
         const isTimeRangeDefault =
             timeFilterFrom === timeFrom && timeFilterTo === timeTo;
 
-        const renderTimeButton = mode => {
-            const isDefault =
-                mode === 'from'
-                    ? timeFilterFrom === timeFrom
-                    : timeFilterTo === timeTo;
-
-            return (
-                <TouchableScale
-                    style={{
-                        ...s.filterButtonContainer,
-                        paddingHorizontal: scale(8),
-                        paddingVertical: scale(3),
-                        backgroundColor: isDefault
-                            ? tonal.primary15
-                            : tonal.primary30,
-                    }}
-                    onPress={() => {
-                        trigger();
-                        setShowTimePicker(true);
-                    }}>
-                    <Text
-                        style={{
-                            ...uiStyle.defaultText,
-                            color: isDefault ? black.third : themeColor,
-                            fontWeight: isDefault ? 'normal' : '900',
-                            fontSize: scale(12),
-                        }}>
-                        {mode === 'from' ? timeFilterFrom : timeFilterTo}
-                    </Text>
-                </TouchableScale>
-            );
-        };
-
         return (
-            <View style={{ alignItems: 'center' }}>
-                {/* 預設上午／下午／晚上 */}
-                <View
-                    style={{
-                        flexDirection: 'row',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: verticalScale(4),
-                    }}>
-                    {TIME_RANGE_PRESETS.map(preset => {
-                        const isSelected =
-                            timeFilterFrom === preset.from &&
-                            timeFilterTo === preset.to;
-                        return (
-                            <TouchableScale
-                                key={preset.id}
-                                style={{
-                                    ...s.filterButtonContainer,
-                                    paddingHorizontal: scale(8),
-                                    paddingVertical: scale(3),
-                                    backgroundColor: isSelected
-                                        ? tonal.primary30
-                                        : tonal.primary15,
-                                    marginHorizontal: scale(3),
-                                }}
-                                onPress={() => {
-                                    trigger();
-                                    // 再次點擊已選預設 → 取消，還原全天
-                                    if (isSelected) {
-                                        setTimeFilterFrom(timeFrom);
-                                        setTimeFilterTo(timeTo);
-                                    } else {
-                                        setTimeFilterFrom(preset.from);
-                                        setTimeFilterTo(preset.to);
-                                    }
-                                }}>
-                                <Text
-                                    style={{
-                                        ...uiStyle.defaultText,
-                                        color: isSelected
-                                            ? themeColor
-                                            : black.third,
-                                        fontWeight: isSelected
-                                            ? '900'
-                                            : 'normal',
-                                        fontSize: scale(12),
-                                    }}>
-                                    {t(preset.labelKey, { ns: 'timetable' })}
-                                </Text>
-                            </TouchableScale>
-                        );
-                    })}
-                </View>
-
-                <View
-                    style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}>
-                    {isTimeRangeDefault ? null : (
-                        <TouchableScale
-                            style={{
-                                ...s.filterButtonContainer,
-                                paddingHorizontal: scale(4),
-                                paddingVertical: scale(3),
-                                backgroundColor: tonal.primary15,
-                                marginRight: scale(4),
-                            }}
-                            onPress={() => {
-                                trigger();
-                                setTimeFilterFrom(timeFrom);
-                                setTimeFilterTo(timeTo);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={t('清除', {
-                                ns: 'timetable',
-                            })}>
-                            <PhosphorFeatureIcon
-                                name="x"
-                                weight="regular"
-                                size={scale(14)}
-                                color={themeColor}
-                            />
-                        </TouchableScale>
-                    )}
-
-                    {renderTimeButton('from')}
-                    <Text
-                        style={{
-                            ...uiStyle.defaultText,
-                            color: black.third,
-                            fontSize: scale(12),
-                        }}>
-                        {' - '}
-                    </Text>
-                    {renderTimeButton('to')}
-                </View>
-
-                <CourseTimeRangePicker
-                    visible={showTimePicker}
+            <View style={{ marginTop: verticalScale(10) }}>
+                <CourseTimeFilter
+                    dayList={dayList}
+                    day={dayFilterChoice}
                     from={timeFilterFrom}
                     to={timeFilterTo}
-                    onConfirm={({ from, to }) => {
-                        setTimeFilterFrom(from);
-                        setTimeFilterTo(to);
-                        setShowTimePicker(false);
+                    isTimeRangeDefault={isTimeRangeDefault}
+                    showAll
+                    onSelectDay={handleDayPress}
+                    onClearDay={() => handleDayPress(null)}
+                    onSelectPreset={(preset, isSelected) => {
+                        trigger();
+                        // 再次點擊已選預設，還原全天
+                        if (isSelected) {
+                            setTimeFilterFrom(timeFrom);
+                            setTimeFilterTo(timeTo);
+                        } else {
+                            setTimeFilterFrom(preset.from);
+                            setTimeFilterTo(preset.to);
+                        }
                     }}
-                    onCancel={() => setShowTimePicker(false)}
+                    onClearTime={() => {
+                        trigger();
+                        setTimeFilterFrom(timeFrom);
+                        setTimeFilterTo(timeTo);
+                    }}
+                    onEditTime={() => {
+                        trigger();
+                        setShowTimePicker(true);
+                    }}
                 />
+                {dayFilterChoice ? (
+                    <CourseTimeRangePicker
+                        visible={showTimePicker}
+                        from={timeFilterFrom}
+                        to={timeFilterTo}
+                        onConfirm={({ from, to }) => {
+                            setTimeFilterFrom(from);
+                            setTimeFilterTo(to);
+                            setShowTimePicker(false);
+                        }}
+                        onCancel={() => setShowTimePicker(false)}
+                    />
+                ) : null}
             </View>
         );
     };
@@ -2075,12 +1950,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 },
                 placeholder: t('搜索課程：ECE, 電氣, AIM...', { ns: 'timetable' }),
             })}
-            filters={(
-                <>
-                    {renderDayFilter()}
-                    {dayFilterChoice && renderTimeFilter()}
-                </>
-            )}
+            filters={renderTimeFilter()}
             day={dayFilterChoice}
             from={timeFilterFrom}
             to={timeFilterTo}

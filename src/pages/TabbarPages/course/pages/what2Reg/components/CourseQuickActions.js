@@ -1,0 +1,80 @@
+import React from 'react';
+import { Platform, View } from 'react-native';
+import { scale } from 'react-native-size-matters';
+import { t } from 'i18next';
+
+import IconMotion from '../../../../../../components/IconMotion';
+import ScalePressable from '../../../../../../components/ScalePressable';
+import Text from '../../../../../../components/AppText';
+import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
+import { trigger } from '../../../../../../utils/trigger';
+import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
+import { openLink } from '../../../../../../utils/browser';
+import { getOfficialCourseSearchUrl } from '../../../../../../utils/pathMap';
+import { PROGRAMME_LEVELS } from '../../../../../../utils/courseProgramme';
+import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
+import PhosphorFeatureIcon from '../../../../info/home/search/components/PhosphorFeatureIcon';
+import { handleCourseInfoMenuAction } from '../../../utils/courseInfoMenu';
+
+const actions = [
+    { id: 'what2reg', label: '選咩課', icon: 'star' },
+    { id: 'official', label: '官方', icon: 'graduation-cap' },
+    { id: 'harbor-discuss', label: '討論', icon: 'messages-square' },
+    { id: 'coursesim', label: '模擬課表', icon: 'calendar' },
+];
+
+export default function CourseQuickActions({ courseCode, programmeLevel, preenroll, navigation, afterClose }) {
+    const { theme } = useTheme();
+    const run = actionId => {
+        if (actionId === 'official') {
+            // 搵課的官方入口沿用 checkCourse，其他頁面的共用入口記錄 funcUse。
+            logToFirebase('checkCourse', { courseCode, action: 'official' });
+            openLink(getOfficialCourseSearchUrl(courseCode, programmeLevel === PROGRAMME_LEVELS.postgraduate));
+        } else if (actionId === 'coursesim') {
+            logToFirebase('checkCourse', { courseCode, action: 'coursesim' });
+            navigateToCourseTab(navigation, { segment: 'timetable', entrySource: 'course_search', courseCode });
+        } else {
+            handleCourseInfoMenuAction({ actionId, navigation, course: { 'Course Code': courseCode } });
+        }
+    };
+
+    return (
+        <View style={{ flexDirection: 'row', gap: scale(6), marginTop: scale(12) }}>
+            {actions.map(({ id, icon, label }, index) => {
+                if ((preenroll && id === 'coursesim') || (Platform.OS === 'web' && id === 'harbor-discuss')) {
+                    return null;
+                }
+                return (
+                    <ScalePressable
+                        key={id}
+                        accessibilityRole="button"
+                        accessibilityLabel={t(id === 'coursesim' ? '模擬課表預覽' : label, { ns: 'catalog' })}
+                        onPress={() => {
+                            trigger();
+                            if (afterClose) afterClose(() => run(id));
+                            else run(id);
+                        }}
+                        style={{
+                            flex: 1,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: scale(4),
+                            paddingVertical: scale(9),
+                            borderRadius: scale(14),
+                            backgroundColor: theme.white,
+                        }}>
+                        <IconMotion delay={index * 40}>
+                            <PhosphorFeatureIcon name={icon} color={theme.themeColor} size={scale(23)} />
+                        </IconMotion>
+                        <Text
+                            style={{ ...uiStyle.defaultText, fontSize: scale(11), color: theme.themeColor, fontWeight: '600', textAlign: 'center' }}
+                            adjustsFontSizeToFit
+                            numberOfLines={2}>
+                            {t(label, { ns: 'catalog' })}
+                        </Text>
+                    </ScalePressable>
+                );
+            })}
+        </View>
+    );
+}

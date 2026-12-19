@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useContext } from 'react';
 import { View, ScrollView, FlatList, Alert, Platform } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect } from '@react-navigation/native';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +12,8 @@ import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import { getDeepLinkShareHeaderOptions } from '../../../../../../components/DeepLinkShareButton';
 import { useAppShare } from '../../../../../../contexts/AppShareContext';
 import { useAppReducedMotion } from '../../../../../../contexts/ReducedMotionContext';
+import { ScrollView as SheetScrollView } from '../../../../../../components/ControlledActionSheet';
+import SegmentedTabControl from '../../../../../../components/SegmentedTabControl';
 import NativeHeaderSegmentControl from '../../../../../../components/NativeHeaderSegmentControl';
 import {
     ARK_COURSE_SHARE_URL,
@@ -47,6 +50,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import groupBy from 'lodash/groupBy';
 import lodash from 'lodash';
 
+import CourseQuickActions from '../components/CourseQuickActions';
 import LocalCourseOfferingMenuCard from '../components/LocalCourseOfferingMenuCard';
 import { getCourseDisplayTitle } from '../utils/courseTitle';
 import { canSearchTeacher, getTeacherNames, openTeacherSearch } from '../utils/teacherSearch';
@@ -272,7 +276,7 @@ const LocalCourse = (props) => {
     } = theme;
     const insets = useSafeAreaInsets();
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
-    const { navigation, embedded = false, onClose } = props;
+    const { navigation, embedded = false, onClose, afterClose } = props;
     const overlayHeaderHeight = embedded || !isLiquidGlassSupported
         ? 0
         : headerHeight;
@@ -289,6 +293,8 @@ const LocalCourse = (props) => {
     const selectedProgrammeLevel = isProgrammeLevel(routeParams?.programmeLevel)
         ? routeParams.programmeLevel
         : preferredProgrammeLevel;
+    const fromCatalogCard = Boolean(afterClose || (embedded && routeParams?.fromCatalogCard));
+    const DetailScrollView = afterClose ? SheetScrollView : ScrollView;
     const requestedCatalogSource = routeParams?.catalogSource;
     const historicalPeriod = routeParams?.historicalPeriod;
     const referenceOnly = Boolean(historicalPeriod && routeParams?.referenceOnly);
@@ -536,6 +542,10 @@ const LocalCourse = (props) => {
             }
             let URL = ARK_WIKI_SEARCH + encodeURIComponent(courseCode);
             setIsLoading(true);
+            if (afterClose) {
+                afterClose(() => openLink(URL));
+                return;
+            }
             if (embedded) {
                 onClose?.();
             } else if (navigation.canGoBack()) {
@@ -559,7 +569,7 @@ const LocalCourse = (props) => {
             setCourseInfo(relateList[0]);
             setIsLoading(false);
         }
-    }, [relateList, historicalPeriod, matchedPreenrollCourse, isLoading, courseCode, embedded, navigation, onClose]);
+    }, [relateList, historicalPeriod, matchedPreenrollCourse, isLoading, courseCode, embedded, navigation, onClose, afterClose]);
 
     // ClubPage 風格區塊標題（左側主題色豎條 + 粗體標題）
     const renderClubStyleSectionHeader = (title, isFirstSection) => (
@@ -601,7 +611,8 @@ const LocalCourse = (props) => {
                     style={{ paddingHorizontal: scale(8), paddingVertical: scale(4) }}
                     onPress={() => {
                         trigger();
-                        openTeacherSearch(title);
+                        if (afterClose) afterClose(() => openTeacherSearch(title));
+                        else openTeacherSearch(title);
                     }}>
                     <PhosphorFeatureIcon name="search" size={scale(17)} color={themeColor} />
                 </ScalePressable>
@@ -725,9 +736,110 @@ const LocalCourse = (props) => {
     };
 
     const groupByOptions = useMemo(() => ([
-        { key: 'section', label: t('班別', { ns: 'catalog' }) },
+        { key: 'section', label: 'Section' },
         { key: 'teacher', label: t('教師', { ns: 'catalog' }) },
     ]), []);
+
+    const quickActions = fromCatalogCard ? (
+        <CourseQuickActions
+            navigation={navigation}
+            afterClose={afterClose}
+            courseCode={courseCode}
+            programmeLevel={selectedProgrammeLevel}
+            preenroll={Boolean(preenrollCourseInfo)}
+        />
+    ) : null;
+
+    // 搵課面板與網頁懸浮窗共用原有的班別、教師分組及選單。
+    const renderCatalogSections = () => {
+        const byTeacher = groupChoice === 'teacher';
+        const groups = byTeacher
+            ? Object.entries(relateTeacherObj || {})
+            : [['', Object.keys(relateSectionObj || {})]];
+        const rows = groups.flatMap(([teacherName, sections]) => sections.map((section, index) => ({
+            teacherName,
+            section,
+            first: index === 0,
+            last: index === sections.length - 1,
+        })));
+
+        return (
+            <FlashList
+                data={rows}
+                extraData={groupChoice}
+                renderScrollComponent={afterClose ? SheetScrollView : undefined}
+                keyExtractor={item => `${item.teacherName}:${item.section}`}
+                contentContainerStyle={{ paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING, paddingBottom: scale(20) }}
+                ListHeaderComponent={(
+                    <View style={{ paddingBottom: scale(10) }}>
+                        {historicalPeriod ? (
+                            <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), textAlign: 'center', color: themeColor }}>
+                                {t('{{academicYear}} 第{{sem}}學期', { ns: 'catalog', academicYear: historicalPeriod.academicYear, sem: historicalPeriod.sem })}
+                            </Text>
+                        ) : null}
+                        <Text style={{ ...uiStyle.defaultText, paddingHorizontal: scale(10), fontSize: scale(14), fontWeight: '500', color: black.main, textAlign: 'center' }}>
+                            {getCourseDisplayTitle(courseCode, courseInfo['Course Title'])}
+                        </Text>
+                        {courseInfo['Course Title Chi'] ? (
+                            <Text style={{ ...uiStyle.defaultText, marginTop: scale(3), fontSize: scale(12), color: black.third, textAlign: 'center' }}>
+                                {getCourseDisplayTitle(courseCode, courseInfo['Course Title Chi'])}
+                            </Text>
+                        ) : null}
+                        {quickActions}
+                        {selectedSections.length > 0 ? (
+                            <Text style={{ ...uiStyle.defaultText, marginTop: scale(8), fontSize: scale(11), color: themeColor, textAlign: 'center' }}>
+                                {`目前模擬課表：${selectedSectionSummary}`}
+                            </Text>
+                        ) : null}
+                        <View style={{ alignSelf: 'center', marginTop: scale(12) }}>
+                            <SegmentedTabControl
+                                options={groupByOptions}
+                                selectedIndex={byTeacher ? 1 : 0}
+                                onChange={index => {
+                                    trigger('selection');
+                                    setGroupChoice(index === 0 ? 'section' : 'teacher');
+                                }}
+                                compact
+                                compactItemWidth={scale(82)}
+                            />
+                        </View>
+                    </View>
+                )}
+                renderItem={({ item, index }) => (
+                    <View>
+                        {byTeacher && item.first ? renderClubStyleSectionHeader(item.teacherName, index === 0) : null}
+                        <View style={{
+                            borderTopLeftRadius: item.first ? scale(16) : 0,
+                            borderTopRightRadius: item.first ? scale(16) : 0,
+                            borderBottomLeftRadius: item.last ? scale(16) : 0,
+                            borderBottomRightRadius: item.last ? scale(16) : 0,
+                            backgroundColor: white,
+                            overflow: 'hidden',
+                        }}>
+                            <LocalCourseOfferingMenuCard
+                                catalogRow
+                                navigation={navigation}
+                                slots={daySort(relateSectionObj[item.section])}
+                                variant={groupChoice}
+                                teacherName={item.teacherName}
+                                entrySource={entrySource}
+                                studyPlan={studyPlan}
+                                referenceOnly={referenceOnly}
+                                stayInPlace
+                                afterClose={afterClose}
+                                onMenuOpen={() => logSectionView(item.section, byTeacher ? 'teacher_menu' : 'section_menu')}
+                                highlightStatus={sectionStatuses[item.section]}
+                                isSelected={selectedSections.includes(item.section)}
+                            />
+                            {item.last ? null : (
+                                <View style={{ height: scale(0.5), marginLeft: scale(13), backgroundColor: theme.pressOverlay }} />
+                            )}
+                        </View>
+                    </View>
+                )}
+            />
+        );
+    };
 
     const contentBottomInset = embedded
         ? scale(16)
@@ -756,7 +868,7 @@ const LocalCourse = (props) => {
                     {t('無法載入歷史課表', { ns: 'catalog' })}
                 </Text>
             ) : preenrollCourseInfo ? (
-                <ScrollView
+                <DetailScrollView
                     contentContainerStyle={{
                         paddingTop: overlayHeaderHeight,
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
@@ -803,6 +915,7 @@ const LocalCourse = (props) => {
                         </Text>
                     </View>
 
+                    {quickActions}
                     {(preenrollCourseInfo['Enrolled Year Level (on or above)'] ||
                         preenrollCourseInfo['For Incoming Exchange Students'] ||
                         preenrollCourseInfo['Course For Info'] ||
@@ -863,7 +976,7 @@ const LocalCourse = (props) => {
                         </View>
                     ) : null}
 
-                    <View
+                    {fromCatalogCard ? null : <View
                         style={{
                             flexDirection: 'row',
                             flexWrap: 'wrap',
@@ -955,8 +1068,10 @@ const LocalCourse = (props) => {
                                 </Text>
                             </ScalePressable>
                         ) : null}
-                    </View>
-                </ScrollView>
+                    </View>}
+                </DetailScrollView>
+            ) : fromCatalogCard && courseInfo ? (
+                renderCatalogSections()
             ) : (
                 <ScrollView
                     ref={scrollViewRef}

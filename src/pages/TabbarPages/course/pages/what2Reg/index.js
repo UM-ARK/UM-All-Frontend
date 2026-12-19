@@ -6,7 +6,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import { Alert, Animated, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Animated, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 import { useNavigation } from '@react-navigation/native';
@@ -37,6 +37,9 @@ import TopScrollEdgeBackdrop, {
 } from '../../../../../components/TopScrollEdgeBackdrop';
 
 import CourseCard from './components/CourseCard';
+import LocalCourseSheet from './components/LocalCourseSheet';
+import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
+import { openLocalCourse } from '../../utils/courseInfoMenu';
 import useCourseFiltering, {
     getSectionFilterStatus,
 } from './hooks/useCourseFiltering';
@@ -76,7 +79,7 @@ const FILTER_PANE_WIDTH = 360;
 const CourseRowSeparator = () => <View style={{ height: COURSE_CARD_GAP }} />;
 const getRowKey = entries => entries[0].key;
 
-// Expo MenuView 的 SwiftUI Host 無法隨 Flexbox 拉伸，同行卡片仍須對齊最高的一張。
+// 同行卡片對齊最高的一張。
 const CourseCardRow = ({
     entries,
     availableWidth,
@@ -293,14 +296,30 @@ const What2Reg = ({ isSplitPane = false }) => {
         hasManualFilter.current = true;
         logToFirebase('course_filter', { filter_type: filterType });
     }, []);
-    const onResultClick = useCallback(fromSearch => {
+    const inspector = useLocalCourseInspector();
+    const [detailParams, setDetailParams] = useState(null);
+    const onResultClick = useCallback((fromSearch, params) => {
         if (fromSearch) {
             flushSearch();
         }
         logToFirebase('course_result_click', {
             result_source: fromSearch ? 'search' : hasManualFilter.current ? 'filter' : 'default',
         });
-    }, [flushSearch]);
+        // 預選搜尋亦可能命中只在增退選開設的課程。
+        const detail = fromSearch && params.catalogSource === 'preenroll' &&
+            !preenrollCatalog?.Courses?.some(item => item['Course Code'] === params.courseCode)
+            ? { ...params, catalogSource: 'adddrop' }
+            : params;
+        if (detail.catalogSource !== 'preenroll') {
+            logToFirebase('checkCourse', { courseCode: params.courseCode, action: 'section' });
+        }
+        if (Platform.OS === 'web') {
+            openLocalCourse({ navigation, inspector, params: { ...detail, fromCatalogCard: true } });
+            return;
+        }
+        Keyboard.dismiss();
+        setDetailParams(detail);
+    }, [flushSearch, inspector, navigation, preenrollCatalog]);
 
     const visibleCourseList = hasSearchResult ? searchFilterCourse : filterCourseList;
     const showSectionStatuses = !hasSearchResult && (isTimeFilterActive || isRecommendationFilterActive);
@@ -845,6 +864,15 @@ const What2Reg = ({ isSplitPane = false }) => {
             )}
 
             <KeyboardToolbar />
+
+            {detailParams ? (
+                <LocalCourseSheet
+                    params={detailParams}
+                    isSplitPane={isSplitPane}
+                    navigation={navigation}
+                    onClose={() => setDetailParams(null)}
+                />
+            ) : null}
 
             <FirstLetterNav
                 firstLetterList={firstLetterList}

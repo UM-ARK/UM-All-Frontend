@@ -462,23 +462,20 @@ const CourseTimeRangePicker = ({
                                         borderRadius: scale(10),
                                         marginHorizontal: scale(4),
                                         marginBottom: verticalScale(6),
-                                        backgroundColor: isActive
-                                            ? tonal.primary30
-                                            : tonal.primary15,
+                                        backgroundColor: isActive ? tonal.primary15 : null,
                                     }}
                                     onPress={() => applyPreset(preset)}
                                     accessibilityRole="button"
+                                    accessibilityState={{selected: isActive}}
                                     accessibilityLabel={`${t(preset.labelKey, {
                                         ns: 'timetable',
                                     })} ${preset.from}-${preset.to}`}>
                                     <Text
                                         style={{
                                             ...uiStyle.defaultText,
-                                            color: themeColor,
+                                            color: isActive ? themeColor : black.third,
                                             fontSize: scale(13),
-                                            fontWeight: isActive
-                                                ? '800'
-                                                : '600',
+                                            fontWeight: isActive ? '600' : 'normal',
                                             textAlign: 'center',
                                         }}>
                                         {t(preset.labelKey, {ns: 'timetable'})}

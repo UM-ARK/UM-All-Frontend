@@ -14,6 +14,7 @@ import { scale } from 'react-native-size-matters';
 import lodash from 'lodash';
 import { t } from 'i18next';
 
+import ScalePressable from '../../../../../../components/ScalePressable';
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import { trigger } from '../../../../../../utils/trigger';
@@ -41,7 +42,7 @@ const COURSE_CARD_SPRING = {
     mass: 0.4,
 };
 
-// 單一 offering（section）卡片與長按選單：Section／Teacher 分組共用。
+// 單一 offering（section）卡片與點按選單：Section／Teacher 分組共用。
 const LocalCourseOfferingMenuCard = ({
     navigation,
     slots,
@@ -55,6 +56,8 @@ const LocalCourseOfferingMenuCard = ({
     stayInPlace = false,
     entrySource,
     referenceOnly = false,
+    catalogRow = false,
+    afterClose,
 }) => {
     const { width: windowWidth } = useWindowDimensions();
     // 嵌入懸浮窗時用父層寬度；全頁時退回視窗寬，保持原卡片尺寸
@@ -66,7 +69,7 @@ const LocalCourseOfferingMenuCard = ({
             TEACHER_LIST_SIDE_INSET * 2 -
             TEACHER_NEXT_CARD_PEEK) -
         TEACHER_CARD_MARGIN * 2;
-    const cardWidth =
+    const cardWidth = catalogRow ? '100%' :
         variant === 'section'
             ? Math.max(scale(160), layoutWidth - scale(40))
             : Math.max(TEACHER_CARD_MIN_WIDTH, teacherCardWidth);
@@ -174,9 +177,7 @@ const LocalCourseOfferingMenuCard = ({
         }]),
     ];
 
-    const handleMenuAction = event => {
-        trigger();
-        const actionId = event.nativeEvent.event;
+    const runAction = actionId => {
         const teacherIndex = actionId === searchId && searchableTeachers.length === 1
             ? 0
             : teacherActions.findIndex(action => action.id === actionId);
@@ -257,10 +258,16 @@ const LocalCourseOfferingMenuCard = ({
         }
     };
 
-    return (
+    const handleAction = actionId => {
+        trigger();
+        if (afterClose) afterClose(() => runAction(actionId));
+        else runAction(actionId);
+    };
+
+    const menu = (
         <MenuView
             actions={offeringActions}
-            onPressAction={handleMenuAction}
+            onPressAction={event => handleAction(event.nativeEvent.event)}
             shouldOpenOnLongPress={false}
             onOpenMenu={() => {
                 trigger('context');
@@ -272,7 +279,7 @@ const LocalCourseOfferingMenuCard = ({
             }}
             style={{
                 width: cardWidth,
-                margin: scale(5),
+                margin: catalogRow ? 0 : scale(5),
                 alignSelf: variant === 'section' ? 'center' : 'flex-start',
             }}>
             <Animated.View
@@ -282,18 +289,34 @@ const LocalCourseOfferingMenuCard = ({
                         backgroundColor: isHighlighted && !isConflict
                             ? tonal.primary08
                             : white,
-                        borderRadius: scale(16),
-                        borderWidth: scale(1),
+                        borderRadius: catalogRow ? 0 : scale(16),
+                        borderWidth: catalogRow ? 0 : scale(1),
                         borderColor: isHighlighted
                             ? `${highlightColor}55`
                             : tonal.primary15,
-                        paddingVertical: scale(6),
-                        paddingHorizontal: scale(8),
-                        alignItems: 'center',
+                        paddingVertical: scale(catalogRow ? 11 : 6),
+                        paddingHorizontal: scale(catalogRow ? 13 : 8),
+                        alignItems: catalogRow ? 'flex-start' : 'center',
                     },
                     animatedStyle,
                 ]}>
-                {variant === 'section' && (
+                {catalogRow ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: scale(6), paddingRight: scale(38), minHeight: scale(21) }}>
+                        <Text style={{ ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '700', color: black.main }}>
+                            Section {courseRow.Section}
+                        </Text>
+                        <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), color: black.third }}>
+                            {courseRow['Medium of Instruction']}
+                        </Text>
+                        <PhosphorFeatureIcon name="dots-three" weight="bold" size={scale(16)} color={black.third} />
+                        {isHighlighted ? (
+                            <Text style={{ ...uiStyle.defaultText, color: highlightColor, fontSize: scale(11), fontWeight: '600' }}>
+                                {highlightLabel}
+                            </Text>
+                        ) : null}
+                    </View>
+                ) : null}
+                {!catalogRow && variant === 'section' && (
                     <View
                         style={{
                             width: '100%',
@@ -357,7 +380,7 @@ const LocalCourseOfferingMenuCard = ({
                         ) : null}
                     </View>
                 )}
-                {variant !== 'section' && (
+                {!catalogRow && variant !== 'section' && (
                     <View
                         style={{
                             width: '100%',
@@ -458,14 +481,28 @@ const LocalCourseOfferingMenuCard = ({
                         <Text
                             style={{
                                 ...uiStyle.defaultText,
-                                fontSize: scale(13),
-                                color: themeColor,
+                                fontSize: scale(catalogRow ? 12 : 13),
+                                color: catalogRow ? black.second : themeColor,
+                                ...(catalogRow ? { paddingRight: scale(38), marginBottom: scale(4) } : {}),
                             }}>
                             {teachers.join(' / ')}
                         </Text>
                     </View>
                 )}
-                {slots.length >= 1 &&
+                {catalogRow ? (
+                    <View style={{ width: '100%', marginTop: scale(4), gap: scale(3), paddingRight: teachers.length ? 0 : scale(36) }}>
+                        {slots.map((slot, index) => (
+                            <View key={index} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: scale(8) }}>
+                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), color: black.third }}>
+                                    {[slot.Day, [slot['Time From'], slot['Time To']].filter(Boolean).join(' – ')].filter(Boolean).join('  ')}
+                                </Text>
+                                <Text style={{ ...uiStyle.defaultText, fontSize: scale(12), color: black.third, flexShrink: 1, textAlign: 'right' }}>
+                                    {slot.Classroom}
+                                </Text>
+                            </View>
+                        ))}
+                    </View>
+                ) : slots.length >= 1 &&
                     slots.every(
                         item => 'Time From' in item && item['Time From'],
                     ) && (
@@ -585,7 +622,7 @@ const LocalCourseOfferingMenuCard = ({
                         </Text>
                     </View>
                 ) : null}
-                {isSelected ? (
+                {isSelected && !catalogRow ? (
                     <View
                         style={{
                             width: '100%',
@@ -624,6 +661,40 @@ const LocalCourseOfferingMenuCard = ({
                 ) : null}
             </Animated.View>
         </MenuView>
+    );
+
+    if (!catalogRow || referenceOnly) return menu;
+
+    // 原生選單會接管子層的按壓，加課按鈕必須與選單同層。
+    return (
+        <View>
+            {menu}
+            <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t(isSelected ? '當前選中' : '添加至模擬課表', { ns: 'catalog' })} · Section ${courseRow.Section}`}
+                accessibilityState={{ disabled: isSelected, selected: isSelected }}
+                disabled={isSelected}
+                hitSlop={scale(6)}
+                onPress={() => handleAction(`${keyPrefix}-add-coursesim`)}
+                style={{
+                    position: 'absolute',
+                    top: scale(10),
+                    right: scale(12),
+                    width: scale(30),
+                    height: scale(30),
+                    borderRadius: scale(15),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isSelected ? themeColor : tonal.primary15,
+                }}>
+                <PhosphorFeatureIcon
+                    name={isSelected ? 'check' : 'plus'}
+                    weight="bold"
+                    size={scale(17)}
+                    color={isSelected ? theme.trueWhite : themeColor}
+                />
+            </ScalePressable>
+        </View>
     );
 };
 
