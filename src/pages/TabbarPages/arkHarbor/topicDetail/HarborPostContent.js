@@ -47,6 +47,7 @@ import { hasHarborInteractiveContent } from '../../../../utils/harbor/harborPost
 import { ARK_HARBOR, ARK_HARBOR_UPLOAD_URL } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import { getBubbleHighlight } from './harborBubbleQuotes';
 import {
     getHarborImagePressAction,
     normalizeHtmlUrl,
@@ -512,6 +513,29 @@ const htmlRenderers = {
     img: HarborImageRenderer,
 };
 
+// 量度原句所在的區塊。行內文字在原生端可能沒有獨立的 View。
+const QuoteAnchor = ({ InternalRenderer, ...props }) => {
+    const { anchor, onHighlightLayout } = useRendererProps('harbor-quote-hit');
+    const ref = useRef(null);
+    if (props.tnode.domNode !== anchor || !onHighlightLayout) {
+        return <InternalRenderer {...props} />;
+    }
+    const measure = () => {
+        const view = ref.current;
+        view?.measureInWindow((x, y, width, height) => {
+            if (ref.current === view && height > 0 && Number.isFinite(y)) {
+                onHighlightLayout(y);
+            }
+        });
+    };
+    return (
+        <InternalRenderer
+            {...props}
+            viewProps={{ ...props.viewProps, ref, collapsable: false, onLayout: measure }}
+        />
+    );
+};
+
 const WikiRegistry = React.createContext(null);
 
 const WikiHeading = ({ TDefaultRenderer, ...props }) => {
@@ -548,6 +572,8 @@ const HarborPostContent = memo(
     ({
         cooked,
         wikiRegistry,
+        highlightText,
+        onHighlightLayout,
         contentWidth,
         imageUrls,
         onOpenImage,
@@ -570,6 +596,20 @@ const HarborPostContent = memo(
                 ),
             );
         }, [cooked]);
+        const highlight = useMemo(
+            () => !wikiRegistry && highlightText
+                ? getBubbleHighlight(normalizedCooked, highlightText)
+                : null,
+            [highlightText, normalizedCooked, wikiRegistry],
+        );
+        const renderers = useMemo(() => {
+            if (wikiRegistry) {
+                return wikiRenderers;
+            }
+            return highlight
+                ? { ...htmlRenderers, [highlight.anchor.name]: QuoteAnchor }
+                : htmlRenderers;
+        }, [highlight, wikiRegistry]);
         const requiresInteractiveFallback = useMemo(() => {
             return (
                 forceInteractiveFallback || hasHarborInteractiveContent(cooked)
@@ -702,6 +742,9 @@ const HarborPostContent = memo(
 
         const classesStyles = useMemo(
             () => ({
+                ...(highlight ? {
+                    'harbor-quote-hit': { backgroundColor: tonal.secondary50 },
+                } : {}),
                 meta: { display: 'none' },
                 onebox: {
                     backgroundColor: tonal.primary08,
@@ -719,11 +762,14 @@ const HarborPostContent = memo(
                     marginVertical: verticalScale(8),
                 },
             }),
-            [disabled, themeColor, tonal.primary08],
+            [disabled, highlight, themeColor, tonal.primary08, tonal.secondary50],
         );
 
         const renderersProps = useMemo(
             () => ({
+                ...(highlight ? {
+                    'harbor-quote-hit': { anchor: highlight.anchor, onHighlightLayout },
+                } : {}),
                 a: {
                     onPress: (event, href) => {
                         event?.stopPropagation?.();
@@ -789,20 +835,22 @@ const HarborPostContent = memo(
                     onPressLink,
                 },
             }),
-            [compact, contentWidth, imageUrls, onOpenImage, onPressLink],
+            [compact, contentWidth, highlight, imageUrls, onHighlightLayout, onOpenImage, onPressLink],
         );
 
         return (
             <View>
                 <WikiRegistry.Provider value={wikiRegistry}>
                     <RenderHTML
-                        source={{ html: normalizedCooked, baseUrl: ARK_HARBOR }}
+                        source={highlight
+                            ? { dom: highlight.dom, baseUrl: ARK_HARBOR }
+                            : { html: normalizedCooked, baseUrl: ARK_HARBOR }}
                         contentWidth={contentWidth}
                         pressableHightlightColor={theme.pressOverlay}
                         baseStyle={baseStyle}
                         tagsStyles={tagsStyles}
                         classesStyles={classesStyles}
-                        renderers={wikiRegistry ? wikiRenderers : htmlRenderers}
+                        renderers={renderers}
                         renderersProps={renderersProps}
                         customHTMLElementModels={customHTMLElementModels}
                         ignoredDomTags={['svg']}

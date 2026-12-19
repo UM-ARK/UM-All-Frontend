@@ -6,6 +6,7 @@ import React, {
 import {
     ActivityIndicator,
     Pressable,
+    StyleSheet,
     View,
 } from 'react-native';
 
@@ -40,6 +41,9 @@ import HarborLikeFeedback, {
 import HarborPostContent from './HarborPostContent';
 import HarborPostCourseCards from './HarborPostCourseCards';
 import HarborPostEventCard from './HarborPostEventCard';
+import HarborReplyBubble, { HarborUnavailableBubble } from './HarborReplyBubble';
+import { HarborBubbleActions } from './HarborBubbleChrome';
+import { bubbleLikeCount } from './harborBubbleLayout';
 import HarborWikiCredits from './HarborWikiCredits';
 import HarborReactionControl, {
     getHarborReactionLabel,
@@ -114,6 +118,10 @@ const MetaItem = ({ icon, value, color, style }) => {
 const HarborPostCard = memo(
     ({
         post,
+        bubble,
+        bubbleActions,
+        highlightText,
+        onHighlightLayout,
         wikiRegistry,
         wikiIndexSection,
         wikiIndexTopicId,
@@ -198,11 +206,11 @@ const HarborPostCard = memo(
         );
         const likeAction = getLikeAction(post);
         const isLiked = Boolean(likeAction?.acted);
-        const currentReaction = post?.current_user_reaction?.id;
+        const currentReaction = bubble ? null : post?.current_user_reaction?.id;
         // 已獲 reaction／讚摘要（1 樓操作在底部欄，卡片改展示已獲計數）
         const isHeartActive = reactionsEnabled ? currentReaction === 'heart' : isLiked;
         const likeFeedback = useHarborLikeFeedback(post.id, isHeartActive);
-        const reactionCount = getReactionCount(post);
+        const reactionCount = bubble ? bubbleLikeCount(post) : getReactionCount(post);
         const reactionSummary = (
             Array.isArray(post?.reactions) ? post.reactions : []
         ).filter(reaction => reaction?.id && Number(reaction?.count) > 0);
@@ -513,7 +521,8 @@ const HarborPostCard = memo(
             ) : null;
 
         // 右側操作圖示統一尺寸，搭配固定按鈕框對齊
-        const metaIconSize = scale(16);
+        const metaIconSize = scale(bubble ? (isNestedReply ? 12 : 14) : 16);
+        const showLikeCount = bubble && !isNestedReply && reactionCount > 0;
         const showCurrentReaction =
             reactionsEnabled &&
             currentReaction &&
@@ -533,8 +542,10 @@ const HarborPostCard = memo(
             <PhosphorFeatureIcon
                 name="heart"
                 size={metaIconSize}
-                color={isLiked ? themeColor : black.third}
-                weight={isLiked ? 'fill' : 'regular'}
+                color={bubble && (isLiked || showLikeCount)
+                    ? theme.featureIconTones.pink.foreground
+                    : isLiked ? themeColor : black.third}
+                weight={isLiked || showLikeCount ? 'fill' : 'regular'}
             />
         );
 
@@ -546,6 +557,10 @@ const HarborPostCard = memo(
                     reactionCountLabel
                         ? styles.postMetaIconButtonWithCount
                         : null,
+                    showLikeCount && [
+                        bubbleStyles.like,
+                        { backgroundColor: isLiked ? themeColor : theme.homeCoast.shallow },
+                    ],
                 ]}>
                 <HarborLikeFeedback
                     color={themeColor}
@@ -558,7 +573,9 @@ const HarborPostCard = memo(
                         style={[
                             styles.postMetaCount,
                             {
-                                color: reactionActive
+                                color: showLikeCount
+                                    ? (isLiked ? trueWhite : themeColor)
+                                    : reactionActive
                                     ? themeColor
                                     : black.third,
                             },
@@ -570,7 +587,8 @@ const HarborPostCard = memo(
         );
         const reactionControlStyle = [
             styles.postMetaIconMenu,
-            reactionCountLabel ? styles.postMetaIconMenuWithCount : null,
+            reactionCountLabel || bubble ? styles.postMetaIconMenuWithCount : null,
+            bubble?.nested && { width: bubble.likeWidth },
         ];
         const reactionControl = reactionsEnabled ? (
             <HarborReactionControl
@@ -675,7 +693,7 @@ const HarborPostCard = memo(
             contentLongPressRef.current = false;
         };
 
-        const postContentToggle = isPostLong ? (
+        const postContentToggle = isPostLong && (!bubble || !isFirstPost || isPostCollapsed || expandPostLabel) ? (
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -717,6 +735,17 @@ const HarborPostCard = memo(
         ) : null;
 
         if (isDeleted || isHidden) {
+            if (bubble) {
+                return (
+                    <HarborUnavailableBubble
+                        bubble={bubble}
+                        onToggle={onToggleNestedReplies}
+                        label={isHidden
+                            ? t('#{{postNumber}} 帖子已被隱藏', { postNumber: post.post_number })
+                            : t('#{{postNumber}} 帖子已被刪除', { postNumber: post.post_number })}
+                    />
+                );
+            }
             return (
                 <View style={nestedContainerStyle}>
                     <View
@@ -811,6 +840,49 @@ const HarborPostCard = memo(
             );
         }
 
+        if (bubble && !isFirstPost) {
+            return (
+                <HarborReplyBubble
+                    post={post}
+                    bubble={bubble}
+                    displayName={displayName}
+                    avatarUrl={avatarUrl}
+                    staffAvatarBadge={staffAvatarBadge}
+                    authorAccessibilityLabel={authorAccessibilityLabel}
+                    onPressAuthor={onPressAuthor}
+                    onMore={openMoreMenu}
+                    onReply={openReplyComposer}
+                    canReply={canReply}
+                    postUrl={postUrl}
+                    postEvent={postEvent}
+                    imageUrls={imageUrls}
+                    contentWidth={contentWidth}
+                    onOpenImage={onOpenImage}
+                    onPressLink={onPressLink}
+                    onPostBodyLayout={onPostBodyLayout}
+                    onPressReply={onPressReply}
+                    onToggleNestedReplies={onToggleNestedReplies}
+                    isPostCollapsed={isPostCollapsed}
+                    postContentToggle={postContentToggle}
+                    highlightText={highlightText}
+                    onHighlightLayout={onHighlightLayout}
+                    time={bubble.time + (wasEdited ? ' · ' + t('已編輯') : '')}
+                    likeButton={bubble.own && !isNestedReply && !reactionCountLabel ? null : reactionControl}
+                    onDoubleTap={() => {
+                        if (pendingLike || isLiked) {
+                            return;
+                        }
+                        trigger();
+                        if (reactionDisabled) {
+                            onPressDisabledReaction(post.id);
+                            return;
+                        }
+                        onPressLike(post, likeFeedback.playBurst);
+                    }}
+                />
+            );
+        }
+
         return (
             <View
                 style={[
@@ -818,6 +890,8 @@ const HarborPostCard = memo(
                     isFirstPost ? styles.firstPostCard : null,
                     nestedContainerStyle,
                     { backgroundColor: white },
+                    bubble && bubbleStyles.first,
+                    bubble && isPostLong && bubbleStyles.article,
                 ]}>
                 {isFirstPost ? (
                     <>
@@ -1079,6 +1153,8 @@ const HarborPostCard = memo(
                                 <HarborPostContent
                                     wikiRegistry={wikiRegistry}
                                     cooked={post.cooked}
+                                    highlightText={highlightText}
+                                    onHighlightLayout={onHighlightLayout}
                                     contentWidth={contentWidth}
                                     imageUrls={imageUrls}
                                     onOpenImage={onOpenImage}
@@ -1192,6 +1268,7 @@ const HarborPostCard = memo(
                             style={[
                                 styles.postMetaRow,
                                 styles.firstPostMetaRow,
+                                bubble && bubbleStyles.metaRow,
                             ]}>
                             {isWikiFirstPost ? (
                                 <View />
@@ -1207,18 +1284,22 @@ const HarborPostCard = memo(
                             </Text>
                             )}
                             <View style={styles.postMetaActions}>
-                                {reactionSummaryView}
+                                {bubble ? null : reactionSummaryView}
                                 {moreMenu}
                             </View>
                         </View>
                         ) : null}
                         {nestedRepliesButton}
-                        <View
-                            style={[
-                                styles.firstPostDivider,
-                                { backgroundColor: dividerColor },
-                            ]}
-                        />
+                        {bubble ? (
+                            <HarborBubbleActions {...bubbleActions} />
+                        ) : (
+                            <View
+                                style={[
+                                    styles.firstPostDivider,
+                                    { backgroundColor: dividerColor },
+                                ]}
+                            />
+                        )}
                     </>
                 ) : (
                     <Pressable
@@ -1410,6 +1491,29 @@ const HarborPostCard = memo(
     },
 );
 
+
+const bubbleStyles = StyleSheet.create({
+    first: {
+        marginHorizontal: scale(9),
+        paddingHorizontal: scale(10),
+        paddingBottom: scale(6),
+        marginVertical: scale(5),
+        borderRadius: scale(17),
+        borderBottomLeftRadius: scale(5),
+    },
+    metaRow: {
+        marginBottom: scale(6),
+    },
+    article: {
+        marginHorizontal: scale(5),
+        paddingHorizontal: scale(14),
+    },
+    like: {
+        width: 'auto',
+        paddingHorizontal: scale(6),
+        borderRadius: scale(12),
+    },
+});
 
 export { MetaItem };
 export default HarborPostCard;

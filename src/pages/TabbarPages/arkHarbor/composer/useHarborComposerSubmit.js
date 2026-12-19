@@ -26,6 +26,7 @@ import {
     buildHarborComposerRaw,
     getHarborComposerResult,
 } from '../harborComposerText';
+import {buildHarborQuoteRaw} from '../topicDetail/harborBubbleQuotes';
 import {getComposerErrorMessage} from './harborComposerErrors';
 
 export function useHarborComposerSubmit({
@@ -62,6 +63,7 @@ export function useHarborComposerSubmit({
     rawOnly,
     requiresCategory,
     route,
+    selectedQuote,
     selectedTags,
     sessionStatus,
     supportsImages,
@@ -82,11 +84,23 @@ export function useHarborComposerSubmit({
     const composedRaw = supportsImages
         ? buildHarborComposerRaw(raw, images)
         : raw;
+    // 選句獨立於正文和圖片。引文佔用發帖上限，但不抵銷回覆最低字數。
+    const quoteRaw = isReply && selectedQuote
+        ? buildHarborQuoteRaw({
+            topicId: route.params?.topicId,
+            postNumber: route.params?.replyToPostNumber,
+            username: route.params?.bubbleReply?.username,
+            text: selectedQuote,
+        })
+        : '';
+    const quotePrefix = quoteRaw ? `${quoteRaw}\n\n` : '';
+    const quoteInvalid = Boolean(isReply && selectedQuote && !quoteRaw);
     const rawLength = composedRaw.trim().length;
     const isPostLengthValid =
+        !quoteInvalid &&
         (rawLength >= minimumPostLength ||
             (supportsImages && images.length > 0)) &&
-        (maximumPostLength == null || rawLength <= maximumPostLength);
+        (maximumPostLength == null || rawLength + quotePrefix.length <= maximumPostLength);
     const isSubmitDisabled =
         isSubmitting ||
         isPreparingImages ||
@@ -100,6 +114,9 @@ export function useHarborComposerSubmit({
         const contentLength = contentRaw.trim().length;
         if (publishRestriction) {
             return publishRestriction;
+        }
+        if (quoteInvalid) {
+            return t('無法引用這句話，請取消引用後再試。');
         }
         if (supportsImages && unreadyImages && !beforeUpload) {
             return t('請等待圖片上傳完成，或移除上傳失敗的圖片。');
@@ -165,7 +182,7 @@ export function useHarborComposerSubmit({
         }
         if (
             maximumPostLength != null &&
-            contentLength > maximumPostLength
+            contentLength + quotePrefix.length > maximumPostLength
         ) {
             return isReply
                 ? t('回覆最多只能有 {{count}} 個字。', {
@@ -192,6 +209,8 @@ export function useHarborComposerSubmit({
         minimumTagCount,
         minimumTitleLength,
         publishRestriction,
+        quoteInvalid,
+        quotePrefix.length,
         requiresCategory,
         selectedTags.length,
         supportsImages,
@@ -331,7 +350,7 @@ export function useHarborComposerSubmit({
                         rawOnly,
                     })
                 : await createHarborPost({
-                    raw: submissionRaw,
+                    raw: quotePrefix + submissionRaw,
                     ...(isNewTopic
                         ? {
                             title: title.trim(),
@@ -515,6 +534,7 @@ export function useHarborComposerSubmit({
         onSuccess,
         originalText,
         postVersion,
+        quotePrefix,
         raw,
         rawOnly,
         route.params,
@@ -532,6 +552,7 @@ export function useHarborComposerSubmit({
         isPostLengthValid,
         isSubmitDisabled,
         isSubmitting,
+        quoteLength: quotePrefix.length,
         rawLength,
         submitError,
     };

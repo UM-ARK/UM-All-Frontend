@@ -1,4 +1,4 @@
-import React, {useCallback, useRef} from 'react';
+import React, {useCallback, useRef, useState} from 'react';
 import {
     ActivityIndicator,
     Pressable,
@@ -16,9 +16,11 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import {useTheme} from '../../../../components/ThemeContext';
+import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborComposerImageGrid from './HarborComposerImageGrid';
 import {MAX_IMAGES_PER_POST} from './harborComposerImages';
+import HarborReplyQuote, {HarborQuotePicker} from './HarborReplyQuote';
 
 export const HarborReplyComposerState = ({
     actionLabel,
@@ -133,9 +135,12 @@ const HarborReplyComposerForm = ({
     const insets = useSafeAreaInsets();
     const inputRef = useRef(null);
     const {
+        bubbleReply,
         maximumPostLength,
         raw,
+        selectedQuote,
         setRaw,
+        setSelectedQuote,
         visibleTextLength,
     } = composer;
     const {
@@ -155,6 +160,9 @@ const HarborReplyComposerForm = ({
         isSubmitting,
         submitError,
     } = submit;
+    const [choosingQuote, setChoosingQuote] = useState(
+        Boolean(bubbleReply?.selectQuote && !submitError),
+    );
     const replyToUsername = String(
         route.params?.replyToUsername || '',
     ).trim();
@@ -169,6 +177,23 @@ const HarborReplyComposerForm = ({
         await handleAddImages();
         requestAnimationFrame(() => inputRef.current?.focus());
     }, [handleAddImages]);
+
+    if (bubbleReply && choosingQuote) {
+        return (
+            <HarborQuotePicker
+                text={bubbleReply.text}
+                selectedQuote={selectedQuote}
+                onClose={() => {
+                    trigger();
+                    setChoosingQuote(false);
+                }}
+                onSelect={sentence => {
+                    setSelectedQuote(sentence);
+                    setChoosingQuote(false);
+                }}
+            />
+        );
+    }
 
     return (
         <View style={styles.page}>
@@ -194,6 +219,22 @@ const HarborReplyComposerForm = ({
                             ),
                         },
                     ]}>
+                    {bubbleReply ? (
+                        <HarborReplyQuote
+                            target={bubbleReply}
+                            selectedQuote={selectedQuote}
+                            onOpen={() => {
+                                trigger();
+                                inputRef.current?.blur();
+                                setChoosingQuote(true);
+                            }}
+                            onClear={() => {
+                                trigger();
+                                setSelectedQuote('');
+                                inputRef.current?.focus();
+                            }}
+                        />
+                    ) : null}
                     <TextInput
                         ref={inputRef}
                         accessibilityLabel={replyTarget}
@@ -201,7 +242,7 @@ const HarborReplyComposerForm = ({
                         autoFocus
                         multiline
                         onChangeText={setRaw}
-                        placeholder={replyTarget}
+                        placeholder={bubbleReply ? t('說點什麼...') : replyTarget}
                         placeholderTextColor={theme.black.third}
                         scrollEnabled
                         style={[

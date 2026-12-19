@@ -25,6 +25,7 @@ import {
 import {deleteHarborDraftImageFiles} from '../../../../utils/harbor/harborDraftImages';
 import {trigger} from '../../../../utils/trigger';
 import {buildHarborComposerRaw} from '../harborComposerText';
+import {splitHarborQuoteSentences} from '../topicDetail/harborBubbleQuotes';
 import {prepareHarborEditBody} from './harborProEditorUtils';
 
 const AUTOSAVE_DELAY = 1200;
@@ -81,6 +82,8 @@ export function useHarborDraft({
     editMetadata,
     images,
     initialEditImages,
+    inlineReplyParams,
+    restoreReplyTarget,
     isComposerLoading,
     isEditingBlocked,
     isEditingFirstPost,
@@ -130,6 +133,16 @@ export function useHarborDraft({
         sessionStatus === 'signedIn' && Boolean(draftKey),
     );
     const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+    const [selectedQuote, setSelectedQuote] = useState('');
+    // 同一話題切換回覆對象時只更新保存目標，不重新載入草稿覆蓋輸入。
+    const replyParams = inlineReplyParams ?? route.params;
+    const target = route.params?.bubbleReply;
+    const bubbleReply = mode === 'reply' &&
+        typeof target?.text === 'string' && target.text.trim() &&
+        Number(target.postNumber) > 0 &&
+        Number(target.postNumber) === Number(route.params?.replyToPostNumber)
+        ? target
+        : null;
 
     const composedRaw = supportsImages
         ? buildHarborComposerRaw(raw, images)
@@ -213,7 +226,7 @@ export function useHarborDraft({
                 topicTitle: route.params?.topicTitle || '',
                 postNumber: Number(route.params?.postNumber) || null,
                 replyToPostNumber:
-                    Number(route.params?.replyToPostNumber) || null,
+                    Number(replyParams?.replyToPostNumber) || null,
             },
         };
         if (mode === 'newTopic') {
@@ -226,9 +239,12 @@ export function useHarborDraft({
         }
         if (mode === 'reply') {
             data.categoryId = categoryId;
-            if (route.params?.replyToPostNumber) {
+            if (replyParams?.bubbleReply && selectedQuote) {
+                data.appQuoteText = selectedQuote;
+            }
+            if (replyParams?.replyToPostNumber) {
                 data.reply_to_post_number = Number(
-                    route.params.replyToPostNumber,
+                    replyParams.replyToPostNumber,
                 );
             }
         }
@@ -259,6 +275,7 @@ export function useHarborDraft({
             syncStatus: 'local',
         };
     }, [
+        replyParams,
         categoryId,
         composedRaw,
         draftKey,
@@ -271,6 +288,7 @@ export function useHarborDraft({
         originalTitle,
         raw,
         route.params,
+        selectedQuote,
         selectedTags,
         supportsImages,
         title,
@@ -373,6 +391,7 @@ export function useHarborDraft({
         setIsDraftLoading(true);
         setRestoredSignature(null);
         setHasRestoredDraft(false);
+        setSelectedQuote('');
 
         loadHarborComposerDraft(accountId, draftKey)
             .then(draft => {
@@ -387,6 +406,20 @@ export function useHarborDraft({
                 draftRef.current = draft;
                 savedSignatureRef.current = JSON.stringify(data);
                 const restoreDraft = () => {
+                    // 同一話題只有一份回覆草稿，改回覆其他樓層時不可沿用原引文。
+                    const restoredTarget = restoreReplyTarget?.(data) ?? bubbleReply;
+                    if (
+                        restoredTarget &&
+                        data.appQuoteText &&
+                        Number(data.appContext?.topicId) === Number(route.params?.topicId) &&
+                        Number(data.reply_to_post_number) === Number(restoredTarget.postNumber)
+                    ) {
+                        if (splitHarborQuoteSentences(restoredTarget.text).includes(data.appQuoteText)) {
+                            setSelectedQuote(data.appQuoteText);
+                        } else {
+                            Toast.show(t('原文已更新，請重新選句。'));
+                        }
+                    }
                     const draftText =
                         typeof data.appText === 'string'
                             ? data.appText
@@ -562,6 +595,7 @@ export function useHarborDraft({
         return () => controller.abort();
     }, [
         accountId,
+        bubbleReply,
         categories,
         draftKey,
         editMetadata,
@@ -578,6 +612,7 @@ export function useHarborDraft({
         originalTitle,
         requiresCategory,
         restoreDraftImages,
+        restoreReplyTarget,
         sessionStatus,
         setCategoryId,
         setRaw,
@@ -641,6 +676,21 @@ export function useHarborDraft({
         );
         return () => subscription.remove();
     }, [hasDraftContent, saveCurrentDraft]);
+
+    // 分欄換帖不會移除路由，離開底欄前補存尚未到自動保存時間的輸入。
+    const inlineSaveRef = useRef(null);
+    useEffect(() => {
+        inlineSaveRef.current = inlineReplyParams && hasDraftContent
+            ? saveCurrentDraft
+            : null;
+    }, [hasDraftContent, inlineReplyParams, saveCurrentDraft]);
+    useEffect(() => () => {
+        if (inlineSaveRef.current && !completedRef.current && !leavingRef.current) {
+            inlineSaveRef.current().catch(() => {
+                Toast.show(t('草稿保存失敗，請稍後再試。'));
+            });
+        }
+    }, [t]);
 
     // 原生返回按鈕及側滑都要在頁面移除前攔截。
     usePreventRemove(
@@ -749,20 +799,25 @@ export function useHarborDraft({
 
     return useMemo(
         () => ({
+            bubbleReply,
             clearDraftAfterPublish,
             discardDraftAndExit,
             draftKey,
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
+            selectedQuote,
+            setSelectedQuote,
         }),
         [
+            bubbleReply,
             clearDraftAfterPublish,
             discardDraftAndExit,
             draftKey,
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
+            selectedQuote,
         ],
     );
 }

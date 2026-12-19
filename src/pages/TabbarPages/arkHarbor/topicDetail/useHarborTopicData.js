@@ -35,6 +35,7 @@ import {
     NESTED_REPLY_BATCH_SIZE,
     updateNestedPostTree,
 } from './harborTopicModels';
+import { usesHarborBubbles } from './harborBubbleLayout';
 
 const TOPIC_POST_BATCH_SIZE = 20;
 const TOPIC_CACHE_NAMESPACE = 'topic';
@@ -165,6 +166,7 @@ const useHarborTopicData = ({
         return rawPosts.filter(post => post?.id);
     }, [topic]);
 
+    const showBubbles = usesHarborBubbles(topic);
     const posts = useMemo(() => {
         if (!topic?.is_nested_view) {
             return topicPosts;
@@ -172,9 +174,10 @@ const useHarborTopicData = ({
         return flattenNestedPosts(
             topicPosts,
             nestedReplyLimits,
-            getNestedReplyPreviewLimit(topic?.posts_count),
+            // 氣泡預覽只使用已載入的子回覆，不增加預取請求。
+            showBubbles ? 3 : getNestedReplyPreviewLimit(topic?.posts_count),
         );
-    }, [nestedReplyLimits, topic?.is_nested_view, topic?.posts_count, topicPosts]);
+    }, [nestedReplyLimits, showBubbles, topic?.is_nested_view, topic?.posts_count, topicPosts]);
 
     const validReactions = useMemo(() => {
         return Array.isArray(topic?.valid_reactions)
@@ -658,7 +661,7 @@ const useHarborTopicData = ({
     );
 
     const toggleNestedReplies = useCallback(
-        async post => {
+        async (post, collapse = false) => {
             const postNumber = Number(post?.post_number);
             const nestedReplyCount = Number(
                 post?.__harborNestedReplyCount || 0,
@@ -676,13 +679,14 @@ const useHarborTopicData = ({
             const currentReplyLimit = Number(
                 nestedReplyLimits.get(postNumber) || visibleReplyCount,
             );
-            if (
-                visibleReplyCount > 0 &&
-                visibleReplyCount >= nestedReplyCount
-            ) {
+            if (collapse || (visibleReplyCount > 0 && visibleReplyCount >= nestedReplyCount)) {
                 setNestedReplyLimits(current => {
                     const next = new Map(current);
-                    next.delete(postNumber);
+                    if (collapse) {
+                        next.set(postNumber, 0);
+                    } else {
+                        next.delete(postNumber);
+                    }
                     return next;
                 });
                 return;
