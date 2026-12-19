@@ -1527,6 +1527,9 @@ function normalizeProfile(
         avatarUrl: avatarTemplate
             ? ARK_HARBOR_AVATAR_TEMPLATE(avatarTemplate)
             : matchingPreviousUser?.avatarUrl || null,
+        profileAvatarUrl: avatarTemplate
+            ? ARK_HARBOR_AVATAR_TEMPLATE(avatarTemplate, 480)
+            : matchingPreviousUser?.profileAvatarUrl || null,
         canChat:
             profile.can_chat !== false &&
             profile.has_chat_enabled !== false,

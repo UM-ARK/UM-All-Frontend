@@ -88,7 +88,7 @@ const HarborProfileCard = ({
                         ]}
                     />
                     <Text style={[styles.trust, {color: theme.black.second}]}>
-                        TL{user.trustLevel ?? 0}
+                        LV {user.trustLevel ?? 0}
                     </Text>
                 </View>
                 {joinedAt ? (

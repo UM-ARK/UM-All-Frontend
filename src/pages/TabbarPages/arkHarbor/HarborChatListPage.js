@@ -371,7 +371,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                 />
                             </View>
                             <Text style={[styles.preferenceDescription, {color: theme.black.third}]}>
-                                {t('Chat 只支援文字訊息。UMer 或信任等級 1 以上的會員可發起對話。')}
+                                {t('Chat 只支援文字訊息。UMer 或 LV 1 以上的會員可發起對話。')}
                             </Text>
                             {saveError ? (
                                 <Text

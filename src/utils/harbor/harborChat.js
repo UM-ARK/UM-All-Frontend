@@ -201,13 +201,13 @@ export const getHarborChatStartFailureReason = (error, sessionUser) =>
     getHarborChatFailureReason(error) || getHarborChatAccessReason(sessionUser, true);
 
 const CHAT_NOTICE = {
-    eligibility: 'UMer 或信任等級 1 以上的會員可使用 Chat。達到等級 1 需瀏覽 5 個話題、閱讀 30 則帖子，累計閱讀至少 10 分鐘，帳號亦須已註冊 10 分鐘。',
+    eligibility: 'UMer 或 LV 1 以上的會員可使用 Chat。達到 LV 1 需瀏覽 5 個話題、閱讀 30 則帖子，累計閱讀至少 10 分鐘，帳號亦須已註冊 10 分鐘。',
     disabled: '你已關閉 Chat。請到 Harbor 網頁版的「偏好設定」開啟 Chat，再回來更新權限。',
     direct: '你的帳號暫時不能發起新對話。你仍可在 Chat 查看已有對話。',
     privacy: '你已關閉接收私訊。請在 Chat 右上角的「私訊設定」允許其他使用者向你發送私人訊息，再開始新對話。',
     restricted: '你的設定限制了與這位用戶的互動。請到 Harbor 網頁版檢查忽略、靜音及私訊設定。',
     peer: '對方目前無法接收新訊息，請稍後再試。',
-    self: 'Harbor 暫未允許這項 Chat 操作。請確認你是 UMer 或已達信任等級 1，若仍無法使用，請聯絡版主。',
+    self: 'Harbor 暫未允許這項 Chat 操作。請確認你是 UMer 或已達 LV 1，若仍無法使用，請聯絡版主。',
     login: 'Harbor 登入已失效，請重新登入。',
     server: 'Harbor 服務暫時無法使用，請稍後再試。',
     network: '無法連接 Harbor，請檢查網絡後再試。',
