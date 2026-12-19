@@ -1,12 +1,50 @@
 import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { FishSimple } from 'phosphor-react-native/src/icons/FishSimple';
+import { Lighthouse } from 'phosphor-react-native/src/icons/Lighthouse';
+import { Sailboat } from 'phosphor-react-native/src/icons/Sailboat';
+import { Waves } from 'phosphor-react-native/src/icons/Waves';
 import { scale } from 'react-native-size-matters';
-import Svg, { Defs, LinearGradient, Path, Pattern, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, G, LinearGradient, Pattern, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '../../../../components/ThemeContext';
+import { phosphorFeatureIcons as icons } from '../../info/home/search/components/PhosphorFeatureIcon';
 
-// 船帆、紙飛機和海浪只畫在列表背後，不隨每個氣泡重繪。
+// 每項依次為圖示、中心座標、大小及旋轉角度。整頁共用同一塊底紋。
+const harborMotifs = [
+    [Sailboat, 25, 26, 32, -9],
+    [icons.sparkles, 71, 42, 15, 12],
+    [icons['book-open'], 112, 21, 27, 16],
+    [icons.heart, 180, 39, 23, -14],
+    [icons.compass, 245, 23, 31, 9],
+    [icons.sparkles, 16, 65, 14, -12],
+    [icons['paper-plane-tilt'], 49, 88, 28, 13],
+    [icons.sun, 92, 78, 22, 8],
+    [icons.coffee, 135, 76, 25, -11],
+    [Waves, 211, 92, 26, 6],
+    [icons.star, 272, 68, 17, 17],
+    [icons.star, 19, 136, 19, -13],
+    [icons['graduation-cap'], 90, 129, 33, -8],
+    [FishSimple, 167, 134, 27, 18],
+    [icons.star, 213, 132, 15, -15],
+    [Lighthouse, 250, 145, 32, 10],
+    [icons.camera, 46, 184, 27, 14],
+    [icons.notebook, 86, 174, 24, -13],
+    [icons.sparkles, 117, 172, 14, -8],
+    [icons.anchor, 151, 201, 31, -18],
+    [icons['message-circle'], 215, 185, 23, 9],
+    [icons.heart, 268, 219, 21, 13],
+    [Waves, 20, 245, 24, -7],
+    [icons['pencil-simple'], 84, 226, 26, -14],
+    [icons.star, 192, 248, 16, 11],
+    [icons.sparkles, 237, 235, 17, 7],
+    [icons.map, 62, 284, 29, 11],
+    [icons.moon, 128, 272, 23, -12],
+    [icons.envelope, 174, 290, 23, 14],
+    [icons['paper-plane-tilt'], 231, 281, 30, -16],
+];
+
 export const HarborBubbleBackground = memo(() => {
     const { theme } = useTheme();
 
@@ -29,24 +67,21 @@ export const HarborBubbleBackground = memo(() => {
                     </LinearGradient>
                     <Pattern
                         id="harborSails"
-                        width={scale(122)}
-                        height={scale(126)}
-                        viewBox="0 0 140 144"
+                        width={scale(288)}
+                        height={scale(312)}
+                        viewBox="0 0 288 312"
                         patternUnits="userSpaceOnUse">
-                        <Path
-                            d="M12 32h30l-7 7H18z M26 30V10L14 30z M29 15l10 15H29z
-                                M84 43l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z
-                                M27 86l30-9-12 23-7-9-8 3 3-5z M33 89l24-12
-                                M93 112l16 3 6-17-16-2-6 16-14-8 6-16 14 8
-                                M8 126q5 7 11 0 5 7 11 0 M117 20q6-11 10 0t-10 13q-16-12-7-17 6-1 7 4z
-                                M61 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M126 76a3 3 0 1 1-6 0 3 3 0 1 1 6 0"
-                            fill="none"
-                            stroke={theme.accentForeground}
-                            strokeOpacity={0.1}
-                            strokeWidth={1.3}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
+                        {harborMotifs.map(([Icon, x, y, size, angle]) => (
+                            <G
+                                key={`${x}-${y}`}
+                                transform={`translate(${x} ${y}) rotate(${angle}) translate(${-size / 2} ${-size / 2})`}>
+                                <Icon
+                                    size={size}
+                                    weight={size < 22 ? 'regular' : 'light'}
+                                    color={theme.accentForeground + '16'}
+                                />
+                            </G>
+                        ))}
                     </Pattern>
                 </Defs>
                 <Rect width="100%" height="100%" fill="url(#harborSea)" />
