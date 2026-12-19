@@ -150,15 +150,15 @@ const HarborTopicCard = ({
     const category = topic.category?.name ? topic.category : null;
     const isWikiEntry =
         isHarborEncyclopediaTopic(topic) && !preserveAuthorIdentity;
+    const isWikiRow = isRowLayout && isWikiEntry;
     const hideAuthor =
         isWikiEntry || isHarborSystemUsername(author.username);
     const wikiUpdatedAt = isWikiEntry
         ? getHarborWikiUpdatedAt(topic)
         : null;
-    const wikiUpdatedTime = formatHarborWikiTime(
-        wikiUpdatedAt,
-        i18n.language,
-    );
+    const wikiUpdatedTime = isWikiRow && wikiUpdatedAt
+        ? formatHarborChatListTime(wikiUpdatedAt, i18n.language)
+        : formatHarborWikiTime(wikiUpdatedAt, i18n.language);
     const wikiUpdatedLabel = wikiUpdatedTime
         ? t('{{time}} 更新', { time: wikiUpdatedTime })
         : '';
@@ -215,6 +215,7 @@ const HarborTopicCard = ({
         ? t('{{count}} 新回覆', { count: unreadCount })
         : '';
     const rowHint = [
+        isWikiRow && wikiUpdatedLabel,
         isNewTopic && !isNewReply ? t('新話題') : unreadLabel,
         readPosition,
     ].filter(Boolean).join(', ');
@@ -263,7 +264,7 @@ const HarborTopicCard = ({
                 )
             }
             style={styles.categoryChip}>
-            {!isRowLayout || hideAuthor ? (
+            {!isRowLayout || (hideAuthor && !isWikiEntry) ? (
                 <HarborCategoryIcon
                     category={category}
                     color={theme.themeColor}
@@ -313,7 +314,7 @@ const HarborTopicCard = ({
                         numberOfLines={1}
                         style={[
                             styles.wikiUpdatedText,
-                            { color: theme.black.third },
+                            { color: isWikiRow ? theme.themeColor : theme.black.third },
                         ]}>
                         {wikiUpdatedLabel}
                     </Text>
@@ -355,6 +356,7 @@ const HarborTopicCard = ({
             style={[
                 styles.title,
                 isRowLayout && styles.rowTitle,
+                isWikiRow && styles.wikiRowTitle,
                 { color: theme.black.main },
             ]}>
             {topic.title}
@@ -431,7 +433,7 @@ const HarborTopicCard = ({
     return (
         <ScalePressable
             accessibilityRole="button"
-            accessibilityLabel={topic.title}
+            accessibilityLabel={isWikiRow ? `WIKI · ${topic.title}` : topic.title}
             accessibilityHint={isRowLayout ? rowHint : undefined}
             unstable_pressDelay={pressDelay}
             onLayout={isRowLayout ? undefined : event =>
@@ -457,10 +459,32 @@ const HarborTopicCard = ({
             ]}>
             {isRowLayout ? (
                 <>
-                    {avatar}
+                    {isWikiRow ? (
+                        <View style={[styles.avatarFallback, avatarStyle, styles.wikiAvatar]}>
+                            <PhosphorFeatureIcon
+                                name="book-open"
+                                size={scale(22)}
+                                color={theme.themeColor}
+                                weight="duotone"
+                            />
+                        </View>
+                    ) : avatar}
                     <View style={styles.rowBody}>
                         <View style={styles.rowHeader}>
-                            {title}
+                            {isWikiRow ? (
+                                <View style={styles.wikiHeading}>
+                                    {title}
+                                    <View
+                                        style={[
+                                            styles.wikiBadge,
+                                            { backgroundColor: theme.tonal.primary15 },
+                                        ]}>
+                                        <Text style={[styles.wikiBadgeText, { color: theme.themeColor }]}>
+                                            WIKI
+                                        </Text>
+                                    </View>
+                                </View>
+                            ) : title}
                             {statusChips}
                             {newTopicDot}
                             {unreadChip}
@@ -535,6 +559,30 @@ const styles = StyleSheet.create({
     avatarFallback: {
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    wikiAvatar: {
+        borderRadius: scale(10),
+    },
+    wikiHeading: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(5),
+    },
+    wikiRowTitle: {
+        flex: 0,
+        flexShrink: 1,
+    },
+    wikiBadge: {
+        borderRadius: scale(4),
+        paddingHorizontal: scale(4),
+        paddingVertical: scale(1),
+    },
+    wikiBadgeText: {
+        ...uiStyle.defaultText,
+        fontSize: scale(9),
+        lineHeight: scale(12),
+        fontWeight: '700',
     },
     authorText: {
         flex: 1,
