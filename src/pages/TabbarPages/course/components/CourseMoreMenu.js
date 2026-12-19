@@ -7,9 +7,9 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import ActionSheet from '../../../../components/ControlledActionSheet';
+import ActionSheet, { ScrollView } from '../../../../components/ControlledActionSheet';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { t } from 'i18next';
 import { ArrowsClockwise } from 'phosphor-react-native/src/icons/ArrowsClockwise';
@@ -17,10 +17,16 @@ import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
 import { Cloud } from 'phosphor-react-native/src/icons/Cloud';
 import { DotsThree } from 'phosphor-react-native/src/icons/DotsThree';
-import { Export } from 'phosphor-react-native/src/icons/Export';
+import { Books } from 'phosphor-react-native/src/icons/Books';
+import { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
+import { PlusCircle } from 'phosphor-react-native/src/icons/PlusCircle';
+import { X } from 'phosphor-react-native/src/icons/X';
 import { Info } from 'phosphor-react-native/src/icons/Info';
 import { Trash } from 'phosphor-react-native/src/icons/Trash';
 
+import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
+import IconMotion from '../../../../components/IconMotion';
+import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
@@ -36,6 +42,61 @@ import TimetableShareSheet from './TimetableShareSheet';
 import { PROGRAMME_LEVELS } from '../../../../utils/courseProgramme';
 
 const TIMETABLE_GUIDE_SEEN_KEY = 'ARK_Course_TimetableGuideSeen';
+
+const rotateIn = {
+    from: { transform: [{ rotate: '-90deg' }] },
+    to: { transform: [{ rotate: '0deg' }] },
+};
+
+function CheckUpdateRow({ onUpdate, styles }) {
+    const { theme } = useTheme();
+    const [status, setStatus] = useState('idle');
+    const checking = status === 'checking';
+    const done = status === 'done';
+    const check = async () => {
+        if (checking) return;
+        trigger();
+        setStatus('checking');
+        try {
+            if (await onUpdate()) {
+                setStatus('done');
+                return;
+            }
+        } catch {
+            // 下載或寫入失敗都保留原有課表，讓用戶在原位重試。
+        }
+        setStatus('idle');
+        Alert.alert('', t('未能完成課表更新檢查，請稍後再試。', { ns: 'timetable' }));
+    };
+
+    return (
+        <ScalePressable
+            accessibilityRole="button"
+            accessibilityState={{ busy: checking, disabled: checking }}
+            disabled={checking}
+            style={styles.rowItem}
+            onPress={check}>
+            <View style={styles.rowLeft}>
+                {checking ? (
+                    <ActivityIndicator style={{ width: scale(18) }} color={theme.themeColor} />
+                ) : done ? (
+                    <IconMotion delay={0}>
+                        <CheckCircle size={scale(18)} color={theme.success} weight="duotone" />
+                    </IconMotion>
+                ) : (
+                    <IconMotion frames={rotateIn} delay={180}>
+                        <ArrowsClockwise size={scale(18)} color={theme.themeColor} weight="duotone" />
+                    </IconMotion>
+                )}
+                <Text accessibilityLiveRegion="polite" style={styles.rowLabel(theme.black.main)}>
+                    {checking ? t('正在檢查更新…', { ns: 'timetable' })
+                        : done ? t('已檢查課表更新', { ns: 'timetable' })
+                            : t('手動檢查課表數據更新', { ns: 'catalog' })}
+                </Text>
+            </View>
+        </ScalePressable>
+    );
+}
 
 /**
  * 選課頁次要操作選單（⋯）。
@@ -58,6 +119,7 @@ const CourseMoreMenu = forwardRef(({
     canClear,
     onClearPress,
     segment,
+    isSplitPane = false,
     hideTrigger = false,
 }, ref) => {
     const { theme } = useTheme();
@@ -71,11 +133,20 @@ const CourseMoreMenu = forwardRef(({
     } = theme;
 
     const actionSheetRef = useRef(null);
-    const { moreMenuRef } = useCourseChrome();
+    const { moreMenuRef, addCourseRef } = useCourseChrome();
+    const { height } = useWindowSizeClass();
+    const tint = theme.isLight ? theme.sheetAction : themeColor;
+    const [useSIWeb, setUseSIWeb] = useState(true);
     const shareSheetRef = useRef(null);
     const isFocused = useIsFocused();
     const reducedMotion = useAppReducedMotion();
     const [sheetPage, setSheetPage] = useState(null);
+    const importSession = useRef(0);
+    // 離開選課頁、切換段落或開啟另一個面板後，不再還原舊的匯入流程。
+    useEffect(() => () => { importSession.current += 1; }, [isFocused, segment]);
+    useEffect(() => {
+        if (sheetPage) importSession.current += 1;
+    }, [sheetPage]);
     const guideSeen = useRef(false);
     // sheet 關閉動畫結束前不可再開 WebBrowser / 另一個 sheet，否則 iOS modal 競態會卡死
     const pendingActionRef = useRef(null);
@@ -120,8 +191,7 @@ const CourseMoreMenu = forwardRef(({
                 backgroundColor: white,
                 borderRadius: scale(14),
                 paddingHorizontal: scale(14),
-                paddingVertical: verticalScale(10),
-                marginBottom: verticalScale(10),
+                paddingVertical: verticalScale(12),
             },
             metaColumn: {
                 flex: 1,
@@ -151,8 +221,7 @@ const CourseMoreMenu = forwardRef(({
                 backgroundColor: white,
                 borderRadius: scale(14),
                 paddingHorizontal: scale(14),
-                paddingVertical: verticalScale(10),
-                marginBottom: verticalScale(10),
+                paddingVertical: verticalScale(12),
             },
             rowItem: {
                 flexDirection: 'row',
@@ -179,22 +248,65 @@ const CourseMoreMenu = forwardRef(({
                 backgroundColor: featuresScreen.divider,
                 marginLeft: scale(44),
             },
-            cancelButton: {
-                backgroundColor: white,
+            header: {
+                alignItems: 'center',
+                paddingHorizontal: scale(36),
+                paddingVertical: verticalScale(8),
+            },
+            title: {
+                ...uiStyle.defaultText,
+                color: black.main,
+                fontSize: scale(17),
+                fontWeight: '700',
+                textAlign: 'center',
+            },
+            close: {
+                position: 'absolute',
+                top: verticalScale(4),
+                right: 0,
+                width: scale(28),
+                height: scale(28),
                 borderRadius: scale(14),
-                paddingVertical: verticalScale(12),
                 alignItems: 'center',
                 justifyContent: 'center',
+                backgroundColor: theme.pressOverlay,
             },
-            cancelText: {
+            shortcuts: {
+                flexDirection: 'row',
+                columnGap: scale(8),
+                marginVertical: verticalScale(10),
+            },
+            shortcut: {
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: white,
+                borderRadius: scale(15),
+                rowGap: verticalScale(5),
+                paddingHorizontal: scale(4),
+                paddingVertical: verticalScale(13),
+            },
+            shortcutText: {
                 ...uiStyle.defaultText,
-                color: black.third,
+                color: tint,
+                textAlign: 'center',
                 fontWeight: '600',
-                fontSize: scale(14),
+                fontSize: scale(12),
+            },
+            caption: {
+                ...uiStyle.defaultText,
+                fontSize: scale(12),
+                color: black.third,
+                marginLeft: scale(14),
+                marginTop: verticalScale(9),
+                marginBottom: verticalScale(6),
             },
         }),
         [
             bg_color,
+            black.main,
+            theme.pressOverlay,
+            tint,
             black.second,
             black.third,
             featuresScreen.divider,
@@ -211,8 +323,9 @@ const CourseMoreMenu = forwardRef(({
             return [
                 {
                     key: 'postgraduate',
-                    label: `${t('研究生', { ns: 'catalog' })} · ${postgraduate.academicYear} S${postgraduate.sem}`,
+                    label: t('研究生', { ns: 'catalog' }),
                     date: postgraduate.updateTime,
+                    academicYear: postgraduate.academicYear, sem: postgraduate.sem,
                 },
             ];
         }
@@ -224,13 +337,15 @@ const CourseMoreMenu = forwardRef(({
         return [
             {
                 key: 'adddrop',
-                label: `Add Drop · ${adddrop.academicYear} S${adddrop.sem}`,
+                label: 'Add Drop',
                 date: adddrop.updateTime,
+                academicYear: adddrop.academicYear, sem: adddrop.sem,
             },
             {
                 key: 'pre',
-                label: `${t('預選', { ns: 'catalog' })} · ${pre.academicYear} S${pre.sem}`,
+                label: t('預選', { ns: 'catalog' }),
                 date: pre.updateTime,
+                academicYear: pre.academicYear, sem: pre.sem,
             },
         ];
     }, [catalogMetadata, programmeLevel]);
@@ -276,6 +391,10 @@ const CourseMoreMenu = forwardRef(({
         ref ?? moreMenuRef,
         () => ({
             open: handleOpenSheet,
+            openImport: () => {
+                openedFrom.current = 'timetable';
+                setSheetPage('import');
+            },
             openDifferences: () => {
                 trigger('context');
                 openedFrom.current = 'timetable';
@@ -287,7 +406,7 @@ const CourseMoreMenu = forwardRef(({
 
     // 先收起 sheet，等 onClose 再執行，避免與 WebBrowser PAGE_SHEET / 另一個 sheet 搶 present
     const runAction = useCallback((action, name) => {
-        logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: name });
+        if (name) logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: name });
         trigger();
         pendingActionRef.current = action ?? null;
         actionSheetRef.current?.hide();
@@ -305,21 +424,14 @@ const CourseMoreMenu = forwardRef(({
     }, []);
 
     const updateActions = (
-        <View style={styles.groupCard}>
-            <ScalePressable
-                style={styles.rowItem}
-                onPress={() => runAction(onManualUpdate, 'update')}>
-                <View style={styles.rowLeft}>
-                    <ArrowsClockwise
-                        size={scale(18)}
-                        color={themeColor}
-                        weight="duotone"
-                    />
-                    <Text style={styles.rowLabel(black.main)}>
-                        {t('手動檢查課表數據更新', { ns: 'catalog' })}
-                    </Text>
-                </View>
-            </ScalePressable>
+        <>
+            <CheckUpdateRow
+                styles={styles}
+                onUpdate={() => {
+                    logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: 'update' });
+                    return onManualUpdate();
+                }}
+            />
 
             {programmeLevel === PROGRAMME_LEVELS.postgraduate ? null : (
                 <>
@@ -345,18 +457,22 @@ const CourseMoreMenu = forwardRef(({
                     </ScalePressable>
                 </>
             )}
-        </View>
+        </>
     );
+
+    const openImport = () => {
+        trigger();
+        logToFirebase('course_more_menu_action', {
+            entry_source: openedFrom.current, action: canClear ? 'reimport' : 'import',
+        });
+        setSheetPage(canClear ? 'reimport' : 'import');
+    };
 
     const reimportButton = (
         <ScalePressable
             accessibilityRole="button"
             style={styles.rowItem}
-            onPress={() => {
-                trigger();
-                logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: 'reimport' });
-                setSheetPage('reimport');
-            }}>
+            onPress={openImport}>
             <View style={styles.rowLeft}>
                 <ClipboardText size={scale(18)} color={themeColor} weight="duotone" />
                 <Text style={styles.rowLabel(black.main)}>
@@ -381,6 +497,18 @@ const CourseMoreMenu = forwardRef(({
             <Info size={scale(20)} color={themeColor} weight="duotone" />
         </ScalePressable>
     );
+
+    const shortcut = (label, icon, onPress) => (
+        <ScalePressable accessibilityRole="button" style={styles.shortcut} onPress={onPress}>
+            {icon}
+            <Text style={styles.shortcutText}>{label}</Text>
+        </ScalePressable>
+    );
+    const timetable = segment === COURSE_TIMETABLE_SEGMENT;
+    const active = catalogMetadata?.active;
+    const versionLabel = item => item.academicYear === active?.academicYear && item.sem === active?.sem
+        ? item.label
+        : `${item.label} · ${item.academicYear} S${item.sem}`;
 
     return (
         <>
@@ -414,114 +542,132 @@ const CourseMoreMenu = forwardRef(({
                 ) : sheetPage === 'differences' ? (
                     <TimetableDifferences onClose={() => actionSheetRef.current?.hide()}>
                         <View style={styles.groupCard}>{reimportButton}</View>
-                        {updateActions}
+                        <View style={styles.groupCard}>{updateActions}</View>
                     </TimetableDifferences>
-                ) : sheetPage === 'reimport' ? (
+                ) : sheetPage === 'reimport' || sheetPage === 'import' ? (
                     <TimetableReimport
+                        initialImport={sheetPage === 'import'}
+                        useSIWeb={useSIWeb}
+                        setUseSIWeb={setUseSIWeb}
+                        onOpenISW={login => {
+                            const session = importSession.current;
+                            runAction(async () => {
+                                await login();
+                                if (session === importSession.current) setSheetPage(sheetPage);
+                            }, sheetPage === 'reimport' ? 'isw' : null);
+                        }}
                         onClose={() => actionSheetRef.current?.hide()}
-                        runAction={runAction}
                     />
-                ) : <View style={styles.sheetContent}>
-                    {versionItems.length === 1 ? (
-                        <View style={styles.metaSingleRow}>
-                            <Text style={[styles.metaLabel, styles.metaColumn]}>
-                                {versionItems[0].label}
+                ) : <ScrollView style={{ maxHeight: height * 0.82 }} contentContainerStyle={styles.sheetContent} bounces={false}>
+                    <View style={styles.header}>
+                        <Text accessibilityRole="header" style={styles.title}>
+                            {t('模擬課表', { ns: 'catalog' })}
+                        </Text>
+                        {active?.academicYear && active.sem ? (
+                            <Text style={[styles.metaLabel, { marginTop: verticalScale(4) }]}>
+                                {t('{{academicYear}} 第{{sem}}學期', {
+                                    ns: 'catalog', academicYear: active.academicYear, sem: active.sem,
+                                })}
                             </Text>
-                            <Text style={styles.metaDate}>
-                                {versionItems[0].date}
-                            </Text>
-                            {guideButton}
+                        ) : null}
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('關閉', { ns: 'timetable' })}
+                            style={styles.close}
+                            hitSlop={scale(8)}
+                            onPress={() => runAction(null, 'cancel')}>
+                            <X size={scale(15)} color={black.third} />
+                        </ScalePressable>
+                    </View>
+                    {timetable || canClear ? (
+                        <View style={styles.shortcuts}>
+                            {timetable && shortcut(
+                                t('加課', { ns: 'timetable' }),
+                                <IconMotion delay={90} frames={rotateIn}>
+                                    <PlusCircle size={scale(25)} color={tint} weight="duotone" />
+                                </IconMotion>,
+                                () => runAction(() => addCourseRef.current?.add(), 'add'),
+                            )}
+                            {shortcut(
+                                canClear ? t('重新匯入', { ns: 'timetable' }) : t('匯入課表', { ns: 'timetable' }),
+                                <IconMotion delay={140}>
+                                    <ClipboardText size={scale(25)} color={tint} weight="duotone" />
+                                </IconMotion>,
+                                openImport,
+                            )}
+                            {canClear ? shortcut(
+                                t('分享', { ns: 'timetable' }),
+                                <AnimatedActionIcon name="share" size={scale(24)} color={tint} delay={200} />,
+                                () => runAction(() => shareSheetRef.current?.show(), 'share'),
+                            ) : timetable && !isSplitPane ? shortcut(
+                                t('搵課'),
+                                <IconMotion delay={190}>
+                                    <Books size={scale(25)} color={tint} weight="duotone" />
+                                </IconMotion>,
+                                () => runAction(() => addCourseRef.current?.search?.(), 'search'),
+                            ) : null}
                         </View>
-                    ) : versionItems.length === 2 ? (
-                        <View style={styles.metaCardRow}>
-                            <View style={styles.metaColumn}>
-                                <Text style={styles.metaLabel} numberOfLines={1}>
-                                    {versionItems[0].label}
+                    ) : null}
+                    <Text style={styles.caption}>{t('課表資料', { ns: 'timetable' })}</Text>
+                    <View style={styles.groupCard}>
+                        {versionItems.length === 1 ? (
+                            <View style={styles.metaSingleRow}>
+                                <Text style={[styles.metaLabel, styles.metaColumn]}>
+                                    {versionLabel(versionItems[0])}
                                 </Text>
-                                <Text style={styles.metaDate} numberOfLines={1}>
+                                <Text style={styles.metaDate}>
                                     {versionItems[0].date}
                                 </Text>
+                                {guideButton}
                             </View>
-                            <View style={styles.metaVerticalDivider} />
-                            <View style={styles.metaColumn}>
-                                <Text style={styles.metaLabel} numberOfLines={1}>
-                                    {versionItems[1].label}
-                                </Text>
-                                <Text style={styles.metaDate} numberOfLines={1}>
-                                    {versionItems[1].date}
-                                </Text>
+                        ) : versionItems.length === 2 ? (
+                            <View style={styles.metaCardRow}>
+                                <View style={styles.metaColumn}>
+                                    <Text style={styles.metaLabel} numberOfLines={1}>
+                                        {versionLabel(versionItems[0])}
+                                    </Text>
+                                    <Text style={styles.metaDate} numberOfLines={1}>
+                                        {versionItems[0].date}
+                                    </Text>
+                                </View>
+                                <View style={styles.metaVerticalDivider} />
+                                <View style={styles.metaColumn}>
+                                    <Text style={styles.metaLabel} numberOfLines={1}>
+                                        {versionLabel(versionItems[1])}
+                                    </Text>
+                                    <Text style={styles.metaDate} numberOfLines={1}>
+                                        {versionItems[1].date}
+                                    </Text>
+                                </View>
+                                {guideButton}
                             </View>
-                            {guideButton}
-                        </View>
-                    ) : (
-                        <View style={styles.metaSingleRow}>
-                            <Text style={styles.metaLabel}>
-                                {t('模擬課表說明', { ns: 'timetable' })}
-                            </Text>
-                            {guideButton}
-                        </View>
-                    )}
+                        ) : (
+                            <View style={styles.metaSingleRow}>
+                                <Text style={styles.metaLabel}>
+                                    {t('模擬課表說明', { ns: 'timetable' })}
+                                </Text>
+                                {guideButton}
+                            </View>
+                        )}
 
-                    {updateActions}
+                        <View style={[styles.rowDivider, { marginLeft: scale(14) }]} />
+                        {updateActions}
+                    </View>
 
                     {canClear ? (
                         <View style={styles.groupCard}>
-                            {reimportButton}
-                            <View style={styles.rowDivider} />
                             <ScalePressable
-                                style={styles.rowItem}
-                                onPress={() =>
-                                    runAction(() =>
-                                        shareSheetRef.current?.show(), 'share',
-                                    )
-                                }>
-                                <View style={styles.rowLeft}>
-                                    <Export
-                                        size={scale(18)}
-                                        color={themeColor}
-                                        weight="duotone"
-                                    />
-                                    <Text style={styles.rowLabel(black.main)}>
-                                        {t('分享課表', { ns: 'timetable' })}
-                                    </Text>
-                                </View>
-                                <CaretRight
-                                    size={scale(14)}
-                                    color={black.third}
-                                    weight="bold"
-                                />
-                            </ScalePressable>
-                            <View style={styles.rowDivider} />
-                            <ScalePressable
-                                style={styles.rowItem}
+                                accessibilityRole="button"
+                                style={[styles.rowItem, { justifyContent: 'center', columnGap: scale(8) }]}
                                 onPress={() => runAction(onClearPress, 'clear')}>
-                                <View style={styles.rowLeft}>
-                                    <Trash
-                                        size={scale(18)}
-                                        color={unread}
-                                        weight="duotone"
-                                    />
-                                    <Text style={styles.rowLabel(unread)}>
-                                        {t('清空模擬課表', { ns: 'timetable' })}
-                                    </Text>
-                                </View>
+                                <Trash size={scale(18)} color={unread} weight="duotone" />
+                                <Text style={styles.rowLabel(unread)}>
+                                    {t('清空模擬課表', { ns: 'timetable' })}
+                                </Text>
                             </ScalePressable>
                         </View>
                     ) : null}
-
-                    <ScalePressable
-                        style={styles.cancelButton}
-                        onPress={() => {
-                            trigger();
-                            logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: 'cancel' });
-                            pendingActionRef.current = null;
-                            actionSheetRef.current?.hide();
-                        }}>
-                        <Text style={styles.cancelText}>
-                            {t('Cancel')}
-                        </Text>
-                    </ScalePressable>
-                </View>}
+                </ScrollView>}
             </ActionSheet>
             <TimetableShareSheet
                 ref={shareSheetRef}

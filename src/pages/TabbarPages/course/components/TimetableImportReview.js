@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { Alert, Keyboard, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import * as Clipboard from 'expo-clipboard';
 import moment from 'moment';
 import { X } from 'phosphor-react-native/src/icons/X';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { scale, verticalScale } from 'react-native-size-matters';
 
+import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
+import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import Text from '../../../../components/AppText';
 import TextInput from '../../../../components/AppTextInput';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -21,7 +24,6 @@ import { useCoursePlan } from '../context/CoursePlanContext';
 import { importTimetable, showPlanError } from '../pages/courseSim/utils/importTimetable';
 import { normalizeImportText, parseTimetableImport } from '../utils/parseImportData';
 import { resolveCoursePlan } from '../utils/resolveCoursePlan';
-import courseImportStyles from './courseImportStyles';
 
 function Header({ title, onClose }) {
     const { theme } = useTheme();
@@ -126,21 +128,53 @@ export function TimetableDifferences({ onClose, children }) {
 
 const sectionLabel = item => `${item['Course Code']} (${item.Section})`;
 
-export function TimetableReimport({ onClose, runAction }) {
+function Step({ number, children }) {
+    const { theme } = useTheme();
+    return (
+        <View style={styles.step}>
+            <View style={[styles.number, { backgroundColor: theme.tonal.primary15 }]}>
+                <Text style={[styles.heading, { color: theme.themeColor }]}>{number}</Text>
+            </View>
+            <View style={styles.stepCopy}>{children}</View>
+        </View>
+    );
+}
+
+export function TimetableReimport({ onClose, onOpenISW, initialImport = false, useSIWeb = true, setUseSIWeb }) {
     const { t } = useTranslation('timetable');
     const { theme } = useTheme();
     const { height } = useWindowSizeClass();
     const { planScope, activeCoursePeriod, storedPlanItems, sectionsByCourseCode, importFromISW } = useCoursePlan();
     const [text, setText] = useState('');
     const [saveState, setSaveState] = useState('idle');
+    const [readingClipboard, setReadingClipboard] = useState(false);
+    const [replacing, setReplacing] = useState(false);
     const saving = saveState !== 'idle';
     const saved = saveState === 'saved';
+    const willReplace = saving ? replacing : !initialImport || storedPlanItems.length > 0;
     const mounted = useRef(false);
     useEffect(() => {
         mounted.current = true;
         return () => { mounted.current = false; };
     }, []);
-    const form = courseImportStyles(theme);
+    const tint = theme.isLight ? theme.sheetAction : theme.themeColor;
+    const entry = initialImport ? 'import' : 'reimport';
+    const logAction = action => logToFirebase('course_timetable_action', { entry_source: entry, action });
+    const paste = async () => {
+        if (readingClipboard) return;
+        logAction('paste');
+        setReadingClipboard(true);
+        try {
+            const value = normalizeImportText(await Clipboard.getStringAsync()).trim();
+            if (!mounted.current) return;
+            if (value) setText(current => current || value);
+            else Alert.alert('', t('剪貼簿沒有內容，請先複製課表。'));
+        } catch {
+            if (mounted.current) Alert.alert('', t('未能讀取剪貼簿，請手動貼上課表。'));
+        } finally {
+            if (mounted.current) setReadingClipboard(false);
+        }
+    };
     const preview = useMemo(() => {
         const { items, status } = parseTimetableImport(text, activeCoursePeriod);
         if (!items) return { status };
@@ -156,7 +190,9 @@ export function TimetableReimport({ onClose, runAction }) {
 
     const submit = async () => {
         if (!preview.canSave || saving) return;
+        logAction('confirm');
         Keyboard.dismiss();
+        setReplacing(willReplace);
         setSaveState('saving');
         let imported;
         try {
@@ -175,35 +211,69 @@ export function TimetableReimport({ onClose, runAction }) {
         if (imported) onClose();
         else setSaveState('idle');
     };
-    const openISW = url => runAction(() => {
+    const openISW = () => onOpenISW(() => {
         logToFirebase('funcUse', { funcName: 'timetable_isw' });
-        openLink(url);
-    }, 'isw');
+        return openLink(useSIWeb ? UM_ISW : UM_ISW_NEW);
+    });
     const body = [styles.body, { color: theme.black.second }];
 
     return (
         <View style={[styles.content, { maxHeight: height * 0.8 }]}>
-            <Header title={t('重新導入課表')} onClose={onClose} />
+            <Header
+                title={initialImport ? t('從 ISW 匯入') : t('重新導入課表')}
+                onClose={() => {
+                    logAction('close');
+                    onClose();
+                }}
+            />
             <KeyboardAwareScrollView
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 bounces={false}
                 contentContainerStyle={styles.summary}>
-                <Text style={body}>{t('貼上最新的整週課表。確認後會替換目前的模擬課表，包括手動加入的課程。')}</Text>
+                {willReplace && (
+                    <Text style={body}>{t('貼上最新的整週課表。確認後會替換目前的模擬課表，包括手動加入的課程。')}</Text>
+                )}
                 {!text && (
-                    <>
-                        <View style={styles.row}>
-                            <ScalePressable style={[form.stepButton, styles.link]} onPress={() => openISW(UM_ISW)}>
-                                <Text style={form.stepButtonText}>{t('登入 SIWeb')}</Text>
+                    <View style={[styles.instructions, { backgroundColor: theme.white }]}>
+                        <SegmentedTabControl
+                            options={[
+                                { key: 'siapp', label: 'SIAPP' },
+                                { key: 'siweb', label: 'SIWeb' },
+                            ]}
+                            selectedIndex={useSIWeb ? 1 : 0}
+                            onChange={index => {
+                                if ((index === 1) === useSIWeb) return;
+                                trigger('selection');
+                                logAction(index === 1 ? 'siweb' : 'siapp');
+                                setUseSIWeb(index === 1);
+                            }}
+                            inset
+                            medium
+                            fullWidth
+                        />
+                        {useSIWeb && (
+                            <Text style={[styles.caption, { color: theme.black.third }]}>
+                                {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。')}
+                            </Text>
+                        )}
+                        <Step number={1}>
+                            <ScalePressable accessibilityRole="link" style={styles.login} onPress={openISW} hitSlop={scale(6)}>
+                                <Text style={[styles.heading, { color: tint }]}>{t(useSIWeb ? '登入 SIWeb' : '登入 SIAPP')}</Text>
+                                <AnimatedActionIcon key={String(useSIWeb)} name="external" size={scale(17)} color={tint} />
                             </ScalePressable>
-                            <ScalePressable style={[form.stepButton, styles.link]} onPress={() => openISW(UM_ISW_NEW)}>
-                                <Text style={form.stepButtonText}>{t('登入 SIAPP')}</Text>
-                            </ScalePressable>
-                        </View>
-                        <Text style={[styles.caption, { color: theme.black.third }]}>
-                            {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。')}
-                        </Text>
-                    </>
+                        </Step>
+                        <Step number={2}>
+                            <Text style={body}>
+                                {t(useSIWeb
+                                    ? '登入後，點擊左側選單的「Timetable」，全選並複製課表。'
+                                    : '開啟 Timetable Calendar，點擊周視圖，全選並複製課表。')}
+                            </Text>
+                        </Step>
+                        <Step number={3}>
+                            <Text style={body}>{t('貼上課表')}</Text>
+                        </Step>
+                    </View>
                 )}
                 <TextInput
                     multiline
@@ -215,7 +285,7 @@ export function TimetableReimport({ onClose, runAction }) {
                     placeholderTextColor={theme.black.third}
                     value={text}
                     onChangeText={value => setText(normalizeImportText(value))}
-                    style={[form.guideTextInput, { backgroundColor: theme.white }]}
+                    style={[styles.input, { backgroundColor: theme.white, color: theme.black.main }]}
                 />
                 {!!text && (
                     <Text style={body}>
@@ -233,13 +303,30 @@ export function TimetableReimport({ onClose, runAction }) {
                         {t('將移除：{{sections}}', { sections: preview.removed.join('、') })}
                     </Text>
                 )}
-                <SheetActionButton
-                    label={saved ? t('已替換課表') : saving ? t('正在替換課表…') : t('確認替換課表')}
-                    busy={saveState === 'saving'}
-                    checked={saved}
-                    disabled={!preview.canSave || saving}
-                    onPress={submit}
-                />
+                {initialImport && !text ? (
+                    <SheetActionButton
+                        label={t('從剪貼簿貼上並預覽')}
+                        busy={readingClipboard}
+                        disabled={readingClipboard}
+                        onPress={paste}
+                    />
+                ) : (
+                    <SheetActionButton
+                        label={willReplace
+                            ? saved ? t('已替換課表') : saving ? t('正在替換課表…') : t('確認替換課表')
+                            : saved ? t('已導入到模擬課表') : saving ? t('正在匯入課表…') : t('確認匯入課表')}
+                        busy={saveState === 'saving'}
+                        checked={saved}
+                        disabled={!preview.canSave || saving}
+                        onPress={submit}
+                    />
+                )}
+                {initialImport && !text && (
+                    <Text style={[styles.credits, { color: theme.black.third }]}>
+                        {t('如有問題，請聯絡 umacark@gmail.com')}{'\n'}
+                        {t('靈感源自 kchomacau、Raywong 的「課表模擬」開源專案。')}
+                    </Text>
+                )}
             </KeyboardAwareScrollView>
         </View>
     );
@@ -264,5 +351,14 @@ const styles = StyleSheet.create({
     source: { ...uiStyle.defaultText, width: scale(50), fontSize: scale(13), lineHeight: scale(19), fontWeight: '600' },
     value: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
     highlight: { fontWeight: '700' },
-    link: { flex: 1, alignItems: 'center' },
+    instructions: { padding: scale(14), borderRadius: scale(16), rowGap: verticalScale(10) },
+    step: { flexDirection: 'row', alignItems: 'flex-start', columnGap: scale(9) },
+    stepCopy: { flex: 1, minHeight: scale(22), justifyContent: 'center' },
+    number: { width: scale(22), height: scale(22), borderRadius: scale(11), alignItems: 'center', justifyContent: 'center' },
+    login: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', columnGap: scale(5) },
+    input: {
+        ...uiStyle.defaultText, borderRadius: scale(14), padding: scale(12), textAlignVertical: 'top',
+        fontSize: scale(13), height: verticalScale(102),
+    },
+    credits: { ...uiStyle.defaultText, fontSize: scale(11), textAlign: 'center', marginTop: verticalScale(6) },
 });

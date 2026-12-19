@@ -18,7 +18,6 @@ import {
     useNavigation,
     useRoute,
 } from '@react-navigation/native';
-import { Dialog } from '@rneui/themed';
 import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-simple-toast';
 
@@ -124,6 +123,7 @@ const CourseTabContent = () => {
     );
     const topTabNavigationRef = useRef(null);
     const moreMenuRef = useRef(null);
+    const addCourseRef = useRef(null);
     // 分屏左欄寬度：用戶可拖分隔線調整並持久化；右欄吃剩下的空間
     const [searchPaneWidth, setSearchPaneWidth] = useState(
         SEARCH_PANE_DEFAULT_WIDTH,
@@ -147,7 +147,6 @@ const CourseTabContent = () => {
         dismissPlanRolloverNotice,
     } = useCoursePlan();
 
-    const [isUpdating, setIsUpdating] = useState(false);
     const canClear = planList.length > 0;
     // null：尚未讀完上次段落；讀完後才掛 Navigator，避免 initialRouteName 失效閃一下
     const [initialSegment, setInitialSegment] = useState(null);
@@ -275,16 +274,7 @@ const CourseTabContent = () => {
         setLocalStorage(SPLIT_PANE_WIDTH_STORAGE_KEY, SEARCH_PANE_DEFAULT_WIDTH);
     }, []);
 
-    const handleManualUpdate = useCallback(async () => {
-        setIsUpdating(true);
-        try {
-            await refreshCourseData({ force: true });
-        } catch (error) {
-            Alert.alert('ARK Courses error, 請聯繫開發者！', String(error));
-        } finally {
-            setIsUpdating(false);
-        }
-    }, [refreshCourseData]);
+    const handleManualUpdate = useCallback(() => refreshCourseData({ force: true }), [refreshCourseData]);
 
     const handleOpenSharePoint = useCallback(() => {
         logToFirebase('funcUse', { funcName: 'timetable_sharepoint' });
@@ -430,6 +420,7 @@ const CourseTabContent = () => {
 
     const menuProps = {
         segment: isLarge ? COURSE_TIMETABLE_SEGMENT : activeSegment,
+        isSplitPane: isLarge,
         programmeLevel,
         catalogMetadata,
         onManualUpdate: handleManualUpdate,
@@ -504,6 +495,7 @@ const CourseTabContent = () => {
         <View style={{ backgroundColor: bg_color, flex: 1 }}>
             <CourseChromeProvider
                 moreMenuRef={moreMenuRef}
+                addCourseRef={addCourseRef}
                 topChromeHeight={topChromeHeight}
                 useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}>
                 {isLarge ? (
@@ -581,18 +573,10 @@ const CourseTabContent = () => {
                         />
                     </Tab.Navigator>
                 ) : null}
+                {useNativeHeader ? (
+                    <CourseMoreMenu ref={moreMenuRef} hideTrigger {...menuProps} />
+                ) : null}
             </CourseChromeProvider>
-
-            {useNativeHeader ? (
-                <CourseMoreMenu ref={moreMenuRef} hideTrigger {...menuProps} />
-            ) : null}
-
-            <Dialog
-                isVisible={isUpdating}
-                statusBarTranslucent
-                overlayStyle={{ backgroundColor: bg_color }}>
-                <Dialog.Loading />
-            </Dialog>
             <LocalCourseInspector />
         </View>
     );

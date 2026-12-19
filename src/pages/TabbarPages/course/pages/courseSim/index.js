@@ -2,6 +2,7 @@ import React, {
     useState,
     useEffect,
     useLayoutEffect,
+    useImperativeHandle,
     useRef,
     useCallback,
     useContext,
@@ -10,19 +11,14 @@ import React, {
 import {
     Animated,
     View,
-    TouchableOpacity,
     Alert,
     StyleSheet,
     Keyboard,
     Platform,
     useWindowDimensions,
-    LayoutAnimation,
 } from 'react-native';
 
 import { scale, verticalScale } from 'react-native-size-matters';
-import { ClipboardText } from 'phosphor-react-native/src/icons/ClipboardText';
-import { CalendarDots } from 'phosphor-react-native/src/icons/CalendarDots';
-import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import { Warning } from 'phosphor-react-native/src/icons/Warning';
 import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 import moment from 'moment';
@@ -31,7 +27,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from 'i18next';
 import {
     BottomSheetTextInput,
-    BottomSheetScrollView,
     useBottomSheetScrollableCreator,
 } from '@gorhom/bottom-sheet';
 import { FlashList } from '@shopify/flash-list';
@@ -53,7 +48,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import PhosphorFeatureIcon from '../../../info/home/search/components/PhosphorFeatureIcon';
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
-import TextInput from '../../../../../components/AppTextInput';
 import searchFieldStyles, {
     SEARCH_FIELD_CLEAR_ICON_SIZE,
     SEARCH_FIELD_ICON_SIZE,
@@ -61,9 +55,7 @@ import searchFieldStyles, {
 } from '../../../../../components/searchFieldStyles';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
-import { openLink } from '../../../../../utils/browser';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
-import { UM_ISW, UM_ISW_NEW } from '../../../../../utils/pathMap';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../../utils/trigger';
 import {
@@ -78,11 +70,9 @@ import TopScrollEdgeBackdrop, {
     SCROLL_EDGE_FADE_HEIGHT,
 } from '../../../../../components/TopScrollEdgeBackdrop';
 import {
-    getSectionFilterStatus,
     getSlotKey,
 } from '../../hooks/useConflict';
-import { normalizeImportText } from '../../utils/parseImportData';
-import { importTimetable, showPlanError } from './utils/importTimetable';
+import { showPlanError } from './utils/importTimetable';
 import AddCourseFab from '../../components/AddCourseFab';
 import CourseActionMenuCard from '../../components/CourseActionMenuCard';
 import CourseTimeRangePicker from '../../components/CourseTimeRangePicker';
@@ -92,7 +82,9 @@ import {
     handleCourseInfoMenuAction,
 } from '../../utils/courseInfoMenu';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
-import courseImportStyles from '../../components/courseImportStyles';
+import TimetableEmptyState from '../../components/TimetableEmptyState';
+import CourseFilterChip from '../../components/CourseFilterChip';
+import ManualCourseList from './components/ManualCourseList';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { COURSE_SEARCH_SEGMENT } from '../../../../../utils/courseNavigation';
 import {
@@ -225,7 +217,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         dropAllSections,
         conflictSlotKeys,
         timetableDifferences,
-        importFromISW,
     } = useCoursePlan();
 
     const academicYear = catalogMetadata?.active?.academicYear;
@@ -273,8 +264,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             : null;
 
     // state
-    const [importTimeTableText, setImportTimeTableText] = useState(''); // 空課表引導的貼上導入
-    const [useSIWeb, setUseSIWeb] = useState(true);
     // 必須是字串：web 的 <input> 收到 value={null} 會報錯並退化成非受控
     const [searchText, setSearchText] = useState(initialCheckCode ?? '');
     const [perSearchText, setPerSearchText] = useState(null);
@@ -411,7 +400,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const textSearchRef = useRef();
     const bottomSheetRef = useRef();
-    const replacementListScrollable = useBottomSheetScrollableCreator({
+    const sheetListScrollable = useBottomSheetScrollableCreator({
         focusHook: useFocusEffect,
     });
 
@@ -424,7 +413,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         white,
         bg_color,
         unread,
-        success,
         warning,
         TIME_TABLE_COLOR,
         featuresScreen,
@@ -433,7 +421,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const insets = useSafeAreaInsets();
     const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-    const { topChromeHeight, useNativeLiquidGlassHeader, moreMenuRef } = useCourseChrome();
+    const { topChromeHeight, useNativeLiquidGlassHeader, moreMenuRef, addCourseRef } = useCourseChrome();
     const courseSimTopInset = topChromeHeight;
     const scrollY = useRef(new Animated.Value(0)).current;
     const handleTopScroll = useCallback(event => {
@@ -465,30 +453,11 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             fontSize: scale(20),
             textAlign: 'center',
         },
-        buttonContainer: {
-            backgroundColor: themeColor,
-            borderRadius: scale(10),
-            padding: scale(10),
-            margin: scale(10),
-        },
-        // 引導頁面樣式
-        ...courseImportStyles({ black, white, themeColor, themeColorUltraLight, tonal }),
-        footerText: {
-            ...uiStyle.defaultText,
-            color: black.third,
-            fontSize: scale(11),
-            textAlign: 'center',
-        },
         // 與搵課 FilterPanel classItmStyle 對齊
         filterButtonContainer: {
             borderRadius: scale(10),
             borderColor: black.third,
             marginHorizontal: scale(2),
-        },
-        searchResultText: {
-            ...uiStyle.defaultText,
-            color: black.third,
-            textAlign: 'center',
         },
         courseCard: {
             margin: scale(3),
@@ -497,19 +466,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             backgroundColor: tonal.primary15,
             borderWidth: 1,
             borderColor: themeColorUltraLight,
-        },
-        // 衝突：紅底 + 紅框，比單色邊框更易辨識
-        conflictCourseCard: {
-            backgroundColor: tonal.unread15,
-            borderColor: unread,
-        },
-        // 可選：綠底 + 綠框，對應無衝突 Section
-        successCourseCard: {
-            backgroundColor: tonal.success15,
-            borderColor: success,
-        },
-        sectionSearchCard: {
-            width: '45%',
         },
     });
 
@@ -653,6 +609,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 setBottomSheetMode('search');
                 setReplacementTarget(null);
                 setReplacementCourseCode(null);
+                setPerSearchText(null);
                 if (check.length > 0) {
                     setSearchText(check);
                 }
@@ -1233,7 +1190,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     };
 
     /** 開啟加課 sheet；空課表時直接展開到最大，讓搜尋結果一次看完 */
-    const openCourseSearch = () => {
+    const openCourseSearch = useCallback(() => {
         if (Keyboard.isVisible()) {
             Keyboard.dismiss();
         }
@@ -1253,7 +1210,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
         setHasOpenCourseSearch(true);
         verScroll.current?.scrollTo({ y: 0 });
-    };
+    }, [planSlots.length]);
+
+    useImperativeHandle(addCourseRef, () => ({
+        add: openCourseSearch,
+        search: isSplitPane ? null : () => navigation.navigate(COURSE_SEARCH_SEGMENT),
+    }), [openCourseSearch, isSplitPane, navigation]);
 
     /** 從課程卡片開啟平替課程 sheet。 */
     const openReplacementSearch = course => {
@@ -1377,348 +1339,30 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         );
     };
 
-    /**
-     * 空課表引導的一鍵導入。
-     * 優先用輸入框文字；若為空則自動讀取剪貼簿（方便用戶只複製、不手動貼上）。
-     */
-    const importCourseData = async () => {
-        trigger();
-        Keyboard.dismiss();
-
-        await importTimetable(importTimeTableText, setImportTimeTableText, importFromISW);
-    };
-
-    // 渲染首次使用引導頁面
-    const renderFirstUse = () => {
-        const canImport = importTimeTableText.length > 0;
-
-        return (
-            <View
-                style={{ paddingHorizontal: scale(16), paddingTop: scale(16) }}>
-                {/* 頁面標題 */}
-                <Text style={s.guideTitle}>
-                    {t('如何開始使用模擬課表？', { ns: 'timetable' })}
-                </Text>
-
-                {/* 方法一卡片：手動添加 */}
-                <View style={s.methodCard}>
-                    <View
-                        style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            marginBottom: scale(10),
-                        }}>
-                        <View style={s.stepBadge}>
-                            <Text style={s.stepBadgeText}>
-                                {t('方法', { ns: 'timetable' })} 1
-                            </Text>
-                        </View>
-                    </View>
-                    <View
-                        style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <PhosphorFeatureIcon
-                            name="plus-circle"
-                            size={scale(28)}
-                            color={themeColor}
-                        />
-                        <Text style={s.cardDescription}>
-                            {t('右下角按鈕手動加課！', { ns: 'timetable' })}
-                        </Text>
-                    </View>
-
-                    <View style={s.guideDivider} />
-
-                    <TouchableScale
-                        style={s.stepButton}
-                        onPress={() => {
-                            trigger();
-                            openCourseSearch();
-                        }}>
-                        <View
-                            style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                            }}>
-                            <PhosphorFeatureIcon
-                                name="plus"
-                                weight="regular"
-                                size={scale(16)}
-                                color={themeColor}
-                                style={{ marginRight: scale(6) }}
-                            />
-                            <Text style={s.stepButtonText}>
-                                {t('加課', { ns: 'timetable' })}
-                            </Text>
-                        </View>
-                    </TouchableScale>
-                </View>
-
-                {/* 方法二卡片：ISW 導入（保留輸入框，讓用戶知道要複製什麼） */}
-                <View style={s.methodCard}>
-                    <View
-                        style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            marginBottom: scale(10),
-                        }}>
-                        <View style={s.stepBadge}>
-                            <Text style={s.stepBadgeText}>
-                                {t('方法', { ns: 'timetable' })} 2
-                            </Text>
-                        </View>
-                    </View>
-                    <View
-                        style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            marginBottom: scale(12),
-                        }}>
-                        <ClipboardText
-                            weight="duotone"
-                            size={scale(28)}
-                            color={themeColor}
-                        />
-                        <Text style={s.cardDescription}>
-                            {t('從 ISW 複製整週課表', { ns: 'timetable' })}
-                        </Text>
-                    </View>
-
-                    {/* Step 2.1: 跳轉 ISW；已貼上內容時收起，減少干擾 */}
-                    {canImport ? null : (
-                        <View style={{ marginBottom: scale(10) }}>
-                            <SegmentedTabControl
-                                options={[
-                                    { key: 'siapp', label: 'SIAPP' },
-                                    { key: 'siweb', label: 'SIWeb' },
-                                ]}
-                                selectedIndex={useSIWeb ? 1 : 0}
-                                onChange={index => {
-                                    if ((index === 1) === useSIWeb) return;
-                                    trigger('selection');
-                                    setUseSIWeb(index === 1);
-                                }}
-                                inset
-                                medium
-                                fullWidth
-                            />
-                            {useSIWeb && (
-                                <Text style={[s.inputLabel, { marginTop: scale(10), marginBottom: 0 }]}>
-                                    {t('SIWeb 只限澳大內網登入，校外請用 SIAPP。', { ns: 'timetable' })}
-                                </Text>
-                            )}
-                        </View>
-                    )}
-                    {canImport ? null : (
-                        <TouchableScale
-                            style={s.stepButton}
-                            onPress={() => {
-                                trigger();
-                                logToFirebase('funcUse', { funcName: 'timetable_isw' });
-                                openLink(useSIWeb ? UM_ISW : UM_ISW_NEW);
-                            }}>
-                            <View
-                                style={{
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                }}>
-                                <PhosphorFeatureIcon
-                                    name="arrow-square-out"
-                                    weight="regular"
-                                    size={scale(16)}
-                                    color={themeColor}
-                                    style={{ marginRight: scale(6) }}
-                                />
-                                <Text style={s.stepButtonText}>
-                                    {`2.1 ${t(useSIWeb ? '登入 SIWeb' : '登入 SIAPP', { ns: 'timetable' })}`}
-                                </Text>
-                            </View>
-                        </TouchableScale>
-                    )}
-
-                    <View style={s.guideDivider} />
-
-                    {canImport ? null : (
-                        <>
-                            <Text style={s.inputLabel}>
-                                {`2.2 ${t('複製課表', { ns: 'timetable' })}`}
-                            </Text>
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                {useSIWeb ? (
-                                    <ClipboardText weight="duotone" size={scale(28)} color={themeColor} />
-                                ) : (
-                                    <CalendarDots weight="duotone" size={scale(28)} color={themeColor} />
-                                )}
-                                <Text style={s.cardDescription}>
-                                    {t(useSIWeb
-                                        ? '登入後，點擊左側選單的「Timetable」，全選並複製課表。'
-                                        : '開啟 Timetable Calendar，點擊周視圖，全選並複製課表。', { ns: 'timetable' })}
-                                </Text>
-                            </View>
-                            <View style={s.guideDivider} />
-                        </>
-                    )}
-
-                    <Text style={s.inputLabel}>
-                        {`2.3 ${t('貼上課表', { ns: 'timetable' })}`}
-                    </Text>
-                    <TextInput
-                        selectTextOnFocus
-                        multiline
-                        numberOfLines={6}
-                        onChangeText={text =>
-                            setImportTimeTableText(normalizeImportText(text))
-                        }
-                        placeholder={t('在這裏貼上複製的課表', { ns: 'timetable' })}
-                        placeholderTextColor={black.third}
-                        value={importTimeTableText}
-                        style={s.guideTextInput}
-                        returnKeyType="done"
-                        blurOnSubmit
-                        onSubmitEditing={importCourseData}
-                        clearButtonMode="always"
-                    />
-
-                    <Text style={s.inputHint}>
-                        {t('請先貼上課表，再點選導入。', {
-                            ns: 'timetable',
-                        })}
-                    </Text>
-
-                    {/* 一鍵導入：輸入框有內容直接導入；空則自動讀剪貼簿 */}
-                    <TouchableScale
-                        style={{
-                            ...s.importButton,
-                            backgroundColor: canImport
-                                ? tonal.success30
-                                : tonal.primary30,
-                        }}
-                        onPress={importCourseData}>
-                        <View
-                            style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                            }}>
-                            <DownloadSimple
-                                weight="duotone"
-                                size={scale(18)}
-                                color={canImport ? success : themeColor}
-                                style={{ marginRight: scale(6) }}
-                            />
-                            <Text
-                                style={{
-                                    ...s.importButtonText,
-                                    color: canImport ? success : themeColor,
-                                }}>
-                                {t('一鍵導入到模擬課表', { ns: 'timetable' })}
-                            </Text>
-                        </View>
-                    </TouchableScale>
-                </View>
-
-                {/* 聯絡資訊與致敬 */}
-                <View
-                    style={{
-                        alignItems: 'center',
-                        marginTop: scale(20),
-                        marginBottom: scale(30),
-                    }}>
-                    <Text style={s.footerText}>
-                        {'如有問題，立即聯繫 umacark@gmail.com'}
-                    </Text>
-                    <Text style={{ ...s.footerText, marginTop: scale(8) }}>
-                        {
-                            '靈感源自 kchomacau, Raywong 前輩的\n"課表模擬"開源倉庫！'
-                        }
-                    </Text>
-                </View>
-            </View>
-        );
-    };
-
     const renderDayFilter = () => {
+        const labels = ['一', '二', '三', '四', '五', '六', '日'];
         return (
-            <View
-                style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginVertical: verticalScale(5),
-                }}>
-                {dayFilterChoice ? (
-                    <TouchableScale
-                        style={{
-                            ...s.filterButtonContainer,
-                            paddingHorizontal: scale(4),
-                            paddingVertical: scale(3),
-                            backgroundColor: tonal.primary15,
-                            marginRight: scale(2),
-                        }}
+            <View style={{
+                flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                flexWrap: 'wrap', marginTop: verticalScale(10), marginBottom: verticalScale(5), rowGap: scale(6),
+            }}>
+                {[null, ...dayList].map((day, index) => (
+                    <CourseFilterChip
+                        key={day ?? 'all'}
+                        label={t(day ? labels[index - 1] : '全部', { ns: 'timetable' })}
+                        selected={day === dayFilterChoice}
+                        color={isLight ? theme.sheetAction : themeColor}
                         onPress={() => {
-                            trigger();
-                            LayoutAnimation.configureNext(
-                                LayoutAnimation.Presets.spring,
-                            );
-                            // 清空星期與時段，隱藏下方時段篩選列
-                            setDayFilterChoice(null);
-                            setTimeFilterFrom(timeFrom);
-                            setTimeFilterTo(timeTo);
+                            trigger('selection');
+                            const next = day === dayFilterChoice ? null : day;
+                            setDayFilterChoice(next);
+                            if (!next) {
+                                setTimeFilterFrom(timeFrom);
+                                setTimeFilterTo(timeTo);
+                            }
                         }}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('清除', { ns: 'timetable' })}>
-                        <PhosphorFeatureIcon
-                            name="x"
-                            weight="regular"
-                            size={scale(14)}
-                            color={themeColor}
-                        />
-                    </TouchableScale>
-                ) : null}
-                {dayList.map(day => {
-                    const isSelected = day === dayFilterChoice;
-
-                    return (
-                        <TouchableScale
-                            key={day}
-                            style={{
-                                ...s.filterButtonContainer,
-                                paddingHorizontal: scale(5),
-                                paddingVertical: scale(3),
-                                backgroundColor: isSelected
-                                    ? tonal.primary15
-                                    : null,
-                            }}
-                            onPress={() => {
-                                trigger();
-                                LayoutAnimation.configureNext(
-                                    LayoutAnimation.Presets.spring,
-                                );
-                                if (isSelected) {
-                                    // 取消星期時一併還原時段
-                                    setDayFilterChoice(null);
-                                    setTimeFilterFrom(timeFrom);
-                                    setTimeFilterTo(timeTo);
-                                } else {
-                                    setDayFilterChoice(day);
-                                }
-                            }}>
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: isSelected
-                                        ? themeColor
-                                        : black.third,
-                                    fontWeight: isSelected ? '900' : 'normal',
-                                    fontSize: scale(12),
-                                }}>
-                                {day}
-                            </Text>
-                        </TouchableScale>
-                    );
-                })}
+                    />
+                ))}
             </View>
         );
     };
@@ -2375,7 +2019,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             : item['Course Code']
                     }
                     renderItem={renderReplacementItem}
-                    renderScrollComponent={replacementListScrollable}
+                    renderScrollComponent={sheetListScrollable}
                     contentContainerStyle={{
                         paddingBottom:
                             Math.max(insets.bottom, verticalScale(16)) +
@@ -2409,383 +2053,66 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         );
     };
 
-    /**
-     * 渲染課程搜索界面
-     */
-    const renderCourseSearch = () => {
-        const filterCourseList = searchText
-            ? handleSearchFilterCourse(searchText)
-            : [];
-        // 必須是布林：'' && ... 會把空字串當文字節點塞進 View，web 會報錯
-        const haveSearchResult =
-            Boolean(searchText) && filterCourseList.length > 0;
-        const activeTimeFilter = {
-            day: dayFilterChoice,
-            from: timeFilterFrom,
-            to: timeFilterTo,
-        };
-        const allSectionsConflict = sectionStatusObj => {
-            const sectionStatuses = Object.values(sectionStatusObj);
-            return (
-                sectionStatuses.length > 0 &&
-                sectionStatuses.every(status => status === 'conflict')
-            );
-        };
-
-        // 整理所有候選課程的 Section
-        const courseCodeObj = {};
-        const courseSectionStatusObj = {};
-        if (haveSearchResult) {
-            filterCourseList.forEach(i => {
-                const codeRes = courseTimeList.filter(itm =>
-                    itm['Course Code'].toUpperCase() === i['Course Code'].toUpperCase(),
-                );
-                const sectionObj = lodash.groupBy(codeRes, 'Section');
-                courseCodeObj[i['Course Code']] = sectionObj;
-                courseSectionStatusObj[i['Course Code']] = lodash.mapValues(
-                    sectionObj,
-                    sectionSlots =>
-                        getSectionFilterStatus({
-                            sectionSlots,
-                            planSlots,
-                            timeFilter: activeTimeFilter,
-                        }),
-                );
-            });
+    const searchCourses = useMemo(() => {
+        if (!searchText.trim()) return [];
+        if (perSearchText !== null) {
+            return activeCourseList.filter(course => course['Course Code'] === searchText);
         }
+        return lodash.sortBy(activeCourseList.filter(course => courseMatchesSearch(course, searchText)), ['Course Code']);
+    }, [activeCourseList, perSearchText, searchText]);
 
-        return (
-            <View style={{ width: '100%', padding: scale(10) }}>
-                {/* 搜索列：膠囊輸入 +「取消」關閉 sheet */}
-                {renderBottomSheetSearchBar({
-                    inputRef: textSearchRef,
-                    value: searchText,
-                    onChangeText: text => {
-                        searchEntry.current = null;
-                        setSearchText(text);
-                        if (text.length === 0) {
-                            setPerSearchText(null);
-                        }
-                    },
-                    placeholder: t('搜索課程：ECE, 電氣, AIM...', {
-                        ns: 'timetable',
-                    }),
-                    showBack: Boolean(perSearchText),
-                    onBackPress: () => {
-                        setSearchText(perSearchText ?? '');
-                        setPerSearchText(null);
-                    },
-                })}
-
-                <BottomSheetScrollView
-                    contentContainerStyle={{
-                        paddingBottom:
-                            Math.max(insets.bottom, verticalScale(16)) +
-                            verticalScale(24),
-                    }}>
-                    {/* 篩選條件（星期與時間） */}
+    const renderCourseSearch = () => (
+        <ManualCourseList
+            hasQuery={Boolean(searchText.trim())}
+            courses={searchCourses}
+            drilled={perSearchText !== null}
+            searchBar={renderBottomSheetSearchBar({
+                inputRef: textSearchRef,
+                value: searchText,
+                onChangeText: text => {
+                    searchEntry.current = null;
+                    setSearchText(text);
+                },
+                placeholder: t('搜索課程：ECE, 電氣, AIM...', { ns: 'timetable' }),
+            })}
+            filters={(
+                <>
                     {renderDayFilter()}
                     {dayFilterChoice && renderTimeFilter()}
-
-                    {/* 搜索結果（勿在 ScrollView 內嵌 VirtualizedList） */}
-                    {haveSearchResult && filterCourseList.length > 1 && (
-                        <View
-                            style={{
-                                marginTop: scale(5),
-                                marginLeft: scale(10),
-                                flexDirection: 'row',
-                                flexWrap: 'wrap',
-                            }}>
-                            {filterCourseList.map(item => {
-                                const sectionStatusObj =
-                                    courseSectionStatusObj[
-                                    item['Course Code']
-                                    ];
-                                const hasCourseConflict =
-                                    allSectionsConflict(sectionStatusObj);
-                                let dayInFilter = true;
-
-                                if (dayFilterChoice) {
-                                    dayInFilter = Object.values(
-                                        sectionStatusObj,
-                                    ).some(Boolean);
-                                }
-
-                                if (!dayInFilter) {
-                                    return null;
-                                }
-
-                                return (
-                                    <TouchableOpacity
-                                        key={item['Course Code']}
-                                        style={[
-                                            s.courseCard,
-                                            hasCourseConflict
-                                                ? s.conflictCourseCard
-                                                : s.successCourseCard,
-                                        ]}
-                                        onPress={() => {
-                                            trigger();
-                                            setPerSearchText(searchText);
-                                            setSearchText(item['Course Code']);
-                                            verScroll.current?.scrollTo({
-                                                y: 0,
-                                            });
-                                        }}>
-                                        <Text
-                                            style={{
-                                                ...s.searchResultText,
-                                                fontSize: scale(15),
-                                                color: hasCourseConflict
-                                                    ? unread
-                                                    : success,
-                                                fontWeight: 'bold',
-                                            }}>
-                                            {item['Course Code']}
-                                        </Text>
-                                        <Text style={s.searchResultText}>
-                                            {getCourseDisplayTitle(
-                                                item['Course Code'],
-                                                item['Course Title'],
-                                            )}
-                                        </Text>
-                                        <Text style={s.searchResultText}>
-                                            {getCourseDisplayTitle(
-                                                item['Course Code'],
-                                                item['Course Title Chi'],
-                                            )}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    )}
-
-                    {/* 單一課程詳細 Section 顯示 */}
-                    {haveSearchResult &&
-                        filterCourseList.length === 1 &&
-                        filterCourseList.map(i => {
-                            const sectionObj = courseCodeObj[i['Course Code']];
-                            const sectionStatusObj =
-                                courseSectionStatusObj[i['Course Code']];
-                            const hasCourseConflict =
-                                allSectionsConflict(sectionStatusObj);
-                            return (
-                                <View
-                                    style={{
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        width: '100%',
-                                    }}>
-                                    {/* 刪除該課程所有 Section */}
-                                    <TouchableOpacity
-                                        style={{
-                                            ...s.buttonContainer,
-                                            backgroundColor: tonal.unread30,
-                                            borderRadius: scale(5),
-                                            padding: scale(3),
-                                        }}
-                                        onPress={() => handleDropCourse(i['Course Code'], null, true)}>
-                                        <Text
-                                            style={{
-                                                ...s.searchResultText,
-                                                color: unread,
-                                                fontWeight: 'bold',
-                                            }}>
-                                            {`${t('刪除所有', { ns: 'timetable' })} ${i['Course Code']}`}
-                                        </Text>
-                                    </TouchableOpacity>
-
-                                    <Text
-                                        style={{
-                                            ...s.searchResultText,
-                                            fontWeight: 'bold',
-                                        }}>{`↓ ${t('全部放入課表', { ns: 'timetable' })}`}</Text>
-
-                                    <TouchableOpacity
-                                        style={[
-                                            s.courseCard,
-                                            hasCourseConflict
-                                                ? s.conflictCourseCard
-                                                : s.successCourseCard,
-                                        ]}
-                                        onPress={() => {
-                                            trigger();
-                                            showAddedCourses(async () => {
-                                                const courseCode = i['Course Code'];
-                                                const result = await addAllSections(courseCode, sectionObj);
-                                                if (result.status === 'saved') {
-                                                    logAddedCourseSections(courseCode, result.slots, 'timetable_add_all');
-                                                }
-                                                return result;
-                                            });
-                                            setSearchText(i['Course Code']);
-                                            verScroll.current?.scrollTo({
-                                                y: 0,
-                                            });
-                                        }}>
-                                        <Text
-                                            style={{
-                                                ...s.searchResultText,
-                                                fontSize: scale(15),
-                                                color: hasCourseConflict
-                                                    ? unread
-                                                    : success,
-                                                fontWeight: 'bold',
-                                            }}>
-                                            {i['Course Code']}
-                                        </Text>
-                                        <Text style={s.searchResultText}>
-                                            {getCourseDisplayTitle(
-                                                i['Course Code'],
-                                                i['Course Title'],
-                                            )}
-                                        </Text>
-                                        <Text style={s.searchResultText}>
-                                            {getCourseDisplayTitle(
-                                                i['Course Code'],
-                                                i['Course Title Chi'],
-                                            )}
-                                        </Text>
-                                    </TouchableOpacity>
-
-                                    <Text
-                                        style={{
-                                            ...s.searchResultText,
-                                            fontWeight: 'bold',
-                                        }}>{`↓ ${t('選取單節', { ns: 'timetable' })}`}</Text>
-                                    <View
-                                        style={{
-                                            marginTop: scale(5),
-                                            width: '100%',
-                                            ...(Object.keys(sectionObj)
-                                                .length > 1
-                                                ? {
-                                                    flexDirection: 'row',
-                                                    flexWrap: 'wrap',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                }
-                                                : null),
-                                        }}>
-                                        {Object.keys(sectionObj)
-                                            .sort()
-                                            .map(sectionKey => {
-                                                const courseInfo =
-                                                    sectionObj[sectionKey][0];
-                                                const sectionStatus =
-                                                    sectionStatusObj[
-                                                    sectionKey
-                                                    ];
-                                                const hasSectionConflict =
-                                                    sectionStatus ===
-                                                    'conflict';
-                                                const sortedSection = daySort(
-                                                    sectionObj[sectionKey],
-                                                );
-
-                                                const dayInFilter =
-                                                    !dayFilterChoice ||
-                                                    Boolean(sectionStatus);
-
-                                                if (!dayInFilter) {
-                                                    return null;
-                                                }
-
-                                                return (
-                                                    <TouchableOpacity
-                                                        key={sectionKey}
-                                                        style={[
-                                                            s.courseCard,
-                                                            s.sectionSearchCard,
-                                                            hasSectionConflict
-                                                                ? s.conflictCourseCard
-                                                                : s.successCourseCard,
-                                                        ]}
-                                                        onPress={() => {
-                                                            trigger();
-                                                            showAddedCourses(() => addCourseToTimetable(courseInfo, 'timetable_search'));
-                                                        }}>
-                                                        {courseInfo[
-                                                            'Course Code'
-                                                        ]?.startsWith(
-                                                            'CPED',
-                                                        ) && (
-                                                                <>
-                                                                    <Text
-                                                                        style={
-                                                                            s.searchResultText
-                                                                        }>
-                                                                        {getCourseSectionDisplayTitle(
-                                                                            courseInfo[
-                                                                                'Course Code'
-                                                                            ],
-                                                                            courseInfo[
-                                                                                'Course Title'
-                                                                            ],
-                                                                        )}
-                                                                    </Text>
-                                                                    <Text
-                                                                        style={
-                                                                            s.searchResultText
-                                                                        }>
-                                                                        {getCourseSectionDisplayTitle(
-                                                                            courseInfo[
-                                                                                'Course Code'
-                                                                            ],
-                                                                            courseInfo[
-                                                                                'Course Title Chi'
-                                                                            ],
-                                                                        )}
-                                                                    </Text>
-                                                                </>
-                                                            )}
-                                                        <Text
-                                                            style={{
-                                                                ...s.searchResultText,
-                                                                color: hasSectionConflict
-                                                                    ? unread
-                                                                    : success,
-                                                                fontSize:
-                                                                    scale(15),
-                                                                fontWeight:
-                                                                    'bold',
-                                                            }}>
-                                                            {sectionKey}
-                                                        </Text>
-                                                        <Text
-                                                            style={{
-                                                                ...s.searchResultText,
-                                                                color: themeColor,
-                                                            }}>
-                                                            {
-                                                                courseInfo[
-                                                                'Teacher Information'
-                                                                ]
-                                                            }
-                                                        </Text>
-                                                        {sortedSection.map(
-                                                            itm => (
-                                                                <Text
-                                                                    key={`${itm.Day}-${itm['Time From']}-${itm['Time To']}`}
-                                                                    style={
-                                                                        s.searchResultText
-                                                                    }>
-                                                                    {`${itm.Day} ${itm['Time From']} ~ ${itm['Time To']}`}
-                                                                </Text>
-                                                            ),
-                                                        )}
-                                                    </TouchableOpacity>
-                                                );
-                                            })}
-                                    </View>
-                                </View>
-                            );
-                        })}
-                </BottomSheetScrollView>
-            </View>
-        );
-    };
+                </>
+            )}
+            day={dayFilterChoice}
+            from={timeFilterFrom}
+            to={timeFilterTo}
+            scrollable={sheetListScrollable}
+            bottomInset={Math.max(floatingBottom, insets.bottom) + verticalScale(18)}
+            onSelect={code => {
+                trigger();
+                Keyboard.dismiss();
+                setPerSearchText(searchText);
+                setSearchText(code);
+                verScroll.current?.scrollTo({ y: 0, animated: !reducedMotion });
+            }}
+            onBack={() => {
+                trigger();
+                setSearchText(perSearchText ?? '');
+                setPerSearchText(null);
+            }}
+            onClose={closeCourseSearch}
+            onAdd={course => showAddedCourses(() => addCourseToTimetable(course, 'timetable_search'))}
+            onAddAll={(courseCode, groups) => {
+                showAddedCourses(async () => {
+                    const result = await addAllSections(courseCode, groups);
+                    if (result.status === 'saved') {
+                        logAddedCourseSections(courseCode, result.slots, 'timetable_add_all');
+                    }
+                    return result;
+                });
+                verScroll.current?.scrollTo({ y: 0, animated: !reducedMotion });
+            }}
+            onRemove={(code, section) => handleDropCourse(code, section, true)}
+        />
+    );
 
     /**
      * 一般加課與平替列表共用的課程文字匹配。
@@ -2822,22 +2149,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             String(course?.['Offering Department'] || '')
                 .toUpperCase()
                 .includes(upperInputText)
-        );
-    }
-
-    /**
-     * 返回搜索候選所需的課程列表
-     *
-     * @param {string} inputText - 用戶輸入的搜索文本
-     *
-     * @returns {Array} - 符合搜索條件的課程列表
-     */
-    function handleSearchFilterCourse(inputText) {
-        return lodash.sortBy(
-            lodash.filter(activeCourseList, course =>
-                courseMatchesSearch(course, inputText),
-            ),
-            ['Course Code'],
         );
     }
 
@@ -3114,12 +2425,13 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 scrollEventThrottle={16}
                 onScroll={handleTopScroll}
                 contentContainerStyle={{
+                    flexGrow: visiblePlanSlots.length ? undefined : 1,
                     paddingTop: courseSimTopInset,
                     // 預留底部分段切換器；iOS 原生 Tab 疊層已計入 floatingBottom
-                    paddingBottom: floatingBottom + verticalScale(50),
+                    paddingBottom: floatingBottom + (visiblePlanSlots.length ? verticalScale(50) : scale(96)),
                 }}>
                 {/* 渲染課表或首次使用提示 */}
-                <View style={{ flex: 1 }}>
+                <View style={visiblePlanSlots.length ? { flex: 1 } : { flexGrow: 1 }}>
                     {differenceCount > 0 && (
                         <View
                             onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)}
@@ -3161,7 +2473,10 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             </>
                         ) : null
                     ) : (
-                        renderFirstUse()
+                        <TimetableEmptyState
+                            onImport={() => moreMenuRef.current?.openImport()}
+                            onAdd={openCourseSearch}
+                        />
                     )}
                 </View>
             </ScrollView>
@@ -3186,11 +2501,17 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             <AddCourseFab
                 bottom={floatingBottom}
                 visible={!hasOpenCourseSearch}
-                onAddPress={openCourseSearch}
+                onAddPress={() => {
+                    logToFirebase('course_timetable_action', { entry_source: 'fab', action: 'add' });
+                    openCourseSearch();
+                }}
                 onSearchPress={
                     isSplitPane
                         ? undefined
-                        : () => navigation.navigate(COURSE_SEARCH_SEGMENT)
+                        : () => {
+                            logToFirebase('course_timetable_action', { entry_source: 'fab', action: 'search' });
+                            navigation.navigate(COURSE_SEARCH_SEGMENT);
+                        }
                 }
             />
 
@@ -3198,6 +2519,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 key={sheetKey}
                 ref={bottomSheetRef}
                 page={'courseSim'}
+                handleBackgroundColor={bottomSheetMode === 'search' ? bg_color : white}
+                topCornerRadius={bottomSheetMode === 'search' ? scale(24) : undefined}
                 index={sheetIndex}
                 topInset={topChromeHeight > 0 ? topChromeHeight + verticalScale(6) : undefined}
                 // Tab 已隱藏，sheet 需延伸至螢幕底部

@@ -846,6 +846,7 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
             preenrollCatalog: preenrollResult.catalog,
             adddropCatalog: adddropResult.catalog,
             metadata: nextMetadata,
+            checkSucceeded: preenrollResult.succeeded && adddropResult.succeeded,
         };
     })();
 
@@ -1054,6 +1055,7 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
         return {
             catalog: result.catalog,
             metadata: nextMetadata,
+            checkSucceeded: result.succeeded,
         };
     })();
 

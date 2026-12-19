@@ -178,10 +178,11 @@ const useCourseData = () => {
         if (programmeLevel === PROGRAMME_LEVELS.postgraduate) {
             const result = await refreshPostgraduateCatalog({ force });
             if (generation === catalogGeneration.current) applyPostgraduateCatalog(result);
-            return;
+            return result.checkSucceeded === true;
         }
         const catalogs = await refreshCourseCatalogs({ force });
         if (generation === catalogGeneration.current) applyCatalogs(catalogs);
+        return catalogs.checkSucceeded === true;
     }, [applyCatalogs, applyPostgraduateCatalog, programmeLevel]);
 
     const selectCoursePeriod = useCallback(async periodId => {

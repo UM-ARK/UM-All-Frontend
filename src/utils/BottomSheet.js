@@ -86,7 +86,7 @@ const CustomBottomSheet = forwardRef((props, ref) => {
                 animatedStyles,
             ]}
             handleStyle={{
-                backgroundColor: white,
+                backgroundColor: props.handleBackgroundColor ?? white,
                 borderTopLeftRadius: topCornerRadius,
                 borderTopRightRadius: topCornerRadius,
             }}
