@@ -267,6 +267,14 @@ const getColorDiy = (isLight) => {
             background: isLight ? '#EDF0F2' : whiteColor,
             foreground: isLight ? '#666666' : '#A8A8AC',
         },
+        harborOutgoingBubble: isLight ? '#FFF0CC' : '#4C3B24',
+        harborWallpaper: {
+            topLeft: isLight ? '#E4EFFC' : '#345883',
+            right: isLight ? '#BAD8F4' : '#1E355E',
+            bottomLeft: isLight ? '#A8CBEF' : '#162B47',
+            bottomRight: isLight ? '#DAE6FB' : '#3B4981',
+            ink: rgba(isLight ? '#2A6397' : '#C2DCFF', 0.21),
+        },
 
         // expo-image 通用圖片佔位（可直接傳給 placeholder prop）
         // 亮：淺灰；暗：深灰，避免深色模式下出現突兀亮塊

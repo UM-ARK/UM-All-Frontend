@@ -66,8 +66,8 @@ import useWikiSections from './topicDetail/useWikiSections';
 import HarborPostCard from './topicDetail/HarborPostCard';
 import { HarborBubbleLabel } from './topicDetail/HarborReplyBubble';
 import {
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
     HarborBubbleActionBar,
-    HarborBubbleBackground,
     HarborReadingBanner,
 } from './topicDetail/HarborBubbleChrome';
 import {

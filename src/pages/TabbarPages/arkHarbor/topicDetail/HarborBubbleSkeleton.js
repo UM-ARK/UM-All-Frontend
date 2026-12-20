@@ -6,7 +6,7 @@ import { scale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import { useTheme } from '../../../../components/ThemeContext';
-import { HarborBubbleBackground } from './HarborBubbleChrome';
+import HarborBubbleBackground from './HarborBubbleBackground';
 import {
     bubbleAvatar,
     bubbleAvatarGap,

@@ -235,7 +235,7 @@ export const HarborUnavailableBubble = ({ bubble, label, onToggle }) => {
             nested && s.child,
             continues && s.joined,
             !bubble.outgoing && s.threadInset,
-            { backgroundColor: bubble.outgoing ? theme.coastCalendar.recessBg : theme.white },
+            { backgroundColor: bubble.outgoing ? theme.harborOutgoingBubble : theme.white },
         ]}>
             <Text style={[s.labelText, { color: theme.black.third }]}>{label}</Text>
             {toggle || more ? (
@@ -313,7 +313,7 @@ const HarborReplyBubble = ({
         </ScalePressable>
     );
     const color = own ? theme.themeColor : getBubbleAuthorColor(displayName, theme);
-    const ownBackground = theme.coastCalendar.recessBg;
+    const ownBackground = theme.harborOutgoingBubble;
     const moreButton = (
         <ScalePressable
             accessibilityRole="button"
