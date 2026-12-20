@@ -15,7 +15,6 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle} from '../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
-import {trigger} from '../../../utils/trigger';
 import {
     BUS_POSITION_CODES,
     BUS_STOPS,
@@ -89,7 +88,16 @@ const CAMPUS_BUILDINGS = [
     {code: 'S4', x: 202, y: 566, width: 37, height: 22, outline: EAST_WING, station: true},
     {code: 'S3', x: 247, y: 565, width: 31, height: 23},
 ];
-const BRIDGE_APPROACHES = 'M162 265 H168 Q171 265 173 267 M167 339 H171 Q173 339 173 341 V351 Q173 354 176 354';
+const CAMPUS_WALKWAYS = [
+    'M172 344 C178 344 178 358 192 358', // E21B 至 E6
+    'M160 397 L149 422', // E22 至 E31
+].join(' ');
+// 三座拱橋各用一個連續輪廓，橋腳略厚，拱頂收薄。
+const CAMPUS_ARCH_BRIDGES = [
+    'M161.5 261 C174 254 190 258 200 271 V277 C190 262 174 258 161.5 267 Z', // E12 至 E2
+    'M173 309 C181 302 192 303 200 310 V316 C192 307 181 306 173 315 Z', // E21A 至 E2
+    'M198 517 C212 513 228 519 238 530 V537 C228 523 212 517 198 523 Q196 520 198 517 Z', // 南段往 S1
+].join(' ');
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const SHUTTLE_IMAGE = require('../../../static/img/Bus/campus-shuttle-marker.png');
@@ -357,9 +365,6 @@ const VehicleMarker = ({
                     accessibilityRole="button"
                     accessibilityLabel={vehicle.accessibilityLabel}
                     accessibilityState={{selected}}
-                    onPressIn={() => {
-                        trigger();
-                    }}
                     onPress={() => {
                         onSelect(vehicle.vehiclePlateNumber);
                     }}
@@ -733,46 +738,28 @@ const BusRouteMap = ({
                         strokeLinecap="round"
                         strokeWidth="1.5"
                     />
-                    {/* E12 東南側與 E21B 東側的橋頭引道。 */}
-                    <G fill="none" strokeLinecap="round">
+                    {/* 小徑用同一條中心線描邊，兩端直接接到樓宇。 */}
+                    <G fill="none" strokeLinecap="butt">
                         <Path
-                            d={BRIDGE_APPROACHES}
+                            d={CAMPUS_WALKWAYS}
                             stroke={buildingStroke}
-                            strokeOpacity={isLight ? 0.4 : 0.5}
-                            strokeWidth="3.6"
+                            strokeOpacity={isLight ? 0.32 : 0.45}
+                            strokeWidth="4.8"
                         />
                         <Path
-                            d={BRIDGE_APPROACHES}
+                            d={CAMPUS_WALKWAYS}
                             stroke={homeCoast.beach}
-                            strokeWidth="2.1"
+                            strokeWidth="3.4"
                         />
                     </G>
-                    {/* 橋腹在拱頂收薄、兩岸落腳處加厚。 */}
-                    {[
-                        {x: 173, y: 267, span: 28, rise: 4, angle: 6}, // E12 東南側往圖書館北面
-                        {x: 174, y: 315, span: 31, rise: 4.5, angle: 6}, // 圖書館南端接沿河廣場
-                        {x: 176, y: 354, span: 32, rise: 4.5, angle: 5}, // E21B 東側轉向 E6
-                        {x: 199, y: 520, span: 38, rise: 5.5, angle: 34}, // 南段往宿舍
-                    ].map(({x, y, span, rise, angle = 0}) => (
-                        <G key={`bridge-${x}-${y}`} transform={`translate(${x} ${y}) rotate(${angle})`}>
-                            <Path
-                                d={`M0 -1.5 Q${span / 2} ${-2 * rise - 1.5} ${span} -1.5 V4 Q${span / 2} ${-2 * rise} 0 4 Z`}
-                                fill={homeCoast.beach}
-                                stroke={buildingStroke}
-                                strokeOpacity={isLight ? 0.42 : 0.55}
-                                strokeWidth="0.9"
-                                strokeLinejoin="round"
-                            />
-                            <Path
-                                d={`M1 1 Q${span / 2} ${1 - 2 * rise} ${span - 1} 1`}
-                                fill="none"
-                                stroke={buildingStroke}
-                                strokeOpacity={0.32}
-                                strokeLinecap="round"
-                                strokeWidth="0.8"
-                            />
-                        </G>
-                    ))}
+                    <Path
+                        d={CAMPUS_ARCH_BRIDGES}
+                        fill={homeCoast.beach}
+                        stroke={buildingStroke}
+                        strokeOpacity={isLight ? 0.34 : 0.5}
+                        strokeWidth="0.9"
+                        strokeLinejoin="round"
+                    />
                 </G>
                 {/* N9 體育場：直道＋兩端半圓的膠囊形跑道（rx=半寬），非純橢圓 */}
                 <Rect x={stadiumX - 22} y="26" width="44" height="66" rx="22" ry="22" fill={tonal.success15} />
@@ -1031,9 +1018,6 @@ const BusRouteMap = ({
                                 station: `${stop.code} ${translate(stop.name)}`,
                             })}
                             accessibilityState={{selected}}
-                            onPressIn={() => {
-                                trigger();
-                            }}
                             onPress={() => {
                                 onSelectStop(stop.code);
                             }}
