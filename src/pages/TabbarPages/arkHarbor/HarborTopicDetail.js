@@ -292,6 +292,14 @@ const HarborTopicDetail = ({
     const showBubbleSkeleton = isLoading && !topic && !requestedWikiSection &&
         Boolean(route.params?.bubbleSkeleton || fromUmEvent);
     const useBubbles = usesHarborBubbles(topic);
+    // 只保留已顯示的骨架，直至 FlashList 畫好首批帖子。命中快取時直接顯示列表。
+    const [waitingForBubbleList, setWaitingForBubbleList] = useState(showBubbleSkeleton);
+    useLayoutEffect(() => {
+        if (!useBubbles) {
+            setWaitingForBubbleList(showBubbleSkeleton);
+        }
+    }, [showBubbleSkeleton, useBubbles]);
+    const handleBubbleListLoad = useCallback(() => setWaitingForBubbleList(false), []);
     const transparentHeader = isLiquidGlassSupported ||
         (!isSplitPane && (useBubbles || showBubbleSkeleton));
     const topInset = transparentHeader ? headerHeight : 0;
@@ -1473,14 +1481,24 @@ const HarborTopicDetail = ({
         ],
     );
 
+    const bubbleSkeleton = (showBubbleSkeleton || (useBubbles && waitingForBubbleList)) ? (
+        <HarborBubbleSkeleton
+            topInset={topInset}
+            title={initialTopicTitle}
+            replyCount={route.params?.initialReplyCount}
+        />
+    ) : null;
+    const pageStyle = [styles.page, {
+        backgroundColor: showBubbleSkeleton || useBubbles ? theme.harborWallpaper.right : white,
+    }];
+
     if (isLoading && !topic) {
         if (showBubbleSkeleton) {
             return (
-                <HarborBubbleSkeleton
-                    topInset={topInset}
-                    title={initialTopicTitle}
-                    replyCount={headerReplyCount}
-                />
+                <View style={pageStyle}>
+                    <HarborBubbleBackground />
+                    {bubbleSkeleton}
+                </View>
             );
         }
         return (
@@ -1575,8 +1593,9 @@ const HarborTopicDetail = ({
         ? wikiDraft.draft.data
         : null;
     return (
-        <View style={[styles.page, { backgroundColor: white }]}>
+        <View style={pageStyle}>
             {useBubbles ? <HarborBubbleBackground /> : null}
+            {bubbleSkeleton}
             <Content {...(useBubbles ? { automaticOffset: true, behavior: 'padding', style: styles.page } : {})}>
             {!floatingHeader ? readingBar : null}
             <ListViewport {...(useBubbles ? {
@@ -1589,6 +1608,7 @@ const HarborTopicDetail = ({
                 style={{ marginRight: paneWidth }}
                 {...(useBubbles ? {
                     blurTarget: floatingHeader ? blurTarget : null,
+                    onLoad: handleBubbleListLoad,
                     onContentSizeChange,
                     onLayout: onListLayout,
                     keyboardDismissMode: 'interactive',
@@ -1724,7 +1744,8 @@ const HarborTopicDetail = ({
                 />
             ) : null}
 
-            {useBubbles ? (
+            {/* 玻璃底欄要在可見時才掛載，避免 UIKit 在透明的父層下略過玻璃效果。 */}
+            {useBubbles && waitingForBubbleList ? null : useBubbles ? (
                 <HarborBubbleActionBar
                     {...bubbleActions}
                     key={inlineKey}

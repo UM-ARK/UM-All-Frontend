@@ -7,7 +7,6 @@ import { scale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import { useTheme } from '../../../../components/ThemeContext';
 import Skeleton, { SkeletonBone } from '../../../../components/Skeleton';
-import HarborBubbleBackground from './HarborBubbleBackground';
 import {
     bubbleAvatar,
     bubbleAvatarGap,
@@ -39,13 +38,11 @@ const HarborBubbleSkeleton = ({ topInset, title, replyCount }) => {
     const replies = replyCount ?? 1;
 
     return (
-        <Skeleton fullPage
-            style={[styles.page, { paddingTop: topInset }]}>
-            <HarborBubbleBackground />
+        <Skeleton delay={0} style={[StyleSheet.absoluteFill, s.overlay, { paddingTop: topInset }]}>
             <View style={styles.skeletonContent}>
-                <View style={[s.bubble, s.first, { backgroundColor: white }]}>
+                <View style={[s.bubble, styles.firstPostCard, s.first, { backgroundColor: white }]}>
                     <View style={s.header}>
-                        <Block style={s.avatar} />
+                        <Block style={styles.avatar} />
                         <Block style={s.name} />
                     </View>
                     {title ? (
@@ -76,6 +73,7 @@ const HarborBubbleSkeleton = ({ topInset, title, replyCount }) => {
 };
 
 const s = StyleSheet.create({
+    overlay: { zIndex: 1, overflow: 'hidden' },
     block: { height: scale(10), borderRadius: scale(5) },
     header: { flexDirection: 'row', alignItems: 'center', gap: scale(8) },
     avatar: { width: bubbleAvatar, height: bubbleAvatar, borderRadius: bubbleAvatar / 2 },
