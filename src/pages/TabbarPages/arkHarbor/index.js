@@ -197,7 +197,7 @@ const HarborFeedPane = ({
                 onCapabilities={onCapabilities}
                 isTopicPressAllowed={isTopicPressAllowed}
                 topicPressDelay={80}
-                highlightRow={Platform.OS === 'ios'}
+                highlightRow
                 contentContainerStyle={contentContainerStyle}
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 scrollIndicatorInsets={scrollIndicatorInsets}
