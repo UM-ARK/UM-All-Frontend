@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Liftable } from 'react-native-lift';
+import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scale } from 'react-native-size-matters';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -15,6 +17,7 @@ import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { ARK_HARBOR_AVATAR_TEMPLATE } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import HarborBubbleActionMenu, { useBubbleMenuHold } from './HarborBubbleActionMenu';
 import HarborBubbleQuote, { getBubbleAuthorColor } from './HarborBubbleQuote';
 import {
     bubbleAvatar,
@@ -32,6 +35,70 @@ import HarborPostEventCard from './HarborPostEventCard';
 import { isHarborPostDeleted, NESTED_REPLY_BATCH_SIZE } from './harborTopicModels';
 
 const SWIPE_DISTANCE = scale(48);
+
+const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
+
+const BubbleMenuBackdrop = ({ visible, isLight }) => {
+    const intensity = useSharedValue(0);
+    useEffect(() => {
+        intensity.value = withTiming(visible ? 45 : 0, { duration: 200 });
+    }, [intensity, visible]);
+    const animatedProps = useAnimatedProps(() => ({ intensity: intensity.value }));
+    return (
+        <AnimatedBlurView
+            animatedProps={animatedProps}
+            tint={isLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
+            style={StyleSheet.absoluteFill}
+        />
+    );
+};
+
+const BubbleMenu = ({ children, itemKey, style, fullWidth, actions, onAction, onOpen, onClose }) => {
+    const { theme } = useTheme();
+    const reducedMotion = useAppReducedMotion();
+    const pendingAction = useRef(null);
+    const { lift, slot, hold, pressScale, finger } = useBubbleMenuHold();
+    return (
+        <GestureDetector gesture={hold}>
+            <Animated.View ref={slot} collapsable={false} style={[s.bubbleSlot, fullWidth && s.fullWidth]}>
+                <Liftable
+                    ref={lift}
+                    itemKey={itemKey}
+                    longPress={false}
+                    scale={pressScale}
+                    accessible={false}
+                    // Lift 的 menu 會自動翻到上方，用底部 accessory 讓氣泡上移騰出空間。
+                    accessoryPosition="bottom"
+                    renderAccessory={close => (
+                        <HarborBubbleActionMenu
+                            actions={actions}
+                            finger={finger}
+                            onSelect={id => {
+                                if (!pendingAction.current) {
+                                    pendingAction.current = () => onAction(id);
+                                    close();
+                                }
+                            }}
+                        />
+                    )}
+                    renderBackdrop={Platform.OS === 'ios' && !reducedMotion
+                        ? props => <BubbleMenuBackdrop {...props} isLight={theme.isLight} />
+                        : undefined}
+                    onLiftStart={onOpen}
+                    onLiftEnd={() => {
+                        finger.value = null;
+                        onClose();
+                        // 待氣泡回到原位才打開回覆欄或其他面板。
+                        const runAction = pendingAction.current;
+                        pendingAction.current = null;
+                        runAction?.();
+                    }}>
+                    <View style={style}>{children}</View>
+                </Liftable>
+            </Animated.View>
+        </GestureDetector>
+    );
+};
 
 const ReplySwipe = ({ canReply, onReply, children }) => {
     const reducedMotion = useAppReducedMotion();
@@ -188,7 +255,7 @@ const HarborReplyBubble = ({
     onPressAuthor, postUrl, postEvent, contentWidth, imageUrls, onOpenImage,
     onPressLink, onPostBodyLayout, onPressReply, onToggleNestedReplies,
     isPostCollapsed, postContentToggle, likeButton, onDoubleTap, onReply, canReply,
-    onMore, time, highlightText, onHighlightLayout,
+    onMore, menuActions, onMenuAction, time, highlightText, onHighlightLayout,
 }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
@@ -198,12 +265,16 @@ const HarborReplyBubble = ({
         [parent, post, topicId],
     );
     const tap = useRef(null);
+    const menuOpen = useRef(false);
     useEffect(() => () => {
         clearTimeout(tap.current);
         tap.current = null;
     }, [post.id]);
 
     const pressBody = () => {
+        if (menuOpen.current) {
+            return;
+        }
         if (tap.current) {
             clearTimeout(tap.current);
             tap.current = null;
@@ -283,14 +354,25 @@ const HarborReplyBubble = ({
                 !outgoing && (nested || continues || toggle) && s.threadInset,
             ]}>
                 {nested ? null : author}
-                <View style={[
-                    s.bubble,
-                    outgoing && s.outgoingCorner,
-                    nested && s.child,
-                    continues && s.joined,
-                    (nested || continues || toggle) && s.fullWidth,
-                    { backgroundColor: outgoing ? ownBackground : theme.white },
-                ]}>
+                <BubbleMenu
+                    itemKey={post.id}
+                    actions={menuActions}
+                    onAction={onMenuAction}
+                    fullWidth={nested || continues || toggle}
+                    onOpen={() => {
+                        menuOpen.current = true;
+                        clearTimeout(tap.current);
+                        tap.current = null;
+                        trigger('context');
+                    }}
+                    onClose={() => { menuOpen.current = false; }}
+                    style={[
+                        s.bubble,
+                        outgoing && s.outgoingCorner,
+                        nested && s.child,
+                        continues && s.joined,
+                        { backgroundColor: outgoing ? ownBackground : theme.white },
+                    ]}>
                     <View style={s.inner}>
                         {nested ? (
                             <View style={s.rail}>
@@ -340,7 +422,6 @@ const HarborReplyBubble = ({
                             <View style={nested && s.childBody}>
                                 <Pressable
                                     onPress={pressBody}
-                                    onLongPress={onMore}
                                     accessibilityRole={canReply ? 'button' : undefined}
                                     accessibilityLabel={canReply ? t('回覆') : undefined}
                                     style={[nested && s.spacer, isPostCollapsed && s.collapsed]}>
@@ -383,7 +464,7 @@ const HarborReplyBubble = ({
                             onToggle={onToggleNestedReplies}
                         />
                     ) : null}
-                </View>
+                </BubbleMenu>
             </View>
         </ReplySwipe>
     );
@@ -421,9 +502,11 @@ const s = StyleSheet.create({
         paddingVertical: scale(3),
         borderRadius: scale(6),
     },
-    bubble: {
+    bubbleSlot: {
         minWidth: '50%',
         flexShrink: 1,
+    },
+    bubble: {
         paddingHorizontal: bubblePadding,
         paddingVertical: scale(6),
         borderRadius: scale(15),

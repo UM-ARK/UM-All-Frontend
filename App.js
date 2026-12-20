@@ -10,7 +10,8 @@ import { ThemeProvider, themes } from './src/components/ThemeContext';
 import { getPreciseDeviceName } from './src/utils/iosModel';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LiftProvider } from 'react-native-lift';
 import { scale } from 'react-native-size-matters';
 import Toast, { BaseToast, ErrorToast } from 'react-native-toast-message';
 import { getApp } from '@react-native-firebase/app';
@@ -28,6 +29,16 @@ import HarborAuthorizationLoadingOverlay from './src/components/HarborAuthorizat
 
 const { width: PAGE_WIDTH } = Dimensions.get('window');
 const LOGO_WIDTH = PAGE_WIDTH * 0.5;
+
+// 所有話題詳情頁共用一個浮層，避免堆疊頁面時重複註冊同名 Portal。
+const AppNavigation = () => {
+    const insets = useSafeAreaInsets();
+    return (
+        <LiftProvider insets={insets}>
+            <Nav />
+        </LiftProvider>
+    );
+};
 
 const App = () => {
     const [appTheme, setAppTheme] = useState(themes.light);
@@ -190,7 +201,7 @@ const App = () => {
                                             <ReducedMotionProvider>
                                                 <AppUpdateProvider>
                                                     <SupportUsProvider>
-                                                        <Nav />
+                                                        <AppNavigation />
                                                     </SupportUsProvider>
                                                 </AppUpdateProvider>
                                                 <HarborAuthorizationLoadingOverlay />

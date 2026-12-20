@@ -19,6 +19,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { FlashList } from '@shopify/flash-list';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useLiftScrollLock } from 'react-native-lift';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
 import Toast from 'react-native-simple-toast';
@@ -161,6 +162,11 @@ const HarborTopicMoreButton = ({ accessibilityLabel, onPress, themeColor }) => (
 const createHarborTopicMoreButton = props => () => (
     <HarborTopicMoreButton {...props} />
 );
+
+const HarborBubbleList = props => {
+    const scrollEnabled = useLiftScrollLock();
+    return <FlashList {...props} scrollEnabled={scrollEnabled} />;
+};
 
 const HarborTopicDetail = ({
     route,
@@ -1546,6 +1552,7 @@ const HarborTopicDetail = ({
         );
     }
 
+    const PostList = useBubbles ? HarborBubbleList : FlashList;
     const Content = useBubbles ? KeyboardAvoidingView : React.Fragment;
     const ListViewport = useBubbles ? View : React.Fragment;
     const activeReply = sessionStatus === 'signedIn' && inlineRequest?.key === inlineKey
@@ -1573,7 +1580,7 @@ const HarborTopicDetail = ({
                 collapsable: false,
                 style: [styles.page, { overflow: 'hidden' }],
             } : {})}>
-            <FlashList
+            <PostList
                 ref={listRef}
                 style={{ marginRight: paneWidth }}
                 {...(useBubbles ? {
