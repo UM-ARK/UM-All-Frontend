@@ -26,6 +26,7 @@ import {
 import {deleteHarborDraftImageFiles} from '../../../../utils/harbor/harborDraftImages';
 import {buildHarborComposerRaw} from '../harborComposerText';
 import {prepareHarborEditBody} from './harborProEditorUtils';
+import {useHarborComposerTiming} from './useHarborComposerTiming';
 
 const AUTOSAVE_DELAY = 1200;
 
@@ -193,8 +194,14 @@ export function useHarborDraft({
         .filter(Boolean)
         .sort()
         .join('\n');
-    const isReady = !previewOnly && sessionStatus === 'signedIn' &&
+    const editorReady = sessionStatus === 'signedIn' &&
         !isEditingBlocked && !isComposerLoading && !isDraftLoading;
+    const isReady = !previewOnly && editorReady;
+    const timing = useHarborComposerTiming({
+        accountId,
+        draftKey,
+        enabled: editorReady && mode !== 'edit',
+    });
     // 比較時沿用編輯器的拆圖及換行規則，提交及衝突判定仍保留伺服器原文。
     const initialBody = useMemo(() => {
         if (mode !== 'edit') {
@@ -334,6 +341,10 @@ export function useHarborDraft({
         ) {
             return draftRef.current;
         }
+        // 開啟時間會隨閱讀增加，不納入草稿內容的變更判斷。
+        if (mode !== 'edit') {
+            record.data.appTiming = timing.snapshot();
+        }
         pendingWritesRef.current += 1;
         try {
             const localDraft = await saveLocalHarborDraft(accountId, record, () => {
@@ -359,6 +370,7 @@ export function useHarborDraft({
         draftKey,
         hasDraftContent,
         mode,
+        timing,
     ]);
 
     const discardCurrentDraft = useCallback(async () => {
@@ -423,10 +435,11 @@ export function useHarborDraft({
                 ) {
                     return;
                 }
-                const data = draft.data;
+                const {appTiming, ...data} = draft.data;
                 draftRef.current = draft;
                 savedSignatureRef.current = JSON.stringify(data);
                 const restoreDraft = () => {
+                    timing.restore(appTiming);
                     // 舊草稿只恢復回覆對象及使用者編寫的內容。
                     restoreReplyTarget?.(data);
                     const draftText =
@@ -628,6 +641,7 @@ export function useHarborDraft({
         setTitle,
         t,
         tags,
+        timing,
     ]);
 
     useEffect(() => {
@@ -825,6 +839,7 @@ export function useHarborDraft({
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
+            timing,
         }),
         [
             clearDraftAfterPublish,
@@ -833,6 +848,7 @@ export function useHarborDraft({
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
+            timing,
         ],
     );
 }

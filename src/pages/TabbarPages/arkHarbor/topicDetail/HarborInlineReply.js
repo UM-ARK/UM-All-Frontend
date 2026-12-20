@@ -81,6 +81,7 @@ const HarborInlineReply = ({
         ...composer,
         ...images,
         route,
+        timing: draft.timing,
         onPublished: draft.clearDraftAfterPublish,
         onSuccess: onFinish,
         onPending: () => onFinish(),
@@ -154,7 +155,7 @@ const HarborInlineReply = ({
     return (
         <HarborReplyFields
             canReply={canReply}
-            composer={composer}
+            composer={{ ...composer, onTyping: draft.timing.recordTyping }}
             imagesState={images}
             inputRef={inputRef}
             onClearTarget={() => {

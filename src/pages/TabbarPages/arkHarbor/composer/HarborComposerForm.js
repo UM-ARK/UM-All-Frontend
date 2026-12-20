@@ -258,6 +258,7 @@ const HarborComposerForm = ({
                                 autoCapitalize="sentences"
                                 multiline
                                 numberOfLines={3}
+                                onChange={composer.onTyping}
                                 onChangeText={setTitle}
                                 placeholder={t('新增標題')}
                                 placeholderTextColor={theme.black.third}
@@ -295,6 +296,7 @@ const HarborComposerForm = ({
                             accessibilityLabel={t('內容')}
                             autoCapitalize="sentences"
                             multiline
+                            onChange={composer.onTyping}
                             onChangeText={setRaw}
                             placeholder={t('分享你的想法…內容將自動儲存')}
                             placeholderTextColor={theme.black.third}

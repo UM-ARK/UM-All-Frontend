@@ -2017,7 +2017,10 @@ const WYSIWYG_EDITOR_SCRIPT = String.raw`(function () {
         event.preventDefault();
         postEditMap(card);
     });
-    editor.addEventListener("input", function () {
+    editor.addEventListener("input", function (event) {
+        if (editor.dataset.trackTyping === "true" && event.isTrusted && !isSettingContent) {
+            postMessage({ type: "typing" });
+        }
         saveRange();
         scheduleChange();
     });
@@ -2324,6 +2327,7 @@ export function buildHarborWysiwygEditorHtml({
     initialHtml = '',
     placeholder = '',
     themeColors = {},
+    trackTyping = false,
 } = {}) {
     const theme = themeColors && typeof themeColors === 'object' ? themeColors : {};
     const isDark = theme.isDark === true || theme.isDark === 'true';
@@ -2565,7 +2569,7 @@ body {
 </style>
 </head>
 <body>
-<div id="editor" contenteditable="true" data-placeholder="${safePlaceholder}">${safeInitialHtml}</div>
+<div id="editor" contenteditable="true" data-placeholder="${safePlaceholder}" data-track-typing="${Boolean(trackTyping)}">${safeInitialHtml}</div>
 <script>
 ${WEBVIEW_DOM_SERIALIZER_SCRIPT}
 ${WYSIWYG_EDITOR_SCRIPT}

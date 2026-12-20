@@ -3341,6 +3341,8 @@ export async function createHarborPost({
     topicId,
     replyToPostNumber,
     draftKey,
+    typingDurationMs,
+    composerOpenDurationMs,
     signal,
 } = {}) {
     const payload = {
@@ -3389,6 +3391,12 @@ export async function createHarborPost({
             draftKey,
             'draft key',
         );
+    }
+    if (typingDurationMs != null) {
+        payload.typing_duration_msecs = typingDurationMs;
+    }
+    if (composerOpenDurationMs != null) {
+        payload.composer_open_duration_msecs = composerOpenDurationMs;
     }
 
     const response = await harborApi.post('/posts.json', payload, { signal });

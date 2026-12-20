@@ -66,6 +66,7 @@ export function useHarborComposerSubmit({
     sessionStatus,
     supportsImages,
     t,
+    timing,
     title,
     titleLength,
     uploadImages,
@@ -223,6 +224,7 @@ export function useHarborComposerSubmit({
         let stage = 'image_upload';
         let submitted = false;
         try {
+            const postTiming = isEdit ? null : timing.snapshot();
             const submissionImages =
                 supportsImages && hasUnreadyImages
                     ? (await uploadImages(images)).filter(item =>
@@ -332,6 +334,7 @@ export function useHarborComposerSubmit({
                     })
                 : await createHarborPost({
                     raw: submissionRaw,
+                    ...postTiming,
                     ...(isNewTopic
                         ? {
                             title: title.trim(),
@@ -519,6 +522,7 @@ export function useHarborComposerSubmit({
         sessionStatus,
         supportsImages,
         t,
+        timing,
         title,
         uploadImages,
         validateForm,

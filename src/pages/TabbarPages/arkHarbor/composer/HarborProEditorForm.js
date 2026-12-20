@@ -67,6 +67,7 @@ const HarborProEditorForm = ({
         isTagCountValid,
         maximumPostLength,
         maximumTagCount,
+        onTyping,
         raw,
         selectedCategory,
         selectedTagNames,
@@ -225,8 +226,9 @@ const HarborProEditorForm = ({
             ),
             placeholder: t('分享你的想法…內容將自動儲存'),
             themeColors,
+            trackTyping: isNewTopic,
         }),
-        [mountContent, t, themeColors],
+        [isNewTopic, mountContent, t, themeColors],
     );
 
     const injectEditorCommand = useCallback((cmd, payload) => {
@@ -273,6 +275,10 @@ const HarborProEditorForm = ({
             setEditorReady(true);
             return;
         }
+        if (payload.type === 'typing') {
+            onTyping?.();
+            return;
+        }
         if (payload.type === 'change') {
             const nextText = typeof payload.raw === 'string' ? payload.raw : '';
             if (nextText === lastWebViewRawRef.current) {
@@ -312,7 +318,7 @@ const HarborProEditorForm = ({
                 setActiveFormats(formats);
             }
         }
-    }, [activeSectionIndex, mountContent, pushSectionToWebView, setRaw]);
+    }, [activeSectionIndex, mountContent, onTyping, pushSectionToWebView, setRaw]);
 
     const handleSelectSection = useCallback(sectionIndex => {
         if (sectionIndex == null) {
@@ -729,6 +735,7 @@ const HarborProEditorForm = ({
                     <TextInput
                         accessibilityLabel={t('話題標題')}
                         multiline
+                        onChange={onTyping}
                         onChangeText={setTitle}
                         placeholder={t('新增標題')}
                         placeholderTextColor={theme.black.third}
@@ -824,6 +831,7 @@ const HarborProEditorForm = ({
                         accessibilityLabel={t('內容')}
                         autoCapitalize="sentences"
                         multiline
+                        onChange={onTyping}
                         onChangeText={handleChangeText}
                         onFocus={() => { markdownFocusedRef.current = true; }}
                         onSelectionChange={handleSelectionChange}

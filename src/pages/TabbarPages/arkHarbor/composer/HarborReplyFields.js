@@ -17,7 +17,7 @@ import HarborReplyTarget from './HarborReplyTarget';
 export const ReplyInputRow = ({
     canReply, placeholder, onActivate, onJumpToComments, inputRef, raw, setRaw,
     autoFocus, onAddImages, imageLimitReached, onSubmit, busy, disabled, loading, onFocusChange,
-    target, onClearTarget,
+    target, onClearTarget, onTyping,
 }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
@@ -60,6 +60,7 @@ export const ReplyInputRow = ({
                             scrollEnabled
                             editable={canReply && !busy}
                             value={raw}
+                            onChange={onTyping}
                             onChangeText={setRaw}
                             onFocus={() => onFocusChange(true)}
                             onBlur={() => onFocusChange(false)}
@@ -187,6 +188,7 @@ const HarborReplyFields = ({
                 inputRef={inputRef}
                 raw={raw}
                 setRaw={setRaw}
+                onTyping={composer.onTyping}
                 onAddImages={onAddImages || images.handleAddImages}
                 imageLimitReached={images.hasReachedImageLimit || draggedImage != null}
                 onSubmit={submit.handleSubmit}
