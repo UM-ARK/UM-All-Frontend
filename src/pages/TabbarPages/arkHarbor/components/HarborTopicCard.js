@@ -111,6 +111,7 @@ const StatusChip = ({ status, compact = false }) => {
 
 const HarborTopicCard = ({
     topic,
+    prefetch,
     onPress,
     onAuthorPress,
     isPressAllowed,
@@ -144,6 +145,7 @@ const HarborTopicCard = ({
         isHarborEncyclopediaTopic(topic) && !preserveAuthorIdentity;
     const isWikiRow = isRowLayout && isWikiEntry;
     const useRowHighlight = isRowLayout && highlightRow;
+    const cardPressDelay = useRowHighlight ? 0 : pressDelay;
     const hideAuthor =
         isWikiEntry || isHarborSystemUsername(author.username);
     const wikiUpdatedAt = isWikiEntry
@@ -418,22 +420,21 @@ const HarborTopicCard = ({
         <StatusChip key={status} status={status} compact={isRowLayout} />
     ));
 
+    const openTopic = () => onPress(topic);
+
     return (
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={[isWikiRow && 'WIKI', topic.title, category?.name].filter(Boolean).join(' · ')}
             accessibilityHint={isRowLayout ? rowHint : undefined}
             pressOverlay={useRowHighlight ? theme.pressOverlay : undefined}
-            unstable_pressDelay={useRowHighlight ? 0 : pressDelay}
+            unstable_pressDelay={cardPressDelay}
             onLayout={isRowLayout ? undefined : event =>
                 setCardWidth(event.nativeEvent.layout.width)
             }
-            onPress={() => {
-                if (isPressAllowed && !isPressAllowed()) {
-                    return;
-                }
-                onPress(topic);
-            }}
+            {...(prefetch
+                ? prefetch.handlers(topic.id, openTopic, isPressAllowed, cardPressDelay)
+                : {onPress: () => (!isPressAllowed || isPressAllowed()) && openTopic()})}
             style={[
                 isRowLayout ? harborTopicRowInsets : styles.card,
                 {

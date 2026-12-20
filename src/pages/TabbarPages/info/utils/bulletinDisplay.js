@@ -6,8 +6,10 @@ export function bulletinTitle(item, language) {
     return (language?.startsWith('en') ? item.titleEn : item.titleZh) || item.titleZh || item.titleEn;
 }
 
+export const isBulletinUrl = url => /^https:\/\/e-bulletin\.um\.edu\.mo\/notice\/\d+\/?$/.test(url);
+
 export function openBulletin(navigation, item, source, openDetail) {
-    if (!/^https:\/\/e-bulletin\.um\.edu\.mo\/notice\/\d+\/?$/.test(item.url)) {
+    if (!isBulletinUrl(item.url)) {
         return;
     }
     logToFirebase('funcUse', { funcName: 'um_bulletin', source });

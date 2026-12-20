@@ -19,7 +19,7 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import Skeleton from '../../../../components/Skeleton';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
-import { fetchHarborTopicList } from '../../../../utils/harbor/harborApi';
+import { fetchHarborTopicList, harborTopicPrefetch } from '../../../../utils/harbor/harborApi';
 import {
     fetchHarborQueryCache,
     patchHarborQueryCache,
@@ -729,6 +729,7 @@ const HarborTopicList = ({
                 ) : null}
                 <HarborTopicCard
                     topic={item}
+                    prefetch={isSessionReady ? harborTopicPrefetch : undefined}
                     onPress={handleTopicPress}
                     onAuthorPress={handleAuthorPress}
                     isPressAllowed={isTopicPressAllowed}
@@ -741,6 +742,7 @@ const HarborTopicList = ({
         [
             handleAuthorPress,
             handleTopicPress,
+            isSessionReady,
             isTopicPressAllowed,
             topicPressDelay,
             highlightRow,
@@ -996,7 +998,10 @@ const HarborTopicList = ({
             scrollIndicatorInsets={scrollIndicatorInsets}
             showsVerticalScrollIndicator={showsVerticalScrollIndicator}
             onScroll={onScroll}
-            onScrollBeginDrag={onScrollBeginDrag}
+            onScrollBeginDrag={event => {
+                harborTopicPrefetch.cancelUnconfirmed();
+                onScrollBeginDrag?.(event);
+            }}
             onScrollEndDrag={onScrollEndDrag}
             onMomentumScrollEnd={onMomentumScrollEnd}
             scrollEventThrottle={16}

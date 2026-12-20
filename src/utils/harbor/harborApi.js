@@ -1,6 +1,7 @@
 import axios from 'axios';
 import qs from 'qs';
 
+import { createPressPrefetch } from '../pressPrefetch';
 import {
     ARK_HARBOR,
     ARK_HARBOR_ABSOLUTE_URL,
@@ -28,6 +29,7 @@ import {
     readHarborQueryCache,
     resetHarborQueryCache,
     setHarborQueryNamespaceLimit,
+    shouldPrefetchHarborQuery,
 } from './harborQueryCache';
 import { normalizeHarborWikiMeta } from './harborWiki';
 
@@ -187,6 +189,7 @@ export function setActiveHarborCredentials(credentials) {
         sessionValidationError = null;
         clearHarborDiscoveryCache();
         clearHarborComposerMetadataCache();
+        harborTopicPrefetch.clear();
         resetHarborQueryCache();
     }
 }
@@ -2901,9 +2904,21 @@ export async function markHarborChatChannelRead(channelId, messageId) {
     );
 }
 
+export const HARBOR_TOPIC_FRESH_MS = 60 * 1000;
+
+// /n 會記錄瀏覽，按下時只取 /t 的 JSON，亦不帶 track_visit。
+export const harborTopicPrefetch = createPressPrefetch(
+    (id, signal) => harborApi.get(`/t/${id}.json`, {
+        params: { forceLoad: true },
+        signal,
+    }),
+    id => Number.isInteger(id) && id > 0 &&
+        shouldPrefetchHarborQuery(['topic', id], HARBOR_TOPIC_FRESH_MS),
+);
+
 export async function fetchHarborTopic(
     topicId,
-    { postNumber, signal, trackPageView = false } = {},
+    { postNumber, signal, trackPageView = false, usePrefetch = false } = {},
 ) {
     const encodedTopicId = encodeURIComponent(topicId);
     const normalizedPostNumber = Number(postNumber);
@@ -2911,7 +2926,7 @@ export async function fetchHarborTopic(
         Number.isInteger(normalizedPostNumber) && normalizedPostNumber > 0
             ? `/t/${encodedTopicId}/${normalizedPostNumber}.json`
             : `/t/${encodedTopicId}.json`;
-    const topicResponse = await harborApi.get(topicPath, {
+    const visitOptions = {
         params: {
             track_visit: true,
             forceLoad: true,
@@ -2925,7 +2940,9 @@ export async function fetchHarborTopic(
             }
             : {}),
         signal,
-    });
+    };
+    const prefetched = usePrefetch && !postNumber && harborTopicPrefetch.take(topicId, signal);
+    const topicResponse = await (prefetched || harborApi.get(topicPath, visitOptions));
     let topic = topicResponse.data;
     const stream = topic?.post_stream?.stream;
     const initialPosts = topic?.post_stream?.posts;
@@ -2934,10 +2951,16 @@ export async function fetchHarborTopic(
         throw new Error('Invalid Harbor topic response');
     }
 
+    // 詳情頁才記錄瀏覽。普通帖子用 HEAD 免重傳正文，樓中樓沿用 /n 的記錄。
+    if (prefetched && !topic.is_nested_view && !signal?.aborted) {
+        void harborApi.head(topicPath, visitOptions).catch(() => {});
+    }
+
     if (topic.is_nested_view) {
         const nestedResponse = await fetchHarborNestedTopicRoots(topicId, {
             signal,
             trackVisit: true,
+            ...(prefetched && trackPageView ? { headers: visitOptions.headers } : {}),
         });
         const nestedTopic = nestedResponse.topic;
         const opPost = nestedResponse.op_post;
@@ -2988,7 +3011,7 @@ export async function fetchHarborTopic(
 
 export async function fetchHarborNestedTopicRoots(
     topicId,
-    { page = 0, signal, sort = 'old', trackVisit = false } = {},
+    { page = 0, signal, sort = 'old', trackVisit = false, headers } = {},
 ) {
     const encodedTopicId = encodeURIComponent(topicId);
     const response = await harborApi.get(
@@ -2999,6 +3022,7 @@ export async function fetchHarborNestedTopicRoots(
                 sort,
                 ...(trackVisit ? { track_visit: true } : {}),
             },
+            ...(headers ? { headers } : {}),
             signal,
         },
     );

@@ -10,6 +10,7 @@ import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { BASE_HOST } from '../../../../utils/pathMap';
 import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import useHomeCardTransition from '../home/useHomeCardTransition';
+import { arkEventPrefetch } from '../utils/arkEventDetail';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -151,7 +152,7 @@ const ArkEventRow = ({ event, inPreview = false, transitionCopy = false }) => {
             accessibilityRole="button"
             accessibilityLabel={[status.text, dateText, title, clubName].filter(Boolean).join(' ')}
             style={staticStyles.row}
-            onPress={handlePress}>
+            {...arkEventPrefetch.handlers(transitionCopy || (type === 'WEBSITE' && link) ? null : event._id, handlePress)}>
             <View style={staticStyles.textColumn}>
                 <View style={staticStyles.metaRow}>
                     <View style={[staticStyles.statusBadge, { borderColor: status.color }]}>

@@ -7,6 +7,7 @@ import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import ArkEventRow from './components/ArkEventRow';
+import { arkEventPrefetch } from './utils/arkEventDetail';
 import { useArkEvents } from './useArkEvents';
 import { useIsFocused } from '@react-navigation/native';
 import { useForeground } from '../../../utils/useForeground';
@@ -38,6 +39,7 @@ const ArkEvents = ({ route }) => {
                 keyExtractor={item => item._id}
                 refreshing={loading && sections.length > 0}
                 onRefresh={refresh}
+                onScrollBeginDrag={arkEventPrefetch.cancelUnconfirmed}
                 stickySectionHeadersEnabled={false}
                 renderSectionHeader={({ section }) => (
                     <Text style={[uiStyle.defaultText, {

@@ -10,6 +10,7 @@ import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { readEventDetailText } from '../utils/umEventAgenda';
 import { getUMEventCardBadge } from '../utils/umEventCardBadge';
+import { arkEventPrefetch } from '../utils/arkEventDetail';
 import FeedReasonLabel, { getFeedReasonKey } from './FeedReasonLabel';
 import { useTranslation } from 'react-i18next';
 
@@ -213,7 +214,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
         const openEvent = openDetail && (!eventData?.um_event || transitionParams)
             ? openDetail
             : (screen, params) => navigateAfterDismissingModals(navigation, screen, params);
-        setTimeout(() => {
+        const open = () => {
             if (eventData?.um_event) {
                 openEvent('UMEventDetail', {
                     data: eventData.um_event,
@@ -229,7 +230,12 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
                     ...transitionParams,
                 });
             }
-        }, 50);
+        };
+        if (inFeed && type !== 'WEBSITE') {
+            open();
+        } else {
+            setTimeout(open, 50);
+        }
     }, [arkEventId, data, discussion, navigation, type, link, inFeed, coverTransitionTag, originalRatio, openDetail]);
 
     // 當前時刻時間戳
@@ -251,7 +257,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
         <CardPressable
             style={dynamic.card}
             {...(!inFeed && { activeOpacity: 0.9 })}
-            onPress={handleJumpToDetail}>
+            {...arkEventPrefetch.handlers(isArk && type !== 'WEBSITE' ? data?._id : null, handleJumpToDetail)}>
             {coverImgUrl || inFeed ? (
                 <View
                     style={staticStyles.coverWrap}>

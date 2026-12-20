@@ -14,6 +14,7 @@ import {
     fetchHarborNestedTopicRoots,
     fetchHarborTopic,
     fetchHarborTopicPosts,
+    HARBOR_TOPIC_FRESH_MS,
 } from '../../../../utils/harbor/harborApi';
 import {
     fetchHarborQueryCache,
@@ -39,7 +40,6 @@ import { usesHarborBubbles } from './harborBubbleLayout';
 
 const TOPIC_POST_BATCH_SIZE = 20;
 const TOPIC_CACHE_NAMESPACE = 'topic';
-const TOPIC_CACHE_FRESH_MS = 60 * 1000;
 const TOPIC_CACHE_STALE_MS = 10 * 60 * 1000;
 
 setHarborQueryNamespaceLimit(TOPIC_CACHE_NAMESPACE, 20);
@@ -307,7 +307,7 @@ const useHarborTopicData = ({
             const freshTopic = !force
                 ? readHarborQueryCache(topicCacheKey, {
                     namespace: TOPIC_CACHE_NAMESPACE,
-                    maxAgeMs: TOPIC_CACHE_FRESH_MS,
+                    maxAgeMs: HARBOR_TOPIC_FRESH_MS,
                 })
                 : null;
             if (freshTopic) {
@@ -352,6 +352,7 @@ const useHarborTopicData = ({
                         let fetchedTopic = await fetchHarborTopic(topicId, {
                             signal,
                             trackPageView: shouldTrackPageView,
+                            usePrefetch: !force && !refresh,
                         });
                         fetchedTopic = await loadNestedReplyPreviews({
                             signal,
@@ -362,7 +363,7 @@ const useHarborTopicData = ({
                     },
                     {
                         force: force || Boolean(staleTopic),
-                        freshMs: TOPIC_CACHE_FRESH_MS,
+                        freshMs: HARBOR_TOPIC_FRESH_MS,
                         namespace: TOPIC_CACHE_NAMESPACE,
                         staleMs: TOPIC_CACHE_STALE_MS,
                     },

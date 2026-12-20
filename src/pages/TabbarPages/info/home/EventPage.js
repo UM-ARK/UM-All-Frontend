@@ -32,6 +32,9 @@ import {
     ARK_HARBOR_LOCAL,
 } from '../../../../utils/pathMap';
 import { feedHistory, isCampusCardRead } from '../../../../utils/campusSubscription';
+import { harborTopicPrefetch } from '../../../../utils/harbor/harborApi';
+import { arkEventPrefetch } from '../utils/arkEventDetail';
+import { bulletinPrefetch } from '../utils/useBulletinDetail';
 import useFeedImpressions, { feedViewability } from './useFeedImpressions';
 import { takePendingDigest } from '../../../../utils/campusDigest';
 import HomeFeedCard from './HomeFeedCard';
@@ -870,6 +873,12 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             <View style={{ flex: 1, width: listWidth }}>
                 <AnimatedFlashList
                     {...listProps}
+                    onScrollBeginDrag={event => {
+                        arkEventPrefetch.cancelUnconfirmed();
+                        bulletinPrefetch.cancelUnconfirmed();
+                        harborTopicPrefetch.cancelUnconfirmed();
+                        listProps.onScrollBeginDrag?.(event);
+                    }}
                     ref={listRef}
                     masonry
                     optimizeItemArrangement

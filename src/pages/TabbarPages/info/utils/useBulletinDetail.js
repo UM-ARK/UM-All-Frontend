@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPressPrefetch } from '../../../../utils/pressPrefetch';
 import { parseBulletinDetail } from './parseBulletinDetail';
 
 const cache = new Map();
@@ -32,6 +33,8 @@ export async function fetchBulletinDetail(url, signal) {
     return data;
 }
 
+export const bulletinPrefetch = createPressPrefetch(fetchBulletinDetail, url => !cachedDetail(url));
+
 export function useBulletinDetail({ url }) {
     const [attempt, setAttempt] = useState(0);
     const [result, setResult] = useState(null);
@@ -50,7 +53,9 @@ export function useBulletinDetail({ url }) {
             controller.abort();
             setResult({ url, attempt, error: true });
         }, 15000);
-        fetchBulletinDetail(url, controller.signal).then(data => {
+        const request = (!attempt && bulletinPrefetch.take(url, controller.signal))
+            || fetchBulletinDetail(url, controller.signal);
+        request.then(data => {
             if (active) {setResult({ url, attempt, data });}
         }).catch(() => {
             if (active) {setResult({ url, attempt, error: true });}

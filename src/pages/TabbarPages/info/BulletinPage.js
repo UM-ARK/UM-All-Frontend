@@ -15,7 +15,8 @@ import { useCampusCardRead } from '../../../utils/campusSubscription';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import { filterBulletins, filterBulletinsByAudience, loadBulletins, readCachedBulletins } from './utils/umBulletins';
 import { usePageBulletinAudience } from './utils/bulletinAudience';
-import { bulletinTitle, openBulletin } from './utils/bulletinDisplay';
+import { bulletinTitle, isBulletinUrl, openBulletin } from './utils/bulletinDisplay';
+import { bulletinPrefetch } from './utils/useBulletinDetail';
 
 const AUDIENCE_FILTERS = [
     { value: 'all', label: '全部' },
@@ -76,9 +77,9 @@ export function BulletinCard({ item, cardWidth, openDetail }) {
     return (
         <ScalePressable
             accessibilityRole="link"
-            onPress={() => {
+            {...bulletinPrefetch.handlers(cardWidth && isBulletinUrl(item.url) ? item.url : null, () => {
                 openBulletin(navigation, item, cardWidth ? 'info_feed' : 'bulletin_list', openDetail);
-            }}
+            })}
             style={{
                 width: cardWidth || '100%', backgroundColor: theme.white,
                 padding: scale(cardWidth ? 8 : 13), gap: scale(cardWidth ? 5 : 6),

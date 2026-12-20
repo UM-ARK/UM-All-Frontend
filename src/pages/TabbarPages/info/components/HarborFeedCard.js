@@ -2,6 +2,8 @@ import React, { memo } from 'react';
 import { View, StyleSheet } from 'react-native';
 
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
+import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { harborTopicPrefetch } from '../../../../utils/harbor/harborApi';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
@@ -35,6 +37,8 @@ const normalizeText = text =>
 
 const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const { theme } = useTheme();
+    const { status } = useHarborSession();
+    const sessionReady = status !== 'restoring' && status !== 'authorizing';
     const { black, imagePlaceholder } = theme;
     const reducedMotion = useAppReducedMotion();
 
@@ -79,7 +83,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                 styles.card,
                 { backgroundColor: theme.white, width },
             ]}
-            onPress={() => onPress?.(data)}>
+            {...harborTopicPrefetch.handlers(sessionReady ? topicId : null, () => onPress?.(data))}>
             <View style={styles.rounded}>
                 {hasCover ? (
                     <Image

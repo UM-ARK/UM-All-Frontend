@@ -41,6 +41,7 @@ import UMEventDiscussionSection, {
     useEventDiscussionActions,
 } from '../news/UMEventDiscussionSection';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
+import { fetchArkEventDetail } from '../utils/arkEventDetail';
 import {
     ARK_EVENT_SHARE_URL,
     BASE_URI,
@@ -433,7 +434,7 @@ const EventDetailContent = ({ navigation, route }) => {
         setLoadError(false);
 
         try {
-            const res = await axios.get(BASE_URI + GET.EVENT_INFO_EVENT_ID + targetId);
+            const res = await fetchArkEventDetail(targetId, refreshing);
             const json = res.data;
             if (json.message === 'success' && json.content) {
                 const raw = json.content;
