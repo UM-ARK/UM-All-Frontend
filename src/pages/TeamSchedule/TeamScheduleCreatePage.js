@@ -137,7 +137,7 @@ const TeamScheduleCreatePage = ({navigation}) => {
     }, [navigation, t]);
 
     useEffect(() => {
-        // 延遲一拍掛載重型週視圖，避免阻塞導航推入動畫與觸覺回饋
+        // 延遲一拍掛載重型週視圖，避免阻塞導航推入動畫
         const timer = setTimeout(() => {
             setGridReady(true);
         }, 120);
@@ -193,7 +193,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
 
     const handleCoursePrefillChange = useCallback(
         enabled => {
-            trigger(enabled ? 'toggleOn' : 'toggleOff');
             if (enabled) {
                 setCoursePrefillEnabled(true);
                 loadCoursePrefill();
@@ -218,13 +217,11 @@ const TeamScheduleCreatePage = ({navigation}) => {
             {
                 text: t('繼續編輯'),
                 style: 'cancel',
-                onPress: () => trigger(),
             },
             {
                 text: t('放棄建立'),
                 style: 'destructive',
                 onPress: () => {
-                    trigger();
                     allowLeaveRef.current = true;
                     navigation.dispatch(data.action);
                 },
@@ -513,7 +510,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
                         <ScalePressable
                             accessibilityRole="button"
                             onPress={() => {
-                                trigger();
                                 setDeadlinePickerVisible(true);
                             }}
                             style={styles.deadlinePressArea}>
@@ -556,7 +552,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
                             <ScalePressable
                                 accessibilityRole="button"
                                 onPress={() => {
-                                    trigger();
                                     setResponseDeadlineAt(null);
                                 }}
                                 style={[
@@ -685,12 +680,10 @@ const TeamScheduleCreatePage = ({navigation}) => {
                 minimumDate={new Date()}
                 maximumDate={moment().add(EVENT_EXPIRY_DAYS, 'days').toDate()}
                 onConfirm={date => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                     setResponseDeadlineAt(wallClockDateToOffsetIso(date, tz));
                 }}
                 onCancel={() => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                 }}
                 confirmTextIOS={t('確定')}

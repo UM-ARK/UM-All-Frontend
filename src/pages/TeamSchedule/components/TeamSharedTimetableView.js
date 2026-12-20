@@ -12,7 +12,6 @@ import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/P
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
 import CourseActionMenuCard from '../../TabbarPages/course/components/CourseActionMenuCard';
 import {getSlotKey} from '../../TabbarPages/course/hooks/useConflict';
 import {
@@ -109,7 +108,7 @@ const TeamSharedTimetableView = ({
         return (
             <View style={styles.state}>
                 <Text style={[styles.message, {color: theme.unread}]}>{t('暫時無法載入小組課表。')}</Text>
-                <ScalePressable accessibilityRole="button" onPress={() => { trigger(); onRetry?.(); }} style={[styles.retry, {backgroundColor: theme.tonal.primary15}]}><Text style={[styles.retryText, {color: theme.themeColor}]}>{t('重試')}</Text></ScalePressable>
+                <ScalePressable accessibilityRole="button" onPress={() => { onRetry?.(); }} style={[styles.retry, {backgroundColor: theme.tonal.primary15}]}><Text style={[styles.retryText, {color: theme.themeColor}]}>{t('重試')}</Text></ScalePressable>
             </View>
         );
     }
@@ -336,7 +335,7 @@ const WeeklyOverview = ({meetings, aggregate = false, aggregateMemberCount = 0, 
                                     </View>
                                 );
                                 if (aggregate) {
-                                    return <Pressable key={getSlotKey(slot)} accessibilityRole="button" accessibilityLabel={t('{{count}} 人正在上課', {count: meetingCount})} onPress={() => { trigger(); onMeetingPress?.(slot); }} style={({pressed}) => [styles.overviewMeetingFrame, {height: frame.height, left: frame.left, opacity: pressed ? 0.7 : 1, top: frame.top, width: frame.width}]}>{card}</Pressable>;
+                                    return <Pressable key={getSlotKey(slot)} accessibilityRole="button" accessibilityLabel={t('{{count}} 人正在上課', {count: meetingCount})} onPress={() => { onMeetingPress?.(slot); }} style={({pressed}) => [styles.overviewMeetingFrame, {height: frame.height, left: frame.left, opacity: pressed ? 0.7 : 1, top: frame.top, width: frame.width}]}>{card}</Pressable>;
                                 }
                                 if (!courseCode) {
                                     return <View key={getSlotKey(slot)} style={[styles.overviewMeetingFrame, {height: frame.height, left: frame.left, top: frame.top, width: frame.width}]}>{card}</View>;
@@ -348,9 +347,7 @@ const WeeklyOverview = ({meetings, aggregate = false, aggregateMemberCount = 0, 
                                         accessibilityLabel={`${courseCode}-${slot.identity.section}`}
                                         cardStyle={styles.overviewMeetingFill}
                                         menuStyle={[styles.overviewMeetingFrame, {height: frame.height, left: frame.left, top: frame.top, width: frame.width}]}
-                                        onOpen={() => trigger('context')}
                                         onPressAction={event => {
-                                            trigger();
                                             handleCourseInfoMenuAction({
                                                 actionId: event.nativeEvent.event,
                                                 course: slot,

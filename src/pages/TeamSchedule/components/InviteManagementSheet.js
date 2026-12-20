@@ -25,7 +25,6 @@ import {
 } from '../../../utils/scheduling/schedulingApi';
 import {normalizeSchedulingError} from '../../../utils/scheduling/schedulingErrors';
 import {buildTeamInviteShareMessage} from '../../../utils/scheduling/teamInviteLink';
-import {trigger} from '../../../utils/trigger';
 
 /**
  * 從 invite API 回應取出 shareUrl／status（契約：{ inviteLink: { shareUrl, status, ... } }）
@@ -139,11 +138,10 @@ const InviteManagementSheet = ({
                 ? t('關閉後新成員無法加入，不影響現有成員。')
                 : t('開啟後他人可透過邀請連結加入。');
         Alert.alert(title, message, [
-            {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+            {text: t('取消'), style: 'cancel'},
             {
                 text: t('確定'),
                 onPress: async () => {
-                    trigger();
                     setBusy(true);
                     try {
                         const data = await updateInviteLink(eventId, next);
@@ -181,12 +179,11 @@ const InviteManagementSheet = ({
             t('更換邀請連結？'),
             t('舊連結會立即失效，已分享的連結將無法再使用。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('更換連結'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setBusy(true);
                         try {
                             const data = await rotateInviteLink(eventId);

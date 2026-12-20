@@ -21,7 +21,6 @@ import {
     normalizeAvailability,
     rangeCoversSlot,
 } from '../../../utils/scheduling/schedulingModels';
-import {trigger} from '../../../utils/trigger';
 import {
     meetingOverlapsSlot,
     resolveSharedTimetableMeetings,
@@ -310,7 +309,6 @@ const SlotDetailSheet = ({
                                                                 !canOpenProfile
                                                             }
                                                             onPress={() => {
-                                                                trigger();
                                                                 pendingMemberRef.current =
                                                                     member.username;
                                                                 sheetRef.current?.hide();
@@ -469,7 +467,6 @@ const SlotDetailSheet = ({
                                                 accessibilityLabel={name}
                                                 disabled={!canOpenProfile}
                                                 onPress={() => {
-                                                    trigger();
                                                     pendingMemberRef.current =
                                                         member.username;
                                                     sheetRef.current?.hide();
@@ -548,7 +545,6 @@ const SlotDetailSheet = ({
                 <ScalePressable
                     accessibilityRole="button"
                     onPress={() => {
-                        trigger();
                         sheetRef.current?.hide();
                     }}
                     style={[

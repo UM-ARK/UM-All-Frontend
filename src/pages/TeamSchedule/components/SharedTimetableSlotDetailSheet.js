@@ -16,7 +16,6 @@ import ActionSheet, {
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {ARK_HARBOR_AVATAR_TEMPLATE} from '../../../utils/pathMap';
-import {trigger} from '../../../utils/trigger';
 import {
     formatMinuteOfDay,
     getWeekdayShortLabel,
@@ -176,7 +175,6 @@ const SharedTimetableSlotDetailSheet = ({
                 <ScalePressable
                     accessibilityRole="button"
                     onPress={() => {
-                        trigger();
                         sheetRef.current?.hide();
                     }}
                     style={[

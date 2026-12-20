@@ -114,13 +114,11 @@ const TeamScheduleEditPage = ({navigation, route}) => {
             {
                 text: t('繼續編輯'),
                 style: 'cancel',
-                onPress: () => trigger(),
             },
             {
                 text: t('放棄修改'),
                 style: 'destructive',
                 onPress: () => {
-                    trigger();
                     allowLeaveRef.current = true;
                     navigation.dispatch(data.action);
                 },
@@ -181,7 +179,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
             };
             clearTeamEventsCache();
             allowLeaveRef.current = true;
-            trigger('success');
             navigation.navigate({
                 name: 'TeamScheduleDetail',
                 params: {
@@ -280,7 +277,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                 <View style={styles.deadlineRow}>
                     <ScalePressable
                         onPress={() => {
-                            trigger();
                             setDeadlinePickerVisible(true);
                         }}
                         style={[
@@ -300,7 +296,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                     {responseDeadlineAt ? (
                         <ScalePressable
                             onPress={() => {
-                                trigger();
                                 setResponseDeadlineAt(null);
                             }}
                             style={[
@@ -336,14 +331,12 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                 minimumDate={new Date()}
                 maximumDate={moment().add(EVENT_EXPIRY_DAYS, 'days').toDate()}
                 onConfirm={date => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                     setResponseDeadlineAt(
                         wallClockDateToOffsetIso(date, timezone),
                     );
                 }}
                 onCancel={() => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                 }}
                 confirmTextIOS={t('確定')}

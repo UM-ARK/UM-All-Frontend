@@ -24,7 +24,6 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {ARK_HARBOR_AVATAR_TEMPLATE} from '../../../utils/pathMap';
-import {trigger} from '../../../utils/trigger';
 import {getSharedTimetableMemberOptions} from '../utils/sharedTimetableMembers';
 
 const SharedTimetableMemberPickerSheet = ({
@@ -93,7 +92,6 @@ const SharedTimetableMemberPickerSheet = ({
                         accessibilityRole="button"
                         hitSlop={scale(8)}
                         onPress={() => {
-                            trigger();
                             sheetRef.current?.hide();
                         }}
                         style={styles.closeButton}>
@@ -142,7 +140,6 @@ const SharedTimetableMemberPickerSheet = ({
                             accessibilityRole="button"
                             hitSlop={scale(8)}
                             onPress={() => {
-                                trigger();
                                 setQuery('');
                             }}
                             style={searchFieldStyles.clearButton}>
@@ -181,7 +178,6 @@ const SharedTimetableMemberPickerSheet = ({
                                 accessibilityRole="button"
                                 accessibilityState={{selected}}
                                 onPress={() => {
-                                    trigger();
                                     onSelect(item);
                                     sheetRef.current?.hide();
                                 }}

@@ -16,7 +16,6 @@ import ScalePressable from '../../../components/ScalePressable';
 import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
-import {trigger} from '../../../utils/trigger';
 import {
     areSharedTimetablePayloadsEqual,
     buildSharedTimetablePayload,
@@ -144,12 +143,11 @@ const SharedTimetableSheet = ({
             t('停止共享課表？'),
             t('此組隊的成員將無法再查看你的課表。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('停止共享'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setSaving(true);
                         try {
                             await onStop?.();
@@ -253,7 +251,6 @@ const SharedTimetableSheet = ({
                         }}
                         disabled={eventStatus !== 'active' || saving}
                         onPress={() => {
-                            trigger();
                             setSharingLevel('time_only');
                         }}
                         style={[
@@ -288,7 +285,6 @@ const SharedTimetableSheet = ({
                         }}
                         disabled={eventStatus !== 'active' || saving}
                         onPress={() => {
-                            trigger();
                             setSharingLevel('course_identity');
                         }}
                         style={[

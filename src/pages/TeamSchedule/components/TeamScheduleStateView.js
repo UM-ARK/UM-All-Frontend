@@ -15,7 +15,6 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import Skeleton, {SkeletonBone} from '../../../components/Skeleton';
-import {trigger} from '../../../utils/trigger';
 import {teamScheduleRowStyles as rowStyles} from './TeamScheduleEventRow';
 
 /** 預覽沿用「我的」兩側圖標欄，完整列表則保留建立時間。 */
@@ -114,7 +113,6 @@ export const TeamScheduleFullState = ({
                     accessibilityState={{disabled: actionDisabled}}
                     disabled={actionDisabled}
                     onPress={() => {
-                        trigger();
                         onAction();
                     }}
                     style={[
@@ -178,7 +176,6 @@ export const TeamScheduleInlineError = ({
                 disabled={disabled}
                 hitSlop={scale(8)}
                 onPress={() => {
-                    trigger();
                     onRetry();
                 }}
                 style={[

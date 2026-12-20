@@ -12,7 +12,6 @@ import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/P
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
 
 /**
  * @param {string|null|undefined} responseDeadlineAt
@@ -110,7 +109,6 @@ const TeamScheduleEventHeader = ({
                             accessibilityRole="button"
                             hitSlop={scale(8)}
                             onPress={() => {
-                                trigger();
                                 onSharePress();
                             }}
                             style={styles.shareButton}>

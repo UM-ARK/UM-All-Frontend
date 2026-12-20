@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import { useTheme } from '../../components/ThemeContext';
-import { trigger } from '../../utils/trigger';
 import { useTeamEvents } from './hooks/useTeamEvents';
 import TeamScheduleEventRow from './components/TeamScheduleEventRow';
 import {
@@ -47,7 +46,6 @@ const TeamScheduleListPage = ({ navigation }) => {
     );
 
     const handleRefresh = useCallback(async () => {
-        trigger();
         setIsRefreshing(true);
         try {
             await refresh({ force: true });

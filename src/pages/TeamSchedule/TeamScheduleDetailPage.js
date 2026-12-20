@@ -58,7 +58,6 @@ import {
 } from '../../utils/scheduling/schedulingModels';
 import {getLocalStorage, setLocalStorage} from '../../utils/storageKits';
 import {buildTeamInviteShareMessage} from '../../utils/scheduling/teamInviteLink';
-import {trigger} from '../../utils/trigger';
 import AvailabilityEditorFooter from './components/AvailabilityEditorFooter';
 import AvailabilityLegend from './components/AvailabilityLegend';
 import CourseSchedulePreviewLegend from './components/CourseSchedulePreviewLegend';
@@ -368,7 +367,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         if (editor.isEditing || isPullRefreshing) {
             return;
         }
-        trigger();
         setIsPullRefreshing(true);
         try {
             const shouldRefreshShared =
@@ -460,7 +458,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         if (!ALLOWED_SLOT_MINUTES.includes(nextSlotMinutes)) {
             return;
         }
-        trigger();
         setDisplaySlotMinutes(nextSlotMinutes);
         setLocalStorage(
             DISPLAY_SLOT_MINUTES_STORAGE_KEY,
@@ -482,13 +479,11 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                 {
                     text: t('繼續編輯'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('放棄修改'),
                     style: 'destructive',
                     onPress: () => {
-                        trigger();
                         editor.discardEdit();
                         allowLeaveRef.current = true;
                         navigation.dispatch(data.action);
@@ -655,7 +650,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const handleSuggestionPress = useCallback(
         suggestion => {
-            trigger();
             if (!Number.isInteger(suggestion?.startMinute)) {
                 return;
             }
@@ -705,7 +699,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const handleCoursePrefillChange = useCallback(
         enabled => {
-            trigger(enabled ? 'toggleOn' : 'toggleOff');
             if (enabled) {
                 applyCoursePrefill();
                 return;
@@ -752,7 +745,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {
                         text: t('採用最新版本'),
                         onPress: () => {
-                            trigger();
                             editor.adoptServerAvailability();
                         },
                     },
@@ -760,7 +752,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         text: t('繼續編輯'),
                         style: 'cancel',
                         onPress: () => {
-                            trigger();
                             editor.keepEditingAfterConflict();
                         },
                     },
@@ -775,7 +766,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [editor, myAvailability, t]);
 
     const handleLogin = useCallback(async () => {
-        trigger();
         try {
             // 登入 intent 絕不可帶 invite
             await login({
@@ -788,7 +778,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [eventId, login]);
 
     const openEditBasics = useCallback(() => {
-        trigger();
         navigation.navigate('TeamScheduleEdit', {
             eventId,
             title: event?.title || '',
@@ -809,7 +798,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [navigation, route?.params?.editedBasics, updateDetailEvent]);
 
     const toggleEventStatus = useCallback(() => {
-        trigger();
         const next = event?.status === 'closed' ? 'active' : 'closed';
         const title =
             next === 'closed' ? t('關閉活動？') : t('重新開啟活動？');
@@ -818,11 +806,10 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                 ? t('關閉後全員唯讀且不能加入。')
                 : t('重新開啟後成員可再次填寫時間。');
         Alert.alert(title, message, [
-            {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+            {text: t('取消'), style: 'cancel'},
             {
                 text: t('確定'),
                 onPress: async () => {
-                    trigger();
                     setActionBusy(true);
                     try {
                         const data = await updateTeamEvent(eventId, {
@@ -859,17 +846,15 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [event, eventId, t, updateDetailEvent]);
 
     const handleDelete = useCallback(() => {
-        trigger();
         Alert.alert(
             t('永久刪除活動？'),
             t('此操作無法復原，所有成員的時間資料都會被刪除。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('永久刪除'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setActionBusy(true);
                         try {
                             await deleteTeamEvent(eventId);
@@ -898,17 +883,15 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [eventId, navigation, t]);
 
     const handleLeave = useCallback(() => {
-        trigger();
         Alert.alert(
             t('退出活動？'),
             t('退出後你的可用時間會被刪除。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('退出活動'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setActionBusy(true);
                         try {
                             await leaveTeamEvent(eventId);
@@ -1075,7 +1058,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const runMenuAction = useCallback(
         id => {
-            trigger();
             switch (id) {
                 case 'favorite':
                     toggleFavorite(eventId);
@@ -1133,7 +1115,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                               style={styles.headerMore}>
                               <Pressable
                                   hitSlop={scale(8)}
-                                  onPress={() => trigger()}
                                   style={styles.headerMore}>
                                   <PhosphorFeatureIcon
                                       weight="bold"
@@ -1299,7 +1280,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                             colors={[theme.themeColor]}
                             progressViewOffset={refreshProgressOffset}
                             onRefresh={() => {
-                                trigger();
                                 if (canRetry) {
                                     retryJoin().catch(() => {});
                                 } else {
@@ -1343,7 +1323,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                             colors={[theme.themeColor]}
                             progressViewOffset={refreshProgressOffset}
                             onRefresh={() => {
-                                trigger();
                                 refresh();
                             }}
                         />
@@ -1374,7 +1353,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                             colors={[theme.themeColor]}
                             progressViewOffset={refreshProgressOffset}
                             onRefresh={() => {
-                                trigger();
                                 refresh();
                             }}
                         />
@@ -1492,11 +1470,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         ]}
                         selectedIndex={scheduleMode === 'shared' ? 1 : 0}
                         onChange={index => {
-                            trigger(
-                                (scheduleMode === 'shared' ? 1 : 0) === index
-                                    ? 'tap'
-                                    : 'selection',
-                            );
                             handleScheduleModeChange(index);
                         }}
                         raisedTrack
@@ -1698,7 +1671,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         <ScalePressable
                             accessibilityRole="button"
                             onPress={() => {
-                                trigger();
                                 setSharedTimetableSheetVisible(true);
                             }}
                             style={[
@@ -1798,7 +1770,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                         accessibilityLabel={name}
                                         disabled={!canOpenProfile}
                                         onPress={() => {
-                                            trigger();
                                             openHarborProfile(member.username);
                                         }}
                                         style={({pressed}) => [

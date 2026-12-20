@@ -10,7 +10,6 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {ARK_HARBOR_AVATAR_TEMPLATE} from '../../../utils/pathMap';
-import {trigger} from '../../../utils/trigger';
 
 function memberName(member, t) {
     return member?.username || t('成員');
@@ -32,7 +31,6 @@ const SharedTimetableMemberSelector = ({
                 accessibilityRole="tab"
                 accessibilityState={{selected: selectedId === 'all'}}
                 onPress={() => {
-                    trigger();
                     onSelectAll();
                 }}
                 style={[
@@ -75,7 +73,6 @@ const SharedTimetableMemberSelector = ({
                             accessibilityRole="tab"
                             accessibilityState={{selected}}
                             onPress={() => {
-                                trigger();
                                 onSelectMember(member);
                             }}
                             style={[
@@ -123,7 +120,6 @@ const SharedTimetableMemberSelector = ({
                 accessibilityLabel={t('搜尋成員')}
                 accessibilityRole="button"
                 onPress={() => {
-                    trigger();
                     onOpenSearch();
                 }}
                 style={[

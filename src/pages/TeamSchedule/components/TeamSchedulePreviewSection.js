@@ -22,7 +22,6 @@ import Skeleton from '../../../components/Skeleton';
 import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {openTeamInviteDetail} from '../../../utils/scheduling/teamInviteLink';
-import {trigger} from '../../../utils/trigger';
 import {myCardStyles} from '../../TabbarPages/my/components/myCardStyles';
 import {useTeamEvents} from '../hooks/useTeamEvents';
 import JoinTeamSheet from './JoinTeamSheet';
@@ -82,20 +81,16 @@ const TeamSchedulePreviewSection = forwardRef(
         );
 
         const openList = useCallback(() => {
-            trigger();
             logToFirebase('team_schedule_feature_view', {entry: 'list'});
             navigation.navigate('TeamScheduleList');
         }, [navigation]);
 
         const openIntro = useCallback(() => {
-            trigger();
             logToFirebase('team_schedule_intro_view', {});
             setIntroSheetVisible(true);
         }, []);
 
         const openCreate = useCallback(() => {
-            trigger();
-            // 讓觸覺回饋先送出，避免同步掛載重型週視圖拖慢震動時機
             requestAnimationFrame(() => {
                 logToFirebase('team_schedule_feature_view', {entry: 'create'});
                 navigation.navigate('TeamScheduleCreate');
@@ -103,7 +98,6 @@ const TeamSchedulePreviewSection = forwardRef(
         }, [navigation]);
 
         const openJoin = useCallback(() => {
-            trigger();
             logToFirebase('team_schedule_feature_view', {entry: 'join'});
             setJoinSheetVisible(true);
         }, []);

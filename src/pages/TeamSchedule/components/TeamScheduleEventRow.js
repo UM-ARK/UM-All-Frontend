@@ -12,7 +12,6 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
 
 /**
  * 截止提示：已過→已截止填寫；未過→相對時間；無 deadline→不顯示
@@ -114,7 +113,6 @@ const TeamScheduleEventRow = ({
                     compact && styles.compactContainer,
                 ]}
                 onPress={() => {
-                    trigger();
                     onPress?.(item);
                 }}>
                 {leadingAccessory}
