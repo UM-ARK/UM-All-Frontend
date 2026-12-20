@@ -104,6 +104,7 @@ const HarborActivityRow = ({
     showDivider = false,
     bubble = false,
     previous,
+    swipeAction,
 }) => {
     const { theme } = useTheme();
     const { t, i18n } = useTranslation('my');
@@ -154,7 +155,7 @@ const HarborActivityRow = ({
 
     if (bubble) {
         return (
-            <HarborListBubble item={item} previous={previous} onPress={openItem} savedIcon={meta.icon}>
+            <HarborListBubble item={item} previous={previous} onPress={openItem} savedIcon={meta.icon} swipeAction={swipeAction}>
                 {details}
             </HarborListBubble>
         );

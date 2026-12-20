@@ -10,6 +10,7 @@ import { useIsFocused } from '@react-navigation/native';
 // 用 AnimatedFlashList 讓外層能以原生驅動的 Animated.event 接收滾動偏移
 import { AnimatedFlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
+import { useLiftScrollLock } from 'react-native-lift';
 import { scale, verticalScale } from 'react-native-size-matters';
 import Toast from 'react-native-toast-message';
 
@@ -19,7 +20,8 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import Skeleton from '../../../../components/Skeleton';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
-import { fetchHarborTopicList, harborTopicPrefetch } from '../../../../utils/harbor/harborApi';
+import { fetchHarborTopicList, harborTopicPrefetch, HARBOR_TOPIC_NOTIFICATION_LEVELS } from '../../../../utils/harbor/harborApi';
+import { readManualUnread, useManualUnread } from '../../../../utils/harbor/harborManualUnread';
 import {
     fetchHarborQueryCache,
     patchHarborQueryCache,
@@ -38,6 +40,8 @@ import {
     isHarborRateLimited,
 } from '../../../../utils/harbor/harborRateLimit';
 import {
+    getHarborTopicSourceKey,
+    invalidateHarborFilteredList,
     isHarborTopicUnseen,
     mergeHarborTopicListItem,
     reconcileHarborTopicListItems,
@@ -51,7 +55,8 @@ import {
     HarborTopicSkeleton,
 } from './HarborListStates';
 import HarborBubbleBackground from '../topicDetail/HarborBubbleBackground';
-import HarborTopicCard, {
+import HarborTopicMenu from './HarborTopicMenu';
+import {
     harborTopicRowAvatarSize,
     harborTopicRowInsets,
 } from './HarborTopicCard';
@@ -64,22 +69,40 @@ let sharedRateLimit = null;
 
 setHarborQueryNamespaceLimit(TOPIC_LIST_CACHE_NAMESPACE, 20);
 
-const getSourceKey = source =>
-    [
-        source.view || 'latest',
-        source.categoryId || '',
-        source.categorySlug || '',
-        typeof source.tag === 'string'
-            ? source.tag
-            : source.tag?.name || source.tag?.slug || '',
-        source.filter || '',
-    ].join(':');
-
 const fetchTopicListPage = async source => {
     const result = await fetchHarborTopicList(source);
-    return source.filter === 'unseen'
-        ? {...result, items: result.items.filter(isHarborTopicUnseen)}
-        : result;
+    if (source.filter === 'watching') {
+        return {
+            ...result,
+            items: result.items.filter(item => item.notificationLevel === HARBOR_TOPIC_NOTIFICATION_LEVELS.watching),
+        };
+    }
+    if (source.filter !== 'unseen') {
+        return result;
+    }
+    const unseen = result.items.filter(isHarborTopicUnseen);
+    if (source.page !== 0) {
+        return {...result, items: unseen};
+    }
+    // 手動標記可能來自熱門或舊帖。按 ID 補取可見的話題，不在裝置保存帖子內容。
+    const ids = await readManualUnread(source.userId);
+    const byId = new Map(result.items.map(item => [item.id, item]));
+    const missing = ids.filter(id => !byId.has(id));
+    for (let offset = 0; offset < missing.length; offset += 20) {
+        const page = await fetchHarborTopicList({
+            topicIds: missing.slice(offset, offset + 20),
+            signal: source.signal,
+        });
+        page.items.forEach(item => byId.set(item.id, item));
+    }
+    const marked = new Set(ids);
+    return {
+        ...result,
+        items: [
+            ...ids.map(id => byId.get(id)).filter(Boolean),
+            ...unseen.filter(item => !marked.has(item.id)),
+        ],
+    };
 };
 
 const HarborTopicSeparator = ({ trailingItem }) => {
@@ -118,7 +141,13 @@ const HarborTopicList = ({
     const { isCompact } = useWindowSizeClass();
     const isRowLayout = isCompact && !isTwoColumn;
     const { t } = useTranslation('harbor');
-    const { status, login, sessionGeneration } = useHarborSession();
+    const { status, login, sessionGeneration, user } = useHarborSession();
+    const userId = status === 'signedIn' ? user?.id : null;
+    const manualUnread = useManualUnread(userId);
+    const scrollEnabled = useLiftScrollLock();
+    const activeSwipe = useRef(null);
+    const watchingRevision = useRef(0);
+    const watchingSwipe = source.filter === 'watching' && userId ? activeSwipe : null;
     const isScreenFocused = useIsFocused();
     const isVisible = isActive && isScreenFocused;
     const isVisibleRef = useRef(isVisible);
@@ -135,7 +164,7 @@ const HarborTopicList = ({
     const lastListLoadAtRef = useRef(0);
     const rateLimitRef = useRef(null);
     const sourceRef = useRef(source);
-    sourceRef.current = source;
+    sourceRef.current = {...source, userId};
     const [items, setItems] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
@@ -147,7 +176,7 @@ const HarborTopicList = ({
     const [recommendationItems, setRecommendationItems] = useState([]);
     const [rateLimit, setRateLimit] = useState(null);
     const [clock, setClock] = useState(() => Date.now());
-    const sourceKey = getSourceKey(source);
+    const sourceKey = getHarborTopicSourceKey(source);
     const isSessionReady = status !== 'restoring' && status !== 'authorizing';
     const supportsRecommendations =
         status === 'signedIn' &&
@@ -229,6 +258,7 @@ const HarborTopicList = ({
 
             firstPageLoadingRef.current = true;
             const requestGeneration = ++requestGenerationRef.current;
+            const revision = watchingRevision.current;
             controllerRef.current?.abort();
             const controller = new AbortController();
             controllerRef.current = controller;
@@ -266,6 +296,11 @@ const HarborTopicList = ({
                     requestGeneration !== requestGenerationRef.current
                 ) {
                     return;
+                }
+                if (revision !== watchingRevision.current) {
+                    // 刷新期間已取消關注，舊回應不能把話題加回來。
+                    invalidateHarborFilteredList('watching');
+                    return false;
                 }
                 const localReadItems = [
                     ...itemsRef.current,
@@ -423,9 +458,17 @@ const HarborTopicList = ({
     useEffect(() => {
         return subscribeHarborTopicUpdates((topicId, patch) => {
             const { reloadLists, removeFromLists, ...itemPatch } = patch;
+            const stopWatching = sourceRef.current.filter === 'watching' &&
+                itemPatch.notificationLevel != null &&
+                itemPatch.notificationLevel !== HARBOR_TOPIC_NOTIFICATION_LEVELS.watching;
+            if (stopWatching && itemsRef.current.some(item => item.id === topicId)) {
+                watchingRevision.current += 1;
+                // 移除後分頁邊界會前移，下一次從上一頁接續並按 ID 去重。
+                setNextPage(page => page == null ? null : Math.max(0, page - 1));
+            }
             const updateItems = currentItems => {
                 // 已讀後先原地保留，等下次重新拉取列表再移出未讀分頁，避免返回時帖子突然消失
-                return removeFromLists && !preserveItemsUntilRefresh
+                return stopWatching || (removeFromLists && !preserveItemsUntilRefresh)
                     ? currentItems.filter(item => item.id !== topicId)
                     : currentItems.map(item =>
                         item.id === topicId
@@ -554,6 +597,7 @@ const HarborTopicList = ({
 
             loadingMoreRef.current = true;
             const requestGeneration = requestGenerationRef.current;
+            const revision = watchingRevision.current;
             const requestedCacheKey = activeCacheKeyRef.current;
             setIsLoadingMore(true);
             loadMoreErrorRef.current = null;
@@ -565,6 +609,7 @@ const HarborTopicList = ({
                 });
                 if (
                     requestGeneration !== requestGenerationRef.current ||
+                    revision !== watchingRevision.current ||
                     requestedCacheKey !== activeCacheKeyRef.current
                 ) {
                     return;
@@ -742,8 +787,12 @@ const HarborTopicList = ({
                         />
                     </View>
                 ) : null}
-                <HarborTopicCard
+                <HarborTopicMenu
                     topic={item}
+                    watchingSwipe={watchingSwipe}
+                    manualUnread={manualUnread?.has(item.id)}
+                    userId={userId}
+                    login={login}
                     prefetch={isSessionReady ? harborTopicPrefetch : undefined}
                     onPress={handleTopicPress}
                     onAuthorPress={handleAuthorPress}
@@ -757,6 +806,10 @@ const HarborTopicList = ({
         [
             handleAuthorPress,
             handleTopicPress,
+            login,
+            manualUnread,
+            userId,
+            watchingSwipe,
             isSessionReady,
             isTopicPressAllowed,
             topicPressDelay,
@@ -996,6 +1049,7 @@ const HarborTopicList = ({
     const list = (
         <TideAnimatedFlashList
             data={displayItems}
+            scrollEnabled={scrollEnabled}
             numColumns={isTwoColumn ? 2 : 1}
             masonry={isTwoColumn}
             keyExtractor={item =>
@@ -1005,7 +1059,7 @@ const HarborTopicList = ({
             }
             renderItem={renderTopic}
             ItemSeparatorComponent={isRowLayout ? HarborTopicSeparator : undefined}
-            extraData={displayItems}
+            extraData={manualUnread}
             ListHeaderComponent={header}
             ListEmptyComponent={emptyState}
             ListFooterComponent={footer}
@@ -1016,6 +1070,7 @@ const HarborTopicList = ({
             showsVerticalScrollIndicator={showsVerticalScrollIndicator}
             onScroll={onScroll}
             onScrollBeginDrag={event => {
+                activeSwipe.current?.close();
                 harborTopicPrefetch.cancelUnconfirmed();
                 onScrollBeginDrag?.(event);
             }}

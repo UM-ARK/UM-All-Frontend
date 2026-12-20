@@ -8,6 +8,22 @@ const topicUpdateListeners = new Set();
 const TOPIC_CACHE_NAMESPACE = 'topic';
 const TOPIC_LIST_CACHE_NAMESPACE = 'topic-list';
 
+export const getHarborTopicSourceKey = source =>
+    [
+        source.view || 'latest',
+        source.categoryId || '',
+        source.categorySlug || '',
+        typeof source.tag === 'string'
+            ? source.tag
+            : source.tag?.name || source.tag?.slug || '',
+        source.filter || '',
+    ].join(':');
+
+export function invalidateHarborFilteredList(filter) {
+    const sourceKey = getHarborTopicSourceKey({view: 'latest', filter});
+    invalidateHarborQueryCache([TOPIC_LIST_CACHE_NAMESPACE, sourceKey], {prefix: true});
+}
+
 export function isHarborTopicUnseen(topic) {
     const isNewReply =
         Number(topic?.unreadCount || 0) > 0 &&
@@ -130,6 +146,12 @@ export function publishHarborTopicUpdate(topicId, patch) {
         });
     }
     const {reloadLists, removeFromLists, ...itemPatch} = listPatch;
+    if (itemPatch.notificationLevel != null) {
+        invalidateHarborFilteredList('watching');
+    }
+    if (itemPatch.isNew === false) {
+        invalidateHarborFilteredList('unseen');
+    }
     if (reloadLists) {
         invalidateHarborQueryCache(['topic-list'], {
             namespace: TOPIC_LIST_CACHE_NAMESPACE,

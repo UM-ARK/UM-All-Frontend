@@ -143,6 +143,10 @@ export const renderTabStackScreens = (Stack, { theme, t }) => (
                 name="HarborUnseenTopics"
                 component={HarborTopicListPage}
             />
+            <Stack.Screen
+                name="HarborWatchingTopics"
+                component={HarborTopicListPage}
+            />
             <Stack.Screen name="HarborDrafts" component={HarborDraftsPage} />
             <Stack.Screen
                 name="HarborPendingPosts"

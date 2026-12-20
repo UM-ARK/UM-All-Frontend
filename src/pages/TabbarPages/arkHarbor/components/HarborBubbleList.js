@@ -11,6 +11,7 @@ import Svg, { Path } from 'react-native-svg';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { HarborFullState } from './HarborListStates';
+import HarborSwipeAction from './HarborSwipeAction';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { withHexAlpha } from '../../../../components/TopScrollEdgeBackdrop';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
@@ -42,16 +43,20 @@ const dayOf = item => {
 };
 
 export const HarborListBubble = ({
-    item, previous, leading, savedIcon, onPress, accessibilityLabel, children,
+    item, previous, leading, savedIcon, onPress, accessibilityLabel, children, swipeAction,
 }) => {
     const { theme } = useTheme();
     const day = dayOf(item);
-    return (
-        <>
-            {day && day !== dayOf(previous) ? <HarborBubbleLabel>{day}</HarborBubbleLabel> : null}
+    const bubble = (
             <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
+                accessibilityActions={swipeAction ? [{ name: 'removeBookmark', label: swipeAction.label }] : undefined}
+                onAccessibilityAction={swipeAction ? event => {
+                    if (event.nativeEvent.actionName === 'removeBookmark') {
+                        swipeAction.onPress();
+                    }
+                } : undefined}
                 onPress={onPress}
                 style={styles.row}>
                 {leading}
@@ -75,6 +80,15 @@ export const HarborListBubble = ({
                     <View style={styles.body}>{children}</View>
                 </View>
             </ScalePressable>
+    );
+    return (
+        <>
+            {day && day !== dayOf(previous) ? <HarborBubbleLabel>{day}</HarborBubbleLabel> : null}
+            {swipeAction ? (
+                <HarborSwipeAction {...swipeAction} itemKey={item.id} bubble>
+                    {bubble}
+                </HarborSwipeAction>
+            ) : bubble}
         </>
     );
 };

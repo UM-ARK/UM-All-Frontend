@@ -761,6 +761,10 @@ function normalizeTopicSummary(topic, context) {
         pinnedGlobally: statuses.pinnedGlobally,
         closed: statuses.closed,
         archived: statuses.archived,
+        notificationLevel: toNumberOrNull(topic?.notification_level),
+        visible: topic?.visible,
+        hasBookmarks: Boolean(topic?.bookmarked),
+        firstPostId: toNumberOrNull(topic?.first_post_id),
         muted: statuses.muted,
         solved: statuses.solved,
         statuses,
@@ -1171,6 +1175,7 @@ function normalizeBookmark(bookmark, index) {
     return {
         id: String(bookmark.id || `bookmark-${index}`),
         kind: 'bookmark',
+        bookmarkableType: bookmark.bookmarkable_type,
         title: bookmark.name || bookmark.title || '',
         excerpt: stripHtml(bookmark.excerpt || bookmark.cooked),
         createdAt: bookmark.created_at || bookmark.updated_at || '',
@@ -1698,6 +1703,8 @@ async function buildNormalizedTopicListResult(data, page) {
 
 export async function fetchHarborTopicList({
     view = 'latest',
+    filter,
+    topicIds,
     page = 0,
     period,
     categoryId,
@@ -1715,6 +1722,8 @@ export async function fetchHarborTopicList({
     const response = await harborApi.get(path, {
         params: {
             page: normalizedPage,
+            ...(filter === 'watching' ? {state: 'watching'} : {}),
+            ...(topicIds?.length ? {topic_ids: topicIds.join(',')} : {}),
             ...(view === 'top' && period ? {period} : {}),
         },
         signal,
@@ -3725,6 +3734,16 @@ export async function toggleHarborPostReaction(postId, reaction) {
         `/discourse-reactions/posts/${id}/custom-reactions/${encodedReaction}/toggle.json`,
     );
     return response.data;
+}
+
+// 列表的 bookmarked 包括回覆，操作前只取首帖，避免誤刪其他樓層的收藏。
+export async function fetchHarborFirstPost(topicId, {signal} = {}) {
+    const id = normalizeHarborMutationId(topicId, 'topic id');
+    const {data} = await harborApi.get(`/posts/by_number/${id}/1.json`, {signal});
+    if (!data?.id || Number(data.topic_id) !== id || Number(data.post_number) !== 1) {
+        throw new Error('Invalid Harbor first post');
+    }
+    return data;
 }
 
 export async function createHarborPostBookmark(postId, fields = {}) {

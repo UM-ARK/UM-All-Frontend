@@ -111,6 +111,8 @@ const StatusChip = ({ status, compact = false }) => {
 
 const HarborTopicCard = ({
     topic,
+    manualUnread,
+    menuRef,
     prefetch,
     onPress,
     onAuthorPress,
@@ -169,7 +171,8 @@ const HarborTopicCard = ({
     const isNewReply =
         unreadCount > 0 &&
         (topic.newContentType === 'reply' || !topic.newContentType);
-    const isNewTopic = isHarborTopicUnseen(topic);
+    const isNewTopic = manualUnread || isHarborTopicUnseen(topic);
+    const newTopicLabel = manualUnread ? t('未讀') : t('新話題');
     const avatarSize = isRowLayout ? harborTopicRowAvatarSize : AVATAR_SIZE;
     const avatarStyle = {
         width: avatarSize,
@@ -211,7 +214,7 @@ const HarborTopicCard = ({
         : '';
     const rowHint = [
         isWikiRow && wikiUpdatedLabel,
-        isNewTopic && !isNewReply ? t('新話題') : unreadLabel,
+        isNewTopic && !isNewReply ? newTopicLabel : unreadLabel,
         readPosition,
     ].filter(Boolean).join(', ');
 
@@ -223,7 +226,9 @@ const HarborTopicCard = ({
             disabled={!onAuthorPress || !author.username}
             onPress={event => {
                 event.stopPropagation?.();
-                onAuthorPress(author.username);
+                if (!isPressAllowed || isPressAllowed()) {
+                    onAuthorPress(author.username);
+                }
             }}>
             {avatarUrl ? (
                 <Image
@@ -332,7 +337,7 @@ const HarborTopicCard = ({
     const newTopicDot = isNewTopic && !isNewReply ? (
         <View
             accessible
-            accessibilityLabel={t('新話題')}
+            accessibilityLabel={newTopicLabel}
             style={[
                 styles.newTopicDot,
                 !isRowLayout && styles.cardDotPosition,
@@ -424,6 +429,12 @@ const HarborTopicCard = ({
             accessibilityRole="button"
             accessibilityLabel={[isWikiRow && 'WIKI', topic.title, category?.name].filter(Boolean).join(' · ')}
             accessibilityHint={isRowLayout ? rowHint : undefined}
+            accessibilityActions={menuRef ? [{name: 'showMenu', label: t('更多操作')}] : undefined}
+            onAccessibilityAction={menuRef ? event => {
+                if (event.nativeEvent.actionName === 'showMenu') {
+                    menuRef.current?.open();
+                }
+            } : undefined}
             pressOverlay={useRowHighlight ? theme.pressOverlay : undefined}
             unstable_pressDelay={cardPressDelay}
             onLayout={isRowLayout ? undefined : event =>

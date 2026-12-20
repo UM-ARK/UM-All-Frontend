@@ -50,6 +50,8 @@ import {
     getHarborDraftAccountId,
     loadHarborComposerDraft,
 } from '../../../utils/harbor/harborDrafts';
+import { subscribeHarborTopicUpdates } from '../../../utils/harbor/harborTopicUpdates';
+import { setManualUnread } from '../../../utils/harbor/harborManualUnread';
 import {
     openHarborComposer,
 } from '../../../utils/harbor/harborNavigation';
@@ -291,6 +293,15 @@ const HarborTopicDetail = ({
     });
 
     const fromUmEvent = route.params?.fromUmEvent === true;
+    const loadedTopicId = Number(topic?.id);
+    useFocusEffect(useCallback(() => {
+        if (sessionStatus === 'signedIn' && harborUser?.id && loadedTopicId === topicId) {
+            setManualUnread(harborUser.id, topicId, false).catch(() => {
+                Toast.show(t('未能更新未讀標記，請重試。'));
+            });
+        }
+    }, [harborUser?.id, loadedTopicId, sessionStatus, t, topicId]));
+
     const showingPreview = isLoading && !topic && !openingWiki;
     const reducedMotion = useAppReducedMotion();
     const [awaitingFirstPost, setAwaitingFirstPost] = useState(showingPreview && !reducedMotion);
@@ -379,6 +390,34 @@ const HarborTopicDetail = ({
             posts.find(post => Number(post.post_number) === 1) || posts[0] || null,
         [posts],
     );
+    // 寬屏可在詳情仍然顯示時長按左欄，直接同步右欄，不重新載入或改變捲動位置。
+    const firstPostId = Number(firstPost?.post_number) === 1 ? firstPost.id : null;
+    useEffect(() => {
+        if (!isSplitPane || loadedTopicId !== topicId) {
+            return;
+        }
+        return subscribeHarborTopicUpdates((id, patch) => {
+            if (id !== topicId) {
+                return;
+            }
+            if (patch.notificationLevel != null) {
+                setTopic(current => current && ({
+                    ...current,
+                    muted: patch.notificationLevel === HARBOR_TOPIC_NOTIFICATION_LEVELS.muted,
+                    details: { ...current.details, notification_level: patch.notificationLevel },
+                }));
+            }
+            if (firstPostId && patch.firstBookmarkId !== undefined) {
+                updateTopicPost(firstPostId, post => post.bookmark_id === patch.firstBookmarkId ? post : ({
+                    ...post,
+                    bookmarked: Boolean(patch.firstBookmarkId),
+                    bookmark_id: patch.firstBookmarkId,
+                    bookmark_name: null,
+                    bookmark_reminder_at: null,
+                }));
+            }
+        });
+    }, [firstPostId, isSplitPane, loadedTopicId, setTopic, topicId, updateTopicPost]);
     // 整個百科話題（包括其討論樓層）保留原本的閱讀、導覽和回覆方式。
     const bubbleRows = useMemo(
         () => useBubbles ? buildBubbleRows(posts, topicId, harborUser?.username) : null,

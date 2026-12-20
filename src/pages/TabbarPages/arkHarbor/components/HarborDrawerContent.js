@@ -536,6 +536,14 @@ const HarborDrawerContent = ({ navigation }) => {
                             onPress={() => navigateFromDrawer('HarborUnseenTopics')}
                         />
                     ) : null}
+                    {status === 'signedIn' ? (
+                        <DrawerMenuItem
+                            icon="bell-ringing"
+                            iconTone="blue"
+                            label={t('關注話題')}
+                            onPress={() => navigateFromDrawer('HarborWatchingTopics')}
+                        />
+                    ) : null}
                     <DrawerMenuItem
                         icon="note"
                         iconTone="green"

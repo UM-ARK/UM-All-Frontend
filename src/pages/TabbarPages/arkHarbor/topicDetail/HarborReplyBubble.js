@@ -1,12 +1,10 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Liftable } from 'react-native-lift';
-import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scale } from 'react-native-size-matters';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -18,7 +16,8 @@ import { ARK_HARBOR_AVATAR_TEMPLATE } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborBubbleFrame, { HarborBubbleLabel } from '../components/HarborBubbleFrame';
-import HarborBubbleActionMenu, { useBubbleMenuHold } from './HarborBubbleActionMenu';
+import HarborMenuLift from '../components/HarborMenuLift';
+import HarborBubbleActionMenu from './HarborBubbleActionMenu';
 import HarborBubbleQuote, { getBubbleAuthorColor } from './HarborBubbleQuote';
 import {
     bubbleAvatar,
@@ -39,70 +38,25 @@ import styles from './styles';
 
 const SWIPE_DISTANCE = scale(48);
 
-const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
-
-const BubbleMenuBackdrop = ({ visible, isLight }) => {
-    const intensity = useSharedValue(0);
-    useEffect(() => {
-        intensity.value = withTiming(visible ? 45 : 0, { duration: 200 });
-    }, [intensity, visible]);
-    const animatedProps = useAnimatedProps(() => ({ intensity: intensity.value }));
-    return (
-        <AnimatedBlurView
-            animatedProps={animatedProps}
-            tint={isLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
-            style={StyleSheet.absoluteFill}
-        />
-    );
-};
-
 const BubbleMenu = ({ children, itemKey, own, actions, onAction, onOpen, onClose }) => {
     const { theme } = useTheme();
-    const backgroundColor = own ? theme.harborOutgoingBubble : theme.white;
-    const reducedMotion = useAppReducedMotion();
-    const pendingAction = useRef(null);
-    const { lift, slot, hold, pressScale, finger } = useBubbleMenuHold();
     return (
-        <GestureDetector gesture={hold}>
-            <Animated.View ref={slot} collapsable={false} style={s.bubbleSlot}>
-                <Liftable
-                    ref={lift}
-                    itemKey={itemKey}
-                    longPress={false}
-                    scale={pressScale}
-                    accessible={false}
-                    // Lift 的 menu 會自動翻到上方，用底部 accessory 讓氣泡上移騰出空間。
-                    accessoryPosition="bottom"
-                    renderAccessory={close => (
-                        <HarborBubbleActionMenu
-                            actions={actions}
-                            finger={finger}
-                            onSelect={id => {
-                                if (!pendingAction.current) {
-                                    pendingAction.current = () => onAction(id);
-                                    close();
-                                }
-                            }}
-                        />
-                    )}
-                    renderBackdrop={Platform.OS === 'ios' && !reducedMotion
-                        ? props => <BubbleMenuBackdrop {...props} isLight={theme.isLight} />
-                        : undefined}
-                    onLiftStart={onOpen}
-                    onLiftEnd={() => {
-                        finger.value = null;
-                        onClose();
-                        // 待氣泡回到原位才打開回覆欄或其他面板。
-                        const runAction = pendingAction.current;
-                        pendingAction.current = null;
-                        runAction?.();
-                    }}>
-                    <HarborBubbleFrame own={own} backgroundColor={backgroundColor}>
-                        {children}
-                    </HarborBubbleFrame>
-                </Liftable>
-            </Animated.View>
-        </GestureDetector>
+        <HarborMenuLift
+            itemKey={itemKey}
+            style={s.bubbleSlot}
+            onOpen={onOpen}
+            onClose={onClose}
+            renderMenu={(finger, select) => (
+                <HarborBubbleActionMenu
+                    actions={actions}
+                    finger={finger}
+                    onSelect={id => select(() => onAction(id))}
+                />
+            )}>
+            <HarborBubbleFrame own={own} backgroundColor={own ? theme.harborOutgoingBubble : theme.white}>
+                {children}
+            </HarborBubbleFrame>
+        </HarborMenuLift>
     );
 };
 

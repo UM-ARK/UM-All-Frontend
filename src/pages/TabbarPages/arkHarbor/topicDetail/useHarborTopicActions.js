@@ -636,6 +636,7 @@ const useHarborTopicActions = ({
             }
             setBookmarkEditor({
                 postId: post.id,
+                isFirstPost: Number(post.post_number) === 1,
                 bookmarkId: post.bookmark_id || null,
                 name: post.bookmark_name || '',
                 reminderAt: post.bookmark_reminder_at || null,
@@ -670,6 +671,7 @@ const useHarborTopicActions = ({
         }));
 
         try {
+            let bookmarkId = editor.bookmarkId;
             if (editor.bookmarkId) {
                 await updateHarborBookmark(editor.bookmarkId, {
                     name: editor.name,
@@ -683,11 +685,16 @@ const useHarborTopicActions = ({
                 if (!result?.id) {
                     throw new Error(t('Harbor 沒有返回收藏狀態'));
                 }
+                bookmarkId = result.id;
                 updateTopicPost(editor.postId, current => ({
                     ...current,
                     bookmark_id: result.id,
                 }));
             }
+            publishHarborTopicUpdate(topicId, {
+                invalidateActivity: true,
+                ...(editor.isFirstPost ? {firstBookmarkId: bookmarkId} : {}),
+            });
             logHarborOperation('post_bookmark', 'success', {stage: editor.bookmarkId ? 'update' : 'add'});
             Toast.show(t('收藏已儲存'));
         } catch (error) {
@@ -703,6 +710,7 @@ const useHarborTopicActions = ({
     }, [
         beginMutation,
         bookmarkEditor,
+        topicId,
         finishMutation,
         showMutationFailure,
         t,
@@ -729,6 +737,10 @@ const useHarborTopicActions = ({
 
         try {
             await deleteHarborBookmark(editor.bookmarkId);
+            publishHarborTopicUpdate(topicId, {
+                invalidateActivity: true,
+                ...(editor.isFirstPost ? {firstBookmarkId: null} : {}),
+            });
             logHarborOperation('post_bookmark', 'success', {stage: 'remove'});
             Toast.show(t('已取消收藏'));
         } catch (error) {
@@ -744,6 +756,7 @@ const useHarborTopicActions = ({
     }, [
         beginMutation,
         bookmarkEditor,
+        topicId,
         finishMutation,
         showMutationFailure,
         t,
@@ -901,6 +914,7 @@ const useHarborTopicActions = ({
 
             try {
                 await setHarborTopicNotificationLevel(topicId, level);
+                publishHarborTopicUpdate(topicId, {notificationLevel: level});
                 Toast.show(t('話題通知設定已更新'));
             } catch (error) {
                 setTopic(current => ({
