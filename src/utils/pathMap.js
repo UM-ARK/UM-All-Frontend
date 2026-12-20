@@ -122,6 +122,12 @@ export const ARK_HARBOR_LOCAL =
 // 活動話題 ID 和用戶憑證只可在同一環境使用。
 export const UM_EVENT_DISCUSSION_ENV_MISMATCH =
     ARK_HARBOR_LOCAL !== Boolean(localEventsBase);
+// 正式站須先完成資料轉移及登入前告知安排。未啟用時不會傳送 Harbor 憑證。
+export const HARBOR_POLICIES_URI =
+    Platform.OS !== 'web' && !UM_EVENT_DISCUSSION_ENV_MISMATCH &&
+    (CAMPUS_SANDBOX || process.env.EXPO_PUBLIC_HARBOR_POLICIES_ENABLED === '1')
+        ? API_HOST + '/api/v2/policies'
+        : null;
 const harborHost = ARK_HARBOR_LOCAL ? 'localhost' : 'harbor.umall.one';
 export const ARK_HARBOR = ARK_HARBOR_LOCAL
     ? `http://${LOCAL_LOOPBACK_HOST}:4200`

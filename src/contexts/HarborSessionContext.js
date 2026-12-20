@@ -52,7 +52,8 @@ import { logoutSchedulingSession } from '../utils/scheduling/schedulingAuth';
 import { syncAppIconBadgeCount } from '../utils/appIconBadge';
 import { getLocalStorage, setLocalStorage } from '../utils/storageKits';
 
-import { ARK_HARBOR_LOCAL } from '../utils/pathMap';
+import { ARK_HARBOR_LOCAL, HARBOR_POLICIES_URI } from '../utils/pathMap';
+import useHarborPolicies from './useHarborPolicies';
 
 const PROFILE_CACHE_KEY = ARK_HARBOR_LOCAL ? 'harbor_profile_cache_local' : 'harbor_profile_cache';
 const PROFILE_VALIDATION_INTERVAL = 5 * 60 * 1000;
@@ -118,6 +119,15 @@ export const HarborSessionProvider = ({ children }) => {
     const unreadForegroundLastRefreshAtRef = useRef(0);
     const badgeSyncQueueRef = useRef(Promise.resolve());
     const canClearBadgeRef = useRef(true);
+    const policies = useHarborPolicies(status, sessionGeneration, credentialsRef, sessionGenerationRef);
+    // 暫停登入後的功能，保留憑證及排程會話，避免把「稍後」當成登出。
+    const availableStatus = policies.blocked ? 'restoring' : status;
+
+    useEffect(() => {
+        if (policies.enabled && status === 'signedIn' && sessionGeneration === sessionGenerationRef.current) {
+            setActiveHarborCredentials(policies.blocked ? null : credentialsRef.current);
+        }
+    }, [policies.blocked, policies.enabled, sessionGeneration, status]);
 
     useEffect(() => {
         userRef.current = user;
@@ -169,7 +179,7 @@ export const HarborSessionProvider = ({ children }) => {
         chatChannelsFetchedAtRef.current = 0;
         chatChannelsInFlightRef.current = null;
         unreadForegroundLastRefreshAtRef.current = 0;
-        setActiveHarborCredentials(credentials);
+        setActiveHarborCredentials(HARBOR_POLICIES_URI ? null : credentials);
         if (mountedRef.current) {
             setInboxUnreadCount(0);
             setChatUnreadCount(0);
@@ -643,7 +653,7 @@ export const HarborSessionProvider = ({ children }) => {
     ]);
 
     useEffect(() => {
-        if (status === 'signedIn' && user?.username) {
+        if (availableStatus === 'signedIn' && user?.username) {
             unreadForegroundLastRefreshAtRef.current = Date.now();
             Promise.allSettled([
                 refreshInboxUnreadCount(),
@@ -655,7 +665,7 @@ export const HarborSessionProvider = ({ children }) => {
         refreshChatUnreadCount,
         refreshInboxUnreadCount,
         refreshReviewCount,
-        status,
+        availableStatus,
         user?.isAdmin,
         user?.isModerator,
         user?.username,
@@ -694,6 +704,7 @@ export const HarborSessionProvider = ({ children }) => {
 
     useEffect(() => {
         const subscription = AppState.addEventListener('change', nextState => {
+            if (policies.blocked) return;
             const credentials = credentialsRef.current;
             const lastValidationTime = Math.max(
                 lastValidationRef.current,
@@ -734,6 +745,7 @@ export const HarborSessionProvider = ({ children }) => {
 
         return () => subscription.remove();
     }, [
+        policies.blocked,
         refreshChatUnreadCount,
         refreshInboxUnreadCount,
         refreshProfile,
@@ -917,9 +929,10 @@ export const HarborSessionProvider = ({ children }) => {
 
     const value = useMemo(
         () => ({
-            status,
+            status: availableStatus,
+            policies,
             authorizationPhase,
-            user,
+            user: policies.blocked ? null : user,
             error,
             inboxUnreadCount,
             chatUnreadCount,
@@ -949,6 +962,8 @@ export const HarborSessionProvider = ({ children }) => {
                     : Promise.resolve(null),
         }),
         [
+            availableStatus,
+            policies,
             authorizationPhase,
             consumeLoginIntent,
             chatUnreadCount,

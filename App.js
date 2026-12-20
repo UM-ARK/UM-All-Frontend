@@ -19,6 +19,7 @@ import { getApp } from '@react-native-firebase/app';
 import { getAnalytics, setUserProperty } from '@react-native-firebase/analytics';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
+import HarborPolicyModal from './src/components/HarborPolicyModal';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
 import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
@@ -205,6 +206,7 @@ const App = () => {
                                                     <SupportUsProvider>
                                                         <AppNavigation />
                                                     </SupportUsProvider>
+                                                    <HarborPolicyModal />
                                                 </AppUpdateProvider>
                                                 <HarborAuthorizationLoadingOverlay />
                                             </ReducedMotionProvider>

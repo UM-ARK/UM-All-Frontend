@@ -21,6 +21,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
+import SheetActionButton from '../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { TideScrollView } from '../../../components/TideRefresh';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
@@ -50,6 +51,7 @@ const MyScreen = ({ navigation }) => {
     const { t } = useTranslation(['common', 'my']);
     const {
         status,
+        policies,
         user,
         login,
         error,
@@ -286,6 +288,8 @@ const MyScreen = ({ navigation }) => {
                                 />
                             }
                         />
+                    ) : policies.blocked && !policies.loading ? (
+                        <SheetActionButton label={t('查看協議更新')} onPress={policies.open} />
                     ) : status === 'restoring' ? (
                         <HarborRestoringState />
                     ) : (

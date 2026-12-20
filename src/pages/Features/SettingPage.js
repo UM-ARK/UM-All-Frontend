@@ -90,7 +90,7 @@ const SettingPage = ({ navigation }) => {
     const insets = useSafeAreaInsets();
     const { bg_color, black, themeColor, featureIconTones } = theme;
     const { t, i18n } = useTranslation(['setting', 'about', 'common', 'my']);
-    const { status, user, login } = useHarborSession();
+    const { status, user, login, policies } = useHarborSession();
     const showNotifications = CAMPUS_SANDBOX || (Platform.OS !== 'web' && status === 'signedIn');
     const { openSupportUs } = useSupportUs();
     const { programmeLevel, setProgrammeLevel } = useProgrammeLevel();
@@ -513,8 +513,8 @@ const SettingPage = ({ navigation }) => {
                 id: 'privacy',
                 icon: 'shield',
                 iconColor: green.foreground,
-                title: t('setting:Privacy Policy'),
-                onPress: () => openSettingLink('settings_privacy', USER_AGREE),
+                title: policies.enabled ? t('common:協議及確認紀錄') : t('setting:Privacy Policy'),
+                onPress: policies.enabled ? policies.open : () => openSettingLink('settings_privacy', USER_AGREE),
             },
         ]],
         [t('setting:Contact'), [

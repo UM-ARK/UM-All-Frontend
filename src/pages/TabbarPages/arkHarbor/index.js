@@ -179,6 +179,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
     const { t } = useTranslation('harbor');
     const {
         status,
+        policies,
         login,
         chatUnreadCount,
         refreshChatUnreadCount,
@@ -392,11 +393,12 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
     ]);
 
     const handleSessionPress = useCallback(() => {
+        if (policies.blocked) return policies.open();
         if (status === 'restoring' || status === 'authorizing') {
             return;
         }
         setConsentVisible(true);
-    }, [status]);
+    }, [policies.blocked, policies.open, status]);
 
     const handleLoginConfirm = useCallback(async () => {
         setConsentVisible(false);
@@ -417,7 +419,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         }
     }, [login, status, t]);
 
-    const sessionLabel =
+    const sessionLabel = policies.blocked ? t('common:查看協議更新') :
         status === 'restoring'
             ? t('正在同步…')
             : status === 'authorizing'
@@ -459,10 +461,11 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         navigation.navigate('HarborChatList');
     }, [navigation]);
     const handleComposePress = useCallback(() => {
+        if (policies.blocked) return policies.open();
         navigation.navigate('HarborComposer', {
             mode: 'newTopic',
         });
-    }, [navigation]);
+    }, [navigation, policies.blocked, policies.open]);
 
     const renderHeaderLeft = useCallback(() => (
         <HarborHeaderAction label={t('開啟選單')} icon="list" onPress={handleMenuPress} />
@@ -473,7 +476,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         if (status !== 'signedIn') {
             actions.push({
                 label: sessionLabel,
-                disabled: status === 'restoring' || status === 'authorizing',
+                disabled: (status === 'restoring' && !policies.blocked) || status === 'authorizing',
                 badge: status === 'signedOut' || status === 'expired' ? '' : null,
                 onPress: handleSessionPress,
             });
@@ -498,6 +501,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         handleChatPress,
         handleComposePress,
         handleSessionPress,
+        policies.blocked,
         sessionLabel,
         status,
         t,

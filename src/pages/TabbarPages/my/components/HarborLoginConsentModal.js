@@ -14,10 +14,11 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import SheetActionButton from '../../../../components/SheetActionButton';
+import {BeforeHarborLogin} from '../../../../components/HarborPolicyModal';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
-import {ARK_HARBOR, USER_AGREE} from '../../../../utils/pathMap';
+import {ARK_HARBOR, HARBOR_POLICIES_URI, USER_AGREE} from '../../../../utils/pathMap';
 
 const GUIDELINES_URL = `${ARK_HARBOR}/guidelines`;
 
@@ -71,7 +72,7 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
         },
     ];
 
-    return (
+    const fallback = (
         <Modal
             visible={visible}
             transparent
@@ -211,6 +212,9 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
             </View>
         </Modal>
     );
+    return visible && HARBOR_POLICIES_URI
+        ? <BeforeHarborLogin onCancel={onCancel} onConfirm={onConfirm} fallback={fallback} />
+        : fallback;
 };
 
 const styles = StyleSheet.create({
