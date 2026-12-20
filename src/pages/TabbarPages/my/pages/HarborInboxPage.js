@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import {HeaderHeightContext} from '@react-navigation/elements';
+import {useFocusEffect} from '@react-navigation/native';
 import {TideFlashList} from '../../../../components/TideRefresh';
 import PagerView from 'react-native-pager-view';
 import {useTranslation} from 'react-i18next';
@@ -110,6 +111,7 @@ const useInboxList = ({
         Boolean(initialCachedPage?.hasMore),
     );
     const controllerRef = React.useRef(null);
+    const loadedUsernameRef = React.useRef(null);
     const nextPageRef = React.useRef(initialCachedPage?.nextPage ?? null);
     const loadItems = React.useCallback(
         async ({refresh = false, append = false} = {}) => {
@@ -250,6 +252,7 @@ const useInboxList = ({
                     if (!applyPage(payload)) {
                         return;
                     }
+                    loadedUsernameRef.current = username;
                     partialError = payload.partialError;
                     nextItems = payload.items;
                     const canPublishUnreadCount =
@@ -311,22 +314,27 @@ const useInboxList = ({
         ],
     );
 
-    React.useEffect(() => {
+    useFocusEffect(React.useCallback(() => {
         if (!username || !active) {
             return undefined;
         }
-        loadItems();
+        // 從審核頁返回時重新取已失效的首頁，普通返回則保留已載入的分頁。
+        if (loadedUsernameRef.current !== username ||
+            !readHarborInboxFirstPage(username, notificationFilter)) {
+            loadItems();
+        }
         return () => {
             controllerRef.current?.abort();
             controllerRef.current = null;
+            setIsLoadingMore(false);
+            setIsRefreshing(false);
         };
-    }, [active, loadItems, username]);
+    }, [active, loadItems, notificationFilter, username]));
 
     React.useEffect(() => {
         if (!active) {
+            loadedUsernameRef.current = null;
             listRef.current?.scrollToOffset({offset: 0, animated: false});
-            setIsLoadingMore(false);
-            setIsRefreshing(false);
         }
     }, [active]);
 

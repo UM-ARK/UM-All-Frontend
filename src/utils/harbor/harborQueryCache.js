@@ -146,6 +146,14 @@ export function fetchHarborQueryCache(key, fetcher, options = {}) {
 export function invalidateHarborQueryCache(key, options = {}) {
     const normalizedKey = normalizeKey(key);
     const namespace = getNamespace(normalizedKey, options.namespace);
+    if (options.cancelInFlight && !options.prefix) {
+        const requestKey = `${stableSerialize(namespace)}:${stableSerialize(normalizedKey)}`;
+        const request = inFlightRequests.get(requestKey);
+        if (request) {
+            inFlightRequests.delete(requestKey);
+            request.controller.abort();
+        }
+    }
     const cache = namespaceCaches.get(namespace);
     if (!cache) {
         return;

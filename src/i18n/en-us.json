@@ -525,6 +525,7 @@
         "審核脈絡": "Review context",
         "審核操作": "Review action",
         "審核操作已完成": "Review action completed",
+        "未能更新通知數量，請在「我的」下拉刷新。": "Couldn't update the notification count. Pull down to refresh on the Me tab.",
         "審核操作失敗，請稍後再試。": "Unable to complete this review action. Try again later.",
         "確認審核操作": "Confirm review action",
         "確定要「{{action}}」嗎？": "Are you sure you want to \"{{action}}\"?",

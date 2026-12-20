@@ -33,6 +33,7 @@ import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {useOpenHarborContentLink} from '../../../../navigation/useOpenAppLink';
 import {stripHtml} from '../../../../utils/harbor/harborApi';
+import {invalidateHarborInboxFirstPages} from '../../../../utils/harbor/harborInboxQueries';
 import {
     fetchHarborReviewable,
     fetchHarborReviewables,
@@ -561,6 +562,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     const {width} = useWindowDimensions();
     const {
         patchReviewCount,
+        refreshInboxUnreadCount,
         refreshReviewCount,
         sessionGeneration,
         status,
@@ -744,6 +746,19 @@ const HarborReviewQueuePage = ({navigation, route}) => {
         }
     }, [navigation, status]);
 
+    const returnToReviewQueue = useCallback(() => {
+        // Harbor 會將對應案件的通知標為已讀，群組消息及私訊仍以伺服器為準。
+        invalidateHarborInboxFirstPages(user?.username);
+        refreshInboxUnreadCount().catch(() => {
+            Toast.show(t('未能更新通知數量，請在「我的」下拉刷新。'));
+        });
+        navigation.popTo(
+            'HarborReviewQueue',
+            {reviewRefreshAt: Date.now()},
+            {merge: true},
+        );
+    }, [navigation, refreshInboxUnreadCount, t, user?.username]);
+
     const handleReviewablePress = useCallback(async item => {
         const reviewableId = item?.id;
         if (reviewableId == null) {
@@ -785,11 +800,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 setSelectedId(null);
                 setSelectedReviewable(null);
                 Toast.show(t('此案件已完成或不再存在'));
-                navigation.popTo(
-                    'HarborReviewQueue',
-                    {reviewRefreshAt: Date.now()},
-                    {merge: true},
-                );
+                returnToReviewQueue();
             } else {
                 setSelectedId(null);
                 setSelectedReviewable(null);
@@ -802,7 +813,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 setIsDetailLoading(false);
             }
         }
-    }, [isDetailPage, navigation, t]);
+    }, [isDetailPage, navigation, returnToReviewQueue, t]);
 
     useEffect(() => {
         if (
@@ -869,23 +880,17 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                     refreshReviewCount().catch(() => {});
                 }
                 Toast.show(action.completedMessage || t('審核操作已完成'));
-                navigation.popTo(
-                    'HarborReviewQueue',
-                    {reviewRefreshAt: Date.now()},
-                    {merge: true},
-                );
+                returnToReviewQueue();
             } catch (error) {
-                if (isHarborReviewConflict(error)) {
+                if (isHarborReviewConflict(error) || isHarborReviewError(error, 'not_found')) {
                     setReviewables(current =>
                         current.filter(item => item?.id !== selectedId),
                     );
-                    Toast.show(t('此案件已由其他版主處理'));
+                    Toast.show(isHarborReviewConflict(error)
+                        ? t('此案件已由其他版主處理')
+                        : t('此案件已完成或不再存在'));
                     refreshReviewCount().catch(() => {});
-                    navigation.popTo(
-                        'HarborReviewQueue',
-                        {reviewRefreshAt: Date.now()},
-                        {merge: true},
-                    );
+                    returnToReviewQueue();
                 } else if (isHarborReviewForbidden(error)) {
                     setIsForbidden(true);
                     Toast.show(t('你目前沒有審核權限'));
@@ -902,6 +907,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
             navigation,
             patchReviewCount,
             refreshReviewCount,
+            returnToReviewQueue,
             selectedId,
             selectedReviewable,
             t,
