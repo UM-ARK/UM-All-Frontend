@@ -17,7 +17,6 @@ import { t } from 'i18next';
 import ScalePressable from '../../../../../../components/ScalePressable';
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
-import { trigger } from '../../../../../../utils/trigger';
 import { WHAT_2_REG } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
@@ -260,7 +259,6 @@ const LocalCourseOfferingMenuCard = ({
     };
 
     const handleAction = actionId => {
-        trigger();
         if (afterClose) afterClose(() => runAction(actionId));
         else runAction(actionId);
     };
@@ -271,7 +269,6 @@ const LocalCourseOfferingMenuCard = ({
             onPressAction={event => handleAction(event.nativeEvent.event)}
             shouldOpenOnLongPress={false}
             onOpenMenu={() => {
-                trigger('context');
                 cardScale.value = withSpring(0.96, COURSE_CARD_SPRING);
                 onMenuOpen?.();
             }}

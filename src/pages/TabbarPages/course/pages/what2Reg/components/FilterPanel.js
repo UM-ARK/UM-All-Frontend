@@ -58,7 +58,6 @@ const FilterPanel = ({
     onToggleRecommendation,
     onSelectCoursePeriod,
     onPressProgrammeLevel,
-    trigger,
 }) => {
     const { themeColor, secondThemeColor, black, white, tonal, warning } = theme;
     const isPostgraduate = programmeLevel === PROGRAMME_LEVELS.postgraduate;
@@ -103,7 +102,6 @@ const FilterPanel = ({
             }}
             hitSlop={{ top: scale(8), bottom: scale(8), left: scale(8), right: scale(8) }}
             onPress={() => {
-                trigger();
                 onPressProgrammeLevel();
             }}
             accessibilityRole="button"
@@ -206,10 +204,8 @@ const FilterPanel = ({
             <MenuView
                 actions={actions}
                 onPressAction={event => {
-                    trigger();
                     onSelectCoursePeriod(event.nativeEvent.event);
                 }}
-                onOpenMenu={() => trigger('context')}
                 shouldOpenOnLongPress={false}
                 accessibilityLabel={t('切換學年及學期', { ns: 'catalog' })}>
                 {chip}
@@ -250,7 +246,6 @@ const FilterPanel = ({
                         selected={selected === item}
                         color={activeColor}
                         onPress={() => {
-                            trigger();
                             LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
                             onUpdateFilterOptions({ ...filterOptions, [field]: item }, filterType);
                         }}
@@ -278,7 +273,6 @@ const FilterPanel = ({
                         paddingVertical: scale(2),
                     }}
                     onPress={() => {
-                        trigger();
                         const nextFilterOptions = { ...filterOptions, facultyName: item };
                         nextFilterOptions.depaName = getDefaultFacultyDepartment(
                             offerFacultyDepaListObj[item],
@@ -315,7 +309,6 @@ const FilterPanel = ({
                 backgroundColor: filterOptions.depaName === item ? activeBackgroundColor : null,
             }}
             onPress={() => {
-                trigger();
                 onUpdateFilterOptions({ ...filterOptions, depaName: item }, 'department');
             }}
         >
@@ -359,12 +352,10 @@ const FilterPanel = ({
                 to={timeFilter.to}
                 isTimeRangeDefault={isTimeRangeDefault}
                 onClearDay={() => {
-                    trigger();
                     LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
                     onUpdateTimeFilter(defaultTimeFilter);
                 }}
                 onSelectDay={day => {
-                    trigger();
                     LayoutAnimation.configureNext(LayoutAnimation.Presets.spring);
                     // 取消星期時一併還原時段，避免留下看不見卻仍在生效的時段條件
                     onUpdateTimeFilter(day === timeFilter.day
@@ -372,7 +363,6 @@ const FilterPanel = ({
                         : { ...timeFilter, day });
                 }}
                 onSelectPreset={(preset, isSelected) => {
-                    trigger();
                     // 再次點擊已選預設，還原全天
                     onUpdateTimeFilter({
                         ...timeFilter,
@@ -381,7 +371,6 @@ const FilterPanel = ({
                     });
                 }}
                 onClearTime={() => {
-                    trigger();
                     onUpdateTimeFilter({
                         ...timeFilter,
                         from: DEFAULT_TIME_FROM,
@@ -389,7 +378,6 @@ const FilterPanel = ({
                     });
                 }}
                 onEditTime={() => {
-                    trigger();
                     setShowTimePicker(true);
                 }}
             />
@@ -430,7 +418,6 @@ const FilterPanel = ({
                     paddingVertical: scale(3),
                 }}
                 onPress={() => {
-                    trigger();
                     onToggleRecommendation(!recommendationOnly);
                 }}
                 accessibilityRole="switch"
@@ -459,7 +446,6 @@ const FilterPanel = ({
                         importantForAccessibility="no"
                         ios_backgroundColor={tonal.primary15}
                         onValueChange={value => {
-                            trigger();
                             onToggleRecommendation(value);
                         }}
                         trackColor={{
@@ -508,7 +494,6 @@ const FilterPanel = ({
                                     backgroundColor: filterOptions.GE === item ? activeBackgroundColor : null,
                                 }}
                                 onPress={() => {
-                                    trigger();
                                     onUpdateFilterOptions({ ...filterOptions, GE: item }, 'ge_area');
                                 }}
                             >

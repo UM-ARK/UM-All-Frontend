@@ -15,7 +15,6 @@ import Text from '../../../../../../components/AppText';
 import ScalePressable from '../../../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../../../utils/trigger';
 import { hasTimetableSlot } from '../../../utils/resolveCoursePlan';
 import { getCourseDisplayTitle, getCourseSectionDisplayTitle } from '../../what2Reg/utils/courseTitle';
 import { getConflictLabels, getManualCourseResults } from '../utils/manualCourseResults';
@@ -138,7 +137,6 @@ function ManualCourseList({
         ].filter(Boolean).join(' · ') : '';
         const action = replacing ? t('替換') : added ? t('移除') : t('加課');
         const onPress = () => {
-            trigger();
             if (replacing) {
                 replacement.onReplace(detail.course, item);
             } else if (added) {
@@ -197,7 +195,6 @@ function ManualCourseList({
     };
 
     const toggleAvailable = value => {
-        trigger('selection');
         logToFirebase('course_timetable_action', { entry_source: 'manual', action: value ? 'available_only' : 'show_all' });
         setAvailableOnly(value);
     };
@@ -246,7 +243,6 @@ function ManualCourseList({
                                 accessibilityLabel={t('移除 {{code}} 所有班別', { code: detail.code })}
                                 style={styles.courseAction}
                                 onPress={() => {
-                                    trigger();
                                     logToFirebase('course_timetable_action', { entry_source: 'manual', action: 'drop' });
                                     confirmAction(t('刪除所有Section確認', { code: detail.code }), '', 'Drop',
                                         () => onRemove(detail.code, null), cancel, true);
@@ -259,7 +255,6 @@ function ManualCourseList({
                                 accessibilityRole="button"
                                 style={styles.courseAction}
                                 onPress={() => {
-                                    trigger();
                                     onAddAll(detail.code, detail.groups);
                                 }}>
                                 <Text style={link}>{t('全部加入')}</Text>

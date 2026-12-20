@@ -25,7 +25,6 @@ import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentC
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import { trigger } from '../../../utils/trigger';
 import { openLink } from '../../../utils/browser';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { UM_PRE_ENROLMENT_EXCEL } from '../../../utils/pathMap';
@@ -269,7 +268,6 @@ const CourseTabContent = () => {
 
     // 雙擊分隔線恢復默認寬度
     const handleDividerReset = useCallback(() => {
-        trigger();
         setSearchPaneWidth(SEARCH_PANE_DEFAULT_WIDTH);
         setLocalStorage(SPLIT_PANE_WIDTH_STORAGE_KEY, SEARCH_PANE_DEFAULT_WIDTH);
     }, []);
@@ -293,7 +291,6 @@ const CourseTabContent = () => {
                 {
                     text: t('確定清空', { ns: 'timetable' }),
                     onPress: async () => {
-                        trigger();
                         const result = await clearPlan();
                         if (result.status !== 'saved') {
                             Alert.alert('', t(result.status === 'unavailable'
@@ -342,17 +339,14 @@ const CourseTabContent = () => {
         index => {
             const targetRoute = SEGMENTS[index];
             if (activeSegmentIndex === index) {
-                trigger();
                 return;
             }
-            trigger('selection');
             setActiveSegment(targetRoute);
             topTabNavigationRef.current?.navigate(targetRoute);
         },
         [activeSegmentIndex],
     );
     const handlePaneSelect = useCallback(index => {
-        trigger('selection');
         setActiveSegment(SEGMENTS[index]);
         setInitialSegment(SEGMENTS[index]);
         setLocalStorage(COURSE_TOP_TAB_STORAGE_KEY, SEGMENTS[index]);

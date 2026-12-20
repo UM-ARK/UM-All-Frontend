@@ -34,7 +34,6 @@ import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { COURSE_STUDY_PLAN_SEGMENT, COURSE_SEARCH_SEGMENT, COURSE_TIMETABLE_SEGMENT } from '../../../../utils/courseNavigation';
 import { getLocalStorage, setLocalStorageSilently } from '../../../../utils/storageKits';
-import { trigger } from '../../../../utils/trigger';
 import { useCourseChrome } from '../context/CourseChromeContext';
 import { TimetableDifferences, TimetableReimport } from './TimetableImportReview';
 import TimetableGuide from './TimetableGuide';
@@ -55,7 +54,6 @@ function CheckUpdateRow({ onUpdate, styles }) {
     const done = status === 'done';
     const check = async () => {
         if (checking) return;
-        trigger();
         setStatus('checking');
         try {
             if (await onUpdate()) {
@@ -384,7 +382,6 @@ const CourseMoreMenu = forwardRef(({
     const handleOpenSheet = useCallback(() => {
         openedFrom.current = entrySource;
         logToFirebase('course_more_menu_open', { entry_source: entrySource });
-        trigger('context');
         setSheetPage('menu');
     }, [entrySource]);
 
@@ -397,7 +394,6 @@ const CourseMoreMenu = forwardRef(({
                 setSheetPage('import');
             },
             openDifferences: () => {
-                trigger('context');
                 openedFrom.current = 'timetable';
                 setSheetPage('differences');
             },
@@ -408,7 +404,6 @@ const CourseMoreMenu = forwardRef(({
     // 先收起 sheet，等 onClose 再執行，避免與 WebBrowser PAGE_SHEET / 另一個 sheet 搶 present
     const runAction = useCallback((action, name) => {
         if (name) logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: name });
-        trigger();
         pendingActionRef.current = action ?? null;
         actionSheetRef.current?.hide();
     }, []);
@@ -463,7 +458,6 @@ const CourseMoreMenu = forwardRef(({
     );
 
     const openImport = () => {
-        trigger();
         logToFirebase('course_more_menu_action', {
             entry_source: openedFrom.current, action: canClear ? 'reimport' : 'import',
         });
@@ -492,7 +486,6 @@ const CourseMoreMenu = forwardRef(({
             hitSlop={scale(10)}
             style={{ marginLeft: scale(10) }}
             onPress={() => {
-                trigger();
                 logToFirebase('course_more_menu_action', { entry_source: openedFrom.current, action: 'guide' });
                 setSheetPage('guide');
             }}>

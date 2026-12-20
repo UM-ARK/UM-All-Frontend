@@ -4,7 +4,6 @@ import { View, StyleSheet } from 'react-native';
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import ScalePressable from '../../../../../../components/ScalePressable';
-import { trigger } from '../../../../../../utils/trigger';
 import { getCourseDisplayTitle } from '../utils/courseTitle';
 import { splitCourseCode } from '../utils/courseCode';
 import { getSearchMatchRanges } from '../utils/search';
@@ -126,7 +125,6 @@ const CourseCard = memo(
             <ScalePressable
                 accessibilityRole="button"
                 onPress={() => {
-                    trigger();
                     onResultClick(Boolean(searchMatch), {
                         courseCode,
                         entrySource: 'course_search',

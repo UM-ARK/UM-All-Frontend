@@ -22,7 +22,6 @@ import Text from '../../../../components/AppText';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import {useTheme, uiStyle} from '../../../../components/ThemeContext';
 import TouchableScale from '../../../../components/TouchableScale';
-import {trigger} from '../../../../utils/trigger';
 import {
     DEFAULT_TIME_FROM,
     DEFAULT_TIME_TO,
@@ -318,7 +317,6 @@ const CourseTimeRangePicker = ({
     const currentTo = joinTime(toHour, toMinute, {asEnd: true});
 
     const applyPreset = preset => {
-        trigger();
         const isActive =
             currentFrom === preset.from && currentTo === preset.to;
         animateClose({
@@ -344,7 +342,6 @@ const CourseTimeRangePicker = ({
     };
 
     const handleCancel = () => {
-        trigger();
         animateClose({type: 'cancel'});
     };
 
@@ -558,7 +555,6 @@ const CourseTimeRangePicker = ({
                             variant="secondary"
                             style={{flex: 1}}
                             label={t('取消', {ns: 'timetable'})}
-                            haptic={false}
                             onPress={handleCancel}
                         />
                         <SheetActionButton

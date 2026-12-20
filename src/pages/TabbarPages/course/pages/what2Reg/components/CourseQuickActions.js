@@ -8,7 +8,6 @@ import ScalePressable from '../../../../../../components/ScalePressable';
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import { SkeletonBone } from '../../../../../../components/Skeleton';
-import { trigger } from '../../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../../utils/browser';
 import { getOfficialCourseSearchUrl } from '../../../../../../utils/pathMap';
@@ -63,7 +62,6 @@ export default function CourseQuickActions({ courseCode, programmeLevel, preenro
                         accessibilityRole="button"
                         accessibilityLabel={t(id === 'coursesim' ? '模擬課表預覽' : label, { ns: 'catalog' })}
                         onPress={() => {
-                            trigger();
                             if (afterClose) afterClose(() => run(id));
                             else run(id);
                         }}

@@ -20,7 +20,6 @@ import {useAppShare} from '../../../../contexts/AppShareContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {ARK_COURSE_SHARE_URL} from '../../../../utils/pathMap';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
-import {trigger} from '../../../../utils/trigger';
 import LocalCourse from '../pages/what2Reg/pages/LocalCourse';
 import {
     useLocalCourseInspector,
@@ -213,7 +212,6 @@ const LocalCourseInspectorPane = ({
                     accessibilityLabel={t('關閉')}
                     hitSlop={scale(8)}
                     onPress={() => {
-                        trigger();
                         onClose();
                     }}
                     style={{

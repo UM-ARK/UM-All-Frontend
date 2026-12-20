@@ -14,7 +14,6 @@ import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../../utils/trigger';
 
 import { getCourseCodeCandidates, getCourseOfferingHistory, getOfferingHistoryRows } from '../../../../../utils/courseOfferings';
 import { useCoursePlan } from '../../context/CoursePlanContext';
@@ -279,7 +278,6 @@ export default function StudyPlanTree({
                     accessibilityLabel={checked ? [code, t(completed ? '校方確認完成' : '手動標記完成')].join(' · ') : code}
                     disabled={disabled}
                     onPress={() => {
-                        trigger(checked ? 'toggleOff' : 'toggleOn');
                         onToggle(code);
                     }}
                     style={styles.checkTarget}>
@@ -297,7 +295,6 @@ export default function StudyPlanTree({
                     actions={available ? sectionActions : fromPrevious ? previousActions : basicActions}
                     shouldOpenOnLongPress={false}
                     onOpenMenu={() => {
-                        trigger('context');
                         logToFirebase('study_plan_menu_open', menuContext);
                     }}
                     onPressAction={({ nativeEvent }) => {
@@ -306,17 +303,14 @@ export default function StudyPlanTree({
                         if (!actions.some(action => action.id === actionId)) return;
                         logToFirebase('study_plan_menu_action', { ...menuContext, action: actionId.replace(/-/g, '_') });
                         if (actionId === 'offering-history' && history) {
-                            trigger();
                             setHistoryCode(code);
                             return;
                         }
                         if (actionId === 'previous-section' && fromPrevious) {
-                            trigger();
                             openHistoricalSections(latestOffering);
                             return;
                         }
                         if (actionId === 'section' && !available) return;
-                        trigger();
                         handleCourseInfoMenuAction({
                             actionId,
                             course: { 'Course Code': actionId === 'section' ? sectionCode : code },
@@ -436,7 +430,6 @@ export default function StudyPlanTree({
                         accessibilityRole="button"
                         accessibilityState={{ expanded: open }}
                         onPress={() => {
-                            trigger();
                             logToFirebase('study_plan_group', {
                                 action: open ? 'collapse' : 'expand',
                                 category: ['CM', 'GE', 'RE', 'DE', 'FE/MI', 'Additional FE'].includes(node.type)

@@ -8,7 +8,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../utils/trigger';
 import CourseImportEmptyState from './CourseImportEmptyState';
 
 export default function TimetableEmptyState({ onImport, onAdd }) {
@@ -29,7 +28,6 @@ export default function TimetableEmptyState({ onImport, onAdd }) {
                 accessibilityRole="button"
                 style={styles.manual}
                 onPress={() => {
-                    trigger();
                     logToFirebase('course_timetable_action', { entry_source: 'empty', action: 'add' });
                     onAdd();
                 }}>

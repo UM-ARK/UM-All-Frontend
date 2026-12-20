@@ -23,7 +23,6 @@ import {
     WHAT_2_REG,
 } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
-import { trigger } from '../../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import CoursePlanContext from '../../../context/CoursePlanContext';
 import { hasTimetableSlot, resolveCoursePlan } from '../../../utils/resolveCoursePlan';
@@ -477,7 +476,6 @@ const LocalCourse = (props) => {
                     hitSlop={8}
                     style={{ paddingHorizontal: scale(8), paddingVertical: scale(4) }}
                     onPress={() => {
-                        trigger();
                         if (afterClose) afterClose(() => openTeacherSearch(title));
                         else openTeacherSearch(title);
                     }}>
@@ -682,7 +680,6 @@ const LocalCourse = (props) => {
                                 options={groupByOptions}
                                 selectedIndex={byTeacher ? 1 : 0}
                                 onChange={index => {
-                                    trigger('selection');
                                     setGroupChoice(index === 0 ? 'section' : 'teacher');
                                 }}
                                 compact
@@ -869,7 +866,6 @@ const LocalCourse = (props) => {
                         }}>
                         <ScalePressable
                             onPress={() => {
-                                trigger();
                                 openLink(`${WHAT_2_REG}/course/${encodeURIComponent(courseCode)}`);
                             }}
                             style={{
@@ -897,7 +893,6 @@ const LocalCourse = (props) => {
 
                         <ScalePressable
                             onPress={() => {
-                                trigger();
                                 openLink(getOfficialCourseSearchUrl(courseCode, false));
                             }}
                             style={{
@@ -926,7 +921,6 @@ const LocalCourse = (props) => {
                         {Platform.OS !== 'web' ? (
                             <ScalePressable
                                 onPress={() => {
-                                    trigger();
                                     navigation.navigate('HarborSearch', { query: courseCode });
                                 }}
                                 style={{
@@ -1020,11 +1014,6 @@ const LocalCourse = (props) => {
                             onChange={index => {
                                 const nextChoice =
                                     index === 0 ? 'section' : 'teacher';
-                                trigger(
-                                    groupChoice === nextChoice
-                                        ? 'tap'
-                                        : 'selection',
-                                );
                                 setGroupChoice(nextChoice);
                             }}
                             compact

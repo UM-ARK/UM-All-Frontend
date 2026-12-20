@@ -19,7 +19,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import { themes, uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../utils/trigger';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const ease = Easing.bezier(0.2, 0.8, 0.24, 1);
@@ -179,7 +178,6 @@ export default function CourseImportEmptyState({ studyPlan, title, description, 
                 accessibilityRole="button"
                 accessibilityLabel={replayLabel}
                 onPress={() => {
-                    trigger();
                     onReplay?.();
                     setReplay(value => value + 1);
                 }}>

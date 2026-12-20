@@ -8,7 +8,6 @@ import SegmentedTopTabBar, {
 } from '../../../../components/SegmentedTopTabBar';
 import { useTheme } from '../../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
-import { trigger } from '../../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../../utils/windowSizeClass';
 import CourseMoreMenu from './CourseMoreMenu';
 import { TimetableTabBadge } from './TimetableTabLabel';
@@ -63,10 +62,7 @@ const CourseTabBar = ({
             canPreventDefault: true,
         });
         if (!isFocused && !tabPressEvent.defaultPrevented) {
-            trigger('selection');
             navigation.navigate(route.name, route.params);
-        } else if (isFocused) {
-            trigger();
         }
     };
 

@@ -41,7 +41,6 @@ import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../utils/trigger';
 import { useCoursePlan } from '../context/CoursePlanContext';
 import { getSlotKey } from '../hooks/useConflict';
 import { buildImportText } from '../utils/parseImportData';
@@ -990,11 +989,6 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                         onChange={index => {
                             const nextMode =
                                 index === 0 ? 'detail' : 'overview';
-                            trigger(
-                                shareMode === nextMode
-                                    ? 'tap'
-                                    : 'selection',
-                            );
                             setShareMode(nextMode);
                         }}
                         raisedTrack

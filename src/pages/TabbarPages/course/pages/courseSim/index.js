@@ -56,7 +56,6 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../../utils/trigger';
 import {
     getLocalStorage,
     setLocalStorage,
@@ -572,7 +571,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             // 當頁面聚焦時執行，如存在add課傳參
             if (route.params?.add) {
                 const { add, entrySource } = route.params;
-                trigger();
                 playCourseChange(() => addCourseToTimetable(add, 'navigation', entrySource));
                 // 執行任務後，重置參數
                 navigation.setParams({ add: undefined, entrySource: undefined });
@@ -617,7 +615,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     /** 立即更新排課資料，保留原卡位與顏色直到刪除動畫結束。 */
     const handleDropCourse = async (courseCode, section = null, fromSearch = false) => {
-        trigger();
         courseChange.cancel();
 
         const removesAllSections = section === null;
@@ -770,7 +767,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     /** 建立具體與概覽課程卡片共用的選單互動。 */
     const openTimetableCourse = slot => {
-        trigger();
         if (hasOpenCourseSearch) collapseCourseSearch();
         setTimetableDetail({ scope: timetableScope, slot });
     };
@@ -1135,7 +1131,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     };
 
     const closeCourseSearch = () => {
-        trigger();
         if (Keyboard.isVisible()) {
             Keyboard.dismiss();
         }
@@ -1167,7 +1162,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             toSection: sectionOption.section,
         });
         const onConfirm = async () => {
-            trigger();
             const replaceSection = () => commitPlan(currentPlan => [
                 ...lodash.filter(
                     currentPlan,
@@ -1234,7 +1228,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     };
 
     const handleDayPress = day => {
-        trigger('selection');
         const next = day === dayFilterChoice ? null : day;
         setDayFilterChoice(next);
         if (!next) {
@@ -1259,7 +1252,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     onSelectDay={handleDayPress}
                     onClearDay={() => handleDayPress(null)}
                     onSelectPreset={(preset, isSelected) => {
-                        trigger();
                         // 再次點擊已選預設，還原全天
                         if (isSelected) {
                             setTimeFilterFrom(timeFrom);
@@ -1270,12 +1262,10 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                         }
                     }}
                     onClearTime={() => {
-                        trigger();
                         setTimeFilterFrom(timeFrom);
                         setTimeFilterTo(timeTo);
                     }}
                     onEditTime={() => {
-                        trigger();
                         setShowTimePicker(true);
                     }}
                 />
@@ -1361,7 +1351,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             })}
                             hitSlop={scale(8)}
                             onPress={() => {
-                                trigger();
                                 onChangeText?.('');
                             }}
                             style={searchFieldStyles.clearButton}>
@@ -1425,12 +1414,10 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 scrollable={sheetListScrollable}
                 bottomInset={Math.max(floatingBottom, insets.bottom) + verticalScale(18)}
                 onSelect={code => {
-                    trigger();
                     Keyboard.dismiss();
                     setReplacementCourseCode(code);
                 }}
                 onBack={() => {
-                    trigger();
                     setReplacementCourseCode(null);
                 }}
                 onClose={closeCourseSearch}
@@ -1442,9 +1429,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                         <CourseActionMenuCard
                             accessibilityLabel={`${selectedCourse['Course Code']} · ${description} · ${t('更多操作', { ns: 'timetable' })}`}
                             actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third })}
-                            onOpen={() => trigger('context')}
                             onPressAction={event => {
-                                trigger();
                                 handleCourseInfoMenuAction({
                                     actionId: event.nativeEvent.event,
                                     programmeLevel,
@@ -1495,14 +1480,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             scrollable={sheetListScrollable}
             bottomInset={Math.max(floatingBottom, insets.bottom) + verticalScale(18)}
             onSelect={code => {
-                trigger();
                 Keyboard.dismiss();
                 setPerSearchText(searchText);
                 setSearchText(code);
                 verScroll.current?.scrollTo({ y: 0, animated: !reducedMotion });
             }}
             onBack={() => {
-                trigger();
                 setSearchText(perSearchText ?? '');
                 setPerSearchText(null);
             }}
@@ -1524,7 +1507,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const handleTimetableViewChange = useCallback(index => {
         const nextView = index === 0 ? 'detail' : 'overview';
-        trigger('selection');
         setTimetableView(nextView);
         setLocalStorage(TIMETABLE_VIEW_STORAGE_KEY, nextView);
     }, []);

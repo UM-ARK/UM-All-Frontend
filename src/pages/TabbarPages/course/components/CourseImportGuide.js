@@ -7,7 +7,6 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 
 export function Header({ title, onClose, disabled }) {
     const { theme } = useTheme();
@@ -21,7 +20,6 @@ export function Header({ title, onClose, disabled }) {
                 disabled={disabled}
                 hitSlop={scale(10)}
                 onPress={() => {
-                    trigger();
                     onClose();
                 }}>
                 <X size={scale(20)} color={theme.black.second} weight="regular" />

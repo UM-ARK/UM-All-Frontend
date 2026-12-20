@@ -17,7 +17,6 @@ import Animated, {
 import { t } from 'i18next';
 
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import TouchableScale from '../../../../components/TouchableScale';
 
 const FAB_FADE_MS = 220;
@@ -235,7 +234,6 @@ const AddCourseFab = ({
                 <Animated.View style={[styles.stack, animatedStyle]}>
                     <TouchableScale
                         onPress={() => {
-                            trigger();
                             onAddPress?.();
                         }}
                         accessibilityRole="button"
@@ -258,7 +256,6 @@ const AddCourseFab = ({
                     {hasSearchButton ? (
                         <TouchableScale
                             onPress={() => {
-                                trigger();
                                 onSearchPress();
                             }}
                             accessibilityRole="button"

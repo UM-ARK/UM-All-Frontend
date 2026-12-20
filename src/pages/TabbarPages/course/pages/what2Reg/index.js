@@ -18,7 +18,6 @@ import lodash from 'lodash';
 
 import Text from '../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
-import { trigger } from '../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../utils/browser';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
@@ -395,7 +394,6 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, [courseMode, isPostgraduate]);
 
     const onPressSearchAction = useCallback(eventId => {
-        trigger();
         const normalizedCode = inputText.trim().toUpperCase();
         const catalogCourse = [activeCourseList, preenrollCatalog?.Courses]
             .some(rows => rows?.some(item =>
@@ -429,7 +427,6 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, [activeCourseList, inputText, isPostgraduate, navigation, preenrollCatalog, searchHost]);
 
     const onClearInput = useCallback(() => {
-        trigger();
         clearInput();
         setTimeout(() => {
             textInputRef.current?.focus();
@@ -437,12 +434,10 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, [clearInput]);
 
     const handleUserAgreePress = useCallback(() => {
-        trigger();
         openLink(USER_AGREE);
     }, []);
 
     const handleOpenTimetable = useCallback(() => {
-        trigger();
         navigation.navigate(COURSE_TIMETABLE_SEGMENT);
     }, [navigation]);
 
@@ -527,7 +522,6 @@ const What2Reg = ({ isSplitPane = false }) => {
                         onClear={onClearInput}
                         onPressAction={onPressSearchAction}
                         liquidGlass={useNativeLiquidGlassHeader}
-                        trigger={trigger}
                     />
                 </View>
             </View>
@@ -575,7 +569,6 @@ const What2Reg = ({ isSplitPane = false }) => {
             onPressProgrammeLevel={() => {
                 navigation.navigate('SettingPage');
             }}
-            trigger={trigger}
         />
     );
 

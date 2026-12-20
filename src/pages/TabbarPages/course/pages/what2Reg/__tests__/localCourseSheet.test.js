@@ -146,7 +146,6 @@ test('並排的選課階段和課程類型仍傳回原有篩選欄位和埋點�
             CMGEList={CMGEList}
             dayList={dayList}
             onUpdateFilterOptions={onUpdateFilterOptions}
-            trigger={jest.fn()}
         />,
     ));
     for (const label of ['Pre Enroll', 'GE']) {

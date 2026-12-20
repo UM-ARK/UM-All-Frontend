@@ -184,7 +184,6 @@ export default function StudyPlan() {
     const reportError = message => {
         setError(message);
         if (Platform.OS !== 'web') Alert.alert('study plan', t(message));
-        trigger('error');
     };
 
     useEffect(() => {
@@ -215,6 +214,7 @@ export default function StudyPlan() {
         saving.current = false;
         setBusy(false);
         if (result !== 'ok') {
+            if (next?.plan !== plan) trigger('error');
             reportError('未能儲存變更，請再試一次。');
             return false;
         }
@@ -263,7 +263,7 @@ export default function StudyPlan() {
             result: saved ? (next.partial ? 'partial' : 'success') : 'failed',
             ...(!saved && { reason: 'storage' }),
         });
-        if (saved) trigger('success');
+        if (saved && !next.partial) trigger('success');
         return saved;
     };
 
@@ -283,7 +283,6 @@ export default function StudyPlan() {
         const title = t('是否刪除？');
         const message = t('此裝置上的 study plan 和勾選紀錄將一併刪除。');
         const onConfirm = async () => {
-            trigger();
             if (await save(null)) {
                 logToFirebase('study_plan_manage', { action: 'delete' });
                 trigger('success');
@@ -304,7 +303,6 @@ export default function StudyPlan() {
         try {
             await setProgrammeLevel(planLevel);
             logToFirebase('study_plan_manage', { action: 'switch_level' });
-            trigger('success');
         } catch {
             reportError('未能切換課表，請再試一次。');
         } finally {
@@ -314,7 +312,6 @@ export default function StudyPlan() {
 
     const action = (label, onPress, color = theme.accentForeground) => (
         <ScalePressable accessibilityRole="button" disabled={busy} onPress={() => {
-            trigger();
             setError('');
             onPress();
         }} style={styles.action}>
@@ -343,7 +340,6 @@ export default function StudyPlan() {
                             onChange={index => {
                                 const next = FILTERS[index];
                                 if (next === filter) return;
-                                trigger('selection');
                                 logToFirebase('study_plan_filter', { filter_type: ['all', 'pending', 'ongoing', 'completed'][index] });
                                 setFilterSnapshot(next === '全部' ? null : { plan, selectedCodes, years: progress.years });
                                 setFilter(next);
@@ -402,7 +398,7 @@ export default function StudyPlan() {
                                     accessibilityRole="button"
                                     disabled={busy}
                                     style={[styles.notice, { backgroundColor: theme.tonal.primary15 }]}
-                                    onPress={() => { trigger(); setError(''); switchToPlanLevel(); }}>
+                                    onPress={() => { setError(''); switchToPlanLevel(); }}>
                                     <Info weight="duotone" size={scale(18)} color={theme.accentForeground} />
                                     <View style={styles.noticeCopy}>
                                         <Text style={[styles.caption, { color: theme.black.second }]}>

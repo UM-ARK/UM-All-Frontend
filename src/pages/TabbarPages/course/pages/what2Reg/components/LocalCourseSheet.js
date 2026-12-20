@@ -17,7 +17,6 @@ import { dismissModalsAndRun } from '../../../../../../navigation/modalNavigatio
 import { ARK_COURSE_SHARE_URL } from '../../../../../../utils/pathMap';
 import { createNavigationScreenTracker } from '../../../../../../utils/navigationAnalytics';
 import { COURSE_HOME_ROUTE, COURSE_SEARCH_SEGMENT, COURSE_TIMETABLE_SEGMENT } from '../../../../../../utils/courseNavigation';
-import { trigger } from '../../../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../../../../info/home/search/components/PhosphorFeatureIcon';
 import LocalCourse from '../pages/LocalCourse';
@@ -80,7 +79,6 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
                     accessibilityRole="button"
                     accessibilityLabel={t('關閉')}
                     onPress={() => {
-                        trigger();
                         onClose();
                     }}
                     style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.pressOverlay }}>
@@ -164,7 +162,6 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
                             justifyContent: 'center',
                         }}
                         onPress={() => {
-                            trigger();
                             sheet.current?.hide();
                         }}>
                         <PhosphorFeatureIcon name="x" size={scale(16)} weight="regular" color={theme.black.second} />
