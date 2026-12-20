@@ -2956,14 +2956,15 @@ export async function fetchHarborTopic(
         void harborApi.head(topicPath, visitOptions).catch(() => {});
     }
 
-    if (topic.is_nested_view) {
-        // /t 已有首帖，毋須等 /n 的回覆樹才顯示正文。
-        if (onFirstPost && !signal?.aborted) {
-            const first = initialPosts.find(post => Number(post?.post_number) === 1);
-            if (first?.id && first.cooked && !first.wiki) {
-                onFirstPost(first);
-            }
+    // /t 已有首帖，毋須等 /n 的回覆樹和分類資料才顯示正文。
+    if (onFirstPost && !signal?.aborted) {
+        const first = initialPosts.find(post => Number(post?.post_number) === 1);
+        if (first?.id && first.cooked && !first.wiki) {
+            onFirstPost(first);
         }
+    }
+
+    if (topic.is_nested_view) {
         const nestedResponse = await fetchHarborNestedTopicRoots(topicId, {
             signal,
             trackVisit: true,

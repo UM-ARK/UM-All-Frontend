@@ -165,6 +165,15 @@ const createHarborTopicMoreButton = (actions, onAction) => () => (
     <HarborPostMenuButton actions={actions} onAction={onAction} style={styles.headerMoreButton} />
 );
 
+const SlowTopicIndicator = ({ color }) => {
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setVisible(true), 600);
+        return () => clearTimeout(timer);
+    }, []);
+    return visible ? <ActivityIndicator size="small" color={color} style={styles.edgeLoader} /> : null;
+};
+
 const HarborBubbleList = ({ blurTarget, ...props }) => {
     const scrollEnabled = useLiftScrollLock();
     return (
@@ -201,6 +210,9 @@ const HarborTopicDetail = ({
     } = theme;
     const topicId = Number(route.params?.topicId);
     const initialTopicTitle = route.params?.topicTitle;
+    const initialPost = route.params?.initialPost?.sessionGeneration === sessionGeneration &&
+        Number(route.params?.initialPost?.topic_id) === topicId && route.params?.bubbleSkeleton &&
+        !route.params?.focusWikiSection ? route.params.initialPost : null;
     const requestedPostNumber = Number(route.params?.postNumber);
     const composerRefreshAt = route.params?.composerRefreshAt;
     const [inlineRequest, setInlineRequest] = useState(null);
@@ -256,6 +268,7 @@ const HarborTopicDetail = ({
         pendingNestedPostNumbers,
         pendingNewPostIds,
         posts,
+        previewPost,
         setIsLoadingNext,
         setTopic,
         topic,
@@ -264,6 +277,7 @@ const HarborTopicDetail = ({
         updateTopicPost,
         validReactions,
     } = useHarborTopicData({
+        initialPost,
         onNewRepliesLoaded: revealNewReplies,
         onResetReading: resetTopicReading,
         sessionStatus,
@@ -274,9 +288,12 @@ const HarborTopicDetail = ({
     });
 
     const fromUmEvent = route.params?.fromUmEvent === true;
-    const showBubbleSkeleton = isLoading && !topic && !requestedWikiSection &&
+    const showingPreview = Boolean(isLoading && !topic && initialPost);
+    const displayPosts = useMemo(() => showingPreview ? [previewPost] : listData,
+        [listData, previewPost, showingPreview]);
+    const showBubbleSkeleton = isLoading && !topic && !showingPreview && !requestedWikiSection &&
         Boolean(route.params?.bubbleSkeleton || fromUmEvent);
-    const useBubbles = usesHarborBubbles(topic);
+    const useBubbles = showingPreview || usesHarborBubbles(topic);
     // 只保留已顯示的骨架，直至 FlashList 畫好首批帖子。命中快取時直接顯示列表。
     const [waitingForBubbleList, setWaitingForBubbleList] = useState(showBubbleSkeleton);
     useLayoutEffect(() => {
@@ -426,7 +443,7 @@ const HarborTopicDetail = ({
     );
     const showPostNavigation =
         !useBubbles && isCurrentPostLong && !isCurrentPostCollapsed && !showDirectory;
-    const longArticle = useBubbles && !collapsedPostNumbers[1] &&
+    const longArticle = useBubbles && !showingPreview && !collapsedPostNumbers[1] &&
         Number(postBodyHeights[1] || 0) > postLongThreshold;
     const {
         viewportRef, meter, edgeScrollY, onScroll: onBubbleScroll, enterDiscussion, resume, goToTop,
@@ -1146,7 +1163,7 @@ const HarborTopicDetail = ({
         bubbleTitle,
     ]);
 
-    const bubbleActions = useMemo(() => useBubbles ? ({
+    const bubbleActions = useMemo(() => useBubbles && firstPost ? ({
         archived: Boolean(topic?.archived),
         closed: Boolean(topic?.closed),
         bookmarkPending: pendingMutations[`bookmark:${firstPost.id}`],
@@ -1193,7 +1210,7 @@ const HarborTopicDetail = ({
                     previousPostNumber <= unreadAfterPostNumber);
             const isFirstPost = Number(item.post_number) === 1;
             const postNumber = Number(item.post_number);
-            const row = bubbleRows?.[postIndex];
+            const row = showingPreview ? {} : bubbleRows?.[postIndex];
             const toggleRoot = row?.toggle || row?.more;
             const bubble = row ? {
                 ...row,
@@ -1213,7 +1230,7 @@ const HarborTopicDetail = ({
                 (isFirstPost && fromUmEvent);
 
             return (
-                <View>
+                <View pointerEvents={showingPreview ? 'none' : 'auto'}>
                     {isFirstPost && isLoadingPrevious ? (
                         <ActivityIndicator
                             size="small"
@@ -1249,6 +1266,7 @@ const HarborTopicDetail = ({
                     ) : null}
                     <HarborPostCard
                         post={item}
+                        preview={showingPreview}
                         bubble={bubble}
                         bubbleActions={isFirstPost ? bubbleActions : null}
                         highlightText={highlightPost ? highlight.text : undefined}
@@ -1256,7 +1274,7 @@ const HarborTopicDetail = ({
                         wikiRegistry={isFirstPost && target !== 'Measurement' ? wiki.registry : null}
                         wikiIndexSection={isFirstPost ? wikiIndexSection : null}
                         wikiIndexTopicId={isFirstPost ? wikiIndexTopicId : null}
-                        topic={isFirstPost ? topic : null}
+                        topic={showingPreview ? { title: initialTopicTitle } : isFirstPost ? topic : null}
                         contentWidth={
                             bubble && !isFirstPost
                                 ? bubbleBodyWidth(columnWidth, bubble)
@@ -1267,7 +1285,7 @@ const HarborTopicDetail = ({
                         }
                         imageUrls={imageUrls}
                         onOpenImage={openImage}
-                        showFirstPostMore={isFirstPost && isSplitPane}
+                        showFirstPostMore={isFirstPost && isSplitPane && !showingPreview}
                         onPressAuthor={openAuthor}
                         onPressBookmark={openBookmarkEditor}
                         onPressCategory={openCategory}
@@ -1286,7 +1304,7 @@ const HarborTopicDetail = ({
                         onPressOpenOriginal={
                             isFirstPost ? openOriginalTopic : undefined
                         }
-                        onPostBodyLayout={event =>
+                        onPostBodyLayout={showingPreview && !item.cooked ? undefined : event =>
                             handlePostBodyLayout(postNumber, event)
                         }
                         onTogglePost={() => {
@@ -1381,6 +1399,8 @@ const HarborTopicDetail = ({
             black.third,
             bubbleRows,
             bubbleActions,
+            showingPreview,
+            initialTopicTitle,
             columnWidth,
             firstPost?.username,
             highlight,
@@ -1448,7 +1468,7 @@ const HarborTopicDetail = ({
         backgroundColor: showBubbleSkeleton || useBubbles ? theme.harborWallpaper.right : white,
     }];
 
-    if (isLoading && !topic) {
+    if (isLoading && !topic && !showingPreview) {
         if (showBubbleSkeleton) {
             return (
                 <View style={pageStyle}>
@@ -1466,7 +1486,7 @@ const HarborTopicDetail = ({
         );
     }
 
-    if (!topic) {
+    if (!topic && !showingPreview) {
         return (
             <View style={[styles.page, { backgroundColor: theme.harborWallpaper.right }]}>
                 <HarborBubbleBackground />
@@ -1533,7 +1553,7 @@ const HarborTopicDetail = ({
                     keyboardDismissMode: 'interactive',
                     keyboardShouldPersistTaps: 'handled',
                 } : {})}
-                data={listData}
+                data={displayPosts}
                 renderItem={renderPost}
                 ListHeaderComponent={
                     linkedArkEventId ? (
@@ -1571,6 +1591,9 @@ const HarborTopicDetail = ({
                     ) : null
                 }
                 keyExtractor={item => {
+                    if (initialPost && Number(item.post_number) === 1) {
+                        return `harbor-first-${topicId}`;
+                    }
                     return `harbor-post-${item.id}`;
                 }}
                 getItemType={item => {
@@ -1587,6 +1610,7 @@ const HarborTopicDetail = ({
                 drawDistance={700}
                 ListFooterComponent={
                     <View>
+                        {showingPreview ? <SlowTopicIndicator color={themeColor} /> : null}
                         {isLoadingNext ? (
                             <ActivityIndicator
                                 size="small"
@@ -1602,9 +1626,9 @@ const HarborTopicDetail = ({
                         ) : null}
                     </View>
                 }
-                onStartReached={() => loadAdjacentPosts('previous')}
+                onStartReached={showingPreview ? undefined : () => loadAdjacentPosts('previous')}
                 onStartReachedThreshold={0.25}
-                onEndReached={() => loadAdjacentPosts('next')}
+                onEndReached={showingPreview ? undefined : () => loadAdjacentPosts('next')}
                 onEndReachedThreshold={0.4}
                 onViewableItemsChanged={handleViewableItemsChanged}
                 viewabilityConfig={TOPIC_VIEWABILITY_CONFIG}
@@ -1612,7 +1636,7 @@ const HarborTopicDetail = ({
                     if (showIndicator) {
                         updateIndicator(event.nativeEvent);
                     }
-                    handleScroll(event);
+                    if (!showingPreview) {handleScroll(event);}
                     if (useBubbles) {
                         onBubbleScroll(event);
                     }
@@ -1627,7 +1651,7 @@ const HarborTopicDetail = ({
                 } : handleScrollBeginDrag}
                 progressViewOffset={transparentHeader ? listHeaderHeight : undefined}
                 refreshing={isRefreshing}
-                onRefresh={() => loadTopic({ refresh: true, force: true })}
+                onRefresh={showingPreview ? undefined : () => loadTopic({ refresh: true, force: true })}
             />
 
             {showIndicator && indicator}
@@ -1662,7 +1686,7 @@ const HarborTopicDetail = ({
                     reading={!inlineEditing && (readingArticle || hasReturn)}
                     returnToDiscussion={hasReturn}
                     onReturnToDiscussion={enterDiscussion}
-                    showJump={showJump && pendingNewPostIds.length === 0}
+                    showJump={!showingPreview && showJump && pendingNewPostIds.length === 0}
                     onJumpToEnd={jumpToEnd}
                     request={activeReply}
                     posts={posts}
@@ -1795,7 +1819,7 @@ const HarborTopicDetail = ({
             </ListViewport>
             </Content>
 
-            <HarborTopicDetailOverlays
+            {topic ? <HarborTopicDetailOverlays
                 bookmarkEditor={bookmarkEditor}
                 changeNotificationLevel={changeNotificationLevel}
                 flagEditor={flagEditor}
@@ -1816,7 +1840,7 @@ const HarborTopicDetail = ({
                 setIsNotificationVisible={setIsNotificationVisible}
                 submitPostFlag={submitPostFlag}
                 topic={topic}
-            />
+            /> : null}
         </View>
     );
 };

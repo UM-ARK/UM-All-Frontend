@@ -669,18 +669,30 @@ const HarborTopicList = ({
 
     const handleTopicPress = useCallback(
         topic => {
+            const bubbleSkeleton = showBubbleSkeleton(topic);
+            // 摘要只用來顯示首屏，不作為可操作的帖子或寫入詳情快取。
+            const initialPost = bubbleSkeleton ? {
+                topic_id: topic.id,
+                post_number: 1,
+                username: topic.author?.username,
+                avatar_template: topic.author?.avatarUrl || topic.author?.avatarTemplate,
+                excerpt: topic.excerpt,
+                created_at: topic.createdAt,
+                sessionGeneration,
+            } : undefined;
             if (onTopicPress) {
-                onTopicPress(topic);
+                onTopicPress({ ...topic, initialPost });
                 return;
             }
             navigation.navigate('HarborTopicDetail', {
                 topicId: topic.id,
                 topicTitle: topic.title,
                 initialReplyCount: topic.replyCount,
-                bubbleSkeleton: showBubbleSkeleton(topic),
+                bubbleSkeleton,
+                initialPost,
             });
         },
-        [navigation, onTopicPress],
+        [navigation, onTopicPress, sessionGeneration],
     );
 
     const handleAuthorPress = useCallback(

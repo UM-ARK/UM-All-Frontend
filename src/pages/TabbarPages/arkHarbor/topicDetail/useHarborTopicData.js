@@ -44,13 +44,13 @@ const TOPIC_CACHE_STALE_MS = 10 * 60 * 1000;
 
 setHarborQueryNamespaceLimit(TOPIC_CACHE_NAMESPACE, 20);
 
-const loadNestedReplyPreviews = async ({signal, topic, topicId}) => {
+const fetchNestedReplyUpdates = async ({signal, topic, topicId}) => {
     const topicPosts = topic?.post_stream?.posts;
     if (
         !topic?.is_nested_view ||
         !Array.isArray(topicPosts)
     ) {
-        return topic;
+        return null;
     }
 
     const previewRoots = topicPosts.filter(post => {
@@ -61,6 +61,7 @@ const loadNestedReplyPreviews = async ({signal, topic, topicId}) => {
         );
         return (
             Number(post?.post_number) > 1 &&
+            !post.__harborNestedChildrenFetched &&
             postPreviewLimit > 0 &&
             (!Array.isArray(post.children) ||
                 post.children.length <
@@ -68,7 +69,7 @@ const loadNestedReplyPreviews = async ({signal, topic, topicId}) => {
         );
     });
     if (previewRoots.length === 0) {
-        return topic;
+        return null;
     }
 
     const responses = await Promise.all(
@@ -83,7 +84,7 @@ const loadNestedReplyPreviews = async ({signal, topic, topicId}) => {
                         sort: topic.nested_sort || 'old',
                     },
                 );
-                return {postId: post.id, response};
+                return [post.id, {original: post.children, response}];
             } catch (error) {
                 if (isCanceledRequest(error, signal)) {
                     throw error;
@@ -93,24 +94,22 @@ const loadNestedReplyPreviews = async ({signal, topic, topicId}) => {
         }),
     );
 
-    const posts = responses.reduce((currentPosts, result) => {
-        if (!result) {
-            return currentPosts;
-        }
-        return updateNestedPostTree(
-            currentPosts,
-            result.postId,
-            post => ({
-                ...post,
-                __harborNestedChildrenFetched: true,
-                __harborNestedHasMoreChildren: Boolean(
-                    result.response.has_more,
-                ),
-                children: result.response.children,
-            }),
-        );
-    }, topicPosts);
+    return new Map(responses.filter(Boolean));
+};
 
+const applyNestedReplyUpdates = (topic, updates) => {
+    if (!updates?.size || !topic?.is_nested_view) {return topic;}
+    const posts = topic.post_stream.posts.map(post => {
+        const update = updates.get(post.id);
+        // 若用戶已手動展開，保留較新的子回覆和操作狀態。
+        if (!update || post.children !== update.original) {return post;}
+        return {
+            ...post,
+            __harborNestedChildrenFetched: true,
+            __harborNestedHasMoreChildren: Boolean(update.response.has_more),
+            children: update.response.children,
+        };
+    });
     return {
         ...topic,
         post_stream: {
@@ -120,7 +119,11 @@ const loadNestedReplyPreviews = async ({signal, topic, topicId}) => {
     };
 };
 
+const loadNestedReplyPreviews = async options =>
+    applyNestedReplyUpdates(options.topic, await fetchNestedReplyUpdates(options));
+
 const useHarborTopicData = ({
+    initialPost,
     onNewRepliesLoaded,
     onResetReading,
     sessionGeneration,
@@ -147,6 +150,7 @@ const useHarborTopicData = ({
             : null,
     );
     const [topicSessionStatus, setTopicSessionStatus] = useState(sessionStatus);
+    const [openingPost, setOpeningPost] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isLoadingPrevious, setIsLoadingPrevious] = useState(false);
@@ -294,6 +298,35 @@ const useHarborTopicData = ({
         [onResetReading],
     );
 
+    // 首屏先顯示主回覆。背景補上的子回覆不能覆蓋期間的讚好、手動展開或分頁。
+    const nestedBubbles = showBubbles && topic?.is_nested_view;
+    useEffect(() => {
+        const source = latestTopicRef.current;
+        if (!initialPost || isLoading || !nestedBubbles || Number(source?.id) !== topicId) {
+            return;
+        }
+        const generation = requestGenerationRef.current;
+        const controller = new AbortController();
+        const { signal } = controller;
+        fetchNestedReplyUpdates({signal, topic: source, topicId}).then(updates => {
+            if (signal.aborted || generation !== requestGenerationRef.current || !updates?.size) {
+                return;
+            }
+            setTopic(current => {
+                if (signal.aborted || generation !== requestGenerationRef.current ||
+                    Number(current?.id) !== topicId) {
+                    return current;
+                }
+                return applyNestedReplyUpdates(current, updates);
+            });
+        }).catch(error => {
+            if (!isCanceledRequest(error, signal)) {
+                logHarborOperation('replies_load', 'failure', {stage: 'initial', error});
+            }
+        });
+        return () => controller.abort();
+    }, [initialPost, isLoading, nestedBubbles, sessionGeneration, setTopic, topicId]);
+
     const loadTopic = useCallback(
         async ({
             refresh = false,
@@ -346,20 +379,28 @@ const useHarborTopicData = ({
                 const shouldTrackPageView =
                     !refresh &&
                     trackedPageViewTopicIdRef.current !== topicId;
-                let nextTopic = await fetchHarborQueryCache(
+                const nextTopic = await fetchHarborQueryCache(
                     topicCacheKey,
                     async ({signal}) => {
-                        let fetchedTopic = await fetchHarborTopic(topicId, {
+                        const progressive = initialPost && !refresh && !staleTopic && !latestTopicRef.current;
+                        const fetchedTopic = await fetchHarborTopic(topicId, {
                             signal,
                             trackPageView: shouldTrackPageView,
                             usePrefetch: !force && !refresh,
+                            onFirstPost: progressive ? post => {
+                                if (requestGeneration === requestGenerationRef.current && !signal.aborted) {
+                                    setOpeningPost({post, topicId, sessionGeneration: initialPost.sessionGeneration});
+                                }
+                            } : undefined,
                         });
-                        fetchedTopic = await loadNestedReplyPreviews({
+                        if (progressive && usesHarborBubbles(fetchedTopic)) {
+                            return fetchedTopic;
+                        }
+                        return loadNestedReplyPreviews({
                             signal,
                             topic: fetchedTopic,
                             topicId,
                         });
-                        return fetchedTopic;
                     },
                     {
                         force: force || Boolean(staleTopic),
@@ -419,7 +460,8 @@ const useHarborTopicData = ({
                 setUnreadAfterPostNumber(
                     serverUnreadCount > 0 ? serverLastReadPostNumber : -1,
                 );
-                if (!preserveReading) {
+                // 首帖已經可以捲動，回覆到達時保留當前閱讀位置。
+                if (!preserveReading && (!initialPost || latestTopicRef.current)) {
                     onResetReading();
                 }
                 latestTopicRef.current = nextTopic;
@@ -435,12 +477,13 @@ const useHarborTopicData = ({
                 return false;
             } finally {
                 if (requestGeneration === requestGenerationRef.current) {
+                    setOpeningPost(null);
                     setIsLoading(false);
                     setIsRefreshing(false);
                 }
             }
         },
-        [hydrateTopic, onResetReading, sessionStatusRef, setTopic, t, topicCacheKey, topicId],
+        [hydrateTopic, initialPost, onResetReading, sessionStatusRef, setTopic, t, topicCacheKey, topicId],
     );
 
     useEffect(() => {
@@ -851,6 +894,9 @@ const useHarborTopicData = ({
         loadAdjacentPosts,
         loadNewReplies,
         loadTopic,
+        previewPost: openingPost?.topicId === topicId && openingPost.sessionGeneration === sessionGeneration
+            ? openingPost.post
+            : initialPost,
         pendingNestedPostNumbers,
         pendingNewPostIds,
         posts,

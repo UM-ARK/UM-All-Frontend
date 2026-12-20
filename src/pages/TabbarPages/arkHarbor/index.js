@@ -652,10 +652,13 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                         }>
                         {selectedTopic ? (
                             <HarborTopicDetail
+                                key={selectedTopic.id}
                                 route={{
                                     params: {
                                         topicId: selectedTopic.id,
                                         topicTitle: selectedTopic.title,
+                                        initialPost: selectedTopic.initialPost,
+                                        initialReplyCount: selectedTopic.replyCount,
                                         postNumber: selectedTopic.postNumber,
                                         searchHighlight: selectedTopic.searchHighlight,
                                         bubbleSkeleton: showBubbleSkeleton(selectedTopic),

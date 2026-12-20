@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
-import { useTheme } from '../../../../components/ThemeContext';
+import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { parseHarborPostEvent } from '../../../../utils/harbor/harborPostEvent';
 import { isHarborSystemUsername } from '../../../../utils/harbor/harborUsers';
 import {
@@ -117,6 +117,7 @@ const MetaItem = ({ icon, value, color, style }) => {
 const HarborPostCard = memo(
     ({
         post,
+        preview = false,
         bubble,
         bubbleActions,
         highlightText,
@@ -245,7 +246,7 @@ const HarborPostCard = memo(
         );
         const isWikiFirstPost = isHarborEncyclopediaFirstPost(post, topic);
         const hideFirstPostAuthor =
-            isWikiFirstPost || isHarborSystemUsername(post.username);
+            isWikiFirstPost || isHarborSystemUsername(post.username) || (preview && !post.username);
         // 目錄頁本身不顯示返回列，避免自己跳自己。
         const isWikiIndexTopic =
             wikiIndexTopicId != null &&
@@ -992,6 +993,7 @@ const HarborPostCard = memo(
                             <Pressable
                                 accessibilityRole="link"
                                 accessibilityLabel={authorAccessibilityLabel}
+                                disabled={preview}
                                 onPress={() => {
                                     onPressAuthor(post.username);
                                 }}
@@ -1008,7 +1010,7 @@ const HarborPostCard = memo(
                                     contentFit="cover"
                                     placeholder={theme.imagePlaceholder}
                                     placeholderContentFit="cover"
-                                    transition={200}
+                                    transition={bubble ? 0 : 200}
                                 />
                                 {staffAvatarBadge}
                                 <View style={styles.authorArea}>
@@ -1094,7 +1096,11 @@ const HarborPostCard = memo(
                                     : null,
                             ]}>
                             <View onLayout={onPostBodyLayout}>
-                                <HarborPostContent
+                                {preview && !post.cooked ? (
+                                    <Text style={[bubbleStyles.excerpt, { color: black.second }]}>
+                                        {post.excerpt}
+                                    </Text>
+                                ) : <HarborPostContent
                                     wikiRegistry={wikiRegistry}
                                     cooked={post.cooked}
                                     highlightText={highlightText}
@@ -1111,7 +1117,7 @@ const HarborPostCard = memo(
                                             postUrl={postUrl}
                                         />
                                     ) : null}
-                                </HarborPostContent>
+                                </HarborPostContent>}
                             </View>
                         </View>
 
@@ -1232,7 +1238,7 @@ const HarborPostCard = memo(
                         </View>
                         ) : null}
                         {nestedRepliesButton}
-                        {bubble ? (
+                        {preview ? null : bubble ? (
                             <HarborBubbleActions {...bubbleActions} viewCount={topic?.views} />
                         ) : (
                             <View
@@ -1418,13 +1424,17 @@ const HarborPostCard = memo(
 
 
 const bubbleStyles = StyleSheet.create({
+    excerpt: {
+        ...uiStyle.defaultText,
+        fontSize: scale(14),
+        lineHeight: scale(21),
+    },
     first: {
         marginHorizontal: scale(9),
         paddingHorizontal: scale(10),
         paddingBottom: scale(6),
         marginVertical: scale(5),
         borderRadius: scale(17),
-        borderBottomLeftRadius: scale(5),
     },
     metaRow: {
         marginBottom: scale(6),
