@@ -13,29 +13,28 @@ export const THEME_MODE = {
     DARK: 2,    // 強制深色
 };
 
+const parseHex = hex => {
+    const normalized = hex.length === 4
+        ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+        : hex;
+    return [
+        parseInt(normalized.slice(1, 3), 16),
+        parseInt(normalized.slice(3, 5), 16),
+        parseInt(normalized.slice(5, 7), 16),
+    ];
+};
+
 // 將色值混合至底色，用於生成與其他頁面一致的 Tonal 課卡底色
 const mixHex = (baseHex, tintHex, ratio) => {
-    const parse = hex => {
-        const normalized = hex.length === 4
-            ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
-            : hex;
-        return [
-            parseInt(normalized.slice(1, 3), 16),
-            parseInt(normalized.slice(3, 5), 16),
-            parseInt(normalized.slice(5, 7), 16),
-        ];
-    };
-    const [r1, g1, b1] = parse(baseHex);
-    const [r2, g2, b2] = parse(tintHex);
+    const [r1, g1, b1] = parseHex(baseHex);
+    const [r2, g2, b2] = parseHex(tintHex);
     const toHex = n => Math.round(n).toString(16).padStart(2, '0');
     return `#${toHex(r1 + (r2 - r1) * ratio)}${toHex(g1 + (g2 - g1) * ratio)}${toHex(b1 + (b2 - b1) * ratio)}`;
 };
 
 // rgba 輔助函數：將 hex 顏色轉為帶透明度的 rgba 字串
 const rgba = (hex, opacity) => {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
+    const [r, g, b] = parseHex(hex);
     return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 };
 
