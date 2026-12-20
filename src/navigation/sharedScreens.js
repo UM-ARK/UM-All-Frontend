@@ -273,6 +273,7 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen
                 name="HarborChatChannel"
                 component={HarborChatChannelPage}
+                options={harborBubbleListOptions}
             />
             <Stack.Screen
                 name="HarborReviewQueue"

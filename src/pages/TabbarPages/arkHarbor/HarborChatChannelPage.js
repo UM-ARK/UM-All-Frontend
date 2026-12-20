@@ -8,7 +8,6 @@ import {
     View,
 } from 'react-native';
 
-import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {useFocusEffect} from '@react-navigation/native';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {FlashList} from '@shopify/flash-list';
@@ -29,7 +28,8 @@ import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
 import HyperlinkText from '../../../components/HyperlinkText';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import TopScrollEdgeBackdrop, {SCROLL_EDGE_FADE_DISTANCE} from '../../../components/TopScrollEdgeBackdrop';
+import {SCROLL_EDGE_FADE_DISTANCE} from '../../../components/TopScrollEdgeBackdrop';
+import HarborScrollEdgeBackdrop, {HarborBlurTarget} from './components/HarborScrollEdgeBackdrop';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {useWindowSizeClass} from '../../../utils/windowSizeClass';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
@@ -321,6 +321,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const [isSettingsVisible, setIsSettingsVisible] = useState(false);
     const [edgeScrollY] = useState(() => new Animated.Value(0));
     const edgeOffsetRef = useRef(0);
+    const blurTarget = useRef(null);
     const {user} = useHarborSession();
     const accessReason = getHarborChatAccessReason(user);
     const headerHeight = useHeaderHeight();
@@ -553,13 +554,9 @@ const HarborChatChannelPage = ({navigation, route}) => {
             headerTitle: renderTitle,
             headerRight: renderMenu,
             headerRightBackgroundVisible: false,
-            headerShadowVisible: false,
-            headerStyle: {
-                backgroundColor: isLiquidGlassSupported ? 'transparent' : theme.harborChat.wallpaper.topLeft,
-            },
             scrollEdgeEffects: {top: 'hidden'},
         });
-    }, [navigation, renderMenu, renderTitle, theme.harborChat.wallpaper.topLeft]);
+    }, [navigation, renderMenu, renderTitle]);
 
     useEffect(() => {
         const cacheIdentity = `${username}:${channelId}`;
@@ -799,7 +796,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
 
     const handleListScroll = useCallback(event => {
         const offset = Math.max(0, Math.min(event.nativeEvent.contentOffset.y, SCROLL_EDGE_FADE_DISTANCE));
-        if (isLiquidGlassSupported && offset !== edgeOffsetRef.current) {
+        if (offset !== edgeOffsetRef.current) {
             edgeOffsetRef.current = offset;
             edgeScrollY.setValue(offset);
         }
@@ -862,8 +859,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
 
     const contentContainerStyle = useMemo(
         () => ({
-            paddingTop:
-                (isLiquidGlassSupported ? headerHeight : 0) + verticalScale(12),
+            paddingTop: headerHeight + verticalScale(12),
             paddingBottom: composerHeight + scale(6),
         }),
         [composerHeight, headerHeight],
@@ -910,9 +906,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 behavior="padding"
                 style={styles.page}>
                 <View style={styles.page}>
+                    <HarborBlurTarget target={blurTarget} style={styles.page}>
                     <FlashList
                         ref={listRef}
                         contentContainerStyle={contentContainerStyle}
+                        contentInsetAdjustmentBehavior="never"
+                        scrollIndicatorInsets={{top: headerHeight}}
                         data={messages}
                         keyExtractor={item => String(item.id)}
                         keyboardDismissMode="interactive"
@@ -981,6 +980,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         )}
                         scrollEventThrottle={16}
                     />
+                    </HarborBlurTarget>
                     <View
                         pointerEvents="box-none"
                         onLayout={event => {
@@ -1044,15 +1044,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
                     </View>
                 </View>
             </KeyboardAvoidingView>
-            {isLiquidGlassSupported ? (
-                <TopScrollEdgeBackdrop
-                    headerHeight={headerHeight}
-                    fadeHeight={verticalScale(18)}
-                    scrollY={edgeScrollY}
-                    backgroundColor={theme.harborChat.wallpaper.topLeft}
-                    tintOpacity={theme.isLight ? 0.22 : 0.5}
-                />
-            ) : null}
+            <HarborScrollEdgeBackdrop
+                headerHeight={headerHeight}
+                scrollY={edgeScrollY}
+                blurTarget={blurTarget}
+                backgroundColor={theme.harborChat.wallpaper.topLeft}
+            />
             {settingsModal}
         </View>
     );

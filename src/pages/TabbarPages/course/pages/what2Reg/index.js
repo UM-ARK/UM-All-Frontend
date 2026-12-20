@@ -31,9 +31,7 @@ import {
 import { useCourseChrome } from '../../context/CourseChromeContext';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import PlanCapsule from '../../components/PlanCapsule';
-import TopScrollEdgeBackdrop, {
-    SCROLL_EDGE_FADE_HEIGHT,
-} from '../../../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../../../components/TopScrollEdgeBackdrop';
 
 import CourseCard from './components/CourseCard';
 import LocalCourseSheet from './components/LocalCourseSheet';
@@ -508,13 +506,6 @@ const What2Reg = ({ isSplitPane = false }) => {
                 zIndex: 2,
             }}
         >
-            {useNativeLiquidGlassHeader ? null : (
-                <TopScrollEdgeBackdrop
-                    headerHeight={totalSearchHeaderHeight}
-                    fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                    scrollY={scrollY}
-                />
-            )}
             <View
                 pointerEvents="box-none"
                 style={{ paddingTop: topChromeHeight, zIndex: 2 }}
@@ -682,6 +673,7 @@ const What2Reg = ({ isSplitPane = false }) => {
                             borderRightWidth: StyleSheet.hairlineWidth,
                             borderRightColor: black.third + '33',
                         }}>
+                        <ScrollEdgeContent headerHeight={totalSearchHeaderHeight} scrollY={scrollY}>
                         <ScrollView
                             style={{ flex: 1 }}
                             scrollIndicatorInsets={{
@@ -697,23 +689,20 @@ const What2Reg = ({ isSplitPane = false }) => {
                             onScroll={handleSearchChromeScroll}>
                             {filterOrHint}
                         </ScrollView>
+                        </ScrollEdgeContent>
                         {searchBar}
                     </View>
                     <View style={{ flex: 1 }} onLayout={handleGridLayout}>
-                        {courseGrid}
-                        {useNativeLiquidGlassHeader ? null : (
-                            <TopScrollEdgeBackdrop
-                                headerHeight={topChromeHeight}
-                                fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                                scrollY={rightScrollY}
-                                zIndex={2}
-                            />
-                        )}
+                        <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={rightScrollY} zIndex={2}>
+                            {courseGrid}
+                        </ScrollEdgeContent>
                     </View>
                 </View>
             ) : (
                 <View style={{ width: '100%', flex: 1 }} onLayout={handleGridLayout}>
-                    {courseGrid}
+                    <ScrollEdgeContent headerHeight={totalSearchHeaderHeight} scrollY={scrollY}>
+                        {courseGrid}
+                    </ScrollEdgeContent>
                     {searchBar}
                 </View>
             )}

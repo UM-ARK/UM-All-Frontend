@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 
 import Text from '../../../components/AppText';
-import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../components/ScalePressable';
 import NewsCard, { NewsRowSeparator } from './components/NewsCard';
 import NewsListSkeleton from './components/NewsListSkeleton';
@@ -79,7 +79,6 @@ const splitNewsData = result => {
  */
 const NewsPage = forwardRef(function NewsPage({
     topHeaderHeight,
-    useNativeLiquidGlassHeader = false,
     searchQuery = '',
 }, ref) {
     const { theme } = useContext(ThemeContext);
@@ -376,6 +375,7 @@ const NewsPage = forwardRef(function NewsPage({
                 <NewsListSkeleton topNewsHeight={topNewsHeight} topNewsFadeHeight={TOP_NEWS_FADE_HEIGHT} />
             ) : (
                 <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
+                    <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY}>
                     <AnimatedVirtualizedList
                         data={newsList}
                         ref={virtualizedList}
@@ -426,12 +426,7 @@ const NewsPage = forwardRef(function NewsPage({
                         alwaysBounceHorizontal={false}
                         removeClippedSubviews
                     />
-                    {useNativeLiquidGlassHeader ? null : (
-                        <TopScrollEdgeBackdrop
-                            headerHeight={topHeaderHeight}
-                            scrollY={scrollY}
-                        />
-                    )}
+                    </ScrollEdgeContent>
                 </View>
             )}
         </View>

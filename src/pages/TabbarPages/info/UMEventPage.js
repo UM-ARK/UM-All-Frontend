@@ -14,7 +14,7 @@ import { AnimatedFlashList } from '@shopify/flash-list';
 
 import Text from '../../../components/AppText';
 import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
-import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { EVENT_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { readUMOpenDataCache } from '../../../utils/umOpenDataCache';
@@ -98,7 +98,6 @@ const styles = StyleSheet.create({
  */
 const UMEventPage = forwardRef(function UMEventPage({
     topHeaderHeight,
-    useNativeLiquidGlassHeader = false,
     searchQuery = '',
 }, ref) {
     const scrollViewRef = useRef(null);
@@ -263,6 +262,7 @@ const UMEventPage = forwardRef(function UMEventPage({
         const { themeColor } = theme;
         return (
             <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
+                <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY}>
                 <AnimatedFlashList
                     ref={scrollViewRef}
                     style={{ flex: 1, width: '100%' }}
@@ -304,12 +304,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                         />
                     }
                 />
-                {useNativeLiquidGlassHeader ? null : (
-                    <TopScrollEdgeBackdrop
-                        headerHeight={topHeaderHeight}
-                        scrollY={scrollY}
-                    />
-                )}
+                </ScrollEdgeContent>
             </View>
         );
     };

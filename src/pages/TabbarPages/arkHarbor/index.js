@@ -12,6 +12,7 @@ import {
     Animated,
     AppState,
     BackHandler,
+    Platform,
     StyleSheet,
     View,
 } from 'react-native';
@@ -27,9 +28,6 @@ import { useTranslation } from 'react-i18next';
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../components/ScalePressable';
 import InfoSharedSearchBar from '../info/components/InfoSharedSearchBar';
-import TopScrollEdgeBackdrop, {
-    SCROLL_EDGE_FADE_HEIGHT,
-} from '../../../components/TopScrollEdgeBackdrop';
 import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
@@ -45,6 +43,7 @@ import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborHeaderAction, { HEADER_ACTION_SIZE, HEADER_ICON_SIZE, nativeHarborHeaderItem } from './components/HarborHeaderAction';
 import HarborDrawerContent from './components/HarborDrawerContent';
+import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { harborTopicRowInsets } from './components/HarborTopicCard';
 import HarborTopicList from './components/HarborTopicList';
 import { createHarborNativeStack } from './HarborNativeStack';
@@ -77,16 +76,25 @@ const HarborStickyToolbar = ({
     searching,
     searchBar,
     onToolbarLayout,
-    toolbarHeight,
+    headerHeight,
     topInset,
     scrollY,
+    blurTarget,
     backgroundColor,
     isCompact,
     useNativeHeader = false,
 }) => {
     const insets = useSafeAreaInsets();
+    const backdrop = (
+        <HarborScrollEdgeBackdrop
+            headerHeight={headerHeight}
+            scrollY={scrollY}
+            blurTarget={blurTarget}
+            backgroundColor={backgroundColor}
+        />
+    );
     if (useNativeHeader) {
-        return null;
+        return backdrop;
     }
 
     const searchBarHorizontalPadding = isCompact
@@ -119,13 +127,7 @@ const HarborStickyToolbar = ({
 
     return (
         <View pointerEvents="box-none" style={styles.stickyHeader}>
-            <TopScrollEdgeBackdrop
-                headerHeight={toolbarHeight + (searching ? SEARCH_BAR_ROW_HEIGHT : 0)}
-                fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                scrollY={scrollY}
-                backgroundColor={backgroundColor}
-                zIndex={1}
-            />
+            {backdrop}
             <View
                 pointerEvents="box-none"
                 onLayout={onToolbarLayout}
@@ -225,6 +227,7 @@ const ForumPage = ({ navigation }) => {
     } = useHarborSession();
     const isFocused = useIsFocused();
     const pagerRef = useRef(null);
+    const blurTarget = useRef(null);
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
     const pageScrollPosition = useRef(new Animated.Value(0)).current;
     const scrollY = useRef(new Animated.Value(0)).current;
@@ -617,6 +620,7 @@ const ForumPage = ({ navigation }) => {
         }
         navigation.setOptions({
             headerShown: true,
+            scrollEdgeEffects: { top: 'soft' },
             contentStyle: { backgroundColor },
             unstable_headerLeftItems: () => [
                 nativeHarborHeaderItem({
@@ -716,6 +720,7 @@ const ForumPage = ({ navigation }) => {
                     styles.contentClip,
                     isExpanded ? styles.splitContentClip : null,
                 ]}>
+                <HarborBlurTarget target={blurTarget} style={isExpanded ? styles.splitPager : styles.pager}>
                 <AnimatedPagerView
                     ref={pagerRef}
                     scrollEnabled={!searching}
@@ -724,7 +729,7 @@ const ForumPage = ({ navigation }) => {
                     importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     style={[
                         styles.pager,
-                        isExpanded ? styles.splitPager : null,
+                        isExpanded && Platform.OS !== 'android' ? styles.splitPager : null,
                     ]}
                     initialPage={0}
                     onPageScroll={handlePageScroll}
@@ -760,6 +765,7 @@ const ForumPage = ({ navigation }) => {
                         </View>
                     ))}
                 </AnimatedPagerView>
+                </HarborBlurTarget>
                 <View
                     pointerEvents="box-none"
                     style={[
@@ -776,9 +782,10 @@ const ForumPage = ({ navigation }) => {
                         searching={searching}
                         searchBar={searchBar}
                         onToolbarLayout={handleToolbarLayout}
-                        toolbarHeight={effectiveToolbarHeight}
+                        headerHeight={stickyHeaderHeight}
                         topInset={insets.top}
                         scrollY={scrollY}
+                        blurTarget={blurTarget}
                         backgroundColor={backgroundColor}
                         isCompact={isCompact}
                         useNativeHeader={useNativeHeader}

@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
@@ -10,6 +10,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../components/ScalePressable';
 import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
@@ -41,7 +42,7 @@ const Separator = ({ leadingItem, trailingItem }) => (
 );
 
 const CampusTimelinePage = forwardRef(function CampusTimelinePage({
-    active, topHeaderHeight, useNativeLiquidGlassHeader, searchQuery: inputQuery, searching, onSelectQuery,
+    active, topHeaderHeight, searchQuery: inputQuery, searching, onSelectQuery,
     onShowReturn, onShowResultsReturn,
 }, ref) {
     const { t, i18n } = useTranslation('common');
@@ -88,6 +89,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     };
 
     const timeline = useRef(null);
+    const scrollY = useRef(new Animated.Value(0)).current;
     const results = useRef(null);
     const [today, setToday] = useState(dayNow);
     const [picked, setPicked] = useState(null);
@@ -178,6 +180,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const away = useRef(false);
 
     const handleScroll = ({ nativeEvent }) => {
+        // 封面前可能已有歷史項目，首次定位時亦要柔化捲入頂欄的內容。
+        scrollY.setValue(nativeEvent.contentOffset.y);
         if (!active || searching || followFocus.current) {return;}
         const list = timeline.current;
         const layout = list?.getLayout(focusIndex);
@@ -272,6 +276,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     };
     return (
         <View style={styles.page}>
+            <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY} zIndex={0}>
             {loading ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : (
                 <FlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
                     onCommitLayoutEffect={alignFocus} onScroll={handleScroll} scrollEventThrottle={16}
@@ -283,10 +288,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     scrollsToTop={!searching} scrollIndicatorInsets={{ top: topHeaderHeight, bottom }}
                     refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight} />
             )}
-            {!useNativeLiquidGlassHeader && (
-                <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight,
-                    backgroundColor: theme.bg_color }]} />
-            )}
+            </ScrollEdgeContent>
             {searching && (
                 <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
                     <View style={styles.filters}>
@@ -353,7 +355,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
 
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', alignSelf: 'center', maxWidth: WIDE_CONTENT_MAX_WIDTH },
-    chrome: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0.95 },
     history: { paddingHorizontal: scale(16), paddingTop: scale(12), gap: scale(12) },
     historyHeader: { flexDirection: 'row', alignItems: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: scale(8) },

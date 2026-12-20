@@ -472,7 +472,6 @@ export default function NewsScreen() {
                         <ClubPage
                             active={foreground && activeTabKey === 'club'}
                             topChromeHeight={listTopChromeHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             searchQuery={searchQueries.club}
                         />
                     ) : null}
@@ -489,7 +488,6 @@ export default function NewsScreen() {
                                 ref={homePageRef}
                                 navigation={navigation}
                                 topChromeHeight={listTopChromeHeight}
-                                useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             />
                         </View>
                     ) : null}
@@ -510,7 +508,6 @@ export default function NewsScreen() {
                             ref={campusPageRef}
                             active={foreground && activeTabKey === 'campus'}
                             topHeaderHeight={listTopChromeHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             searchQuery={searchQueries.campus}
                             onSelectQuery={selectSearchQuery}
                             searching={searchingCampus}

@@ -8,6 +8,12 @@ const styles = StyleSheet.create({
     page: {
         flex: 1,
     },
+    floatingReadingBar: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        zIndex: 2,
+    },
     centeredPage: {
         flex: 1,
         alignItems: 'center',

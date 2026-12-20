@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme } from '../../../components/ThemeContext';
+import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
@@ -179,9 +180,13 @@ const createHarborTopicMoreButton = props => () => (
     <HarborTopicMoreButton {...props} />
 );
 
-const HarborBubbleList = props => {
+const HarborBubbleList = ({ blurTarget, ...props }) => {
     const scrollEnabled = useLiftScrollLock();
-    return <FlashList {...props} scrollEnabled={scrollEnabled} />;
+    return (
+        <HarborBlurTarget target={blurTarget} style={styles.page}>
+            <FlashList {...props} scrollEnabled={scrollEnabled} />
+        </HarborBlurTarget>
+    );
 };
 
 const HarborTopicDetail = ({
@@ -235,6 +240,7 @@ const HarborTopicDetail = ({
             ? route.params.focusWikiSection
             : null;
     const listRef = useRef(null);
+    const blurTarget = useRef(null);
     const imageViewerRef = useRef(null);
     const readingBridgeRef = useRef({});
     const sessionStatusRef = useRef(sessionStatus);
@@ -285,9 +291,14 @@ const HarborTopicDetail = ({
     const fromUmEvent = route.params?.fromUmEvent === true;
     const showBubbleSkeleton = isLoading && !topic && !requestedWikiSection &&
         Boolean(route.params?.bubbleSkeleton || fromUmEvent);
-    // 氣泡列表從導覽列下方開始，跳樓及閱讀位置不再重複扣除導覽列高度。
     const useBubbles = usesHarborBubbles(topic);
-    const listHeaderHeight = useBubbles ? 0 : headerHeight;
+    const transparentHeader = isLiquidGlassSupported ||
+        (!isSplitPane && (useBubbles || showBubbleSkeleton));
+    const topInset = transparentHeader ? headerHeight : 0;
+    const floatingHeader = useBubbles && transparentHeader;
+    const [readingBarHeight, setReadingBarHeight] = useState(0);
+    // 透明導覽列下方的進度線及原帖提示同樣要預留跳樓空間。
+    const listHeaderHeight = topInset + (floatingHeader ? readingBarHeight : 0);
     const {
         currentPostNumber,
         handleScroll,
@@ -393,13 +404,13 @@ const HarborTopicDetail = ({
     // 引用與圖片預覽會令回覆欄變高，不能因為開始打字而把短帖改判為長文。
     const baseBarHeight = useBubbles ? verticalScale(48) : topicActionBarHeight;
     const postLongThreshold = Math.max(
-        height - (isLiquidGlassSupported ? headerHeight : 0) - baseBarHeight - verticalScale(24),
+        height - topInset - baseBarHeight - verticalScale(24),
         verticalScale(320),
     );
     const wiki = useWikiSections(
         listRef,
         isHarborEncyclopediaFirstPost(firstPost, topic) ? firstPost.id : null,
-        isLiquidGlassSupported ? headerHeight : 0,
+        topInset,
         postBodyHeights[1],
     );
     const wikiHeight = postBodyHeights[1] ?? (
@@ -425,9 +436,8 @@ const HarborTopicDetail = ({
         !useBubbles && isCurrentPostLong && !isCurrentPostCollapsed && !showDirectory;
     const longArticle = useBubbles && !collapsedPostNumbers[1] &&
         Number(postBodyHeights[1] || 0) > postLongThreshold;
-    const topInset = isLiquidGlassSupported ? headerHeight : 0;
     const {
-        viewportRef, meter, onScroll: onBubbleScroll, enterDiscussion, resume, goToTop,
+        viewportRef, meter, edgeScrollY, onScroll: onBubbleScroll, enterDiscussion, resume, goToTop,
         reset: resetBubbleReading, beginDrag, discussion, highlight, hasReturn,
         onQuotePress, onHighlightLayout, resumeProgress,
         showJump, onContentSizeChange, onListLayout, jumpToEnd,
@@ -439,6 +449,7 @@ const HarborTopicDetail = ({
         requestedPostNumber,
         topicId,
         listRef,
+        topInset: floatingHeader ? listHeaderHeight : 0,
         bottomInset: topicActionBarHeight,
         scrollToPost,
         posts,
@@ -534,8 +545,7 @@ const HarborTopicDetail = ({
 
     const listContentContainerStyle = useMemo(
         () => ({
-            // 液態玻璃透明導覽列下的頂部留白
-            paddingTop: isLiquidGlassSupported ? listHeaderHeight : 0,
+            paddingTop: listHeaderHeight,
             // 預留底部操作欄與閱讀控制高度
             paddingBottom: listBottomInset,
         }),
@@ -1126,6 +1136,16 @@ const HarborTopicDetail = ({
             return;
         }
         navigation.setOptions({
+            // 氣泡帖讓壁紙延伸至狀態列，捲動柔化由列表上方的遮罩處理。
+            ...(!isLiquidGlassSupported && {
+                headerTransparent: transparentHeader,
+                headerShadowVisible: !transparentHeader,
+                headerBlurEffect: transparentHeader ? null : 'systemThinMaterial',
+                headerStyle: {
+                    backgroundColor: transparentHeader ? 'transparent' : bg_color,
+                    elevation: 0,
+                },
+            }),
             headerTitle: showBubbleTitle ? bubbleTitle : wikiTitle == null ? '' : () => (
                 <WikiTitle title={wikiTitle} open={wiki.open} />
             ),
@@ -1147,6 +1167,7 @@ const HarborTopicDetail = ({
                     : undefined,
         });
     }, [
+        bg_color,
         black.main,
         hasFirstPost,
         isSplitPane,
@@ -1154,6 +1175,7 @@ const HarborTopicDetail = ({
         t,
         wikiTitle,
         wiki.open,
+        transparentHeader,
         showBubbleTitle,
         bubbleTitle,
     ]);
@@ -1529,6 +1551,22 @@ const HarborTopicDetail = ({
     const PostList = useBubbles ? HarborBubbleList : FlashList;
     const Content = useBubbles ? KeyboardAvoidingView : React.Fragment;
     const ListViewport = useBubbles ? View : React.Fragment;
+    const readingBar = useBubbles ? (
+        <View
+            pointerEvents="box-none"
+            style={floatingHeader && [styles.floatingReadingBar, { top: topInset }]}
+            onLayout={floatingHeader ? event => setReadingBarHeight(event.nativeEvent.layout.height) : undefined}>
+            {isSplitPane ? bubbleTitle() : null}
+            {longArticle ? <HarborReadingProgress meter={meter} /> : null}
+            {showReadingBanner ? (
+                <HarborReadingBanner
+                    title={topic.title || initialTopicTitle}
+                    progress={resumeProgress}
+                    onResume={resume}
+                />
+            ) : null}
+        </View>
+    ) : null;
     const activeReply = sessionStatus === 'signedIn' && inlineRequest?.key === inlineKey
         ? inlineRequest
         : null;
@@ -1539,19 +1577,7 @@ const HarborTopicDetail = ({
         <View style={[styles.page, { backgroundColor: white }]}>
             {useBubbles ? <HarborBubbleBackground /> : null}
             <Content {...(useBubbles ? { automaticOffset: true, behavior: 'padding', style: styles.page } : {})}>
-            {useBubbles ? (
-                <View style={{ paddingTop: topInset }}>
-                    {isSplitPane ? bubbleTitle() : null}
-                    {longArticle ? <HarborReadingProgress meter={meter} /> : null}
-                    {showReadingBanner ? (
-                        <HarborReadingBanner
-                            title={topic.title || initialTopicTitle}
-                            progress={resumeProgress}
-                            onResume={resume}
-                        />
-                    ) : null}
-                </View>
-            ) : null}
+            {!floatingHeader ? readingBar : null}
             <ListViewport {...(useBubbles ? {
                 ref: viewportRef,
                 collapsable: false,
@@ -1561,6 +1587,7 @@ const HarborTopicDetail = ({
                 ref={listRef}
                 style={{ marginRight: paneWidth }}
                 {...(useBubbles ? {
+                    blurTarget: floatingHeader ? blurTarget : null,
                     onContentSizeChange,
                     onLayout: onListLayout,
                     keyboardDismissMode: 'interactive',
@@ -1612,10 +1639,10 @@ const HarborTopicDetail = ({
                 contentContainerStyle={listContentContainerStyle}
                 extraData={listExtraData}
                 contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
+                    transparentHeader ? 'never' : 'automatic'
                 }
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported
+                    transparentHeader
                         ? {
                             top: listHeaderHeight,
                             bottom: listBottomInset,
@@ -1658,7 +1685,7 @@ const HarborTopicDetail = ({
                         wiki.update(event.nativeEvent.contentOffset.y);
                     }
                 }}
-                scrollEventThrottle={80}
+                scrollEventThrottle={floatingHeader ? 16 : 80}
                 onScrollBeginDrag={useBubbles ? () => {
                     beginDrag();
                     handleScrollBeginDrag();
@@ -1668,7 +1695,7 @@ const HarborTopicDetail = ({
                         colors={[themeColor]}
                         tintColor={themeColor}
                         progressViewOffset={
-                            isLiquidGlassSupported ? listHeaderHeight : undefined
+                            transparentHeader ? listHeaderHeight : undefined
                         }
                         refreshing={isRefreshing}
                         onRefresh={() => {
@@ -1679,10 +1706,22 @@ const HarborTopicDetail = ({
                 }
             />
 
+            {floatingHeader ? (
+                <>
+                    <HarborScrollEdgeBackdrop
+                        headerHeight={listHeaderHeight}
+                        scrollY={edgeScrollY}
+                        blurTarget={blurTarget}
+                        backgroundColor={theme.harborWallpaper.topLeft}
+                    />
+                    {readingBar}
+                </>
+            ) : null}
+
             {showDirectory ? (
                 <HarborWikiNavigation
                     wiki={wiki}
-                    top={isLiquidGlassSupported ? headerHeight : 0}
+                    top={topInset}
                     bottom={listBottomInset}
                     paneWidth={paneWidth}
                     height={height}

@@ -142,7 +142,6 @@ const CampusPage = ({ topChromeHeight, useNativeLiquidGlassHeader = false }) => 
                         <UMEventPage
                             ref={eventPageRef}
                             topHeaderHeight={topHeaderHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                         />
                     ) : null}
                 </View>
@@ -151,7 +150,6 @@ const CampusPage = ({ topChromeHeight, useNativeLiquidGlassHeader = false }) => 
                         <NewsPage
                             ref={newsPageRef}
                             topHeaderHeight={topHeaderHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                         />
                     ) : null}
                 </View>

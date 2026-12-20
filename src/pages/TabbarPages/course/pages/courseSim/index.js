@@ -64,9 +64,7 @@ import {
 import CustomBottomSheet from '../../../../../utils/BottomSheet';
 import { useCourseChrome } from '../../context/CourseChromeContext';
 import { useCoursePlan } from '../../context/CoursePlanContext';
-import TopScrollEdgeBackdrop, {
-    SCROLL_EDGE_FADE_HEIGHT,
-} from '../../../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../../../components/TopScrollEdgeBackdrop';
 import {
     getSlotKey,
 } from '../../hooks/useConflict';
@@ -409,7 +407,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const insets = useSafeAreaInsets();
     const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-    const { topChromeHeight, useNativeLiquidGlassHeader, moreMenuRef, addCourseRef } = useCourseChrome();
+    const { topChromeHeight, moreMenuRef, addCourseRef } = useCourseChrome();
     const courseSimTopInset = topChromeHeight;
     const scrollY = useRef(new Animated.Value(0)).current;
     const handleTopScroll = useCallback(event => {
@@ -1779,6 +1777,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 flex: 1,
                 backgroundColor: bg_color,
             }}>
+            <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={scrollY} zIndex={2}>
             <ScrollView
                 ref={verScroll}
                 keyboardDismissMode="on-drag"
@@ -1846,14 +1845,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 </View>
             </ScrollView>
 
-            {useNativeLiquidGlassHeader ? null : (
-                <TopScrollEdgeBackdrop
-                    headerHeight={topChromeHeight}
-                    fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                    scrollY={scrollY}
-                    zIndex={2}
-                />
-            )}
+            </ScrollEdgeContent>
 
             {/* 有排課時才顯示具體／概覽切換；與 FAB 同層，bottom 見 floatingBottom */}
             {visiblePlanSlots.length > 0 &&

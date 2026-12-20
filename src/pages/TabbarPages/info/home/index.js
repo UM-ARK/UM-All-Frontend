@@ -21,7 +21,7 @@ import { trigger } from '../../../../utils/trigger.js';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
-import TopScrollEdgeBackdrop from '../../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import PhosphorFeatureIcon from './search/components/PhosphorFeatureIcon';
@@ -37,7 +37,6 @@ const HomeScreen = forwardRef(function HomeScreen({
     digestVersion,
     navigation,
     topChromeHeight,
-    useNativeLiquidGlassHeader = false,
 }, ref) {
     const { theme } = useTheme();
     const { status, user } = useHarborSession();
@@ -135,6 +134,7 @@ const HomeScreen = forwardRef(function HomeScreen({
     return (
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
+            <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={scrollY}>
             <EventPage
                 key={feedOwner}
                 active={active && feedOwner !== 'restoring' && feedOwner !== 'authorizing'}
@@ -155,7 +155,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                 }
                 alwaysBounceHorizontal={false}
                 showsVerticalScrollIndicator={true}
-                onScroll={useNativeLiquidGlassHeader ? undefined : handleScroll}
+                onScroll={handleScroll}
                 scrollEventThrottle={16}
                 keyboardDismissMode={Platform.OS === 'android' ? 'none' : 'on-drag'}
                 keyboardShouldPersistTaps={Platform.OS === 'android' ? 'always' : 'handled'}
@@ -235,9 +235,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                     <Text style={{ alignSelf: 'center', marginTop: verticalScale(3), ...uiStyle.defaultText, color: black.third }}>網絡錯誤，請手動刷新！</Text>
                 ) : null}
             </EventPage>
-            {useNativeLiquidGlassHeader ? null : (
-                <TopScrollEdgeBackdrop headerHeight={topChromeHeight} scrollY={scrollY} />
-            )}
+            </ScrollEdgeContent>
 
             {/* Modal */}
             {isShowModal && (

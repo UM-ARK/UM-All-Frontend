@@ -15,9 +15,9 @@ import IconMotion from '../../../components/IconMotion';
 import SheetActionButton from '../../../components/SheetActionButton';
 import { SEGMENTED_TAB_CONTROL_HEIGHT } from '../../../components/SegmentedTabControl';
 import { SEGMENTED_TOP_TAB_BAR_HEIGHT } from '../../../components/SegmentedTopTabBar';
-import TopScrollEdgeBackdrop, {
+import {
     SCROLL_EDGE_FADE_DISTANCE,
-    SCROLL_EDGE_FADE_HEIGHT,
+    ScrollEdgeContent,
 } from '../../../components/TopScrollEdgeBackdrop';
 import {
     SEARCH_FIELD_MIN_HEIGHT,
@@ -1086,6 +1086,11 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 flex: 1,
                 backgroundColor: featuresScreen.bg_color,
             }}>
+            <ScrollEdgeContent
+                headerHeight={totalSearchHeaderHeight}
+                scrollY={scrollY}
+                backgroundColor={featuresScreen.bg_color}
+                zIndex={0}>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
                 <Animated.View
                     style={[
@@ -1406,6 +1411,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 </View>
             </Animated.ScrollView>
             </GestureDetector>
+            </ScrollEdgeContent>
 
             <View
                 pointerEvents={datesOpen ? 'none' : 'box-none'}
@@ -1417,14 +1423,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                     left: 0,
                     right: 0,
                 }}>
-                {useNativeLiquidGlassHeader ? null : (
-                    <TopScrollEdgeBackdrop
-                        headerHeight={totalSearchHeaderHeight}
-                        fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                        scrollY={scrollY}
-                        backgroundColor={featuresScreen.bg_color}
-                    />
-                )}
                 <View
                     pointerEvents="box-none"
                     style={{ paddingTop: topChromeHeight, zIndex: 2 }}>

@@ -31,7 +31,9 @@ const params = { courseCode: 'GEGA1000', programmeLevel: 'undergraduate', entryS
 jest.mock('../../../components/CourseTimeRangePicker', () => () => null);
 jest.mock('../../../components/PlanCapsule', () => () => null);
 jest.mock('../components/SearchBarSection', () => 'SearchInput');
-jest.mock('../../../../../../components/TopScrollEdgeBackdrop', () => 'Backdrop');
+jest.mock('../../../../../../components/TopScrollEdgeBackdrop', () => ({
+    ScrollEdgeContent: ({ children }) => children,
+}));
 jest.mock('react-native-keyboard-controller', () => ({ KeyboardToolbar: 'Toolbar', KeyboardAwareScrollView: 'Scroll' }));
 jest.mock('@react-navigation/bottom-tabs', () => ({
     BottomTabBarHeightContext: jest.requireActual('react').createContext(0),

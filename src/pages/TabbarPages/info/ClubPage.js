@@ -3,7 +3,7 @@ import { View, RefreshControl, TouchableOpacity, Alert, SectionList, Dimensions,
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
-import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { uiStyle, ThemeContext, } from '../../../components/ThemeContext';
 import { BASE_HOST, USUAL_Q } from '../../../utils/pathMap';
 import { clubTagList, clubTagMap } from '../../../utils/clubMap';
@@ -106,7 +106,7 @@ const buildSections = (clubDataList) => {
     return sections;
 };
 
-function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false, searchQuery = '' }) {
+function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
     const { theme } = useContext(ThemeContext);
     const { themeColor, black, white } = theme;
     const insets = useSafeAreaInsets();
@@ -461,6 +461,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 </View>
             ) : null}
 
+            <ScrollEdgeContent headerHeight={headerHeight} scrollY={scrollY}>
             <SectionList
                 ref={sectionListRef}
                 style={{ flex: 1, width: '100%' }}
@@ -577,9 +578,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 // Android + Fabric：removeClippedSubviews 與 sticky 區段標題會導致掛載索引錯亂而閃退（addViewAt / IndexOutOfBounds）
                 removeClippedSubviews={Platform.OS === 'ios'}
             />
-            {useNativeLiquidGlassHeader ? null : (
-                <TopScrollEdgeBackdrop headerHeight={headerHeight} scrollY={scrollY} />
-            )}
+            </ScrollEdgeContent>
         </View>
     );
 }

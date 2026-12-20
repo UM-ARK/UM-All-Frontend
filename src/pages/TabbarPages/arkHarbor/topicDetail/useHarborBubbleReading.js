@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { Animated, Keyboard, StyleSheet, View } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
@@ -7,6 +7,7 @@ import { scale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { SCROLL_EDGE_FADE_DISTANCE } from '../../../../components/TopScrollEdgeBackdrop';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { trigger } from '../../../../utils/trigger';
@@ -106,12 +107,13 @@ const styles = StyleSheet.create({
 });
 
 const useHarborBubbleReading = ({
-    enabled, topicId, listRef, bottomInset, scrollToPost, posts, longArticle,
+    enabled, topicId, listRef, topInset, bottomInset, scrollToPost, posts, longArticle,
     requestedPostNumber, searchHighlight,
 }) => {
     const reducedMotion = useAppReducedMotion();
     const viewportRef = useRef(null);
     const [meter] = useState(createReadingMeter);
+    const [edgeScrollY] = useState(() => new Animated.Value(0));
     const offset = useRef(0);
     const saved = useRef(null);
     const returningTo = useRef(null);
@@ -142,6 +144,7 @@ const useHarborBubbleReading = ({
 
     const reset = useCallback(() => {
         offset.current = 0;
+        edgeScrollY.setValue(0);
         seek.current = null;
         saved.current = null;
         returningTo.current = null;
@@ -150,7 +153,7 @@ const useHarborBubbleReading = ({
         setDiscussion(false);
         setHasReturn(false);
         setHighlight(null);
-    }, [meter]);
+    }, [edgeScrollY, meter]);
     useEffect(reset, [reset, topicId, enabled]);
 
     // 由既有閱讀流程載入及定位樓層，目標出現後才開始計時。
@@ -185,6 +188,9 @@ const useHarborBubbleReading = ({
             return;
         }
         const y = Math.max(event.nativeEvent.contentOffset.y, 0);
+        if (topInset > 0 && (y < SCROLL_EDGE_FADE_DISTANCE || offset.current < SCROLL_EDGE_FADE_DISTANCE)) {
+            edgeScrollY.setValue(y);
+        }
         offset.current = y;
         contentHeight.current = event.nativeEvent.contentSize.height;
         viewportHeight.current = event.nativeEvent.layoutMeasurement.height;
@@ -194,9 +200,10 @@ const useHarborBubbleReading = ({
         if (!first?.height) {
             return;
         }
-        const start = Math.max(0, list.getFirstItemOffset() + first.y);
+        // 列表捲入透明導覽列，閱讀起點和可見高度都以懸浮區下緣為準。
+        const start = Math.max(0, list.getFirstItemOffset() + first.y - topInset);
         const end = start + first.height;
-        const viewport = event.nativeEvent.layoutMeasurement.height - bottomInset;
+        const viewport = event.nativeEvent.layoutMeasurement.height - topInset - bottomInset;
         const atEnd = y + viewportHeight.current >= contentHeight.current - scale(3);
         const inReplies = posts.length > 1 && (
             y >= end - scale(5) || (longArticle && atEnd && y > scale(10))
@@ -218,7 +225,7 @@ const useHarborBubbleReading = ({
                 setResumeProgress(0);
             }
         }
-    }, [bottomInset, discussion, enabled, listRef, longArticle, meter, posts.length, updateJump]);
+    }, [bottomInset, discussion, edgeScrollY, enabled, listRef, longArticle, meter, posts.length, topInset, updateJump]);
 
     const scrollOffset = useCallback(y => {
         listRef.current?.scrollToOffset({ offset: Math.max(0, y), animated: !reducedMotion });
@@ -280,16 +287,16 @@ const useHarborBubbleReading = ({
             if (!seek.current || !Number.isFinite(viewportY)) {
                 return;
             }
-            scrollOffset(origin + windowY - viewportY - scale(38));
+            scrollOffset(origin + windowY - viewportY - topInset - scale(38));
         });
-    }, [highlight, listRef, scrollOffset]);
+    }, [highlight, listRef, scrollOffset, topInset]);
 
     const beginDrag = useCallback(() => {
         seek.current = null;
     }, []);
 
     return {
-        viewportRef, meter, onScroll, enterDiscussion, resume, goToTop, reset, beginDrag,
+        viewportRef, meter, edgeScrollY, onScroll, enterDiscussion, resume, goToTop, reset, beginDrag,
         discussion, highlight, hasReturn, onQuotePress, onHighlightLayout,
         resumeProgress,
         showJump, onContentSizeChange, onListLayout, jumpToEnd,

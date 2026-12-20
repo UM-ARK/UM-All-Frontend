@@ -6,7 +6,6 @@ import {
 } from 'react';
 
 import { useFocusEffect } from '@react-navigation/native';
-import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import Toast from 'react-native-simple-toast';
 import { verticalScale } from 'react-native-size-matters';
 
@@ -291,11 +290,6 @@ const useHarborTopicReading = ({
         [listRef],
     );
 
-    const getPostScrollViewOffset = useCallback(() => {
-        // 進度條改為底部懸浮後，頂部只需避開液態玻璃導覽列
-        return isLiquidGlassSupported ? -headerHeight : 0;
-    }, [headerHeight]);
-
     const scrollToLoadedPost = useCallback(
         (postNumber, animated = true) => {
             const normalizedPostNumber = Number(postNumber);
@@ -316,7 +310,7 @@ const useHarborTopicReading = ({
             }
             const listIndex = postIndex + LIST_POST_INDEX_OFFSET;
             // 預留頂部導覽列高度，讓目標樓層出現在可見區域上方
-            const viewOffset = getPostScrollViewOffset();
+            const viewOffset = -headerHeight;
             try {
                 listRef.current?.scrollToIndex({
                     index: listIndex,
@@ -330,7 +324,7 @@ const useHarborTopicReading = ({
             return true;
         },
         [
-            getPostScrollViewOffset,
+            headerHeight,
             handleScrollToIndexFailed,
             listRef,
             posts,
@@ -450,8 +444,7 @@ const useHarborTopicReading = ({
             }
             const firstItemOffset =
                 Number(listRef.current?.getFirstItemOffset?.()) || 0;
-            const readingLineOffset =
-                scrollOffset - getPostScrollViewOffset();
+            const readingLineOffset = scrollOffset + headerHeight;
             updateReadingPost(getReadingPostNumber({
                 atTopicEnd: isAtTopicEndRef.current,
                 firstItemOffset,
@@ -460,7 +453,7 @@ const useHarborTopicReading = ({
                 visiblePosts,
             }));
         },
-        [getPostScrollViewOffset, listRef, updateReadingPost],
+        [headerHeight, listRef, updateReadingPost],
     );
 
     const handleViewableItemsChanged = useCallback(
