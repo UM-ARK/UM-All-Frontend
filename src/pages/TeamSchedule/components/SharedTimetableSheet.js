@@ -16,6 +16,7 @@ import ScalePressable from '../../../components/ScalePressable';
 import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
+import {trigger} from '../../../utils/trigger';
 import {
     areSharedTimetablePayloadsEqual,
     buildSharedTimetablePayload,
@@ -117,6 +118,7 @@ const SharedTimetableSheet = ({
         try {
             const result = await onSave?.(payload);
             if (result?.conflict) {
+                trigger('error');
                 Alert.alert(
                     t('另一部裝置已更新你的課表'),
                     t('已載入伺服器最新版本，請重新確認要共享的內容。'),

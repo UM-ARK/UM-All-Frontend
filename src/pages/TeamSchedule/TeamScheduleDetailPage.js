@@ -58,6 +58,7 @@ import {
 } from '../../utils/scheduling/schedulingModels';
 import {getLocalStorage, setLocalStorage} from '../../utils/storageKits';
 import {buildTeamInviteShareMessage} from '../../utils/scheduling/teamInviteLink';
+import {trigger} from '../../utils/trigger';
 import AvailabilityEditorFooter from './components/AvailabilityEditorFooter';
 import AvailabilityLegend from './components/AvailabilityLegend';
 import CourseSchedulePreviewLegend from './components/CourseSchedulePreviewLegend';
@@ -738,6 +739,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             return;
         }
         if (result.code === 'revision_conflict') {
+            trigger('error');
             Alert.alert(
                 t('時間衝突'),
                 t('另一部裝置已更新你的時間，請重新檢查後再儲存。'),
