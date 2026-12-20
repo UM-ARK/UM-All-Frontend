@@ -5,6 +5,11 @@ const RESTRICTED_IMPORT_RULES = {
     message:
       'Text 請改用 src/components/AppText；TextInput 請改用 src/components/AppTextInput（皆為 default import，本地名稱可維持 Text／TextInput）。',
   },
+  pullRefresh: {
+    name: 'react-native',
+    importNames: ['RefreshControl'],
+    message: '下拉刷新請使用 src/components/TideRefresh.js 的 TideFlashList 或 TideScrollView。',
+  },
   haptics: {
     name: 'expo-haptics',
     message: '觸覺回饋請統一透過 src/utils/trigger.js 的 trigger() 呼叫，勿直接 import expo-haptics。',

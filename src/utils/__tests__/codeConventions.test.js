@@ -107,6 +107,55 @@ function findOffenders(files, pattern, allowlist = new Set()) {
     return offenders.sort();
 }
 
+// 只檢查捲動容器的下拉刷新。按鈕、資料來源和轉交給 Tide 的業務元件也會用 onRefresh。
+function nativePullRefreshLines(source) {
+    if (!/\b(?:RefreshControl|refreshControl|onRefresh)\b/.test(source)) {
+        return [];
+    }
+    const ts = require('typescript');
+    const file = ts.createSourceFile('screen.tsx', source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+    const lists = new Set(['ScrollView', 'SectionList', 'FlatList', 'VirtualizedList', 'FlashList', 'AnimatedFlashList']);
+    const options = new Set();
+    const lines = new Set();
+    const nameOf = node => node?.name?.text;
+    const isList = node => lists.has(node?.text || nameOf(node));
+    const hasRefresh = node => {
+        if (ts.isIdentifier(node)) {
+            return options.has(node.text);
+        }
+        return ts.isObjectLiteralExpression(node) && node.properties.some(prop =>
+            ['onRefresh', 'refreshControl'].includes(nameOf(prop)) ||
+            (ts.isSpreadAssignment(prop) && hasRefresh(prop.expression)),
+        );
+    };
+    function visit(node) {
+        if (ts.isImportSpecifier(node) && lists.has(node.propertyName?.text)) {
+            lists.add(nameOf(node));
+        }
+        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+            const value = node.initializer;
+            if (hasRefresh(value)) {
+                options.add(nameOf(node));
+            }
+            if (isList(value) || (ts.isCallExpression(value) &&
+                nameOf(value.expression) === 'createAnimatedComponent' && isList(value.arguments[0]))) {
+                lists.add(nameOf(node));
+            }
+        }
+        const nativeControl = ts.isIdentifier(node) && node.text === 'RefreshControl';
+        const nativeProps = (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+            node.attributes.properties.some(prop => nameOf(prop) === 'refreshControl' ||
+                (isList(node.tagName) && (nameOf(prop) === 'onRefresh' ||
+                    (ts.isJsxSpreadAttribute(prop) && hasRefresh(prop.expression)))));
+        if (nativeControl || nativeProps) {
+            lines.add(file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1);
+        }
+        ts.forEachChild(node, visit);
+    }
+    visit(file);
+    return [...lines];
+}
+
 describe('ARK ALL 程式碼規範靜態守門', () => {
     const srcFiles = collectSourceFiles(SRC_DIR);
     const pageFiles = srcFiles.filter(f =>
@@ -116,6 +165,37 @@ describe('ARK ALL 程式碼規範靜態守門', () => {
         .map(name => path.join(REPO_ROOT, name))
         .filter(p => fs.existsSync(p));
     const allAppFiles = [...srcFiles, ...rootEntryFiles];
+
+    it('下拉刷新統一經 TideRefresh，禁止原生 RefreshControl 及列表內建刷新', () => {
+        const offenders = allAppFiles.flatMap(file =>
+            nativePullRefreshLines(fs.readFileSync(file, 'utf8')).map(line =>
+                `${path.relative(REPO_ROOT, file)}:${line} 請改用 TideFlashList 或 TideScrollView`,
+            ),
+        );
+        expect(offenders).toEqual([]);
+    });
+
+    it.each([
+        "import { RefreshControl as Refresh } from 'react-native'",
+        '<RN.RefreshControl />',
+        '<ScrollView refreshControl={control} />',
+        '<Animated.FlatList renderItem={item => <Row />} onRefresh={refresh} />',
+        "import { FlashList as Feed } from '@shopify/flash-list'; <Feed onRefresh={refresh} />",
+        'const Feed = Animated.createAnimatedComponent(SectionList); <Feed onRefresh={refresh} />',
+        'const pull = { refreshing, onRefresh }; <FlashList {...pull} />',
+    ])('能攔截繞過潮汐的寫法 %s', source => {
+        expect(nativePullRefreshLines(source)).toEqual([1]);
+    });
+
+    it('允許潮汐、手動刷新按鈕、一般載入提示與資料更新回調', () => {
+        expect(nativePullRefreshLines(`
+            const pull = { refreshing, onRefresh };
+            loadDirectory({ onRefresh });
+            <><TideFlashList {...pull} /><TideScrollView onRefresh={refresh} />
+            <BusArrivalPanel onRefresh={refresh} /><ActivityIndicator />
+            <FlashList onEndReached={loadMore} /></>;
+        `)).toEqual([]);
+    });
 
     it('僅 AppText／AppTextInput 可從 react-native 匯入 Text 或 TextInput', () => {
         const offenders = findOffenders(
