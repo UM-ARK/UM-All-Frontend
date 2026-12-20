@@ -4,12 +4,11 @@ import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/component
 import { HeaderBackButton } from '@react-navigation/elements';
 
 import ScalePressable from '../components/ScalePressable';
-import { trigger } from '../utils/trigger';
 import { renderInfoScreens } from './infoScreens';
 
 import AllEvents from '../pages/TabbarPages/info/club/AllEvents';
 import SearchScreen from '../pages/TabbarPages/info/home/search/SearchScreen';
-import { renderHarborTopicScreens } from './harborTopicScreens';
+import { harborBubbleListOptions, renderHarborTopicScreens } from './harborTopicScreens';
 import {
     HarborCategoryListPage,
     HarborTagListPage,
@@ -32,7 +31,6 @@ import TeamScheduleListPage from '../pages/TeamSchedule/TeamScheduleListPage';
 import TeamScheduleCreatePage from '../pages/TeamSchedule/TeamScheduleCreatePage';
 import TeamScheduleDetailPage from '../pages/TeamSchedule/TeamScheduleDetailPage';
 import TeamScheduleEditPage from '../pages/TeamSchedule/TeamScheduleEditPage';
-import { LocalCourseSheetScreen } from '../pages/TabbarPages/course/pages/what2Reg/components/LocalCourseSheet';
 import Webviewer from '../components/Webviewer';
 import Bus from '../pages/Features/Bus';
 import CarPark from '../pages/Features/CarPark';
@@ -42,18 +40,10 @@ import ContentPreferencesPage from '../pages/Features/ContentPreferencesPage';
 import UMOrg from '../pages/Features/UMOrg';
 import SettingPage from '../pages/Features/SettingPage';
 
-const harborBubbleListOptions = {
-    headerTransparent: true,
-    headerShadowVisible: false,
-    headerBlurEffect: null,
-    headerStyle: { backgroundColor: 'transparent' },
-};
-
 const ModalAndroidBackButton = ({ navigation, tintColor }) => (
     <ScalePressable
         accessibilityRole="button"
         onPress={() => {
-            trigger();
             navigation.goBack();
         }}
         style={[
@@ -68,14 +58,15 @@ const ModalIosBackButton = ({ navigation, headerBackProps }) => (
     <HeaderBackButton
         {...headerBackProps}
         onPress={() => {
-            trigger();
             navigation.goBack();
         }}
         label=""
     />
 );
 
-// 首頁卡片展開後沿用相同的二級頁，讓詳情內的導覽保留返回歷史。
+/**
+ * 每個 Tab 共用同一份路由設定，詳情、回覆及編輯都由來源分頁處理。
+ */
 export const renderTabStackScreens = (Stack, { theme, t }) => (
     <>
         {/* iPhone 維持 Modal 呈現的二級頁（iPad 與 Android 走 card） */}
@@ -160,17 +151,6 @@ export const renderTabStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen
                 name="HarborPendingPostDetail"
                 component={HarborPendingPostDetailPage}
-            />
-            <Stack.Screen
-                name="LocalCourseSheet"
-                component={LocalCourseSheetScreen}
-                options={{
-                    presentation: 'transparentModal',
-                    animation: 'none',
-                    headerShown: false,
-                    gestureEnabled: false,
-                    contentStyle: { backgroundColor: 'transparent' },
-                }}
             />
             <Stack.Screen
                 name="Search"

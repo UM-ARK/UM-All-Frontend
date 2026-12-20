@@ -1,26 +1,29 @@
 import React, { useMemo } from 'react';
+import { Platform } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../components/ThemeContext';
 import { useAppReducedMotion } from '../contexts/ReducedMotionContext';
 import { useWindowSizeClass } from '../utils/windowSizeClass';
 import { getNativeStackScreenOptions } from './nativeStackOptions';
+import { renderTabStackScreens } from './sharedScreens';
+import { isLiquidGlassSupported } from '../utils/glassEffect';
+import { TAB_HOME } from './tabRoutes';
+import HomeCardDetail, { homeCardDetailOptions } from '../pages/TabbarPages/info/home/HomeCardDetail';
 
-/**
- * 為 iOS 底部 Tab 建立 Native Stack。預設只承載首頁，
- * 需要共用 UINavigationBar 轉場的分頁可一併註冊子頁並管理底欄。
- */
+// 手機各分頁共用二級頁定義，分別保存導覽歷史。首頁可沿用自己的工具列。
 export const createTabNativeStack = ({
-    homeRouteName,
+    tab,
     HomeComponent,
     getHomeOptions,
-    renderScreens,
-    layout,
 }) => {
+    const homeRouteName = TAB_HOME[tab];
     const Stack = createNativeStackNavigator();
 
     const TabNativeStack = () => {
         const { theme } = useTheme();
+        const { t } = useTranslation(['common', 'features', 'event', 'home', 'my']);
         const reducedMotion = useAppReducedMotion();
         const windowSizeClass = useWindowSizeClass();
 
@@ -36,23 +39,29 @@ export const createTabNativeStack = ({
 
         const homeOptions = useMemo(
             () =>
-                getHomeOptions
+                isLiquidGlassSupported && getHomeOptions
                     ? getHomeOptions({ theme, ...windowSizeClass })
-                    : { headerShown: true },
+                    : { headerShown: isLiquidGlassSupported },
             [theme, windowSizeClass],
         );
 
         return (
             <Stack.Navigator
                 initialRouteName={homeRouteName}
-                layout={layout}
                 screenOptions={screenOptions}>
                 <Stack.Screen
                     name={homeRouteName}
                     component={HomeComponent}
                     options={homeOptions}
                 />
-                {renderScreens?.(Stack)}
+                {tab === 'NewsTabbar' && Platform.OS === 'ios' ? (
+                    <Stack.Screen
+                        name="HomeCardDetail"
+                        component={HomeCardDetail}
+                        options={homeCardDetailOptions}
+                    />
+                ) : null}
+                {renderTabStackScreens(Stack, { theme, t })}
             </Stack.Navigator>
         );
     };

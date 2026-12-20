@@ -18,7 +18,7 @@ import ModalBottom from '../../../../components/ModalBottom.js';
 import { setAPPInfo } from '../../../../utils/storageKits.js';
 import { useAppUpdate } from '../../../../contexts/AppUpdateContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
-import { trigger } from '../../../../utils/trigger.js';
+import { navigateToTabHome } from '../../../../navigation/tabRoutes';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
@@ -180,7 +180,6 @@ const HomeScreen = forwardRef(function HomeScreen({
                             accessibilityLabel={updateTitle}
                             accessibilityHint={t('查看', { ns: 'common' })}
                             onPress={() => {
-                                trigger();
                                 openUpdateSheet();
                             }}
                             style={{
@@ -239,8 +238,8 @@ const HomeScreen = forwardRef(function HomeScreen({
                 ) : null}
             </EventPage>
             </ScrollEdgeContent>
-
             </SharedTransitionBoundary>
+
             {/* Modal */}
             {isShowModal && (
                 <ModalBottom cancel={tiggerModalBottom}>
@@ -280,11 +279,8 @@ const HomeScreen = forwardRef(function HomeScreen({
                                     alignSelf: 'center',
                                 }}
                                 onPress={() => {
-                                    trigger();
                                     setIsShowModal(false);
-                                    navigation.jumpTo(
-                                        'MeTabbar',
-                                    );
+                                    navigateToTabHome(navigation, 'MyTabbar');
                                 }}>
                                 <Text
                                     style={{

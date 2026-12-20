@@ -28,7 +28,7 @@ import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useSupportUs } from '../../../contexts/SupportUsContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import { trigger } from '../../../utils/trigger';
+import { navigateToTabHome } from '../../../navigation/tabRoutes';
 import TeamSchedulePreviewSection from '../../TeamSchedule/components/TeamSchedulePreviewSection';
 import HarborGuestState from './components/HarborGuestState';
 import HarborPageHeader from './components/HarborPageHeader';
@@ -132,7 +132,6 @@ const MyScreen = ({ navigation }) => {
                 [
                     {
                         text: t('確定', { ns: 'my' }),
-                        onPress: () => trigger(),
                     },
                 ],
                 { cancelable: false },
@@ -153,11 +152,10 @@ const MyScreen = ({ navigation }) => {
     };
 
     const handleBrowseForum = () => {
-        navigation.navigate('ForumTabbar');
+        navigateToTabHome(navigation, 'ForumTabbar');
     };
 
     const handleRefresh = async () => {
-        trigger();
         setIsRefreshing(true);
         try {
             // Harbor 與 Scheduling 隔離：Scheduling 失敗不彈 Harbor 錯誤

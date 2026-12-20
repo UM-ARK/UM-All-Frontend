@@ -49,11 +49,11 @@ import {
     normalizeSearchText,
     toTraditionalSearchText,
 } from '../../../../../utils/featureSearch';
-import { trigger } from '../../../../../utils/trigger';
 import {
     COURSE_TAB_ROUTE,
     navigateToCourseTab,
 } from '../../../../../utils/courseNavigation';
+import { navigateToTabHome } from '../../../../../navigation/tabRoutes';
 import { isCampusCardRead } from '../../../../../utils/campusSubscription';
 import { useHarborSession } from '../../../../../contexts/HarborSessionContext';
 import { bulletinTitle, openBulletin, searchBulletins } from '../../utils/bulletinDisplay';
@@ -317,6 +317,10 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                 return;
             }
 
+            if (item.go_where === 'MyTabbar') {
+                navigateToTabHome(navigation, item.go_where);
+                return;
+            }
             if (item.go_where) {
                 navigation.navigate(item.go_where);
             }
@@ -330,7 +334,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
             return;
         }
 
-        trigger();
         Keyboard.dismiss();
         await saveHistory(capturedQuery);
         logToFirebase('funcUse', {
@@ -368,20 +371,17 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     }, [onSelectQuery]);
 
     const handleHistoryPress = useCallback(record => {
-        trigger();
         logToFirebase('campus_search_history', { action: 'open' });
         selectQuery(record.query);
     }, [selectQuery]);
 
     const handleRemoveHistory = useCallback(async record => {
-        trigger();
         logToFirebase('campus_search_history', { action: 'remove' });
         const nextHistory = await removeSearchHistory(record.query);
         setHistory(nextHistory);
     }, []);
 
     const handleClearHistory = useCallback(() => {
-        trigger();
         Alert.alert(
             t('清除搜索歷史？', { ns: 'home' }),
             t('清除後將無法復原。', { ns: 'home' }),
@@ -394,7 +394,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                     text: t('清除', { ns: 'home' }),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         logToFirebase('campus_search_history', { action: 'clear' });
                         await clearSearchHistory();
                         setHistory([]);
@@ -405,7 +404,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     }, [t]);
 
     const handleRecommendedPress = useCallback(item => {
-        trigger();
         selectQuery(item.fn_name);
     }, [selectQuery]);
 
@@ -595,9 +593,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     const renderResultRow = (item, index, rows) => (
         <View key={item.key_name || item.fn_name}>
             <ScalePressable
-                onPressIn={() => {
-                    trigger();
-                }}
                 onPress={() => executeFeature(item, query)}
                 accessibilityRole="button"
                 style={styles.resultRow}>
@@ -725,7 +720,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         if (next === scope) {
             return;
         }
-        trigger('selection');
         logToFirebase('campus_search_scope_change', {
             scope: next,
             source: 'home_search',
@@ -767,7 +761,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                 accessibilityRole="button"
                 style={styles.resultRow}
                 onPress={() => {
-                    trigger();
                     Keyboard.dismiss();
                     saveHistory(keyword);
                     logToFirebase('campus_search_result_click', {
@@ -832,7 +825,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         const rows = all ? items.slice(0, PREVIEW_LIMIT) : items;
         const hasMoreRows = all && (items.length > PREVIEW_LIMIT || hasMore);
         const changePage = next => {
-            trigger();
             goTo(next);
         };
         return (
@@ -848,7 +840,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                                 {t('部分組織資料暫時未能載入', { ns: 'home' })}
                             </Text>
                             {action(t('重試'), () => {
-                                trigger();
                                 retry();
                             })}
                         </View>
@@ -861,7 +852,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                                 {t('搜索暫時失敗，請再試一次', { ns: 'home' })}
                             </Text>
                             {action(t('重試'), () => {
-                                trigger();
                                 retry();
                             })}
                         </View>
@@ -999,7 +989,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                     {query.length > 0 ? (
                         <ScalePressable
                             onPress={() => {
-                                trigger();
                                 setQuery('');
                                 inputRef.current?.focus();
                             }}

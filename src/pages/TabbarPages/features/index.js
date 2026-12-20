@@ -34,6 +34,7 @@ import {
     COURSE_TAB_ROUTE,
     navigateToCourseTab,
 } from '../../../utils/courseNavigation';
+import { navigateToTabHome } from '../../../navigation/tabRoutes';
 import { canNavigateTo } from '../../../utils/routeAvailability';
 import {
     addCustomFrequentFeatureKey,
@@ -217,7 +218,6 @@ function CopyServiceLinkButton({ url }) {
             // 剪貼簿拒絕寫入和回傳 false 都要提示重試。
         }
         setStatus(success ? 'copied' : 'idle');
-        trigger(success ? 'success' : 'error');
         if (!success) Toast.show(t('未能複製連結，請再試一次。'));
     };
 
@@ -229,7 +229,6 @@ function CopyServiceLinkButton({ url }) {
             leadingIcon={<AnimatedActionIcon name="link" size={scale(15)} color={color} />}
             checked={copied}
             busy={status === 'copying'}
-            haptic={false}
             onPress={copyLink}
         />
     );
@@ -458,7 +457,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     const totalMatchCount = (matchedFeatures?.size ?? 0) + matchedCalendarEvents.length + (dateGroups.length ? 1 : 0);
 
     const openDateDetail = useCallback(group => {
-        trigger('tap');
         searchInputRef.current?.blur();
         datesInputRef.current?.blur();
         // 搜尋可能只命中一個學期，詳情仍列出整個學年的安排。
@@ -466,7 +464,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     }, [dates]);
 
     const openDates = useCallback((query = '') => {
-        trigger('tap');
         searchInputRef.current?.blur();
         setDatesQuery(query);
         setTermFilter(null);
@@ -486,7 +483,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     };
 
     const handleJumpToCalendarEvent = useCallback(event => {
-        trigger('tap');
         searchInputRef.current?.blur();
         datesInputRef.current?.blur();
         const targetDate = getJumpDateForEvent(event, moment().format('YYYY-MM-DD'));
@@ -520,7 +516,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
             return;
         }
 
-        trigger();
         searchInputRef.current?.blur();
         logToFirebase('funcUse', {
             funcName: 'searchBar_web',
@@ -557,7 +552,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 Toast.show(confirmation);
             }
         } catch {
-            trigger('error');
             Toast.show(t('未能儲存常用服務，請再試一次。', { ns: 'features' }));
         }
     }, [t]);
@@ -565,14 +559,12 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     const handleAddFrequent = useCallback((item, confirmation) => {
         const key = item.key_name || item.fn_name;
         if (!key) return;
-        trigger('tap');
         updateFrequent(current => addCustomFrequentFeatureKey(current, key), confirmation);
     }, [updateFrequent]);
 
     const handleRemoveFrequent = useCallback((item, confirmation) => {
         const key = item.key_name || item.fn_name;
         if (!key) return;
-        trigger('tap');
         updateFrequent(current => removeCustomFrequentFeatureKey(current, key), confirmation);
     }, [updateFrequent]);
 
@@ -618,7 +610,11 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
             }
             if (needLogin) {
                 if (harborStatus === 'signedIn' && harborUser) {
-                    navigation.navigate(go_where);
+                    if (go_where === 'MyTabbar') {
+                        navigateToTabHome(navigation, go_where);
+                    } else {
+                        navigation.navigate(go_where);
+                    }
                 } else if (
                     harborStatus !== 'restoring' &&
                     harborStatus !== 'authorizing'
@@ -713,7 +709,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 if (isEditingFrequent) {
                     return isInFrequent ? handleRemoveFrequent(item) : handleAddFrequent(item);
                 }
-                trigger('tap');
                 handleFeaturePress(item);
             };
 
@@ -1488,13 +1483,11 @@ const FeaturesNativeEditButton = ({
     trueWhite,
     iconColor,
     onPress,
-    onPressIn,
 }) => (
     <ScalePressable
         accessibilityRole="button"
         accessibilityLabel={label}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        onPressIn={onPressIn}
         onPress={onPress}>
         <View
             style={[
@@ -1536,7 +1529,6 @@ export default function Index() {
     const [datesOpen, setDatesOpen] = useState(false);
     const pageTitle = datesOpen ? t('重要日期', { ns: 'features' }) : t('服務');
     const closeDates = useCallback(() => {
-        trigger('tap');
         setDatesOpen(false);
         return true;
     }, []);
@@ -1571,14 +1563,13 @@ export default function Index() {
     const titleColor = nightHeader ? trueWhite : black.main;
     const editIconColor = nightHeader && !useNativeHeader ? trueWhite : black.second;
     const lightStatusBar = nightHeader || !theme.isLight;
-    // 自訂頂欄的狀態列由外層 Tabbar 所在的 Native Stack 控制。
+    // 自訂頂欄的狀態列由服務分頁自己的 Native Stack 控制。
     useFocusEffect(useCallback(() => {
         if (useNativeHeader || Platform.OS === 'web' || !nightHeader || !theme.isLight) {
             return;
         }
-        const stack = navigation.getParent();
-        stack?.setOptions({ statusBarStyle: 'light' });
-        return () => stack?.setOptions({ statusBarStyle: 'dark' });
+        navigation.setOptions({ statusBarStyle: 'light' });
+        return () => navigation.setOptions({ statusBarStyle: 'dark' });
     }, [navigation, nightHeader, theme.isLight, useNativeHeader]));
     const [topBarRowHeight, setTopBarRowHeight] = useState(
         SEGMENTED_TOP_TAB_BAR_HEIGHT,
@@ -1588,9 +1579,6 @@ export default function Index() {
         setTopBarRowHeight(current =>
             Math.abs(current - nextHeight) > 0.5 ? nextHeight : current,
         );
-    }, []);
-    const handleToggleEditFrequentPressIn = useCallback(() => {
-        trigger('selection');
     }, []);
     const handleToggleEditFrequent = useCallback(() => {
         setIsEditingFrequent(current => !current);
@@ -1640,7 +1628,6 @@ export default function Index() {
                     themeColor={themeColor}
                     trueWhite={trueWhite}
                     iconColor={editIconColor}
-                    onPressIn={handleToggleEditFrequentPressIn}
                     onPress={handleToggleEditFrequent}
                 />
             ),
@@ -1651,7 +1638,6 @@ export default function Index() {
         lightStatusBar,
         featuresScreen.bg_color,
         handleToggleEditFrequent,
-        handleToggleEditFrequentPressIn,
         isEditingFrequent,
         navigation,
         renderCoastHeaderBackground,
@@ -1718,7 +1704,6 @@ export default function Index() {
                                             : t('調整', { ns: 'features' })
                                     }
                                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                    onPressIn={handleToggleEditFrequentPressIn}
                                     onPress={handleToggleEditFrequent}>
                                     <View
                                         style={[
@@ -1761,7 +1746,6 @@ export default function Index() {
             titleColor,
             editIconColor,
             handleToggleEditFrequent,
-            handleToggleEditFrequentPressIn,
             handleTopBarLayout,
             insets.top,
             isEditingFrequent,

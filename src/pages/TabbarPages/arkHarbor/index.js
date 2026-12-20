@@ -17,7 +17,7 @@ import {
     View,
 } from 'react-native';
 
-import { createDrawerNavigator } from '@react-navigation/drawer';
+import { createDrawerNavigator, useDrawerStatus } from '@react-navigation/drawer';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useIsFocused } from '@react-navigation/native';
@@ -38,7 +38,6 @@ import {
     fetchHarborSiteCapabilities,
     getHarborTopicViews,
 } from '../../../utils/harbor/harborApi';
-import { trigger } from '../../../utils/trigger';
 import HarborLoginConsentModal from '../my/components/HarborLoginConsentModal';
 import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
@@ -154,7 +153,6 @@ const HarborStickyToolbar = ({
                     selectedIndex={currentIndex}
                     position={tabPosition}
                     onChange={index => {
-                        trigger(currentIndex === index ? 'tap' : 'selection');
                         onChange(index);
                     }}
                 />
@@ -217,7 +215,9 @@ const HarborFeedPane = ({
 /**
  * Harbor 原生首頁：多視圖話題列表（分類／標籤入口在側邊抽屜）。
  */
-const ForumPage = ({ navigation }) => {
+const ForumPage = ({ navigation: drawerNavigation }) => {
+    const navigation = drawerNavigation.getParent();
+    const drawerOpen = useDrawerStatus() === 'open';
     const { theme } = useTheme();
     const { isCompact, isExpanded } = useWindowSizeClass();
     const useNativeHeader = isLiquidGlassSupported && !isExpanded;
@@ -468,7 +468,7 @@ const ForumPage = ({ navigation }) => {
             Alert.alert(
                 t('Harbor 登入失敗'),
                 t('暫時無法登入 Harbor，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         }
     }, [login, status, t]);
@@ -509,12 +509,9 @@ const ForumPage = ({ navigation }) => {
         );
     }, []);
 
-    const drawerNavigation = useNativeHeader
-        ? navigation.getParent()
-        : navigation;
     const handleMenuPress = useCallback(() => {
-        (drawerNavigation?.openDrawer ?? navigation.openDrawer)?.();
-    }, [drawerNavigation, navigation]);
+        drawerNavigation.openDrawer();
+    }, [drawerNavigation]);
     const handleSearchPress = useCallback(() => {
         if (searching) {
             closeSearch();
@@ -551,7 +548,6 @@ const ForumPage = ({ navigation }) => {
                 accessibilityRole="button"
                 accessibilityLabel={t('開啟選單')}
                 onPress={() => {
-                    trigger();
                     handleMenuPress();
                 }}
                 style={styles.headerIconButton}>
@@ -567,7 +563,6 @@ const ForumPage = ({ navigation }) => {
                 accessibilityLabel={searching ? t('關閉') : t('搜尋 Harbor')}
                 accessibilityState={{ expanded: searching }}
                 onPress={() => {
-                    trigger();
                     handleSearchPress();
                 }}
                 style={styles.headerIconButton}>
@@ -625,10 +620,11 @@ const ForumPage = ({ navigation }) => {
 
     useLayoutEffect(() => {
         if (!useNativeHeader) {
+            navigation.setOptions({ headerShown: false });
             return;
         }
         navigation.setOptions({
-            headerShown: true,
+            headerShown: !drawerOpen,
             scrollEdgeEffects: { top: 'soft' },
             contentStyle: { backgroundColor },
             unstable_headerLeftItems: () => [
@@ -651,7 +647,6 @@ const ForumPage = ({ navigation }) => {
                     selectedIndex={currentIndex}
                     position={tabPosition}
                     onChange={index => {
-                        trigger(currentIndex === index ? 'tap' : 'selection');
                         selectView(index);
                     }}
                 />
@@ -660,6 +655,7 @@ const ForumPage = ({ navigation }) => {
     }, [
         backgroundColor,
         currentIndex,
+        drawerOpen,
         navigation,
         handleMenuPress,
         handleSearchPress,
@@ -717,10 +713,6 @@ const ForumPage = ({ navigation }) => {
     const handleSplitTopicPress = useCallback(topic => {
         setSelectedTopic(topic);
     }, []);
-    const detailNavigation =
-        navigation.getParent()?.getParent() ||
-        navigation.getParent() ||
-        navigation;
 
     return (
         <View style={[styles.page, { backgroundColor }]}>
@@ -833,7 +825,7 @@ const ForumPage = ({ navigation }) => {
                                         bubbleSkeleton: showBubbleSkeleton(selectedTopic),
                                     },
                                 }}
-                                navigation={detailNavigation}
+                                navigation={navigation}
                                 isSplitPane
                                 availableWidth={detailPaneWidth}
                             />
@@ -940,8 +932,6 @@ const styles = StyleSheet.create({
     },
 });
 
-const HarborNativeStack = createHarborNativeStack(ForumPage);
-
 const HarborDrawerNavigator = () => {
     const { theme } = useTheme();
     const { width, isCompact } = useWindowSizeClass();
@@ -970,11 +960,11 @@ const HarborDrawerNavigator = () => {
             }}>
             <Drawer.Screen
                 name="HarborHome"
-                component={isLiquidGlassSupported ? HarborNativeStack : ForumPage}
+                component={ForumPage}
                 options={{ title: 'Harbor' }}
             />
         </Drawer.Navigator>
     );
 };
 
-export default HarborDrawerNavigator;
+export default createHarborNativeStack(HarborDrawerNavigator);

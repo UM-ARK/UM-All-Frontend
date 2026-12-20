@@ -1,8 +1,25 @@
 import { getStateFromPath } from '@react-navigation/native';
+import { TAB_HOME } from '../navigation/tabRoutes';
 
 // 對外分享的網址由手機及 Web 共用，兩者各自決定頁面層級。
 export const APP_LINK_PATHS = {
     LocalCourse: 'course/:courseCode',
+    ClubDetail: 'club/:clubNum',
+    EventDetail: 'event/:eventId',
+    HarborTopicDetail: {
+        path: 'harbor/topic/:topicId/:postNumber?',
+        parse: {
+            topicId: Number,
+            postNumber: Number,
+        },
+    },
+    TeamScheduleDetail: {
+        path: 'team/:eventId',
+        parse: {
+            eventId: String,
+            invite: String,
+        },
+    },
 };
 
 export const APP_LINKING = {
@@ -10,26 +27,29 @@ export const APP_LINKING = {
     config: {
         initialRouteName: 'Tabbar',
         screens: {
-            Tabbar: '',
+            Tabbar: {
+                screens: {
+                    NewsTabbar: {
+                        initialRouteName: TAB_HOME.NewsTabbar,
+                        screens: {
+                            NewsHome: '',
+                            ClubDetail: APP_LINK_PATHS.ClubDetail,
+                            EventDetail: APP_LINK_PATHS.EventDetail,
+                        },
+                    },
+                    ForumTabbar: {
+                        initialRouteName: TAB_HOME.ForumTabbar,
+                        screens: { HarborTopicDetail: APP_LINK_PATHS.HarborTopicDetail },
+                    },
+                    MyTabbar: {
+                        initialRouteName: TAB_HOME.MyTabbar,
+                        screens: { TeamScheduleDetail: APP_LINK_PATHS.TeamScheduleDetail },
+                    },
+                },
+            },
             LocalCourseSheet: {
                 path: APP_LINK_PATHS.LocalCourse,
                 parse: { courseCode: value => value.trim().toUpperCase() },
-            },
-            ClubDetail: 'club/:clubNum',
-            EventDetail: 'event/:eventId',
-            HarborTopicDetail: {
-                path: 'harbor/topic/:topicId/:postNumber?',
-                parse: {
-                    topicId: Number,
-                    postNumber: Number,
-                },
-            },
-            TeamScheduleDetail: {
-                path: 'team/:eventId',
-                parse: {
-                    eventId: String,
-                    invite: String,
-                },
             },
         },
     },

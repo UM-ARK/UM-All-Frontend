@@ -10,15 +10,15 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as QuickActions from 'expo-quick-actions';
-import { trigger } from './utils/trigger';
 import { useTranslation } from 'react-i18next';
 
 // 本地頁面，首字母需大寫
 import Tabbar from './Tabbar';
-import HomeCardDetail from './pages/TabbarPages/info/home/HomeCardDetail';
+import HomeCardDetail, { homeCardDetailOptions } from './pages/TabbarPages/info/home/HomeCardDetail';
 import { getNativeStackScreenOptions } from './navigation/nativeStackOptions';
 import { dismissModalsAndRun, navigateAfterDismissingModals } from './navigation/modalNavigation';
-import { renderTabStackScreens } from './navigation/sharedScreens';
+import { getEntryTab, navigateToTabHome, navigateToTabScreen } from './navigation/tabRoutes';
+import { LocalCourseSheetScreen } from './pages/TabbarPages/course/pages/what2Reg/components/LocalCourseSheet';
 import { useTheme } from './components/ThemeContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
 import { useCampusPresence } from './utils/campusSubscription';
@@ -36,11 +36,13 @@ const Stack = createNativeStackNavigator();
 function openPushTarget(navigation, target) {
     const { routeName, params } = target;
     dismissModalsAndRun(navigation, () => {
-        if (params && navigation.getCurrentRoute()?.name === routeName) {
+        const tabs = navigation.getRootState().routes.find(route => route.name === 'Tabbar')?.state;
+        const activeTab = tabs?.routes[tabs.index];
+        if (params && activeTab?.name === getEntryTab(routeName) && navigation.getCurrentRoute()?.name === routeName) {
             // 連續點開同類通知時，讓新詳情頁獨立載入，避免沿用上一則的狀態。
             navigation.dispatch(StackActions.push(routeName, params));
         } else {
-            navigation.navigate(routeName, params);
+            navigateToTabScreen(navigation, routeName, params);
         }
     }, { targetRouteName: routeName, targetParams: params });
 }
@@ -120,10 +122,10 @@ const Nav = () => {
 
             switch (action.id) {
                 case 'bus':
-                    navigateAfterDismissingModals(navigationRef, 'Bus');
+                    dismissModalsAndRun(navigationRef, () => navigateToTabScreen(navigationRef, 'Bus'));
                     break;
                 case 'search':
-                    navigateAfterDismissingModals(navigationRef, 'Search');
+                    dismissModalsAndRun(navigationRef, () => navigateToTabScreen(navigationRef, 'Search'));
                     break;
                 default:
                     break;
@@ -156,11 +158,13 @@ const Nav = () => {
         }
         handledLoginIntentRef.current = intentId;
         requestAnimationFrame(() => {
-            navigateAfterDismissingModals(
-                navigationRef,
-                pendingLoginIntent.routeName,
-                pendingLoginIntent.params,
-            );
+            const { routeName, params } = pendingLoginIntent;
+            if (routeName === 'Tabbar') {
+                dismissModalsAndRun(navigationRef, () => navigateToTabHome(navigationRef, params?.screen, params?.params));
+            } else {
+                // 登入後留在原來的分頁，保留待回覆的帖子及編輯器。
+                navigateAfterDismissingModals(navigationRef, routeName, params);
+            }
             consumeLoginIntent().catch(() => { });
         });
     }, [consumeLoginIntent, navigationRef, pendingLoginIntent]);
@@ -206,7 +210,7 @@ const Nav = () => {
                 result: 'campus_digest',
             });
             requestAnimationFrame(() => {
-                navigateAfterDismissingModals(navigationRef, 'Tabbar', {screen: 'NewsTabbar'});
+                dismissModalsAndRun(navigationRef, () => navigateToTabHome(navigationRef, 'NewsTabbar'));
                 consumePendingNotificationResponse();
             });
             return;
@@ -255,11 +259,11 @@ const Nav = () => {
             });
             requestAnimationFrame(() => {
                 dismissModalsAndRun(navigationRef, () => {
-                    navigationRef.navigate('Tabbar', {screen: 'MyTabbar'});
+                    navigateToTabHome(navigationRef, 'MyTabbar');
                     Alert.alert(
                         t('需要 Harbor 登入'),
                         t('請登入接收此通知的 Harbor 帳號。'),
-                        [{text: t('確定'), onPress: () => trigger()}],
+                        [{text: t('確定')}],
                     );
                 });
                 consumePendingNotificationResponse();
@@ -394,18 +398,25 @@ const Nav = () => {
                     options={{ headerShown: false }}
                 />
 
+                {/* Android 底欄在分頁棧外，卡片從最外層展開才能覆蓋整個畫面。 */}
+                {Platform.OS === 'android' ? (
+                    <Stack.Screen
+                        name="HomeCardDetail"
+                        component={HomeCardDetail}
+                        options={homeCardDetailOptions}
+                    />
+                ) : null}
                 <Stack.Screen
-                    name="HomeCardDetail"
-                    component={HomeCardDetail}
+                    name="LocalCourseSheet"
+                    component={LocalCourseSheetScreen}
                     options={{
                         presentation: 'transparentModal',
                         animation: 'none',
-                        gestureEnabled: false,
                         headerShown: false,
+                        gestureEnabled: false,
                         contentStyle: { backgroundColor: 'transparent' },
                     }}
                 />
-                {renderTabStackScreens(Stack, { theme, t })}
             </Stack.Navigator>
         </NavigationContainer>
     );
