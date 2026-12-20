@@ -116,6 +116,7 @@ const HarborTopicList = ({
     onCapabilities,
     isTopicPressAllowed,
     topicPressDelay,
+    highlightRow,
     onScroll,
     onScrollBeginDrag,
     onScrollEndDrag,
@@ -763,6 +764,7 @@ const HarborTopicList = ({
                     onCategoryPress={handleCategoryPress}
                     isPressAllowed={isTopicPressAllowed}
                     pressDelay={topicPressDelay}
+                    highlightRow={highlightRow}
                     isRowLayout={isRowLayout}
                 />
             </>
@@ -773,6 +775,7 @@ const HarborTopicList = ({
             handleTopicPress,
             isTopicPressAllowed,
             topicPressDelay,
+            highlightRow,
             isRowLayout,
             t,
             theme.black.third,

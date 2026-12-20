@@ -126,6 +126,7 @@ const HarborTopicCard = ({
     onCategoryPress,
     isPressAllowed,
     pressDelay,
+    highlightRow,
     isRowLayout = false,
     preserveAuthorIdentity = false,
     renderSearchText,
@@ -153,6 +154,7 @@ const HarborTopicCard = ({
     const isWikiEntry =
         isHarborEncyclopediaTopic(topic) && !preserveAuthorIdentity;
     const isWikiRow = isRowLayout && isWikiEntry;
+    const useRowHighlight = isRowLayout && highlightRow;
     const hideAuthor =
         isWikiEntry || isHarborSystemUsername(author.username);
     const wikiUpdatedAt = isWikiEntry
@@ -443,7 +445,8 @@ const HarborTopicCard = ({
             accessibilityRole="button"
             accessibilityLabel={isWikiRow ? `WIKI · ${topic.title}` : topic.title}
             accessibilityHint={isRowLayout ? rowHint : undefined}
-            unstable_pressDelay={pressDelay}
+            pressOverlay={useRowHighlight ? theme.pressOverlay : undefined}
+            unstable_pressDelay={useRowHighlight ? 0 : pressDelay}
             onLayout={isRowLayout ? undefined : event =>
                 setCardWidth(event.nativeEvent.layout.width)
             }
