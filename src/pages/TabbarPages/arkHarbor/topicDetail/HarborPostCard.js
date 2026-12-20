@@ -1231,7 +1231,7 @@ const HarborPostCard = memo(
                         ) : null}
                         {nestedRepliesButton}
                         {bubble ? (
-                            <HarborBubbleActions {...bubbleActions} />
+                            <HarborBubbleActions {...bubbleActions} viewCount={topic?.views} />
                         ) : (
                             <View
                                 style={[

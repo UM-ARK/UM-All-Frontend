@@ -69,6 +69,7 @@ export const HarborBubbleActions = memo(({
     postId,
     liked,
     likeCount,
+    viewCount,
     reactionDisabled,
     reactionPending,
     onPressLike,
@@ -125,7 +126,26 @@ export const HarborBubbleActions = memo(({
                     </Text>
                 ) : null}
             </ScalePressable>
-            {!bar ? <View style={styles.fill} /> : null}
+            {!bar ? (
+                <View style={[styles.fill, styles.views]}>
+                    {viewCount != null ? (
+                        <>
+                            <PhosphorFeatureIcon
+                                name="eye"
+                                size={scale(16)}
+                                color={theme.black.third}
+                                weight="regular"
+                            />
+                            <Text
+                                accessibilityLabel={`${viewCount} ${t('瀏覽')}`}
+                                numberOfLines={1}
+                                style={[styles.count, { flexShrink: 1, color: theme.black.third }]}>
+                                {viewCount}
+                            </Text>
+                        </>
+                    ) : null}
+                </View>
+            ) : null}
             <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel={bookmarked ? t('已收藏') : t('收藏')}
@@ -308,6 +328,12 @@ const styles = StyleSheet.create({
     },
     inlineRow: {
         alignSelf: 'stretch',
+    },
+    views: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingLeft: scale(4),
+        gap: scale(4),
     },
     fill: {
         flex: 1,
