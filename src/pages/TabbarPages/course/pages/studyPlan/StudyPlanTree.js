@@ -314,6 +314,7 @@ export default function StudyPlanTree({
                         handleCourseInfoMenuAction({
                             actionId,
                             course: { 'Course Code': actionId === 'section' ? sectionCode : code },
+                            sectionsByCourseCode,
                             navigation, inspector, programmeLevel, activeCoursePeriod, entrySource: 'study_plan',
                         });
                     }}>
@@ -509,6 +510,7 @@ export default function StudyPlanTree({
                         handleCourseInfoMenuAction({
                             actionId: 'section',
                             course: { 'Course Code': historySectionCode },
+                            sectionsByCourseCode,
                             navigation, inspector, programmeLevel, activeCoursePeriod, entrySource: 'study_plan',
                         });
                         return;

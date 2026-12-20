@@ -37,6 +37,8 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { openLink } from '../../../../utils/browser';
+import { APP_LINKING } from '../../../../utils/appLinks';
+import { preloadCourseLinkIndex } from '../../../../utils/harbor/harborCourseMentions';
 import {
     groupConsecutiveHarborImages,
     replaceHarborEmojiImages,
@@ -591,6 +593,12 @@ const HarborPostContent = memo(
                 ),
             );
         }, [cooked]);
+        useEffect(() => {
+            // 回覆或只顯示連結標題的帖子未必會觸發首樓課號識別。
+            if (APP_LINKING.prefixes.some(prefix => normalizedCooked.includes(`${prefix}/course/`))) {
+                preloadCourseLinkIndex();
+            }
+        }, [normalizedCooked]);
         const highlight = useMemo(
             () => !wikiRegistry && highlightText
                 ? getBubbleHighlight(normalizedCooked, highlightText)

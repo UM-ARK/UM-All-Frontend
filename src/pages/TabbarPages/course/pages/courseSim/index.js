@@ -1434,6 +1434,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                                     actionId: event.nativeEvent.event,
                                     programmeLevel,
                                     activeCoursePeriod,
+                                    sectionsByCourseCode,
                                     course: item.slots[0],
                                     navigation,
                                     inspector,

@@ -82,6 +82,7 @@ export function handleCourseInfoMenuAction({
     programmeLevel,
     activeCoursePeriod,
     previousCoursePeriod,
+    sectionsByCourseCode,
     course,
     navigation,
     inspector,
@@ -125,12 +126,15 @@ export function handleCourseInfoMenuAction({
                     referenceOnly: true,
                 },
             });
-        case 'section':
+        case 'section': {
+            // 面板會列出所選學期的全部班別，包括平替篩選後隱藏的班別。
+            const slots = sectionsByCourseCode?.[courseCode];
             return openLocalCourse({
                 navigation,
                 inspector,
                 params: {
                     courseCode,
+                    ...(slots?.length ? {sectionCount: new Set(slots.map(slot => slot.Section)).size} : {}),
                     ...(entrySource && {entrySource}),
                     ...(programmeLevel ? {programmeLevel} : {}),
                     ...(activeCoursePeriod?.isHistorical
@@ -138,6 +142,7 @@ export function handleCourseInfoMenuAction({
                         : {}),
                 },
             });
+        }
         default:
             return false;
     }

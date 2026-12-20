@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { NavigationContainerRefContext } from '@react-navigation/native';
@@ -21,6 +21,31 @@ import { useWindowSizeClass } from '../../../../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../../../../info/home/search/components/PhosphorFeatureIcon';
 import LocalCourse from '../pages/LocalCourse';
 import { splitCourseCode } from '../utils/courseCode';
+
+// 只由面板在滑入時調暗背景。讀取目錄較慢時才顯示載入提示。
+function CourseSheetLoading({ onClose }) {
+    const { theme } = useTheme();
+    const [showIndicator, setShowIndicator] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setShowIndicator(true), 250);
+        return () => clearTimeout(timer);
+    }, []);
+
+    return (
+        <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={t('關閉')}
+            onPress={() => onClose()}
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            {showIndicator ? (
+                <ActivityIndicator
+                    color={theme.themeColor}
+                    style={{ backgroundColor: theme.white, padding: scale(12), borderRadius: scale(16) }}
+                />
+            ) : null}
+        </ScalePressable>
+    );
+}
 
 // 跨頁入口由 Root Stack 處理焦點、返回和頁面埋點，避免再疊一個原生 Modal。
 export function LocalCourseSheetScreen({ route, navigation }) {
@@ -74,17 +99,7 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
     const renderSheet = (content, sectionCount) => {
         // 其他入口沿用 LocalCourse 載入的目錄，不另行讀取或先彈半屏再跳高。
         if (sectionCount == null) {
-            return (
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('關閉')}
-                    onPress={() => {
-                        onClose();
-                    }}
-                    style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.pressOverlay }}>
-                    <ActivityIndicator color={theme.themeColor} />
-                </ScalePressable>
-            );
+            return <CourseSheetLoading onClose={onClose} />;
         }
         const compactSnap = (sectionCount === 2 ? 66 : 56) + (timetable ? 12 : 0);
         const startExpanded = sectionCount >= 3 || sheetHeight * compactSnap / 100 < scale(320);

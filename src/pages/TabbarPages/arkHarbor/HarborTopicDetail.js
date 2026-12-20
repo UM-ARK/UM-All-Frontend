@@ -34,7 +34,9 @@ import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndi
 import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import { useProgrammeLevel } from '../../../contexts/ProgrammeLevelContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
+import { getHarborCourseLinkParams } from '../../../utils/harbor/harborCourseMentions';
 import { openLocalCourse } from '../course/utils/courseInfoMenu';
 import { openLink } from '../../../utils/browser';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
@@ -191,6 +193,7 @@ const HarborTopicDetail = ({
 }) => {
     const { theme } = useTheme();
     const { openShare } = useAppShare();
+    const { programmeLevel } = useProgrammeLevel();
     const { t } = useTranslation('harbor');
     const {
         login,
@@ -583,6 +586,7 @@ const HarborTopicDetail = ({
                 params: {
                     courseCode: course.courseCode,
                     programmeLevel: course.programmeLevel,
+                    sectionCount: course.sectionCount,
                     ...(course.source === 'preenroll'
                         ? { catalogSource: 'preenroll' }
                         : {}),
@@ -602,7 +606,7 @@ const HarborTopicDetail = ({
         url => {
             const appLink = parseArkAppLink(url);
             if (appLink?.type === 'course') {
-                openLocalCourse({ navigation, params: appLink.params });
+                openLocalCourse({ navigation, params: getHarborCourseLinkParams(appLink.params, programmeLevel) });
                 return;
             }
             if (appLink) {
@@ -658,7 +662,7 @@ const HarborTopicDetail = ({
                 mode: 'fullScreen',
             });
         },
-        [navigation],
+        [navigation, programmeLevel],
     );
 
     const openAuthor = useCallback(

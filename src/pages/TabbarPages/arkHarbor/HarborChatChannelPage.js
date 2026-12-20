@@ -34,7 +34,9 @@ import HarborScrollEdgeBackdrop, {HarborBlurTarget} from './components/HarborScr
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {useWindowSizeClass} from '../../../utils/windowSizeClass';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
+import {useProgrammeLevel} from '../../../contexts/ProgrammeLevelContext';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
+import {getHarborCourseLinkParams, preloadCourseLinkIndex} from '../../../utils/harbor/harborCourseMentions';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
 import {openLocalCourse} from '../course/utils/courseInfoMenu';
 import {
@@ -165,8 +167,13 @@ const formatChatDate = (date, t) => {
 
 const ArkAppLinkCard = ({appLink, navigation, title}) => {
     const {theme} = useTheme();
+    const {programmeLevel} = useProgrammeLevel();
     const {t} = useTranslation('harbor');
     const content = getArkAppLinkCardContent(appLink, t);
+
+    useEffect(() => {
+        if (appLink?.type === 'course') preloadCourseLinkIndex();
+    }, [appLink?.type, appLink?.params?.courseCode]);
 
     if (!content) {
         return null;
@@ -182,7 +189,7 @@ const ArkAppLinkCard = ({appLink, navigation, title}) => {
             accessibilityRole="link"
             onPress={() => {
                 if (appLink.type === 'course') {
-                    openLocalCourse({navigation, params: appLink.params});
+                    openLocalCourse({navigation, params: getHarborCourseLinkParams(appLink.params, programmeLevel)});
                     return;
                 }
                 navigation.navigate(appLink.routeName, appLink.params);
