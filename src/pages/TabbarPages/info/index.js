@@ -36,7 +36,6 @@ import { CAMPUS_DIGEST_EVENT_NAME, hasPendingDigest, isCampusDigestEnabled } fro
 import { useForeground } from '../../../utils/useForeground';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { INFO_SUBTAB_SCREEN_NAMES } from '../../../utils/navigationAnalytics';
-import { trigger } from '../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../utils/windowSizeClass';
 
 import InfoSearchOverlay from './components/InfoSearchOverlay';
@@ -54,7 +53,7 @@ const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
 const DEFAULT_ANDROID_SEGMENT_BAR_HEIGHT =
     Math.max(SEGMENTED_TAB_CONTROL_HEIGHT, SEARCH_FIELD_MIN_HEIGHT) + verticalScale(6) * 2;
-const CUSTOM_SEARCH_ICON_BUTTON_WIDTH = Math.max(44, scale(36));
+const SEARCH_BUTTON_SIZE = Math.max(44, SEGMENTED_TAB_CONTROL_HEIGHT);
 
 const InfoNativeSegmentTitle = ({
     values,
@@ -75,7 +74,7 @@ const InfoNativeSegmentTitle = ({
 
 export default function NewsScreen() {
     const { theme } = useTheme();
-    const { bg_color, themeColor } = theme;
+    const { bg_color } = theme;
     const { t } = useTranslation(['common', 'club', 'features']);
     const navigation = useNavigation();
     const isFocused = useIsFocused();
@@ -207,7 +206,6 @@ export default function NewsScreen() {
             setHomeSearching(true);
             logToFirebase('funcUse', { funcName: 'home_search_entry' });
         }
-        trigger();
     }, []);
 
     const handleSearchChangeText = useCallback(text => {
@@ -426,33 +424,35 @@ export default function NewsScreen() {
                         ) : (
                             <View style={styles.androidSegmentRow}>
                                 <View
-                                    style={styles.customSearchSide}
+                                    style={styles.segmentSpacer}
                                     accessibilityElementsHidden
                                     importantForAccessibility="no-hide-descendants"
                                 />
-                                <View style={styles.androidSegmentCenter}>
-                                    <View style={styles.androidSegmentWrap}>
-                                        <SegmentedTabControl
-                                            options={segmentOptions}
-                                            selectedIndex={pageIndex}
-                                            position={tabPosition}
-                                            onChange={onSegmentPress}
-                                            fullWidth
-                                        />
-                                    </View>
-                                </View>
-                                <ScalePressable
-                                    onPress={handleOpenCustomSearch}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={t('搜索', { ns: 'common' })}
-                                    style={styles.customSearchSide}>
-                                    <PhosphorFeatureIcon
-                                        weight="regular"
-                                        name="search"
-                                        size={scale(20)}
-                                        color={themeColor}
+                                <View style={styles.androidSegmentWrap}>
+                                    <SegmentedTabControl
+                                        options={segmentOptions}
+                                        selectedIndex={pageIndex}
+                                        position={tabPosition}
+                                        onChange={onSegmentPress}
+                                        fullWidth
                                     />
-                                </ScalePressable>
+                                </View>
+                                <View style={styles.customSearchSide}>
+                                    <ScalePressable
+                                        onPress={handleOpenCustomSearch}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={t('搜索', { ns: 'common' })}
+                                        style={styles.searchButton}>
+                                        <View style={[styles.searchCircle, { backgroundColor: theme.white }, theme.viewShadow]}>
+                                            <PhosphorFeatureIcon
+                                                weight="regular"
+                                                name="search"
+                                                size={scale(20)}
+                                                color={theme.black.main}
+                                            />
+                                        </View>
+                                    </ScalePressable>
+                                </View>
                             </View>
                         )}
                     </View>
@@ -554,20 +554,30 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         width: '100%',
     },
+    segmentSpacer: {
+        flex: 1,
+    },
     customSearchSide: {
-        width: CUSTOM_SEARCH_ICON_BUTTON_WIDTH,
-        height: SEARCH_FIELD_MIN_HEIGHT,
+        flex: 1,
+        minWidth: SEARCH_BUTTON_SIZE + scale(6),
+        alignItems: 'flex-end',
+    },
+    searchButton: {
+        width: SEARCH_BUTTON_SIZE,
+        height: SEARCH_BUTTON_SIZE,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    androidSegmentCenter: {
-        flex: 1,
-        minWidth: 0,
+    searchCircle: {
+        width: SEGMENTED_TAB_CONTROL_HEIGHT,
+        height: SEGMENTED_TAB_CONTROL_HEIGHT,
+        borderRadius: SEGMENTED_TAB_CONTROL_HEIGHT / 2,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     androidSegmentWrap: {
-        width: '100%',
-        maxWidth: scale(258),
+        width: scale(258),
+        flexShrink: 1,
     },
     pager: {
         flex: 1,
