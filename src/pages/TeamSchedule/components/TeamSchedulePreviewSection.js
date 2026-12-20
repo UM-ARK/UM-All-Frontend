@@ -28,6 +28,7 @@ import JoinTeamSheet from './JoinTeamSheet';
 import TeamScheduleEventRow from './TeamScheduleEventRow';
 import TeamScheduleIntroSheet from './TeamScheduleIntroSheet';
 import {
+    teamLoadErrorMessage,
     TeamScheduleEventSkeleton,
     TeamScheduleInlineError,
 } from './TeamScheduleStateView';
@@ -233,9 +234,7 @@ const TeamSchedulePreviewSection = forwardRef(
                     {showError || showSoftError ? (
                         <View style={styles.listInner}>
                             <TeamScheduleInlineError
-                                message={
-                                    error?.message || t('無法載入')
-                                }
+                                message={teamLoadErrorMessage(error, t)}
                                 actionLabel={t('重試')}
                                 onRetry={handleRetry}
                             />

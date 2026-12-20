@@ -7,7 +7,6 @@ import React, {
     useContext,
 } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     StyleSheet,
     View,
@@ -24,7 +23,6 @@ import {useTranslation} from 'react-i18next';
 import Text from '../../../components/AppText';
 import {TideFlashList} from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
-import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
@@ -37,8 +35,8 @@ import {
 } from '../../../utils/harbor/harborDrafts';
 import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import {HarborFullState, HarborInlineRetry} from './components/HarborListStates';
 import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
-
 const DRAFT_ICONS = {
     edit: 'pencil-simple',
     newTopic: 'plus-square',
@@ -345,116 +343,66 @@ const HarborDraftsPage = ({
         [confirmDeleteDraft, i18n.language, openDraft, t, theme],
     );
 
-    if (
-        sessionStatus === 'restoring' ||
-        sessionStatus === 'authorizing'
-    ) {
-        return (
-            <View
-                style={[
-                    styles.centered,
-                    {
-                        backgroundColor: embedded
-                            ? theme.white
-                            : theme.bg_color,
-                    },
-                ]}>
-                <ActivityIndicator size="large" color={theme.themeColor} />
-                <Text
-                    style={[
-                        styles.stateText,
-                        {color: theme.black.third},
-                    ]}>
-                    {t('正在確認 Harbor 登入狀態…')}
-                </Text>
-            </View>
-        );
-    }
-
-    if (sessionStatus !== 'signedIn') {
-        return (
-            <View
-                style={[
-                    styles.centered,
-                    {
-                        backgroundColor: embedded
-                            ? theme.white
-                            : theme.bg_color,
-                    },
-                ]}>
-                <PhosphorFeatureIcon
-                    name="lock"
-                    size={scale(42)}
-                    color={theme.themeColor}
-                />
-                <Text
-                    style={[
-                        styles.stateTitle,
-                        {color: theme.black.main},
-                    ]}>
-                    {t('登入後查看草稿箱')}
-                </Text>
-                <SheetActionButton
-                    label={t('登入 Harbor')}
-                    onPress={() => {
-                        login({
-                            routeName: 'HarborDrafts',
-                        }).catch(() => {
-                            Toast.show(
-                                t('Harbor 登入失敗，請稍後再試。'),
-                            );
-                        });
-                    }}
-                    style={styles.loginButton}
-                />
-            </View>
-        );
-    }
-
+    const checkingSession = sessionStatus === 'restoring' || sessionStatus === 'authorizing';
     // 從詳情頁返回時保留同一帳號的列表及捲動位置，等候最新草稿寫入。
-    if (!hasLoadedDrafts && !loadError) {
+    const loadingDrafts = sessionStatus === 'signedIn' && !hasLoadedDrafts && !loadError;
+    if (sessionStatus !== 'signedIn' || loadingDrafts) {
         return (
-            <View
-                style={[
-                    styles.centered,
-                    {
-                        backgroundColor: embedded
-                            ? theme.white
-                            : theme.bg_color,
-                    },
-                ]}>
-                <ActivityIndicator size="large" color={theme.themeColor} />
-                <Text
-                    style={[
-                        styles.stateText,
-                        {color: theme.black.third},
-                    ]}>
-                    {t('正在載入草稿…')}
-                </Text>
+            <View style={[
+                pageStyle,
+                styles.centered,
+                embedded && {paddingTop: contentTopInset},
+            ]}>
+                {!embedded ? <HarborBubbleBackground /> : null}
+                {checkingSession || loadingDrafts ? (
+                    <HarborFullState
+                        loading
+                        description={checkingSession
+                            ? t('正在確認 Harbor 登入狀態…')
+                            : t('正在載入草稿…')}
+                    />
+                ) : (
+                    <HarborFullState
+                        icon="lock"
+                        title={t('登入後查看草稿箱')}
+                        actionLabel={t('登入 Harbor')}
+                        onAction={() => {
+                            login({
+                                routeName: 'HarborDrafts',
+                            }).catch(() => {
+                                Toast.show(
+                                    t('Harbor 登入失敗，請稍後再試。'),
+                                );
+                            });
+                        }}
+                    />
+                )}
             </View>
         );
     }
+
+    const storageNotice = (
+        <View style={[styles.storageNotice, {backgroundColor: theme.bg_color + 'CC'}]}>
+            <PhosphorFeatureIcon
+                name="device-mobile"
+                size={scale(16)}
+                color={theme.black.third}
+            />
+            <Text style={[styles.storageNoticeText, {color: theme.black.second}]}>
+                {t('草稿只存於這部裝置，不會同步到 Harbor。清除 App 資料或重新安裝會移除草稿。')}
+            </Text>
+        </View>
+    );
 
     return (
         <View style={pageStyle}>
-            {!embedded ? <HarborBubbleBackground /> : null}
-            {loadError ? (
-                <View
-                    style={[
-                        styles.warning,
-                        {
-                            backgroundColor: theme.tonal.unread15,
-                            borderColor: theme.tonal.unread30,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.warningText,
-                            {color: theme.black.second},
-                        ]}>
-                        {loadError}
-                    </Text>
-                </View>
+            {!embedded && !drafts.length ? <HarborBubbleBackground /> : null}
+            {loadError && hasLoadedDrafts && drafts.length > 0 ? (
+                <HarborInlineRetry
+                    message={loadError}
+                    actionLabel={t('重試')}
+                    onRetry={() => loadDrafts({refreshing: true})}
+                />
             ) : null}
             <TideFlashList
                 data={hasLoadedDrafts ? drafts : []}
@@ -481,41 +429,24 @@ const HarborDraftsPage = ({
                 showsVerticalScrollIndicator={false}
                 onScroll={onScroll}
                 scrollEventThrottle={16}
-                ListFooterComponent={
-                    <View style={[styles.storageNotice, {backgroundColor: theme.bg_color + 'CC'}]}>
-                        <PhosphorFeatureIcon
-                            name="device-mobile"
-                            size={scale(16)}
-                            color={theme.black.third}
-                        />
-                        <Text style={[styles.storageNoticeText, {color: theme.black.second}]}>
-                            {t('草稿只存於這部裝置，不會同步到 Harbor。清除 App 資料或重新安裝會移除草稿。')}
-                        </Text>
-                    </View>
-                }
-                ListEmptyComponent={
-                    <View style={[styles.emptyState, {backgroundColor: theme.white}]}>
-                        <PhosphorFeatureIcon
-                            name="file-text"
-                            size={scale(42)}
-                            color={theme.themeColor}
-                        />
-                        <Text
-                            style={[
-                                styles.stateTitle,
-                                {color: theme.black.main},
-                            ]}>
-                            {t('草稿箱是空的')}
-                        </Text>
-                        <Text
-                            style={[
-                                styles.stateText,
-                                {color: theme.black.third},
-                            ]}>
-                            {t('離開編輯頁時，有內容的草稿會自動保存在這裡。')}
-                        </Text>
-                    </View>
-                }
+                ListFooterComponent={drafts.length ? storageNotice : null}
+                ListEmptyComponent={loadError ? (
+                    <HarborFullState
+                        fillList={!embedded}
+                        icon="warning-circle"
+                        title={loadError}
+                        actionLabel={t('重試')}
+                        onAction={() => loadDrafts()}
+                    />
+                ) : (
+                    <HarborFullState
+                        fillList={!embedded}
+                        icon="file-text"
+                        title={t('草稿箱是空的')}
+                        description={t('離開編輯頁時，有內容的草稿會自動保存在這裡。')}>
+                        <View style={styles.emptyNotice}>{storageNotice}</View>
+                    </HarborFullState>
+                )}
             />
         </View>
     );
@@ -523,10 +454,7 @@ const HarborDraftsPage = ({
 
 const styles = StyleSheet.create({
     centered: {
-        alignItems: 'center',
-        flex: 1,
         justifyContent: 'center',
-        paddingHorizontal: scale(28),
     },
     container: {
         flex: 1,
@@ -606,34 +534,12 @@ const styles = StyleSheet.create({
         fontSize: scale(12),
         fontWeight: '600',
     },
-    emptyState: {
-        alignItems: 'center',
-        borderRadius: scale(15),
-        marginBottom: verticalScale(10),
-        minHeight: verticalScale(200),
-        justifyContent: 'center',
-        paddingHorizontal: scale(28),
-    },
     listContent: {
         paddingHorizontal: scale(12),
     },
-    loginButton: {
-        marginTop: verticalScale(20),
-        paddingHorizontal: scale(26),
-    },
-    stateText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        lineHeight: scale(20),
-        marginTop: verticalScale(10),
-        textAlign: 'center',
-    },
-    stateTitle: {
-        ...uiStyle.defaultText,
-        fontSize: scale(18),
-        fontWeight: '700',
-        marginTop: verticalScale(14),
-        textAlign: 'center',
+    emptyNotice: {
+        alignSelf: 'stretch',
+        marginTop: scale(14),
     },
     storageNotice: {
         alignItems: 'center',
@@ -646,19 +552,6 @@ const styles = StyleSheet.create({
     storageNoticeText: {
         ...uiStyle.defaultText,
         flex: 1,
-        fontSize: scale(11),
-        lineHeight: scale(16),
-    },
-    warning: {
-        borderRadius: scale(11),
-        borderWidth: StyleSheet.hairlineWidth,
-        marginHorizontal: scale(14),
-        marginTop: verticalScale(10),
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(9),
-    },
-    warningText: {
-        ...uiStyle.defaultText,
         fontSize: scale(11),
         lineHeight: scale(16),
     },

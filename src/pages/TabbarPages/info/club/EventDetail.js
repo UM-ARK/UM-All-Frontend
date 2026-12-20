@@ -26,7 +26,10 @@ import {
     verticalScale,
 } from 'react-native-size-matters';
 
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { LinkBreak } from 'phosphor-react-native/src/icons/LinkBreak';
 import Text from '../../../../components/AppText';
+import PageState from '../../../../components/PageState';
 import { TideScrollView } from '../../../../components/TideRefresh';
 import ARKImageView from '../../../../components/ARKImageView';
 import DialogDIY from '../../../../components/DialogDIY';
@@ -223,33 +226,6 @@ const createStyles = theme => {
         photoImage: {
             width: '100%',
             height: '100%',
-        },
-        errorCard: {
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: scale(24),
-            backgroundColor: theme.bg_color,
-        },
-        errorText: {
-            ...uiStyle.defaultText,
-            color: black.second,
-            fontSize: moderateScale(14),
-            textAlign: 'center',
-            marginTop: verticalScale(10),
-            marginBottom: verticalScale(14),
-        },
-        retryButton: {
-            paddingHorizontal: scale(18),
-            paddingVertical: verticalScale(9),
-            borderRadius: scale(12),
-            backgroundColor: tonal.primary15,
-        },
-        retryButtonText: {
-            ...uiStyle.defaultText,
-            color: themeColor,
-            fontSize: moderateScale(14),
-            fontWeight: '700',
         },
         bottomSpacer: {
             height: verticalScale(40),
@@ -580,31 +556,18 @@ const EventDetailContent = ({ navigation, route }) => {
 
     if (loadError && !eventData) {
         return (
-            <View style={styles.errorCard}>
-                <PhosphorFeatureIcon
-                    color={theme.black.third}
-                    name="cloud-slash"
-                    size={scale(36)}
-                />
-                <Text style={styles.errorText}>
-                    {eventId
-                        ? t('活動資料載入失敗，請檢查網絡後再試')
-                        : t('無效的活動連結')}
-                </Text>
-                {eventId ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            getEventData(eventId);
-                        }}
-                        style={styles.retryButton}>
-                        <Text style={styles.retryButtonText}>{t('重試')}</Text>
-                    </ScalePressable>
-                ) : null}
-            </View>
+            <PageState
+                fullPage
+                tone="orange"
+                icon={eventId ? CloudSlash : LinkBreak}
+                title={eventId
+                    ? t('活動資料載入失敗，請檢查網絡後再試')
+                    : t('無效的活動連結')}
+                actionLabel={t('重試')}
+                onAction={eventId ? () => getEventData(eventId) : undefined}
+            />
         );
     }
-
     return (
         <View style={styles.page}>
             <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages || coverImgUrl} />

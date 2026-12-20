@@ -2,6 +2,8 @@ import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useSt
 import { View, TouchableOpacity, Alert, Dimensions, FlatList, Platform, Animated, } from 'react-native';
 
 import Text from '../../../components/AppText';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import PageState from '../../../components/PageState';
 import { TideSectionList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
@@ -287,17 +289,25 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
 
     const renderBottomInfo = useCallback(() => (
         <View style={{ marginBottom: overlayTabBarOffset(tabBarHeight) + scale(20) }}>
-            <Text
-                style={{
-                    ...uiStyle.defaultText,
-                    color: black.third,
-                    alignSelf: 'center',
-                    fontSize: scale(12),
-                }}>
-                {'\n\n\n\n' + (allClubs === null
-                    ? t('組織列表載入失敗，請下拉重試。')
-                    : '已有 ' + allClubs.length + ' 個組織進駐~~') + '\n'}
-            </Text>
+            {allClubs === null ? (
+                <PageState
+                    tone="orange"
+                    icon={CloudSlash}
+                    title={t('組織列表載入失敗，請下拉重試。')}
+                    actionLabel={t('重試')}
+                    onAction={() => getData({ force: true })}
+                />
+            ) : (
+                <Text
+                    style={{
+                        ...uiStyle.defaultText,
+                        color: black.third,
+                        alignSelf: 'center',
+                        fontSize: scale(12),
+                    }}>
+                    {'\n\n\n\n已有 ' + allClubs.length + ' 個組織進駐~~\n'}
+                </Text>
+            )}
             <Text
                 style={{
                     ...uiStyle.defaultText,
@@ -324,7 +334,7 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
                 </Text>
             </TouchableOpacity>
         </View>
-    ), [allClubs, black.third, t, tabBarHeight, themeColor]);
+    ), [allClubs, black.third, getData, t, tabBarHeight, themeColor]);
 
     const windowWidth = Dimensions.get('window').width - insets.left - insets.right;
     const rawCellWidth =

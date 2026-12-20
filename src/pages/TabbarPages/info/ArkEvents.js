@@ -1,10 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
+import { Calendar } from 'phosphor-react-native/src/icons/Calendar';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
 import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import { TideSectionList } from '../../../components/TideRefresh';
-import ScalePressable from '../../../components/ScalePressable';
+import PageState from '../../../components/PageState';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import ArkEventRow from './components/ArkEventRow';
@@ -51,22 +53,21 @@ const ArkEvents = ({ route }) => {
                     </Text>
                 )}
                 renderItem={({ item }) => <ArkEventRow event={item} />}
-                ListEmptyComponent={loading
-                    ? <ActivityIndicator style={{ marginTop: scale(30) }} color={theme.themeColor} />
-                    : <View style={{ alignItems: 'center', marginTop: scale(30) }}>
-                        <Text style={[uiStyle.defaultText, { color: theme.black.main }]}>
-                            {error ? t('活動資料載入失敗，請檢查網絡後再試') : searchQuery ? t('沒有相關結果', { ns: 'home' }) : t('暫無活動')}
-                        </Text>
-                        {error && (
-                            <ScalePressable accessibilityRole="button" onPress={() => {
-                                refresh();
-                            }}>
-                                <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>
-                                    {t('重試')}
-                                </Text>
-                            </ScalePressable>
-                        )}
-                    </View>}
+                ListEmptyComponent={loading ? (
+                    <PageState loading tone="orange" />
+                ) : searchQuery && !error ? (
+                    <Text style={[uiStyle.defaultText, { textAlign: 'center', marginTop: scale(30), color: theme.black.third }]}>
+                        {t('沒有相關結果', { ns: 'home' })}
+                    </Text>
+                ) : (
+                    <PageState
+                        tone="orange"
+                        icon={error ? CloudSlash : Calendar}
+                        title={error ? t('活動資料載入失敗，請檢查網絡後再試') : t('暫無活動')}
+                        actionLabel={t('重試')}
+                        onAction={error ? refresh : undefined}
+                    />
+                )}
             />
         </View>
     );

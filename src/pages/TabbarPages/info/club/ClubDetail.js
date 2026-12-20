@@ -25,7 +25,10 @@ import {
     verticalScale,
 } from 'react-native-size-matters';
 
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { LinkBreak } from 'phosphor-react-native/src/icons/LinkBreak';
 import Text from '../../../../components/AppText';
+import PageState from '../../../../components/PageState';
 import { TideScrollView } from '../../../../components/TideRefresh';
 import ARKImageView from '../../../../components/ARKImageView';
 import DialogDIY from '../../../../components/DialogDIY';
@@ -55,7 +58,6 @@ import {
 } from '../components/DetailHeroLayout';
 import EventCard from '../components/EventCard';
 import { ClubDetailSkeleton } from '../components/DetailPageSkeleton';
-import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const PHOTO_GAP = scale(8);
 const PHOTO_COLUMNS = 3;
@@ -188,33 +190,6 @@ const createStyles = theme => {
             textAlign: 'center',
             marginTop: verticalScale(8),
             fontSize: moderateScale(13),
-        },
-        errorCard: {
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: scale(24),
-            backgroundColor: theme.bg_color,
-        },
-        errorText: {
-            ...uiStyle.defaultText,
-            color: black.second,
-            fontSize: moderateScale(14),
-            textAlign: 'center',
-            marginTop: verticalScale(10),
-            marginBottom: verticalScale(14),
-        },
-        retryButton: {
-            paddingHorizontal: scale(18),
-            paddingVertical: verticalScale(9),
-            borderRadius: scale(12),
-            backgroundColor: tonal.primary15,
-        },
-        retryButtonText: {
-            ...uiStyle.defaultText,
-            color: themeColor,
-            fontSize: moderateScale(14),
-            fontWeight: '700',
         },
         bottomSpacer: {
             height: verticalScale(40),
@@ -441,31 +416,18 @@ const ClubDetail = ({ navigation, route }) => {
 
     if (loadError && !clubData) {
         return (
-            <View style={styles.errorCard}>
-                <PhosphorFeatureIcon
-                    color={theme.black.third}
-                    name="cloud-slash"
-                    size={scale(36)}
-                />
-                <Text style={styles.errorText}>
-                    {hasClubNum
-                        ? t('組織資料載入失敗，請檢查網絡後再試')
-                        : t('無效的組織連結')}
-                </Text>
-                {hasClubNum ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            getData(clubNum);
-                        }}
-                        style={styles.retryButton}>
-                        <Text style={styles.retryButtonText}>{t('重試')}</Text>
-                    </ScalePressable>
-                ) : null}
-            </View>
+            <PageState
+                fullPage
+                tone="orange"
+                icon={hasClubNum ? CloudSlash : LinkBreak}
+                title={hasClubNum
+                    ? t('組織資料載入失敗，請檢查網絡後再試')
+                    : t('無效的組織連結')}
+                actionLabel={t('重試')}
+                onAction={hasClubNum ? () => getData(clubNum) : undefined}
+            />
         );
     }
-
     return (
         <View style={styles.page}>
             <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages} />

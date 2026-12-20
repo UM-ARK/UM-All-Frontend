@@ -21,7 +21,7 @@ import {
 } from '../../../../utils/harbor/harborPageQueries';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import HarborBadgeIcon from '../components/HarborBadgeIcon';
-import HarborEmptyState from '../components/HarborEmptyState';
+import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
 
 const LIST_TOP_PADDING = verticalScale(8);
 const ListSeparator = () => <View style={styles.separator} />;
@@ -148,6 +148,7 @@ const HarborBadgesPage = ({navigation}) => {
 
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
+            {!badges.length ? <HarborListBackground headerHeight={headerHeight} /> : null}
             <TideFlashList
                 data={badgeRows}
                 keyExtractor={item => item.id}
@@ -239,7 +240,7 @@ const HarborBadgesPage = ({navigation}) => {
                     ) : null
                 }
                 ListEmptyComponent={
-                    <HarborEmptyState
+                    <HarborBubbleListState
                         icon={
                             loadError
                                 ? 'cloud-slash'

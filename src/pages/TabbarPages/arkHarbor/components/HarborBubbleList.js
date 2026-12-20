@@ -10,7 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
-import SheetActionButton from '../../../../components/SheetActionButton';
+import { HarborFullState } from './HarborListStates';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { withHexAlpha } from '../../../../components/TopScrollEdgeBackdrop';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
@@ -114,28 +114,23 @@ export const HarborListAvatar = ({ username, avatarUrl, icon, color, reaction })
     );
 };
 
-export const HarborBubbleListState = ({ icon, title, description, actionLabel, onAction }) => {
+export const HarborBubbleListState = ({ icon, ...props }) => {
     const { theme } = useTheme();
     const cleared = icon === 'shield';
-    const surface = theme.isLight ? theme.accentForeground : theme.trueBlack;
     return (
-        <View style={[styles.state, { backgroundColor: withHexAlpha(surface, 0.74) }]}>
-            {cleared ? (
-                <View style={[styles.boat, { backgroundColor: theme.glass }]}>
-                    <PhosphorFeatureIcon name="sailboat" size={scale(64)} color={theme.trueWhite} />
+        <HarborFullState
+            fillList
+            {...props}
+            icon={cleared ? undefined : icon}
+            illustration={cleared ? (
+                <View style={[styles.boat, { backgroundColor: theme.tonal.primary15 }]}>
+                    <PhosphorFeatureIcon name="sailboat" size={scale(64)} color={theme.accentForeground} />
                     <View style={[styles.shield, { backgroundColor: theme.white }]}>
                         <PhosphorFeatureIcon name="shield" size={scale(29)} color={theme.featureIconTones.green.foreground} />
                     </View>
                 </View>
-            ) : (
-                <PhosphorFeatureIcon name={icon} size={scale(42)} color={theme.trueWhite} />
-            )}
-            <Text style={[styles.title, { color: theme.trueWhite }]}>{title}</Text>
-            <Text style={[styles.description, { color: theme.trueWhite }]}>{description}</Text>
-            {actionLabel && onAction ? (
-                <SheetActionButton compact label={actionLabel} onPress={onAction} style={styles.action} />
             ) : null}
-        </View>
+        />
     );
 };
 
@@ -168,11 +163,6 @@ const styles = StyleSheet.create({
         width: scale(17), height: scale(17), borderRadius: scale(9),
         alignItems: 'center', justifyContent: 'center',
     },
-    state: {
-        alignSelf: 'center', alignItems: 'center', width: scale(265), maxWidth: '88%',
-        paddingHorizontal: scale(14), paddingVertical: scale(22),
-        borderRadius: scale(24), marginTop: verticalScale(118),
-    },
     boat: {
         width: scale(88), height: scale(88), borderRadius: scale(44),
         alignItems: 'center', justifyContent: 'center',
@@ -181,13 +171,4 @@ const styles = StyleSheet.create({
         position: 'absolute', bottom: 0, right: -scale(3),
         padding: scale(3), borderRadius: scale(18),
     },
-    title: {
-        ...uiStyle.defaultText, fontSize: scale(18), fontWeight: '700',
-        marginTop: scale(14), textAlign: 'center',
-    },
-    description: {
-        ...uiStyle.defaultText, fontSize: scale(13), lineHeight: scale(19),
-        marginTop: scale(6), textAlign: 'center',
-    },
-    action: { minWidth: scale(122), marginTop: scale(14) },
 });

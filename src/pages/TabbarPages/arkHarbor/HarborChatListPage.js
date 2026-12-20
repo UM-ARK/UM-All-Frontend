@@ -1,6 +1,5 @@
 import React, {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
-    ActivityIndicator,
     Alert,
     StyleSheet,
     View,
@@ -31,7 +30,7 @@ import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureI
 import HarborHeaderAction from './components/HarborHeaderAction';
 import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
 import {ChatAvatar, getArkAppLinkCardContent} from './components/HarborChatContent';
-import {HarborFullState} from './components/HarborListStates';
+import HarborChatState from './components/HarborChatState';
 
 const HarborChatRow = ({channel, onPress, accountId, username}) => {
     const {theme} = useTheme();
@@ -150,6 +149,8 @@ const HarborChatListPage = ({navigation}) => {
     const [error, setError] = useState(null);
     const [isSettingsVisible, setIsSettingsVisible] = useState(false);
     const hasFocusedRef = useRef(false);
+    const showState = !!accessReason || !chatChannels.length;
+    const transparentHeader = showState || isLiquidGlassSupported;
 
     const findSomeone = useCallback(() => {
         if (startReason === 'privacy') {
@@ -157,7 +158,7 @@ const HarborChatListPage = ({navigation}) => {
             return;
         }
         if (startReason) {
-            Alert.alert(t('暫時無法開始 Chat'), getHarborChatNotice(t, startReason));
+            Alert.alert(t('暫時無法開始私聊'), getHarborChatNotice(t, startReason));
             return;
         }
         navigation.navigate('HarborSearch', {resultTab: 'users'});
@@ -166,12 +167,12 @@ const HarborChatListPage = ({navigation}) => {
     const renderHeaderRight = useCallback(() => (
         <View style={styles.headerActions}>
             <HarborHeaderAction
-                label={t('私訊設定')}
+                label={t('私聊設定')}
                 icon="gear"
                 onPress={() => setIsSettingsVisible(true)}
             />
             <HarborHeaderAction
-                label={startReason ? t('Chat 使用規則') : t('找人聊天')}
+                label={startReason ? t('私聊使用規則') : t('找人聊天')}
                 icon={startReason ? 'warning-circle' : 'plus'}
                 primary
                 tintColor={theme.harborChat.action}
@@ -183,14 +184,15 @@ const HarborChatListPage = ({navigation}) => {
     useLayoutEffect(() => {
         navigation.setOptions({
             headerTitle: t('私聊'),
+            headerTransparent: transparentHeader,
             headerShadowVisible: false,
             headerRight: renderHeaderRight,
             headerRightBackgroundVisible: false,
             headerStyle: {
-                backgroundColor: isLiquidGlassSupported ? 'transparent' : theme.harbor_bg_color,
+                backgroundColor: transparentHeader ? 'transparent' : theme.harbor_bg_color,
             },
         });
-    }, [navigation, renderHeaderRight, t, theme.harbor_bg_color]);
+    }, [navigation, renderHeaderRight, t, theme.harbor_bg_color, transparentHeader]);
 
     const loadChannels = useCallback(async ({force = false, refresh = false} = {}) => {
         if (refresh) {
@@ -207,10 +209,10 @@ const HarborChatListPage = ({navigation}) => {
             logHarborOperation('chat_list_load', 'failure', {stage: refresh ? 'refresh' : 'initial', error});
             const reason = getHarborChatFailureReason(error);
             const message = getHarborChatNotice(t, reason, error) ||
-                t('暫時無法取得 Chat，請檢查網絡後再試。');
+                t('請檢查網絡後再試。');
             setError(message);
             if (refresh || chatChannels.length) {
-                Alert.alert(t('無法載入 Chat'), message);
+                Alert.alert(t('無法載入私聊'), message);
             }
             return false;
         } finally {
@@ -263,72 +265,55 @@ const HarborChatListPage = ({navigation}) => {
             const updated = await refresh({requireFresh: true});
             const reason = getHarborChatAccessReason(updated, true);
             if (reason) {
-                Alert.alert(t('暫時無法開始 Chat'), getHarborChatNotice(t, reason));
+                Alert.alert(t('暫時無法開始私聊'), getHarborChatNotice(t, reason));
             }
         } catch (requestError) {
             Alert.alert(
-                t('無法載入 Chat'),
+                t('無法載入私聊'),
                 getHarborChatNotice(t, getHarborChatFailureReason(requestError), requestError) ||
-                    t('暫時無法取得 Chat，請檢查網絡後再試。'),
+                    t('請檢查網絡後再試。'),
             );
         } finally {
             setIsRefreshing(false);
         }
     };
 
-    if (accessReason || (startReason && !chatChannels.length && !isLoading && !error)) {
+    if (showState) {
         const showSettings = startReason === 'privacy';
         return (
-            <View
-                style={[
-                    styles.page,
-                    {backgroundColor: theme.harbor_bg_color},
-                    isLiquidGlassSupported && {paddingTop: headerHeight},
-                ]}>
-                <HarborFullState
-                    actionDisabled={isRefreshing}
-                    actionLabel={showSettings ? t('私訊設定') : t('更新權限')}
-                    description={getHarborChatNotice(t, startReason)}
-                    icon="message-circle"
-                    onAction={showSettings ? findSomeone : refreshAccess}
-                    title={t('暫時無法開始 Chat')}
-                />
+            <>
+                {accessReason || (startReason && !isLoading && !error) ? (
+                    <HarborChatState
+                        busy={isRefreshing}
+                        actionLabel={showSettings ? t('私聊設定') : t('更新權限')}
+                        description={getHarborChatNotice(t, startReason)}
+                        icon="lock"
+                        onAction={showSettings ? findSomeone : refreshAccess}
+                        title={t('暫時無法開始私聊')}
+                    />
+                ) : isLoading ? (
+                    <HarborChatState loading />
+                ) : error ? (
+                    <HarborChatState
+                        actionLabel={t('重試')}
+                        description={error}
+                        icon="cloud-slash"
+                        onAction={loadChannels}
+                        title={t('無法載入私聊')}
+                    />
+                ) : (
+                    <HarborChatState
+                        actionLabel={t('找人聊天')}
+                        description={t('在同學的個人資料頁點「開始私聊」。')}
+                        icon="messages-square"
+                        onAction={findSomeone}
+                        onRefresh={() => loadChannels({refresh: true})}
+                        refreshing={isRefreshing}
+                        title={t('還沒有對話')}
+                    />
+                )}
                 {settingsModal}
-            </View>
-        );
-    }
-
-    if (isLoading && chatChannels.length === 0) {
-        return (
-            <View
-                style={[
-                    styles.center,
-                    {backgroundColor: theme.harbor_bg_color},
-                    isLiquidGlassSupported && {paddingTop: headerHeight},
-                ]}>
-                <ActivityIndicator color={theme.harborChat.accent} size="small" />
-                {settingsModal}
-            </View>
-        );
-    }
-
-    if (error && chatChannels.length === 0) {
-        return (
-            <View
-                style={[
-                    styles.page,
-                    {backgroundColor: theme.harbor_bg_color},
-                    isLiquidGlassSupported && {paddingTop: headerHeight},
-                ]}>
-                <HarborFullState
-                    actionLabel={t('重試')}
-                    description={error}
-                    icon="warning-circle"
-                    onAction={loadChannels}
-                    title={t('無法載入 Chat')}
-                />
-                {settingsModal}
-            </View>
+            </>
         );
     }
 
@@ -338,15 +323,6 @@ const HarborChatListPage = ({navigation}) => {
                 contentContainerStyle={contentContainerStyle}
                 data={chatChannels}
                 keyExtractor={item => String(item.id)}
-                ListEmptyComponent={
-                    <HarborFullState
-                        actionLabel={t('去找人聊聊')}
-                        description={t('找到對方的 Harbor 個人資料，就可以開始 Chat。')}
-                        icon="messages-square"
-                        onAction={findSomeone}
-                        title={t('暫時沒有聊天')}
-                    />
-                }
                 onRefresh={() => loadChannels({refresh: true})}
                 progressViewOffset={isLiquidGlassSupported ? headerHeight : undefined}
                 refreshing={isRefreshing}
@@ -365,11 +341,6 @@ const HarborChatListPage = ({navigation}) => {
 };
 
 const styles = StyleSheet.create({
-    center: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     headerActions: {
         flexDirection: 'row',
         alignItems: 'center',

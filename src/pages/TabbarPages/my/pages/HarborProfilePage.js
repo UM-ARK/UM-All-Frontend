@@ -38,6 +38,7 @@ import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useSchedulingSession } from '../../../../contexts/SchedulingSessionContext';
 import HarborAvatarPickerModal from '../components/HarborAvatarPickerModal';
+import { HarborFullState } from '../../arkHarbor/components/HarborListStates';
 import { withHarborAvatarBoundary } from '../components/HarborAvatarTransition';
 import { AVATAR_SIZE, AVATAR_TOP, MINI_SIZE, ProfileAvatarLayer } from '../components/HarborProfileAvatar';
 import HarborProfileHeader, { ProfileHeaderTitle, ProfileMedal } from '../components/HarborProfileHeader';
@@ -229,6 +230,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         !isOwnProfile && !readHarborProfileQuery(requestedUsername),
     );
     const [profileError, setProfileError] = React.useState(false);
+    const [profileAttempt, retryProfile] = React.useReducer(count => count + 1, 0);
     const [mode, setMode] = React.useState(
         isOwnProfile && route?.params?.mode === 'edit' ? 'edit' : 'preview',
     );
@@ -356,7 +358,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         return () => {
             isActive = false;
         };
-    }, [isOwnProfile, requestedUsername, user]);
+    }, [isOwnProfile, requestedUsername, user, profileAttempt]);
 
     React.useEffect(() => {
         setBio(profile.bio || '');
@@ -980,14 +982,14 @@ const HarborProfilePage = ({ navigation, route }) => {
         const actions = [{text: t('確定')}];
         if (['privacy', 'direct', 'eligibility', 'disabled', 'self'].includes(reason)) {
             actions.push({
-                text: t('前往 Chat'),
+                text: t('前往私聊'),
                 onPress: () => navigation.navigate('HarborChatList'),
             });
         }
         Alert.alert(
-            t('無法開始 Chat'),
+            t('無法開始私聊'),
             getHarborChatNotice(t, reason, error) ||
-                t('暫時無法開始 Chat，請檢查網絡後再試。'),
+                t('暫時無法開始私聊，請檢查網絡後再試。'),
             actions,
         );
     };
@@ -1134,37 +1136,17 @@ const HarborProfilePage = ({ navigation, route }) => {
                         />
                     </View>
                 ) : null}
-                {isLoadingProfile ? (
-                    <View style={styles.loadingProfile}>
-                        <ActivityIndicator color={theme.themeColor} />
-                        <Text
-                            style={[
-                                styles.loadingText,
-                                { color: theme.black.third },
-                            ]}>
-                            {t('正在載入個人資料…')}
-                        </Text>
-                    </View>
-                ) : profileError ? (
-                    <View
-                        style={[
-                            styles.notice,
-                            { backgroundColor: theme.tonal.unread15 },
-                        ]}>
-                        <PhosphorFeatureIcon
-                            weight="regular"
-                            name="info"
-                            size={scale(18)}
-                            color={theme.unread}
-                        />
-                        <Text
-                            style={[
-                                styles.noticeText,
-                                { color: theme.black.second },
-                            ]}>
-                            {t('無法取得這個 Harbor 個人資料，請稍後再試。')}
-                        </Text>
-                    </View>
+                {isLoadingProfile || profileError ? (
+                    <HarborFullState
+                        compact
+                        loading={isLoadingProfile}
+                        icon="cloud-slash"
+                        description={isLoadingProfile
+                            ? t('正在載入個人資料…')
+                            : t('無法取得這個 Harbor 個人資料，請稍後再試。')}
+                        actionLabel={isLoadingProfile ? undefined : t('重試')}
+                        onAction={retryProfile}
+                    />
                 ) : (
                     <>
                         {!isEditing ? (
@@ -1777,16 +1759,6 @@ const styles = StyleSheet.create({
         gap: scale(8),
         marginHorizontal: scale(14),
         paddingVertical: verticalScale(12),
-    },
-    loadingProfile: {
-        minHeight: verticalScale(180),
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: verticalScale(10),
-    },
-    loadingText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
     },
     underlineTabs: {
         borderBottomWidth: StyleSheet.hairlineWidth,

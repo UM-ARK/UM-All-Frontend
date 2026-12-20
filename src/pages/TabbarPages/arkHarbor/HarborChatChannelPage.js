@@ -69,7 +69,7 @@ import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 import HarborBubbleGlass from './topicDetail/HarborBubbleGlass';
 import HarborBubbleFrame, {HarborBubbleLabel} from './components/HarborBubbleFrame';
 import {bubbleAvatar, bubbleAvatarGap, bubbleGutter, bubbleOppositeGap} from './topicDetail/harborBubbleLayout';
-import {HarborFullState} from './components/HarborListStates';
+import HarborChatState from './components/HarborChatState';
 
 const CHAT_POLL_INTERVAL_MS = 8000;
 const CHAT_DRAFT_SAVE_DELAY_MS = 250;
@@ -523,7 +523,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
         <MenuView
             actions={[
                 ...(peerUsername ? [{id: 'profile', title: t('查看個人檔案')}] : []),
-                {id: 'settings', title: t('私訊設定')},
+                {id: 'settings', title: t('私聊設定')},
             ]}
             onPressAction={({nativeEvent}) => {
                 if (nativeEvent.event === 'profile') {
@@ -604,7 +604,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             }
             if (!channelId) {
                 setChannelBlocked(true);
-                setError(t('找不到此對話，請重新開啟私訊列表。'));
+                setError(t('找不到此對話，請重新開啟私聊列表。'));
                 setIsLoading(false);
                 return;
             }
@@ -655,7 +655,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 if (!poll || blocked) {
                     setChannelBlocked(blocked);
                     logHarborOperation('chat_messages_load', 'failure', {stage: 'latest', error});
-                    setError(getHarborChannelErrorNotice(t, error) || t('暫時無法取得 Chat 訊息。'));
+                    setError(getHarborChannelErrorNotice(t, error) || t('暫時無法取得訊息。'));
                 }
             } finally {
                 loadingRef.current = false;
@@ -875,26 +875,25 @@ const HarborChatChannelPage = ({navigation, route}) => {
 
     if (accessReason || channelBlocked) {
         return (
-            <View style={[styles.page, {backgroundColor: theme.bg_color}]}>
+            <>
                 {settingsModal}
-                <HarborFullState
-                    actionLabel={t('前往 Chat')}
+                <HarborChatState
+                    actionLabel={t('返回私聊列表')}
                     description={getHarborChatNotice(t, accessReason) || error}
-                    icon="message-circle"
+                    icon="lock"
                     onAction={() => navigation.navigate('HarborChatList')}
                     title={t('無法載入對話')}
                 />
-            </View>
+            </>
         );
     }
 
     if (isLoading && messages.length === 0) {
         return (
-            <View style={[styles.center, {backgroundColor: theme.harborChat.wallpaper.topLeft}]}>
-                <HarborBubbleBackground wallpaper={theme.harborChat.wallpaper} />
-                <ActivityIndicator color={theme.harborChat.accent} size="small" />
+            <>
+                <HarborChatState loading />
                 {settingsModal}
-            </View>
+            </>
         );
     }
 
@@ -918,17 +917,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         keyExtractor={item => String(item.id)}
                         keyboardDismissMode="interactive"
                         keyboardShouldPersistTaps="handled"
-                        ListEmptyComponent={
-                            error ? (
-                                <HarborFullState
-                                    actionLabel={t('重試')}
-                                    description={error}
-                                    icon="warning-circle"
-                                    onAction={loadLatest}
-                                    title={t('無法載入對話')}
-                                />
-                            ) : null
-                        }
                         ListHeaderComponent={
                             canLoadMorePast ? (
                                 <ScalePressable
@@ -976,7 +964,18 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         scrollEventThrottle={16}
                     />
                     </HarborBlurTarget>
-                    {!messages.length && !error && !canLoadMorePast ? (
+                    {!messages.length && error ? (
+                        <View style={[StyleSheet.absoluteFill, {top: headerHeight, bottom: composerHeight}]}>
+                            <HarborChatState
+                                embedded
+                                actionLabel={t('重試')}
+                                description={error}
+                                icon="cloud-slash"
+                                onAction={loadLatest}
+                                title={t('無法載入對話')}
+                            />
+                        </View>
+                    ) : !messages.length && !canLoadMorePast ? (
                         <View
                             pointerEvents="none"
                             style={[styles.emptyChat, {top: headerHeight, bottom: composerHeight}]}>
@@ -1014,7 +1013,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         <View style={styles.inputSurface}>
                             <HarborBubbleGlass />
                             <TextInput
-                                accessibilityLabel={t('Chat 訊息')}
+                                accessibilityLabel={t('私聊訊息')}
                                 maxLength={6000}
                                 multiline
                                 onBlur={() => flushDraft(draftRef.current)}
@@ -1111,11 +1110,6 @@ const styles = StyleSheet.create({
     bubble: {
         flexShrink: 1,
         gap: scale(1),
-    },
-    center: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
     },
     emptyChat: {
         position: 'absolute',

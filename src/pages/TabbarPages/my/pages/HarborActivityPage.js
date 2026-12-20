@@ -22,7 +22,6 @@ import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/compo
 import HarborTopicCard from '../../arkHarbor/components/HarborTopicCard';
 import { showBubbleSkeleton } from '../../arkHarbor/topicDetail/harborBubbleLayout';
 import HarborActivityRow from '../components/HarborActivityRow';
-import HarborEmptyState from '../components/HarborEmptyState';
 
 const ListSeparator = () => <View style={styles.separator} />;
 
@@ -333,8 +332,10 @@ const HarborActivityPage = ({
         );
     }
 
-    const EmptyState = showBubbles ? HarborBubbleListState : HarborEmptyState;
-    const emptyIcon = kind === 'likes' ? 'heart' : 'bookmark';
+    const emptyIcon = kind === 'likes' || kind === 'likesReceived' ? 'heart'
+        : kind === 'bookmarks' ? 'bookmark'
+        : kind === 'replies' ? 'arrow-bend-up-left'
+        : isTopicsKind ? 'messages-square' : 'sparkles';
     return (
         <View
             style={[
@@ -346,7 +347,7 @@ const HarborActivityPage = ({
                         : theme.bg_color,
                 },
             ]}>
-            {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
+            {!embedded && (showBubbles || !items.length) ? <HarborListBackground headerHeight={headerHeight} /> : null}
             <TideFlashList
                 data={items}
                 extraData={showBubbles ? items : undefined}
@@ -388,12 +389,9 @@ const HarborActivityPage = ({
                     ) : null
                 }
                 ListEmptyComponent={
-                    <EmptyState
-                        icon={
-                            loadError
-                                ? 'cloud-slash'
-                                : showBubbles ? emptyIcon : 'sparkles'
-                        }
+                    <HarborBubbleListState
+                        compact={embedded}
+                        icon={loadError ? 'cloud-slash' : emptyIcon}
                         title={
                             loadError
                                 ? t('活動載入失敗')
@@ -404,7 +402,7 @@ const HarborActivityPage = ({
                                 ? t(
                                     '無法取得 Harbor 活動，請檢查網絡後再試。',
                                 )
-                                : t(
+                                : username !== user?.username ? undefined : t(
                                     kind === 'likes'
                                         ? '你讚好的帖子會顯示在這裡。'
                                         : kind === 'bookmarks'

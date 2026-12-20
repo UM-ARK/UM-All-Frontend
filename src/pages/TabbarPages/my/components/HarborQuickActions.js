@@ -13,9 +13,9 @@ import {myCardStyles} from './myCardStyles';
 const QUICK_ACTIONS = [
     {
         key: 'chat',
-        label: '私訊',
+        label: '私聊',
         phosphorIcon: 'message-circle',
-        iconTone: 'blue',
+        iconTone: 'orange',
     },
     {
         key: 'notifications',

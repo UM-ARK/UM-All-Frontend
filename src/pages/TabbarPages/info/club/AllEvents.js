@@ -2,6 +2,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
 
 import Text from '../../../../components/AppText';
+import { Calendar } from 'phosphor-react-native/src/icons/Calendar';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { LinkBreak } from 'phosphor-react-native/src/icons/LinkBreak';
+import PageState from '../../../../components/PageState';
 import { withTideRefresh } from '../../../../components/TideRefresh';
 import EventCard from '../components/EventCard';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
@@ -44,10 +48,12 @@ const AllEvents = (props) => {
     useEffect(() => {
         let params = props.route.params;
         // 由社團詳情頁跳轉
-        if (params.clubData) {
+        if (params?.clubData?.club_num != null) {
             let clubData = params.clubData;
             setClubNum(clubData.club_num);
             getEventData(clubData.club_num);
+        } else {
+            setIsLoading(false);
         }
         // componentWillUnmount
         return () => {
@@ -93,7 +99,11 @@ const AllEvents = (props) => {
                 }
                 return true;
             } else if (json.code === '2') {
-                alert('已無更多數據');
+                if (page === 1) {
+                    setEventData([]);
+                } else {
+                    alert('已無更多數據');
+                }
                 setNoMoreData(true);
                 return false;
             }
@@ -173,7 +183,25 @@ const AllEvents = (props) => {
     return (
         <View style={{ flex: 1, backgroundColor: bg_color }}>
             {/* 渲染所有活動 */}
-            {renderEvent()}
+            {eventData?.length ? renderEvent() : isLoading ? (
+                <PageState fullPage loading tone="orange" />
+            ) : clubNum == null ? (
+                <PageState fullPage tone="orange" icon={LinkBreak} title={t('無效的組織連結')} />
+            ) : eventData ? (
+                <PageState fullPage tone="orange" icon={Calendar} title={t('暫無活動')} />
+            ) : (
+                <PageState
+                    fullPage
+                    tone="orange"
+                    icon={CloudSlash}
+                    title={t('活動資料載入失敗，請檢查網絡後再試')}
+                    actionLabel={t('重試')}
+                    onAction={() => {
+                        setIsLoading(true);
+                        return getEventData(clubNum, 1);
+                    }}
+                />
+            )}
 
             {/* Toast */}
             <Toast

@@ -103,8 +103,8 @@ function HarborCoast() {
 
 const crewNames = ['新旅客', '見習水手', '正式船員', '舵手', '領航員'];
 const crewDescriptions = [
-    '歡迎登上方舟！先看看大家在聊甚麼。達到 LV 1 或已認證為 UMer，就可以發起 Chat。',
-    '你已經開始熟悉 Harbor 了。現在可以發起 Chat，跟其他船員打個招呼。',
+    '歡迎登上方舟！先看看大家在聊甚麼。達到 LV 1 或已認證為 UMer，就可以發起私聊。',
+    '你已經開始熟悉 Harbor 了。現在可以發起私聊，跟其他船員打個招呼。',
     '你已經是方舟的一分子了。謝謝你在 Harbor 分享話題，回應同學。',
     '謝謝你一直參與討論，幫助新船員在 Harbor 找到方向。',
     '你已到達最高等級。謝謝你帶領新船員認識 Harbor，讓大家在這裏互相幫忙。',
@@ -158,7 +158,7 @@ export function ProfileLevel({ level, own = true, inline = false }) {
                     <Text style={[styles.explanation, { color: theme.black.second }]}>
                         {own && crewDescriptions[rank]
                             ? t(crewDescriptions[rank])
-                            : t('Harbor 會按閱讀和參與討論的情況調整論壇等級。達到 LV 1 或已認證為 UMer，就可以發起 Chat。')}
+                            : t('Harbor 會按閱讀和參與討論的情況調整論壇等級。達到 LV 1 或已認證為 UMer，就可以發起私聊。')}
                     </Text>
                     {next ? (
                         <View style={[styles.next, { backgroundColor: theme.tonal.primary15 }]}>
@@ -193,14 +193,14 @@ function ChatAction({ busy, restricted, onPress }) {
     const { theme } = useTheme();
     const { t } = useTranslation('my');
     const reduced = useAppReducedMotion();
-    const color = restricted ? theme.accentForeground : theme.trueWhite;
+    const color = restricted ? theme.harborChat.accent : theme.trueWhite;
     return (
         <ScalePressable
             accessibilityRole="button"
             accessibilityState={{ busy }}
             disabled={busy}
             onPress={onPress}
-            style={[styles.chat, { backgroundColor: restricted ? theme.tonal.primary15 : theme.sheetAction }]}>
+            style={[styles.chat, { backgroundColor: restricted ? theme.harborChat.surface : theme.harborChat.action }]}>
             <View>
                 {busy ? <ActivityIndicator size="small" color={color} /> : null}
                 {busy && reduced ? null : (
@@ -215,7 +215,7 @@ function ChatAction({ busy, restricted, onPress }) {
                 )}
             </View>
             <Text style={[styles.chatText, { color }]}>
-                {busy ? t('正在開啟…') : restricted ? t('為何無法開始 Chat？') : t('開始 Chat')}
+                {busy ? t('正在開啟…') : restricted ? t('為何無法開始私聊？') : t('開始私聊')}
             </Text>
         </ScalePressable>
     );

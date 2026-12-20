@@ -1252,10 +1252,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                     statePad,
                 ]}>
-                <ActivityIndicator color={theme.themeColor} size="large" />
-                <Text style={[styles.joiningText, {color: theme.black.third}]}>
-                    {t('正在加入組隊…')}
-                </Text>
+                <TeamScheduleFullState loading description={t('正在加入組隊…')} />
             </View>
         );
     }
@@ -1309,10 +1306,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     refreshing={isRefreshing}
                     progressViewOffset={refreshProgressOffset}
                     onRefresh={refresh}>
-                    <ActivityIndicator
-                        color={theme.themeColor}
-                        size="large"
-                    />
+                    <TeamScheduleFullState loading />
                 </TideScrollView>
             </View>
         );
@@ -1888,11 +1882,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: scale(14),
-    },
-    joiningText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        marginTop: verticalScale(12),
     },
     section: {
         marginTop: verticalScale(14),

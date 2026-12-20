@@ -7,7 +7,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     Platform,
     StyleSheet,
     View,
@@ -26,7 +25,8 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import PageState from '../../../../components/PageState';
 import ARKImageView from '../../../../components/ARKImageView';
 import HyperlinkText from '../../../../components/HyperlinkText';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
@@ -487,7 +487,6 @@ const InfoRow = React.memo(
 );
 
 const UMEventDetail = ({ navigation, route }) => {
-    const { theme } = useTheme();
     const { t } = useTranslation('harbor');
     const { data, arkEventId } = route.params || {};
     const [loaded, setLoaded] = useState(null);
@@ -512,26 +511,21 @@ const UMEventDetail = ({ navigation, route }) => {
     }, [arkEventId, data, attempt]);
 
     if (!data && (!loaded || loaded.arkEventId !== arkEventId)) {
-        return <ActivityIndicator style={{ flex: 1 }} color={theme.themeColor} />;
+        return <PageState fullPage loading tone="orange" />;
     }
     if (!data && loaded?.failed) {
         return (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: scale(24) }}>
-                <Text style={[uiStyle.defaultText, { color: theme.black.main, fontSize: scale(15) }]}>
-                    {t('活動可能已下架，或網絡暫時無法連線。')}
-                </Text>
-                <ScalePressable
-                    accessibilityRole="button"
-                    style={{ padding: scale(14) }}
-                    onPress={() => {
-                        setLoaded(null);
-                        setAttempt(value => value + 1);
-                    }}>
-                    <Text style={[uiStyle.defaultText, { color: theme.themeColor, fontSize: scale(15) }]}>
-                        {t('重試')}
-                    </Text>
-                </ScalePressable>
-            </View>
+            <PageState
+                fullPage
+                tone="orange"
+                icon={CloudSlash}
+                title={t('活動可能已下架，或網絡暫時無法連線。')}
+                actionLabel={t('重試')}
+                onAction={() => {
+                    setLoaded(null);
+                    setAttempt(value => value + 1);
+                }}
+            />
         );
     }
     return (

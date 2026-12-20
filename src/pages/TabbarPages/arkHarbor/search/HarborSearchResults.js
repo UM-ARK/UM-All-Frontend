@@ -309,6 +309,11 @@ const HarborSearchResults = ({
         ],
     );
 
+    const handleCompose = useCallback(() => {
+        onCollapseSearch();
+        onComposePress();
+    }, [onCollapseSearch, onComposePress]);
+
     const renderComposePrompt = useCallback(
         () => (
             <View style={styles.composePrompt}>
@@ -322,16 +327,12 @@ const HarborSearchResults = ({
                     variant={hasDiscussion ? 'tonal' : 'primary'}
                     compact
                     style={styles.composeButton}
-                    onPress={() => {
-                        onCollapseSearch();
-                        onComposePress();
-                    }}
+                    onPress={handleCompose}
                 />
             </View>
         ),
-        [hasDiscussion, onCollapseSearch, onComposePress, resultCount, t, theme],
+        [handleCompose, hasDiscussion, resultCount, t, theme],
     );
-
     const listHeader = (
         <>
             {showHistoryPreview ? (
@@ -366,19 +367,10 @@ const HarborSearchResults = ({
         }
         if (isLoading) {
             return (
-                <View style={styles.loadingState}>
-                    <ActivityIndicator
-                        size="large"
-                        color={theme.themeColor}
-                    />
-                    <Text
-                        style={[
-                            styles.loadingText,
-                            {color: theme.black.third},
-                        ]}>
-                        {t('正在搜尋 Harbor…')}
-                    </Text>
-                </View>
+                <HarborFullState
+                    loading
+                    description={t('正在搜尋 Harbor…')}
+                />
             );
         }
         // 輸入中等待防抖：只留最近搜尋，不搶先顯示「無結果」
@@ -407,36 +399,26 @@ const HarborSearchResults = ({
         }
         if (showComposePrompt) {
             return (
-                <View style={styles.emptyPrompt}>
-                    <PhosphorFeatureIcon
-                        name="messages-square"
-                        size={scale(36)}
-                        color={theme.themeColor}
-                        weight="duotone"
-                    />
-                    <Text style={[styles.emptyTitle, {color: theme.black.main}]}>
-                        {t('未找到相關討論')}
-                    </Text>
-                    <Text style={[styles.emptyHint, {color: theme.black.third}]}>
-                        {t('不如建立話題，問問其他同學？')}
-                    </Text>
-                    {renderComposePrompt()}
-                </View>
+                <HarborFullState
+                    icon="messages-square"
+                    title={t('未找到相關討論')}
+                    description={t('不如建立話題，問問其他同學？')}
+                    actionLabel={t('建立話題')}
+                    onAction={handleCompose}
+                />
             );
         }
         if (hasSearched) {
             return (
-                <View style={styles.emptyState}>
-                    <HarborFullState
-                        icon="search"
-                        title={isUsersTab
-                            ? t('沒有找到使用者')
-                            : t('沒有找到搜尋結果')}
-                        description={isUsersTab
-                            ? t('試試其他關鍵字。')
-                            : t('試試其他關鍵字或調整搜尋篩選。')}
-                    />
-                </View>
+                <HarborFullState
+                    icon="search"
+                    title={isUsersTab
+                        ? t('沒有找到使用者')
+                        : t('沒有找到搜尋結果')}
+                    description={isUsersTab
+                        ? t('試試其他關鍵字。')
+                        : t('試試其他關鍵字或調整搜尋篩選。')}
+                />
             );
         }
         return (
@@ -454,13 +436,12 @@ const HarborSearchResults = ({
         isLoading,
         isQueryDirty,
         isUsersTab,
-        renderComposePrompt,
+        handleCompose,
         resultCount,
         runSearch,
         showComposePrompt,
         showHistoryPreview,
         t,
-        theme,
     ]);
 
     const renderFooter = useCallback(() => {
@@ -693,37 +674,6 @@ const styles = StyleSheet.create({
         height: scale(34),
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    loadingState: {
-        minHeight: verticalScale(220),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    loadingText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        marginTop: verticalScale(10),
-    },
-    emptyPrompt: {
-        alignItems: 'center',
-        paddingTop: verticalScale(24),
-        paddingHorizontal: scale(16),
-    },
-    emptyTitle: {
-        ...uiStyle.defaultText,
-        marginTop: scale(10),
-        fontSize: scale(16),
-        fontWeight: '600',
-        textAlign: 'center',
-    },
-    emptyHint: {
-        ...uiStyle.defaultText,
-        marginTop: scale(5),
-        fontSize: scale(13),
-        textAlign: 'center',
-    },
-    emptyState: {
-        paddingBottom: verticalScale(8),
     },
     composePrompt: {
         alignItems: 'center',

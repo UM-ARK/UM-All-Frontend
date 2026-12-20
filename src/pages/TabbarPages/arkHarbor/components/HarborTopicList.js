@@ -50,6 +50,7 @@ import {
     HarborInlineRetry,
     HarborTopicSkeleton,
 } from './HarborListStates';
+import HarborBubbleBackground from '../topicDetail/HarborBubbleBackground';
 import HarborTopicCard, {
     harborTopicRowAvatarSize,
     harborTopicRowInsets,
@@ -900,6 +901,7 @@ const HarborTopicList = ({
 
     const emptyState = firstPageError ? (
         <HarborFullState
+            fillList={!ListHeaderComponent}
             icon={needsLogin ? 'lock' : 'warning-circle'}
             title={
                 needsLogin
@@ -944,6 +946,7 @@ const HarborTopicList = ({
         />
     ) : (
         <HarborFullState
+            fillList={!ListHeaderComponent}
             icon="messages-square"
             title={emptyTitle || t('這裡暫時沒有話題')}
             description={
@@ -978,7 +981,7 @@ const HarborTopicList = ({
         );
     }
 
-    return (
+    const list = (
         <TideAnimatedFlashList
             data={displayItems}
             numColumns={isTwoColumn ? 2 : 1}
@@ -1014,6 +1017,13 @@ const HarborTopicList = ({
             onEndReachedThreshold={0.35}
             drawDistance={700}
         />
+    );
+
+    return (
+        <>
+            {!displayItems.length ? <HarborBubbleBackground /> : null}
+            {list}
+        </>
     );
 };
 

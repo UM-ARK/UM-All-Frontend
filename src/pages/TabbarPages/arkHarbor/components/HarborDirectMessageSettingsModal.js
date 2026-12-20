@@ -12,7 +12,6 @@ import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
@@ -155,7 +154,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                 styles.settingsTitle,
                                 {color: theme.black.main},
                             ]}>
-                            {t('私訊設定')}
+                            {t('私聊設定')}
                         </Text>
                     </View>
 
@@ -170,7 +169,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                     styles.settingsStateText,
                                     {color: theme.black.third},
                                 ]}>
-                                {t('正在載入私訊設定…')}
+                                {t('正在載入私聊設定…')}
                             </Text>
                         </View>
                     ) : loadError ? (
@@ -185,25 +184,14 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                     styles.settingsStateText,
                                     {color: theme.black.third},
                                 ]}>
-                                {t('無法載入私訊設定，請檢查網絡後再試。')}
+                                {t('無法載入私聊設定，請檢查網絡後再試。')}
                             </Text>
-                            <ScalePressable
-                                accessibilityRole="button"
-                                onPress={() => {
-                                    loadPreference();
-                                }}
-                                style={[
-                                    styles.retryButton,
-                                    {backgroundColor: theme.harborChat.surface},
-                                ]}>
-                                <Text
-                                    style={[
-                                        styles.retryText,
-                                        {color: theme.harborChat.accent},
-                                    ]}>
-                                    {t('重試')}
-                                </Text>
-                            </ScalePressable>
+                            <SheetActionButton
+                                compact
+                                label={t('重試')}
+                                onPress={loadPreference}
+                                style={{minWidth: scale(100), backgroundColor: theme.harborChat.action}}
+                            />
                         </View>
                     ) : (
                         <View style={styles.preferenceContent}>
@@ -222,7 +210,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                             {color: theme.black.third},
                                         ]}>
                                         {t(
-                                            '關閉後，你和其他一般使用者將無法互相發起新對話。此開關不會改變你的 Chat 使用資格。',
+                                            '關閉後，你和其他一般使用者將無法互相發起新對話。這不會改變你的私聊資格。',
                                         )}
                                     </Text>
                                 </View>
@@ -249,7 +237,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                 />
                             </View>
                             <Text style={[styles.preferenceDescription, {color: theme.black.third}]}>
-                                {t('Chat 只支援文字訊息。UMer 或 LV 1 以上的會員可發起對話。')}
+                                {t('私聊只支援文字訊息。UMer 或 LV 1 以上的會員可發起對話。')}
                             </Text>
                             {saveError ? (
                                 <Text
@@ -257,7 +245,7 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                         styles.saveError,
                                         {color: theme.unread},
                                     ]}>
-                                    {t('無法儲存私訊設定，請稍後再試。')}
+                                    {t('無法儲存私聊設定，請稍後再試。')}
                                 </Text>
                             ) : null}
                         </View>
@@ -275,13 +263,15 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                             disabled={isSaving}
                             onPress={handleClose}
                         />
-                        <SheetActionButton
-                            style={{flex: 1}}
-                            label={t('儲存')}
-                            disabled={!canSave}
-                            busy={isSaving}
-                            onPress={handleSave}
-                        />
+                        {!loadError ? (
+                            <SheetActionButton
+                                style={{flex: 1, backgroundColor: theme.harborChat.action}}
+                                label={t('儲存')}
+                                disabled={!canSave}
+                                busy={isSaving}
+                                onPress={handleSave}
+                            />
+                        ) : null}
                     </View>
                 </View>
             </View>
@@ -322,18 +312,6 @@ const styles = StyleSheet.create({
         fontSize: scale(13),
         fontWeight: '650',
         lineHeight: verticalScale(19),
-    },
-    retryButton: {
-        minHeight: verticalScale(36),
-        borderRadius: scale(12),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(18),
-    },
-    retryText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        fontWeight: '650',
     },
     saveError: {
         ...uiStyle.defaultText,

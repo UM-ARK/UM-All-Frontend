@@ -479,7 +479,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
             });
         } else if (capabilities?.chat !== false) {
             actions.push({
-                label: t('Chat'),
+                label: t('私聊'),
                 icon: 'message-circle',
                 badge: chatUnreadCount > 99 ? '99+' : chatUnreadCount > 0 ? chatUnreadCount : null,
                 onPress: handleChatPress,

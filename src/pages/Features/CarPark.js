@@ -7,6 +7,9 @@ import {
     View,
 } from 'react-native';
 import {carParkRequest} from './serviceRequests';
+import {Car} from 'phosphor-react-native/src/icons/Car';
+import {CloudSlash} from 'phosphor-react-native/src/icons/CloudSlash';
+import {useTranslation} from 'react-i18next';
 import moment from 'moment-timezone';
 import {
     moderateScale,
@@ -15,6 +18,7 @@ import {
 } from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
+import PageState from '../../components/PageState';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
 import {TideScrollView} from '../../components/TideRefresh';
@@ -119,6 +123,7 @@ const CarParkSkeleton = ({styles}) => (
 
 const CarPark = () => {
     const {theme} = useTheme();
+    const {t} = useTranslation('common');
     const styles = useMemo(() => getStyles(theme), [theme]);
     const {black, themeColor} = theme;
 
@@ -127,6 +132,7 @@ const CarPark = () => {
     const [type, setType] = useState('All');
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
 
     const sortOptions = useMemo(
         () => CAR_PARK_SORT_VALUES.map(value => ({
@@ -148,13 +154,15 @@ const CarPark = () => {
             const {items: result} = await carParkRequest.take().promise;
 
             setData(Array.isArray(result) ? result.slice(0, 5) : []);
+            setLoadFailed(!Array.isArray(result));
             return Array.isArray(result);
         } catch (error) {
             setData([]);
+            setLoadFailed(true);
             console.error(error);
             Alert.alert(
-                '未能更新車位資料',
-                '請檢查網絡連線後下拉重新整理。',
+                t('未能更新車位資料'),
+                t('請檢查網絡連線後下拉重新整理。'),
                 null,
                 {cancelable: true},
             );
@@ -162,7 +170,7 @@ const CarPark = () => {
             setIsLoading(false);
             setIsRefreshing(false);
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         getData();
@@ -386,19 +394,17 @@ const CarPark = () => {
                         </View>
                     ))
                 ) : (
-                    <View style={styles.emptyCard}>
-                        <View style={styles.emptyIcon}>
-                            <PhosphorFeatureIcon
-                                name="car"
-                                size={scale(30)}
-                                color={black.third}
-                            />
-                        </View>
-                        <Text style={styles.emptyTitle}>沒有符合條件的車位</Text>
-                        <Text style={styles.emptyDescription}>
-                            請嘗試調整泊車身份或車輛類型篩選。
-                        </Text>
-                    </View>
+                    <PageState
+                        tone="green"
+                        icon={loadFailed ? CloudSlash : Car}
+                        title={loadFailed ? t('未能更新車位資料') : t('沒有符合條件的車位')}
+                        description={loadFailed
+                            ? t('請檢查網絡連線後下拉重新整理。')
+                            : t('請嘗試調整泊車身份或車輛類型篩選。')}
+                        actionLabel={t('重試')}
+                        onAction={loadFailed ? handleRefresh : undefined}
+                        actionDisabled={isRefreshing}
+                    />
                 )}
             </TideScrollView>
         </View>
@@ -612,35 +618,6 @@ const getStyles = theme =>
             fontSize: moderateScale(8.5),
             fontWeight: '600',
             marginLeft: scale(3),
-        },
-        emptyCard: {
-            alignItems: 'center',
-            backgroundColor: theme.white,
-            borderRadius: scale(16),
-            paddingHorizontal: scale(24),
-            paddingVertical: verticalScale(34),
-            ...theme.viewShadow,
-        },
-        emptyIcon: {
-            width: scale(44),
-            height: scale(44),
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: verticalScale(10),
-        },
-        emptyTitle: {
-            ...uiStyle.defaultText,
-            color: theme.black.main,
-            fontSize: moderateScale(14),
-            fontWeight: '700',
-        },
-        emptyDescription: {
-            ...uiStyle.defaultText,
-            color: theme.black.third,
-            fontSize: moderateScale(10.5),
-            lineHeight: moderateScale(16),
-            textAlign: 'center',
-            marginTop: verticalScale(5),
         },
         skeletonUpdateTitle: {
             width: '46%',

@@ -7,7 +7,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     ScrollView,
     StyleSheet,
     View,
@@ -17,7 +16,11 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
 
+import { FileText } from 'phosphor-react-native/src/icons/FileText';
+import { Lock } from 'phosphor-react-native/src/icons/Lock';
+import { WarningCircle } from 'phosphor-react-native/src/icons/WarningCircle';
 import Text from '../../../../components/AppText';
+import PageState from '../../../../components/PageState';
 import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import ARKImageView from '../../../../components/ARKImageView';
 import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
@@ -240,124 +243,36 @@ const BulletinDetail = ({ route, navigation }) => {
         setLanguageIndex(option.langIndex);
     }, [activeLanguageIndex, languageOptions]);
 
-    const renderStateCard = ({ icon, title, hint, actions = [] }) => (
-        <View
-            style={[
-                styles.stateCard,
-                { backgroundColor: theme.white, borderColor: theme.tonal.primary15 },
-                theme.viewShadow,
-            ]}>
-            <View style={[styles.stateIconWrap, { backgroundColor: theme.tonal.primary15 }]}>
-                <PhosphorFeatureIcon weight="duotone" name={icon} size={scale(26)} color={theme.themeColor} />
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.black.main }]}>
-                {title}
-            </Text>
-            {hint ? (
-                <Text style={[styles.stateHint, { color: theme.black.third }]}>
-                    {hint}
-                </Text>
-            ) : null}
-            {actions.length > 0 ? (
-                <View style={styles.stateActions}>
-                    {actions.map(action => (
-                        <ScalePressable
-                            key={action.label}
-                            accessibilityRole="button"
-                            accessibilityLabel={action.label}
-                            disabled={action.disabled}
-                            onPress={action.onPress}
-                            style={[
-                                action.primary ? styles.primaryButton : styles.secondaryButton,
-                                {
-                                    backgroundColor: action.primary
-                                        ? theme.tonal.primary15
-                                        : theme.white,
-                                    borderColor: theme.tonal.primary30,
-                                    opacity: action.disabled ? 0.5 : 1,
-                                },
-                            ]}>
-                            {action.icon ? (
-                                <PhosphorFeatureIcon
-                                    weight="regular"
-                                    name={action.icon}
-                                    size={scale(17)}
-                                    color={theme.themeColor}
-                                />
-                            ) : null}
-                            <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
-                                {action.label}
-                            </Text>
-                        </ScalePressable>
-                    ))}
-                </View>
-            ) : null}
-        </View>
-    );
-
     let body;
     if (loading) {
-        body = (
-            <View
-                style={[
-                    styles.loadingCard,
-                    { backgroundColor: theme.white, borderColor: theme.tonal.primary15 },
-                    theme.viewShadow,
-                ]}>
-                <ActivityIndicator color={theme.themeColor} />
-                <Text style={[styles.loadingText, { color: theme.black.third }]}>
-                    {t('正在載入公告')}
-                </Text>
-            </View>
-        );
+        body = <PageState loading tone="pink" description={t('正在載入公告')} />;
     } else if (error) {
-        body = renderStateCard({
-            icon: 'warning-circle',
-            title: t('公告載入失敗'),
-            hint: t('請檢查網絡後再試'),
-            actions: [
-                {
-                    label: t('重試'),
-                    icon: 'arrow-clockwise',
-                    primary: true,
-                    onPress: handleRetry,
-                },
-                {
-                    label: t('查看原文'),
-                    icon: 'arrow-square-out',
-                    onPress: handleOpenOriginal,
-                    disabled: !bulletinUrl,
-                },
-            ],
-        });
-    } else if (restricted) {
-        body = renderStateCard({
-            icon: 'lock',
-            title: t('此公告需登入 UMPASS 查看完整內容'),
-            actions: [
-                {
-                    label: t('查看原文'),
-                    icon: 'arrow-square-out',
-                    primary: true,
-                    onPress: handleOpenOriginal,
-                    disabled: !bulletinUrl,
-                },
-            ],
-        });
-    } else if (displayedSections.length === 0 && attachments.length === 0) {
-        body = renderStateCard({
-            icon: 'file-text',
-            title: t('此公告暫無內容'),
-            actions: [
-                {
-                    label: t('查看原文'),
-                    icon: 'arrow-square-out',
-                    primary: true,
-                    onPress: handleOpenOriginal,
-                    disabled: !bulletinUrl,
-                },
-            ],
-        });
+        body = (
+            <PageState
+                tone="pink"
+                icon={WarningCircle}
+                title={t('公告載入失敗')}
+                description={t('請檢查網絡後再試')}
+                actionLabel={t('重試')}
+                onAction={handleRetry}
+                secondaryLabel={t('查看原文')}
+                onSecondaryAction={handleOpenOriginal}
+                secondaryDisabled={!bulletinUrl}
+                secondaryIcon={<AnimatedActionIcon name="open" size={scale(17)} color={theme.accentForeground} />}
+            />
+        );
+    } else if (restricted || (displayedSections.length === 0 && attachments.length === 0)) {
+        body = (
+            <PageState
+                tone="pink"
+                icon={restricted ? Lock : FileText}
+                title={restricted ? t('此公告需登入 UMPASS 查看完整內容') : t('此公告暫無內容')}
+                actionLabel={t('查看原文')}
+                onAction={handleOpenOriginal}
+                actionDisabled={!bulletinUrl}
+                actionIcon={<AnimatedActionIcon name="open" size={scale(17)} color={theme.trueWhite} />}
+            />
+        );
     } else {
         body = (
             <>
@@ -616,79 +531,6 @@ const styles = StyleSheet.create({
     },
     attachmentDivider: {
         height: StyleSheet.hairlineWidth,
-    },
-    loadingCard: {
-        marginHorizontal: scale(12),
-        marginTop: verticalScale(10),
-        paddingHorizontal: scale(20),
-        paddingVertical: verticalScale(32),
-        borderRadius: scale(14),
-        borderWidth: StyleSheet.hairlineWidth,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: verticalScale(10),
-    },
-    loadingText: {
-        ...uiStyle.defaultText,
-        fontSize: moderateScale(14),
-    },
-    stateCard: {
-        marginHorizontal: scale(12),
-        marginTop: verticalScale(10),
-        paddingHorizontal: scale(20),
-        paddingVertical: verticalScale(30),
-        borderRadius: scale(16),
-        borderWidth: StyleSheet.hairlineWidth,
-        alignItems: 'center',
-    },
-    stateIconWrap: {
-        width: scale(52),
-        height: scale(52),
-        borderRadius: scale(26),
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: verticalScale(14),
-    },
-    stateTitle: {
-        ...uiStyle.defaultText,
-        fontSize: moderateScale(16),
-        fontWeight: '700',
-        lineHeight: moderateScale(23),
-        textAlign: 'center',
-    },
-    stateHint: {
-        ...uiStyle.defaultText,
-        fontSize: moderateScale(13),
-        lineHeight: moderateScale(19),
-        textAlign: 'center',
-        marginTop: verticalScale(6),
-    },
-    stateActions: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        gap: scale(9),
-        marginTop: verticalScale(18),
-    },
-    primaryButton: {
-        minHeight: scale(38),
-        paddingHorizontal: scale(16),
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(6),
-    },
-    secondaryButton: {
-        minHeight: scale(38),
-        paddingHorizontal: scale(16),
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(6),
     },
 });
 

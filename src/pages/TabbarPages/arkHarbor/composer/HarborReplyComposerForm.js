@@ -1,7 +1,7 @@
 import React, {useCallback, useRef} from 'react';
 import {
-    ActivityIndicator,
     Pressable,
+    ScrollView,
     StyleSheet,
     View,
 } from 'react-native';
@@ -15,107 +15,37 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import {HarborFullState} from '../components/HarborListStates';
 import HarborReplyFields from './HarborReplyFields';
 
-export const HarborReplyComposerState = ({
-    actionLabel,
-    description,
-    icon,
-    isLoading,
-    onAction,
-    onClose,
-    title,
-}) => {
+export const HarborReplyComposerState = ({onClose, ...state}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
     const insets = useSafeAreaInsets();
 
     return (
         <View style={styles.page}>
-            {onClose ? (
-                <Pressable
-                    accessibilityLabel={t('取消')}
-                    accessibilityRole="button"
-                    onPress={onClose}
-                    style={[
-                        StyleSheet.absoluteFill,
-                        styles.backdrop,
-                        {backgroundColor: theme.trueBlack},
-                    ]}
-                />
-            ) : (
-                <View
-                    pointerEvents="none"
-                    style={[
-                        StyleSheet.absoluteFill,
-                        styles.backdrop,
-                        {backgroundColor: theme.trueBlack},
-                    ]}
-                />
-            )}
-            <View
+            <Pressable
+                accessibilityLabel={t('取消')}
+                accessibilityRole="button"
+                onPress={onClose}
+                style={[
+                    StyleSheet.absoluteFill,
+                    styles.backdrop,
+                    {backgroundColor: theme.trueBlack},
+                ]}
+            />
+            <ScrollView
                 style={[
                     styles.stateSheet,
-                    {
-                        backgroundColor: theme.white,
-                        paddingBottom: Math.max(
-                            insets.bottom,
-                            verticalScale(16),
-                        ),
-                    },
-                ]}>
-                {isLoading ? (
-                    <ActivityIndicator
-                        size="small"
-                        color={theme.themeColor}
-                    />
-                ) : (
-                    <PhosphorFeatureIcon
-                        name={icon}
-                        size={scale(28)}
-                        color={theme.themeColor}
-                    />
-                )}
-                {title ? (
-                    <Text
-                        style={[
-                            styles.stateTitle,
-                            {color: theme.black.main},
-                        ]}>
-                        {title}
-                    </Text>
-                ) : null}
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {description}
-                </Text>
-                {onAction ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={onAction}
-                        style={[
-                            styles.stateAction,
-                            {
-                                backgroundColor: theme.themeColor,
-                            },
-                        ]}>
-                        <Text
-                            style={[
-                                styles.stateActionText,
-                                {color: theme.trueWhite},
-                            ]}>
-                            {actionLabel}
-                        </Text>
-                    </ScalePressable>
-                ) : null}
-            </View>
+                    {bottom: Math.max(insets.bottom, verticalScale(16))},
+                ]}
+                contentInsetAdjustmentBehavior="never">
+                <HarborFullState compact {...state} />
+            </ScrollView>
         </View>
     );
 };
-
 const HarborReplyComposerForm = ({
     composer,
     imagesState,
@@ -228,40 +158,11 @@ const styles = StyleSheet.create({
         fontSize: scale(10),
         fontWeight: '700',
     },
-    stateAction: {
-        alignItems: 'center',
-        borderRadius: scale(18),
-        marginTop: verticalScale(14),
-        minHeight: scale(38),
-        paddingHorizontal: scale(22),
-        paddingVertical: verticalScale(9),
-    },
-    stateActionText: {
-        fontSize: scale(13),
-        fontWeight: '700',
-    },
-    stateDescription: {
-        fontSize: scale(12),
-        lineHeight: scale(18),
-        marginTop: verticalScale(7),
-        textAlign: 'center',
-    },
     stateSheet: {
-        alignItems: 'center',
-        borderTopLeftRadius: scale(22),
-        borderTopRightRadius: scale(22),
-        bottom: 0,
         left: 0,
-        paddingHorizontal: scale(28),
-        paddingTop: verticalScale(22),
+        maxHeight: '80%',
         position: 'absolute',
         right: 0,
-    },
-    stateTitle: {
-        fontSize: scale(16),
-        fontWeight: '700',
-        marginTop: verticalScale(9),
-        textAlign: 'center',
     },
     stickyView: {
         bottom: 0,

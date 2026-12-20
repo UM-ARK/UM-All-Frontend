@@ -12,6 +12,7 @@ import {WarningCircle} from 'phosphor-react-native/src/icons/WarningCircle';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
+import PageState from '../../../components/PageState';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import Skeleton, {SkeletonBone} from '../../../components/Skeleton';
@@ -67,79 +68,21 @@ const stateIcons = {
     'alert-circle-outline': WarningCircle,
 };
 
-/**
- * 全頁／區塊空狀態或錯誤大狀態
- */
-export const TeamScheduleFullState = ({
-    icon = 'calendar-blank-outline',
-    title,
-    description,
-    actionLabel,
-    onAction,
-    actionDisabled = false,
-}) => {
-    const {theme} = useTheme();
+export function teamLoadErrorMessage(error, t) {
+    if (['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error?.code) || !error?.message) {
+        return t('請檢查網絡後再試。', {ns: 'harbor'});
+    }
+    return error.message;
+}
 
-    const StateIcon = stateIcons[icon] || Calendar;
-
-    return (
-        <View style={styles.fullState}>
-            <View
-                style={[
-                    styles.stateIcon,
-                    {backgroundColor: theme.tonal.primary15},
-                ]}>
-                <StateIcon
-                    weight="duotone"
-                    size={scale(30)}
-                    color={theme.themeColor}
-                />
-            </View>
-            <Text style={[styles.stateTitle, {color: theme.black.main}]}>
-                {title}
-            </Text>
-            {description ? (
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {description}
-                </Text>
-            ) : null}
-            {actionLabel && onAction ? (
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityState={{disabled: actionDisabled}}
-                    disabled={actionDisabled}
-                    onPress={() => {
-                        onAction();
-                    }}
-                    style={[
-                        styles.stateButton,
-                        {
-                            backgroundColor: actionDisabled
-                                ? theme.tonal.primary30
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.stateButtonText,
-                            {
-                                color: actionDisabled
-                                    ? theme.black.third
-                                    : theme.trueWhite,
-                            },
-                        ]}>
-                        {actionLabel}
-                    </Text>
-                </ScalePressable>
-            ) : null}
-        </View>
-    );
-};
-
+/** 全頁／區塊空狀態或錯誤大狀態 */
+export const TeamScheduleFullState = ({icon, ...props}) => (
+    <PageState
+        {...props}
+        icon={stateIcons[icon] || Calendar}
+        tone={icon === 'calendar-blank-outline' ? 'green' : 'orange'}
+    />
+);
 /**
  * 區塊內錯誤＋重試（不遮住 Harbor 個人資料）
  */
@@ -257,48 +200,6 @@ const styles = StyleSheet.create({
     },
     skeletonSub: {
         marginTop: verticalScale(6),
-    },
-    fullState: {
-        minHeight: verticalScale(180),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(24),
-        paddingVertical: verticalScale(24),
-    },
-    stateIcon: {
-        width: scale(58),
-        height: scale(58),
-        borderRadius: scale(20),
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: verticalScale(12),
-    },
-    stateTitle: {
-        ...uiStyle.defaultText,
-        fontSize: scale(15),
-        fontWeight: '700',
-        textAlign: 'center',
-    },
-    stateDescription: {
-        ...uiStyle.defaultText,
-        maxWidth: scale(280),
-        fontSize: scale(12),
-        lineHeight: scale(18),
-        textAlign: 'center',
-        marginTop: verticalScale(6),
-    },
-    stateButton: {
-        minWidth: scale(120),
-        alignItems: 'center',
-        borderRadius: scale(11),
-        marginTop: verticalScale(14),
-        paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(9),
-    },
-    stateButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
     },
     inlineRetry: {
         borderWidth: StyleSheet.hairlineWidth,

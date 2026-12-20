@@ -18,6 +18,7 @@ import { useTheme } from '../../components/ThemeContext';
 import { useTeamEvents } from './hooks/useTeamEvents';
 import TeamScheduleEventRow from './components/TeamScheduleEventRow';
 import {
+    teamLoadErrorMessage,
     TeamScheduleFullState,
     TeamScheduleInlineError,
     TeamScheduleSkeletonList,
@@ -109,15 +110,33 @@ const TeamScheduleListPage = ({ navigation }) => {
     };
 
     // 初次載入也保留下拉刷新，避免 skeleton 期間無法重試
-    if (showInitialLoading) {
+    if (showInitialLoading || events.length === 0) {
         return (
             <View
                 style={[styles.container, { backgroundColor: theme.bg_color }]}>
                 <TideScrollView
                     contentInsetAdjustmentBehavior="never"
-                    contentContainerStyle={[styles.skeletonWrap, listTopPad]}
+                    contentContainerStyle={[showInitialLoading ? styles.skeletonWrap : styles.empty, listTopPad]}
                     {...refreshProps}>
-                    <TeamScheduleSkeletonList rows={3} />
+                    {showInitialLoading ? (
+                        <TeamScheduleSkeletonList rows={3} />
+                    ) : showFullError ? (
+                        <TeamScheduleFullState
+                            icon="cloud-off-outline"
+                            title={t('無法載入')}
+                            description={teamLoadErrorMessage(error, t)}
+                            actionLabel={t('重試')}
+                            onAction={handleRetry}
+                        />
+                    ) : (
+                        <TeamScheduleFullState
+                            icon="calendar-blank-outline"
+                            title={t('還沒有組隊約時間')}
+                            description={t('建立一個組隊，邀請朋友一起約時間。')}
+                            actionLabel={t('新建組隊')}
+                            onAction={openCreate}
+                        />
+                    )}
                 </TideScrollView>
             </View>
         );
@@ -141,33 +160,11 @@ const TeamScheduleListPage = ({ navigation }) => {
                 ListHeaderComponent={
                     status === 'error' && events.length > 0 ? (
                         <TeamScheduleInlineError
-                            message={error?.message || t('無法載入')}
+                            message={teamLoadErrorMessage(error, t)}
                             actionLabel={t('重試')}
                             onRetry={handleRetry}
                         />
                     ) : null
-                }
-                ListEmptyComponent={
-                    showFullError ? (
-                        <TeamScheduleFullState
-                            icon="cloud-off-outline"
-                            title={t('無法載入')}
-                            description={
-                                error?.message ||
-                                t('請檢查網絡後再試。')
-                            }
-                            actionLabel={t('重試')}
-                            onAction={handleRetry}
-                        />
-                    ) : (
-                        <TeamScheduleFullState
-                            icon="calendar-blank-outline"
-                            title={t('還沒有組隊約時間')}
-                            description={t('建立一個組隊，邀請朋友一起約時間。')}
-                            actionLabel={t('新建組隊')}
-                            onAction={openCreate}
-                        />
-                    )
                 }
                 {...refreshProps}
             />
@@ -178,6 +175,11 @@ const TeamScheduleListPage = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    empty: {
+        flexGrow: 1,
+        justifyContent: 'center',
+        paddingBottom: verticalScale(24),
     },
     skeletonWrap: {
         paddingHorizontal: scale(14),

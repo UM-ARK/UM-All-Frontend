@@ -12,6 +12,7 @@ import {
     Alert,
     Keyboard,
     Pressable,
+    ScrollView,
     View,
 } from 'react-native';
 
@@ -72,6 +73,7 @@ import { sectionPath } from './topicDetail/wikiSections';
 import useWikiSections from './topicDetail/useWikiSections';
 import HarborPostCard from './topicDetail/HarborPostCard';
 import { HarborBubbleLabel } from './topicDetail/HarborReplyBubble';
+import { HarborFullState } from './components/HarborListStates';
 import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 import {
     HarborBubbleActionBar,
@@ -1466,57 +1468,20 @@ const HarborTopicDetail = ({
 
     if (!topic) {
         return (
-            <View style={[styles.centeredPage, { backgroundColor: bg_color }]}>
-                <View
-                    style={[
-                        styles.errorIcon,
-                        { backgroundColor: tonal.primary15 },
-                    ]}>
-                    <PhosphorFeatureIcon
-                        name="warning-circle"
-                        size={scale(34)}
-                        color={themeColor}
+            <View style={[styles.page, { backgroundColor: theme.harborWallpaper.right }]}>
+                <HarborBubbleBackground />
+                <ScrollView contentContainerStyle={[styles.centeredPage, { paddingTop: topInset }]}
+                    contentInsetAdjustmentBehavior="never">
+                    <HarborFullState
+                        icon="warning-circle"
+                        title={t('暫時無法顯示帖子')}
+                        description={errorMessage || t('請稍後再試')}
+                        actionLabel={t('重新載入')}
+                        onAction={() => loadTopic()}
+                        secondaryLabel={Number.isInteger(topicId) && topicId > 0 ? t('在 Harbor 開啟') : undefined}
+                        onSecondaryAction={openOriginalTopic}
                     />
-                </View>
-                <Text style={[styles.errorTitle, { color: black.main }]}>
-                    {t('暫時無法顯示帖子')}
-                </Text>
-                <Text style={[styles.errorDescription, { color: black.third }]}>
-                    {errorMessage || t('請稍後再試')}
-                </Text>
-                <ScalePressable
-                    onPress={() => {
-                        loadTopic();
-                    }}
-                    style={[
-                        styles.primaryButton,
-                        {
-                            backgroundColor: themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[styles.primaryButtonText, { color: trueWhite }]}>
-                        {t('重新載入')}
-                    </Text>
-                </ScalePressable>
-                {Number.isInteger(topicId) && topicId > 0 ? (
-                    <ScalePressable
-                        onPress={openOriginalTopic}
-                        style={[
-                            styles.secondaryButton,
-                            {
-                                backgroundColor: tonal.primary15,
-                            },
-                        ]}>
-                        <Text
-                            style={[
-                                styles.secondaryButtonText,
-                                { color: themeColor },
-                            ]}>
-                            {t('在 Harbor 開啟')}
-                        </Text>
-                    </ScalePressable>
-                ) : null}
+                </ScrollView>
             </View>
         );
     }

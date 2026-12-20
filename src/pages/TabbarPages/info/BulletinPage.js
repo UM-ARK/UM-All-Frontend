@@ -7,6 +7,9 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import moment from 'moment-timezone';
 
 import Text from '../../../components/AppText';
+import { FileText } from 'phosphor-react-native/src/icons/FileText';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import PageState from '../../../components/PageState';
 import { TideFlashList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
@@ -197,7 +200,7 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
             ListHeaderComponent={
                 <View>
                     {audience !== 'none' && <BulletinAudienceFilter audience={audience} setAudience={setAudience} />}
-                    {failed ? (
+                    {failed && results.length > 0 ? (
                         <ScalePressable accessibilityRole="button" onPress={() => {refresh(true);}}>
                             <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>
                                 {t('公告更新失敗，點按重試')}
@@ -206,7 +209,18 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
                     ) : null}
                 </View>
             }
-            ListEmptyComponent={failed ? null : (
+            ListEmptyComponent={failed ? (
+                <PageState
+                    tone="pink"
+                    icon={CloudSlash}
+                    title={t('公告載入失敗')}
+                    description={t('請檢查網絡後再試')}
+                    actionLabel={t('重試')}
+                    onAction={() => refresh(true)}
+                />
+            ) : !loading && !searchQuery && !items.length ? (
+                <PageState tone="pink" icon={FileText} title={t('沒有相關公告')} />
+            ) : (
                 <View style={{ padding: scale(20), alignItems: 'center' }}>
                     {loading ? <ActivityIndicator color={theme.themeColor} /> : (
                         <Text style={[uiStyle.defaultText, { color: theme.black.third }]}>{t('沒有相關公告')}</Text>

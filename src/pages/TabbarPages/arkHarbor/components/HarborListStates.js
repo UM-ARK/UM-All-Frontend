@@ -1,10 +1,14 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { HeaderHeightContext } from '@react-navigation/elements';
 import { scale, verticalScale } from 'react-native-size-matters';
 
+import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
+import HarborBubbleFrame from './HarborBubbleFrame';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { SkeletonBone } from '../../../../components/Skeleton';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
@@ -48,68 +52,78 @@ export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
 
 export const HarborFullState = ({
     icon,
+    illustration,
     title,
     description,
     actionLabel,
     onAction,
     actionDisabled = false,
+    busy = false,
+    chat = false,
+    fillList = false,
+    secondaryLabel,
+    onSecondaryAction,
+    loading = false,
+    compact = false,
+    style,
+    children,
 }) => {
     const { theme } = useTheme();
+    const { height } = useWindowSizeClass();
+    const headerHeight = React.useContext(HeaderHeightContext) || 0;
+    const accent = chat ? theme.harborChat.accent : theme.accentForeground;
+    // FlashList 的空項目只佔內容高度，獨立列表需預留頂欄及上下邊距。
+    const listSpace = fillList && !compact && {
+        minHeight: Math.max(0, height - headerHeight - verticalScale(48)),
+    };
 
     return (
-        <View style={styles.fullState}>
-            <View
-                style={[
-                    styles.stateIcon,
-                    { backgroundColor: theme.tonal.primary15 },
-                ]}>
-                <PhosphorFeatureIcon
-                    name={icon}
-                    size={scale(30)}
-                    color={theme.themeColor}
-                />
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.black.main }]}>
-                {title}
-            </Text>
-            {description ? (
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        { color: theme.black.third },
-                    ]}>
-                    {description}
-                </Text>
-            ) : null}
-            {actionLabel && onAction ? (
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: actionDisabled }}
-                    disabled={actionDisabled}
-                    onPress={() => {
-                        onAction();
-                    }}
-                    style={[
-                        styles.stateButton,
-                        {
-                            backgroundColor: actionDisabled
-                                ? theme.tonal.primary30
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.stateButtonText,
-                            {
-                                color: actionDisabled
-                                    ? theme.black.third
-                                    : theme.trueWhite,
-                            },
-                        ]}>
-                        {actionLabel}
+        <View style={[styles.fullState, listSpace, compact && styles.compactState, style]}>
+            <HarborBubbleFrame
+                backgroundColor={theme.white}
+                showTail={false}
+                style={[styles.stateBubble, theme.viewShadow]}>
+                {loading ? (
+                    <ActivityIndicator color={accent} />
+                ) : illustration || (icon ? (
+                    <PhosphorFeatureIcon
+                        name={icon}
+                        weight="duotone"
+                        size={scale(compact ? 28 : 38)}
+                        color={accent}
+                    />
+                ) : null)}
+                {title ? (
+                    <Text style={[styles.stateTitle, { color: theme.black.main }]}>
+                        {title}
                     </Text>
-                </ScalePressable>
-            ) : null}
+                ) : null}
+                {description ? (
+                    <Text style={[styles.stateDescription, { color: theme.black.second }]}>
+                        {description}
+                    </Text>
+                ) : null}
+                {children}
+                {actionLabel && onAction ? (
+                    <SheetActionButton
+                        label={actionLabel}
+                        onPress={onAction}
+                        disabled={actionDisabled}
+                        busy={busy}
+                        compact={compact}
+                        style={[styles.stateButton, chat && { backgroundColor: theme.harborChat.action }]}
+                    />
+                ) : null}
+                {secondaryLabel && onSecondaryAction ? (
+                    <SheetActionButton
+                        label={secondaryLabel}
+                        onPress={onSecondaryAction}
+                        variant="tonal"
+                        compact={compact}
+                        style={styles.secondaryButton}
+                    />
+                ) : null}
+            </HarborBubbleFrame>
         </View>
     );
 };
@@ -194,46 +208,47 @@ const styles = StyleSheet.create({
         paddingVertical: scale(4),
     },
     fullState: {
-        minHeight: verticalScale(300),
+        flexGrow: 1,
+        minHeight: verticalScale(310),
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: scale(28),
-        paddingVertical: verticalScale(32),
+        paddingHorizontal: scale(16),
+        paddingVertical: verticalScale(28),
     },
-    stateIcon: {
-        width: scale(64),
-        height: scale(64),
-        borderRadius: scale(22),
+    compactState: {
+        minHeight: 0,
+        paddingVertical: verticalScale(12),
+        paddingHorizontal: 0,
+    },
+    stateBubble: {
         alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: verticalScale(14),
+        width: scale(276),
+        maxWidth: '100%',
+        paddingHorizontal: scale(20),
+        paddingVertical: scale(22),
+        borderRadius: scale(24),
     },
     stateTitle: {
         ...uiStyle.defaultText,
         fontSize: scale(17),
         fontWeight: '700',
+        marginTop: scale(10),
         textAlign: 'center',
     },
     stateDescription: {
         ...uiStyle.defaultText,
-        maxWidth: scale(300),
-        fontSize: scale(12),
-        lineHeight: scale(18),
+        fontSize: scale(13),
+        lineHeight: scale(19),
         textAlign: 'center',
-        marginTop: verticalScale(7),
+        marginTop: scale(6),
     },
     stateButton: {
-        minWidth: scale(132),
-        alignItems: 'center',
-        borderRadius: scale(11),
-        marginTop: verticalScale(16),
-        paddingHorizontal: scale(18),
-        paddingVertical: verticalScale(10),
+        alignSelf: 'stretch',
+        marginTop: scale(16),
     },
-    stateButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
+    secondaryButton: {
+        alignSelf: 'stretch',
+        marginTop: scale(8),
     },
     inlineRetry: {
         borderWidth: StyleSheet.hairlineWidth,

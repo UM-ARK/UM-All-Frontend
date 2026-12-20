@@ -37,6 +37,7 @@ import {
     HarborInlineRetry,
 } from './components/HarborListStates';
 import HarborCategoryIcon from './components/HarborCategoryIcon';
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 
 const SKELETON_ITEMS = ['one', 'two', 'three', 'four'];
 
@@ -455,6 +456,7 @@ const HarborDirectoryPane = ({
 
     return (
         <View style={[styles.page, { backgroundColor: theme.bg_color }]}>
+            {!visibleItems.length ? <HarborBubbleBackground /> : null}
             <TideFlashList
                 data={visibleItems}
                 keyExtractor={item =>
@@ -478,6 +480,7 @@ const HarborDirectoryPane = ({
                 ListEmptyComponent={
                     loadError ? (
                         <HarborFullState
+                            fillList
                             icon="warning-circle"
                             title={t('探索內容載入失敗')}
                             description={t('請檢查網絡後再試。')}
@@ -486,6 +489,7 @@ const HarborDirectoryPane = ({
                         />
                     ) : (
                         <HarborFullState
+                            fillList
                             icon={isCategory ? 'folder' : 'tag'}
                             title={
                                 isCategory
