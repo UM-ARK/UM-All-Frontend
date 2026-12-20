@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -16,9 +16,20 @@ const highlights = [
 const HarborBubbleBackground = memo(({ wallpaper }) => {
     const { theme } = useTheme();
     const palette = wallpaper ?? theme.harborWallpaper;
+    const pattern = useMemo(() => <HarborWallpaperPattern ink={palette.ink} />, [palette.ink]);
+    const [size, setSize] = useState({ width: '100%', height: '100%' });
+
+    // 首幀先鋪滿，量度後用實際尺寸更新矩形，避免原生 SVG 沿用舊的百分比路徑。
+    const handleLayout = event => {
+        const { width, height } = event.nativeEvent.layout;
+        if (width > 0 && height > 0) {
+            setSize(current => current.width === width && current.height === height ? current : { width, height });
+        }
+    };
 
     return (
         <View
+            onLayout={handleLayout}
             pointerEvents="none"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
@@ -35,13 +46,13 @@ const HarborBubbleBackground = memo(({ wallpaper }) => {
                             <Stop offset="1" stopColor={palette[key]} stopOpacity={0} />
                         </RadialGradient>
                     ))}
-                    <HarborWallpaperPattern ink={palette.ink} />
+                    {pattern}
                 </Defs>
-                <Rect width="100%" height="100%" fill="url(#harborBase)" />
+                <Rect {...size} fill="url(#harborBase)" />
                 {highlights.map(({ key }) => (
-                    <Rect key={key} width="100%" height="100%" fill={`url(#${key})`} />
+                    <Rect key={key} {...size} fill={`url(#${key})`} />
                 ))}
-                <Rect width="100%" height="100%" fill="url(#harborIcons)" />
+                <Rect {...size} fill="url(#harborIcons)" />
             </Svg>
         </View>
     );

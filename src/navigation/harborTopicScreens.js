@@ -22,8 +22,8 @@ const getInitialTopicOptions = ({ route }) => {
         return {};
     }
     if (!isLiquidGlassSupported) {
-        // 氣泡帖已自行預留頂部空間，舊版 iOS 推入時也要立即使用透明導覽列。
-        return Platform.OS === 'ios' && (params?.bubbleSkeleton || params?.fromUmEvent === true)
+        // 氣泡帖已自行預留頂部空間，避免開頁後才切換透明導覽列，令壁紙高度改變。
+        return (Platform.OS === 'ios' || Platform.OS === 'android') && (params?.bubbleSkeleton || params?.fromUmEvent === true)
             ? harborBubbleListOptions
             : {};
     }
