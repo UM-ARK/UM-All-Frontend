@@ -262,17 +262,6 @@ const HarborActivityPage = ({
         [navigation],
     );
 
-    const handleCategoryPress = React.useCallback(
-        category => {
-            navigation.navigate('HarborCategoryTopics', {
-                categoryId: category.id,
-                categorySlug: category.slug,
-                categoryName: category.name,
-            });
-        },
-        [navigation],
-    );
-
     const handleRefresh = React.useCallback(() => {
         loadFirstPage({refresh: true});
         onProfileRefresh?.();
@@ -296,7 +285,6 @@ const HarborActivityPage = ({
                         topic={item}
                         onPress={handleTopicPress}
                         onAuthorPress={handleAuthorPress}
-                        onCategoryPress={handleCategoryPress}
                     />
                 );
             }
@@ -316,7 +304,6 @@ const HarborActivityPage = ({
             );
         },
         [
-            handleCategoryPress,
             handleAuthorPress,
             handleItemPress,
             handleTopicPress,

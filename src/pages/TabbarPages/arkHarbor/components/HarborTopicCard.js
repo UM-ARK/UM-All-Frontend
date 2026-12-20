@@ -55,14 +55,6 @@ const STATUS_CONFIG = {
 const AUTHOR_NAME_LINE_HEIGHT = scale(14);
 const AVATAR_SIZE = scale(20);
 
-const stopAndRun = (event, callback, isPressAllowed) => {
-    event.stopPropagation?.();
-    if (isPressAllowed && !isPressAllowed()) {
-        return;
-    }
-    callback();
-};
-
 const resolveUserId = (user, fallback) => user?.username || fallback || '';
 
 const Metric = ({ icon, value, color, weight = 'regular' }) => (
@@ -121,7 +113,6 @@ const HarborTopicCard = ({
     topic,
     onPress,
     onAuthorPress,
-    onCategoryPress,
     isPressAllowed,
     pressDelay,
     highlightRow,
@@ -253,22 +244,12 @@ const HarborTopicCard = ({
             )}
         </ScalePressable>
     );
-    const categoryButton = category ? (
-        <ScalePressable
-            accessibilityRole="button"
-            unstable_pressDelay={pressDelay}
-            onPress={event =>
-                stopAndRun(
-                    event,
-                    () => onCategoryPress(category),
-                    isPressAllowed,
-                )
-            }
-            style={styles.categoryChip}>
+    const categoryLabel = category ? (
+        <View style={styles.categoryChip}>
             {!isRowLayout ? (
                 <HarborCategoryIcon
                     category={category}
-                    color={theme.themeColor}
+                    color={theme.black.third}
                     fallbackIcon={isWikiEntry ? 'book-open' : 'folder'}
                     size={scale(12)}
                 />
@@ -278,11 +259,11 @@ const HarborTopicCard = ({
                 style={[
                     styles.categoryText,
                     isRowLayout && styles.rowMetaText,
-                    { color: theme.themeColor },
+                    { color: theme.black.third },
                 ]}>
                 {category.name}
             </Text>
-        </ScalePressable>
+        </View>
     ) : null;
     const separator = (
         <Text style={[styles.metaSeparator, { color: theme.black.third }]}>
@@ -313,7 +294,7 @@ const HarborTopicCard = ({
                 </Text>
             ) : null}
             {(!hideAuthor || matchedPostNumber > 1) && category ? separator : null}
-            {categoryButton}
+            {categoryLabel}
             {wikiUpdatedLabel ? (
                 <>
                     {category ? separator : null}
@@ -440,7 +421,7 @@ const HarborTopicCard = ({
     return (
         <ScalePressable
             accessibilityRole="button"
-            accessibilityLabel={isWikiRow ? `WIKI · ${topic.title}` : topic.title}
+            accessibilityLabel={[isWikiRow && 'WIKI', topic.title, category?.name].filter(Boolean).join(' · ')}
             accessibilityHint={isRowLayout ? rowHint : undefined}
             pressOverlay={useRowHighlight ? theme.pressOverlay : undefined}
             unstable_pressDelay={useRowHighlight ? 0 : pressDelay}

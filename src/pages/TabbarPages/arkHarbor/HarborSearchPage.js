@@ -194,18 +194,6 @@ const HarborSearchContent = ({route, navigation, searchBar, embedded = false, on
         [navigation, trackResultOpen],
     );
 
-    const handleCategoryPress = useCallback(
-        selectedCategory => {
-            collapseSearchFocus();
-            navigation.navigate('HarborCategoryTopics', {
-                categoryId: selectedCategory.id,
-                categorySlug: selectedCategory.slug,
-                categoryName: selectedCategory.name,
-            });
-        },
-        [collapseSearchFocus, navigation],
-    );
-
     const handleClearHistory = useCallback(() => {
         Alert.alert(t('清除最近搜尋？'), t('清除後將無法復原。'), [
             {
@@ -299,7 +287,6 @@ const HarborSearchContent = ({route, navigation, searchBar, embedded = false, on
                 onResultPress={handleResultPress}
                 onAuthorPress={handleAuthorPress}
                 onProfilePress={handleProfilePress}
-                onCategoryPress={handleCategoryPress}
                 onClearHistory={handleClearHistory}
                 onComposePress={handleComposePress}
             />

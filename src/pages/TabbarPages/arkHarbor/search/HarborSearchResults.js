@@ -78,7 +78,6 @@ const HarborSearchResults = ({
     onResultPress,
     onAuthorPress,
     onProfilePress,
-    onCategoryPress,
     onClearHistory,
     onComposePress,
 }) => {
@@ -290,7 +289,6 @@ const HarborSearchResults = ({
                         onResultPress(item, match?.[0]);
                     }}
                     onAuthorPress={onProfilePress}
-                    onCategoryPress={onCategoryPress}
                     preserveAuthorIdentity={item.kind === 'post'}
                 />
             );
@@ -298,7 +296,6 @@ const HarborSearchResults = ({
         [
             onAuthorPress,
             onProfilePress,
-            onCategoryPress,
             onResultPress,
             highlightPattern,
             onCollapseSearch,

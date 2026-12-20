@@ -680,17 +680,6 @@ const HarborTopicList = ({
         [navigation, onTopicPress],
     );
 
-    const handleCategoryPress = useCallback(
-        category => {
-            navigation.navigate('HarborCategoryTopics', {
-                categoryId: category.id,
-                categorySlug: category.slug,
-                categoryName: category.name,
-            });
-        },
-        [navigation],
-    );
-
     const handleAuthorPress = useCallback(
         username => {
             navigation.navigate('HarborProfile', {
@@ -742,7 +731,6 @@ const HarborTopicList = ({
                     topic={item}
                     onPress={handleTopicPress}
                     onAuthorPress={handleAuthorPress}
-                    onCategoryPress={handleCategoryPress}
                     isPressAllowed={isTopicPressAllowed}
                     pressDelay={topicPressDelay}
                     highlightRow={highlightRow}
@@ -751,7 +739,6 @@ const HarborTopicList = ({
             </>
         ),
         [
-            handleCategoryPress,
             handleAuthorPress,
             handleTopicPress,
             isTopicPressAllowed,
