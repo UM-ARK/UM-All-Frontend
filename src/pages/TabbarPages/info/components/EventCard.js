@@ -1,5 +1,5 @@
 import React, { useContext, useCallback, useMemo, memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
@@ -14,7 +14,7 @@ import FeedReasonLabel, { getFeedReasonKey } from './FeedReasonLabel';
 import { useTranslation } from 'react-i18next';
 
 import { NavigationContext } from '@react-navigation/native';
-import { Image } from 'expo-image';
+import { SharedImage } from '../../../../components/SharedImageTransition';
 import useFeedImageRatio from './useFeedImageRatio';
 import moment from 'moment-timezone';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -96,7 +96,7 @@ const staticStyles = StyleSheet.create({
     },
 });
 
-const EventCard = ({ data, cardWidth, inFeed = false }) => {
+const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = false, openDetail }) => {
     // NavigationContext組件可以在非基頁面拿到路由信息
     // this.context === this.props.navigation 等同效果
     const navigation = useContext(NavigationContext);
@@ -117,7 +117,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         const url = data?.cover_image_url;
         return typeof url === 'string' && url.length > 0 ? url.replace('http:', 'https:') : '';
     }, [data]);
-    const { aspectRatio, onLoad } = useFeedImageRatio(inFeed ? coverImgUrl : null);
+    const { aspectRatio, originalRatio, onLoad } = useFeedImageRatio(inFeed ? coverImgUrl : null);
     const title = useMemo(
         () => (umEvent ? readEventDetailText(umEvent.details, language, 'title') : data?.title),
         [umEvent, data, language],
@@ -129,6 +129,11 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
     const finishTimeStamp = data?.enddatetime;
     const type = data?.type;
     const link = data?.link;
+    // 同一張海報可用於多場活動，配對跟隨卡片 ID，列表回收時一併更新。
+    const coverTransitionTag = allowCoverTransition && data?._id && coverImgUrl && !isAnnouncement
+        && (umEvent ? umEvent.common?.posterUrl?.replace('http:', 'https:') === coverImgUrl : type !== 'WEBSITE')
+        ? `home-event-cover-${data._id}`
+        : undefined;
     // 推薦卡或攢入 ark_event_id／discussion 時透傳，詳情頁可直接顯示討論入口。
     const arkEventId = useMemo(() => extractArkEventId(data, null), [data]);
     const discussion = data?.discussion || null;
@@ -198,27 +203,34 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
     const handleJumpToDetail = useCallback(() => {
         trigger();
         const eventData = data;
+        // 海報尚未載入時，詳情頁仍用原有的載入提示及轉場。
+        const transitionParams = coverTransitionTag && originalRatio ? { coverTransitionTag } : null;
         logToFirebase('clickEvent', {
             content_type: eventData?.um_event ? 'um_event' : type === 'WEBSITE' ? 'website' : 'ark_event',
             source: inFeed ? 'info_feed' : 'list',
             in_feed: inFeed ? 1 : 0,
         });
+        const openEvent = transitionParams && openDetail
+            ? openDetail
+            : (screen, params) => navigateAfterDismissingModals(navigation, screen, params);
         setTimeout(() => {
             if (eventData?.um_event) {
-                navigateAfterDismissingModals(navigation, 'UMEventDetail', {
+                openEvent('UMEventDetail', {
                     data: eventData.um_event,
+                    ...transitionParams,
                     ...(arkEventId ? { arkEventId } : null),
                     ...(discussion ? { discussion } : null),
                 });
             } else if (type === 'WEBSITE') {
                 openLink(link);
             } else {
-                navigateAfterDismissingModals(navigation, 'EventDetail', {
+                openEvent('EventDetail', {
                     data: eventData,
+                    ...transitionParams,
                 });
             }
         }, 50);
-    }, [arkEventId, data, discussion, navigation, type, link, inFeed]);
+    }, [arkEventId, data, discussion, navigation, type, link, inFeed, coverTransitionTag, originalRatio, openDetail]);
 
     // 當前時刻時間戳
     const nowTimeStamp = moment(new Date()).valueOf();
@@ -243,9 +255,14 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
             {coverImgUrl || inFeed ? (
                 <View
                     style={staticStyles.coverWrap}>
-                    {coverImgUrl ? <Image
+                    {coverImgUrl ? <SharedImage
+                        sharedTransitionTag={Platform.OS === 'ios' ? undefined : coverTransitionTag}
                         source={{ uri: coverImgUrl }}
-                        style={[dynamic.coverImage, { opacity: isFinish ? 0.5 : 1 }]}
+                        style={[
+                            dynamic.coverImage,
+                            { opacity: isFinish ? 0.5 : 1 },
+                            coverTransitionTag && { borderRadius: BORDER_RADIUS },
+                        ]}
                         contentFit="cover"
                         recyclingKey={coverImgUrl}
                         onLoad={onLoad}

@@ -67,7 +67,7 @@ function publishedLabel(date, t) {
     return day.format(day.year() === today.year() ? 'M/D' : 'YYYY/M/D');
 }
 
-export function BulletinCard({ item, cardWidth }) {
+export function BulletinCard({ item, cardWidth, openDetail }) {
     const navigation = useNavigation();
     const isRead = useCampusCardRead({ _id: `um_bulletin:${item.id}` });
     const { theme } = useTheme();
@@ -80,7 +80,7 @@ export function BulletinCard({ item, cardWidth }) {
             accessibilityRole="link"
             onPress={() => {
                 trigger();
-                openBulletin(navigation, item, cardWidth ? 'info_feed' : 'bulletin_list');
+                openBulletin(navigation, item, cardWidth ? 'info_feed' : 'bulletin_list', openDetail);
             }}
             style={{
                 width: cardWidth || '100%', backgroundColor: theme.white,

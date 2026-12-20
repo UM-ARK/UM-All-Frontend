@@ -7,6 +7,7 @@ import {
     RefreshControl,
     Platform,
 } from 'react-native';
+import { SharedTransitionBoundary } from 'react-native-reanimated';
 
 // 本地工具
 import Text from '../../../../components/AppText';
@@ -135,6 +136,7 @@ const HomeScreen = forwardRef(function HomeScreen({
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
             <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={scrollY}>
+            <SharedTransitionBoundary isActive={focused}>
             <EventPage
                 key={feedOwner}
                 active={active && feedOwner !== 'restoring' && feedOwner !== 'authorizing'}
@@ -237,6 +239,7 @@ const HomeScreen = forwardRef(function HomeScreen({
             </EventPage>
             </ScrollEdgeContent>
 
+            </SharedTransitionBoundary>
             {/* Modal */}
             {isShowModal && (
                 <ModalBottom cancel={tiggerModalBottom}>

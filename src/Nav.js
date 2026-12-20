@@ -15,9 +15,10 @@ import { useTranslation } from 'react-i18next';
 
 // 本地頁面，首字母需大寫
 import Tabbar from './Tabbar';
+import HomeCardDetail from './pages/TabbarPages/info/home/HomeCardDetail';
 import { getNativeStackScreenOptions } from './navigation/nativeStackOptions';
 import { dismissModalsAndRun, navigateAfterDismissingModals } from './navigation/modalNavigation';
-import { renderSharedStackScreens } from './navigation/sharedScreens';
+import { renderTabStackScreens } from './navigation/sharedScreens';
 import { useTheme } from './components/ThemeContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
 import { useCampusPresence } from './utils/campusSubscription';
@@ -393,7 +394,18 @@ const Nav = () => {
                     options={{ headerShown: false }}
                 />
 
-                {renderSharedStackScreens(Stack, { theme, t })}
+                <Stack.Screen
+                    name="HomeCardDetail"
+                    component={HomeCardDetail}
+                    options={{
+                        presentation: 'transparentModal',
+                        animation: 'none',
+                        gestureEnabled: false,
+                        headerShown: false,
+                        contentStyle: { backgroundColor: 'transparent' },
+                    }}
+                />
+                {renderTabStackScreens(Stack, { theme, t })}
             </Stack.Navigator>
         </NavigationContainer>
     );

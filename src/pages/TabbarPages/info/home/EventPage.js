@@ -12,10 +12,10 @@ import {
     View,
     StyleSheet,
     ActivityIndicator,
+    Platform,
     useWindowDimensions,
 } from 'react-native';
 import { AnimatedFlashList } from '@shopify/flash-list';
-import { useNavigation } from '@react-navigation/native';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -33,10 +33,8 @@ import { feedHistory, isCampusCardRead } from '../../../../utils/campusSubscript
 import useFeedImpressions, { feedViewability } from './useFeedImpressions';
 import { takePendingDigest } from '../../../../utils/campusDigest';
 import { trigger } from '../../../../utils/trigger';
-import EventCard from '../components/EventCard';
+import HomeFeedCard from './HomeFeedCard';
 import { readAudience, useBulletinAudience } from '../utils/bulletinAudience';
-import { BulletinCard } from '../BulletinPage';
-import HarborFeedCard from '../components/HarborFeedCard';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 
 import axios from 'axios';
@@ -429,7 +427,6 @@ const fetchFeedUpdates = async ({ base, since, signal }) => {
 // };
 
 const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPadding, bottomPadding, ...listProps }, ref) => {
-    const navigation = useNavigation();
     const { theme } = useTheme();
     const { t, i18n } = useTranslation('common');
     const reducedMotion = useAppReducedMotion();
@@ -679,18 +676,6 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         scrollToTop();
     }, [loadFirstPage, scrollToTop, pendingTotal]);
 
-    const handleHarborTopicPress = useCallback(item => {
-        if (!item?.topic_id) {return;}
-        trigger();
-        logToFirebase('funcUse', { funcName: 'home_harbor_topic' });
-        logToFirebase('clickEvent', { content_type: 'harbor_topic', source: 'info_feed' });
-        // 帖卡一律站內開啟詳情，不跳外部瀏覽器
-        navigation.navigate('HarborTopicDetail', {
-            topicId: item.topic_id,
-            topicTitle: item.title,
-        });
-    }, [navigation]);
-
     useImperativeHandle(ref, () => ({ onRefresh }), [onRefresh]);
 
     const handleEndReached = useCallback(() => {
@@ -842,19 +827,17 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         );
     };
 
-    const renderItem = useCallback(({ item }) => {
+    const renderItem = useCallback(({ item, target }) => {
         return (
             <View style={s.cell}>
-                {item.type === 'um_bulletin' ? (
-                    <BulletinCard item={item.bulletin} cardWidth={cardWidth} />
-                ) : item.type === 'HARBOR_TOPIC' ? (
-                    <HarborFeedCard data={item} cardWidth={cardWidth} onPress={handleHarborTopicPress} />
-                ) : (
-                    <EventCard data={item} cardWidth={cardWidth} inFeed />
-                )}
+                <HomeFeedCard
+                    item={item}
+                    cardWidth={cardWidth}
+                    allowTransition={target === 'Cell' && Platform.OS !== 'web' && !reducedMotion}
+                />
             </View>
         );
-    }, [cardWidth, handleHarborTopicPress, s]);
+    }, [cardWidth, reducedMotion, s]);
 
     // 首頁載入骨架：僅 ARK 活動卡（Harbor 骨架已暫時關閉）
     const renderSkeletonPage = () => (

@@ -6,6 +6,7 @@ import React, {
     useState,
 } from 'react';
 import {
+    ActivityIndicator,
     Linking,
     Platform,
     RefreshControl,
@@ -304,7 +305,7 @@ const EventDetailContent = ({ navigation, route }) => {
     const scrollY = useSharedValue(0);
     const imageScrollViewer = useRef(null);
 
-    const [eventData, setEventData] = useState(undefined);
+    const [loadedEvent, setLoadedEvent] = useState(undefined);
     const [clubData, setClubData] = useState(undefined);
     const [viewerImages, setViewerImages] = useState('');
     const [isLoading, setIsLoading] = useState(true);
@@ -314,9 +315,12 @@ const EventDetailContent = ({ navigation, route }) => {
     const [photoGridWidth, setPhotoGridWidth] = useState(0);
 
     const routeEventData = route.params?.data;
+    const coverTransitionTag = route.params?.coverTransitionTag;
+    // 首幀先用推薦卡的海報、標題和時間。詳情載入後沿用同一個封面元件。
+    const eventData = loadedEvent ?? (coverTransitionTag && isLoading ? routeEventData : undefined);
     const eventId = route.params?.eventId ?? routeEventData?._id;
     const eventTitle = eventData?.title || routeEventData?.title || '';
-    const loadedEventId = eventData?._id;
+    const loadedEventId = loadedEvent?._id;
     const scrollViewRef = useRef(null);
     const canDiscuss = Platform.OS !== 'web' && isClubEventId(eventId);
     const {
@@ -346,7 +350,8 @@ const EventDetailContent = ({ navigation, route }) => {
         });
     }, [eventId, eventTitle, openShare]);
 
-    const coverImgUrl = eventData?.cover_image_url || '';
+    const feedCoverUrl = coverTransitionTag ? resolveDetailMediaUrl(routeEventData?.cover_image_url) : '';
+    const coverImgUrl = loadedEvent?.cover_image_url ?? feedCoverUrl;
     const eventLayout = useEventHeroLayout(coverImgUrl);
     const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
         canShare: Boolean(eventId && eventTitle),
@@ -400,7 +405,7 @@ const EventDetailContent = ({ navigation, route }) => {
             }
             if (card?._id === targetId) {
                 const coverUrl = resolveDetailMediaUrl(card.cover_image_url);
-                setEventData({
+                setLoadedEvent({
                     ...card,
                     cover_image_url: coverUrl,
                     relate_image_url: Array.isArray(card.relate_image_url)
@@ -437,7 +442,7 @@ const EventDetailContent = ({ navigation, route }) => {
                         : [],
                 };
                 const fetchedClub = await getClubData(raw.created_by);
-                setEventData(normalizedEvent);
+                setLoadedEvent(normalizedEvent);
                 setClubData(fetchedClub);
                 setViewerImages(normalizedEvent.cover_image_url);
                 setLoadError(false);
@@ -479,8 +484,8 @@ const EventDetailContent = ({ navigation, route }) => {
     });
 
     const relateImgUrl = useMemo(
-        () => (Array.isArray(eventData?.relate_image_url) ? eventData.relate_image_url : []),
-        [eventData?.relate_image_url],
+        () => (Array.isArray(loadedEvent?.relate_image_url) ? loadedEvent.relate_image_url : []),
+        [loadedEvent?.relate_image_url],
     );
 
     const handleOpenCover = useCallback(() => {
@@ -544,7 +549,7 @@ const EventDetailContent = ({ navigation, route }) => {
     );
 
     const detailRows = useMemo(() => {
-        if (!eventData) { return []; }
+        if (!loadedEvent) { return []; }
         const rows = [];
         if (eventData.location) {
             rows.push({
@@ -575,7 +580,7 @@ const EventDetailContent = ({ navigation, route }) => {
             });
         }
         return rows;
-    }, [clubData, eventData, t]);
+    }, [clubData, eventData, loadedEvent, t]);
 
     const photoTileWidth = photoGridWidth > 0
         ? Math.floor((photoGridWidth - PHOTO_GAP * (PHOTO_COLUMNS - 1)) / PHOTO_COLUMNS)
@@ -619,7 +624,7 @@ const EventDetailContent = ({ navigation, route }) => {
 
     return (
         <View style={styles.page}>
-            <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages} />
+            <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages || coverImgUrl} />
 
             <DialogDIY
                 showDialog={reportChoice}
@@ -652,6 +657,7 @@ const EventDetailContent = ({ navigation, route }) => {
                 }>
                 <DetailHeroSection
                     accessibilityLabel={t('查看活動海報大圖')}
+                    coverTransitionTag={coverImgUrl === feedCoverUrl ? coverTransitionTag : undefined}
                     eventLayout={eventLayout}
                     heroHeight={eventLayout.heroHeight}
                     imageUrl={coverImgUrl}
@@ -826,12 +832,16 @@ const EventDetailContent = ({ navigation, route }) => {
                         </DetailSectionCard>
                     ) : null}
 
-                    <DetailReportButton
-                        label={t('向管理員舉報該活動')}
-                        onPress={() => setReportChoice(true)}
-                    />
+                    {loadedEvent ? (
+                        <DetailReportButton
+                            label={t('向管理員舉報該活動')}
+                            onPress={() => setReportChoice(true)}
+                        />
+                    ) : (
+                        <ActivityIndicator color={theme.themeColor} />
+                    )}
 
-                    {canDiscuss ? (
+                    {loadedEvent && canDiscuss ? (
                         <UMEventDiscussionSection
                             discussion={discussion}
                             isPreviewLoading={isPreviewLoading}
@@ -849,7 +859,7 @@ const EventDetailContent = ({ navigation, route }) => {
                     ]} />
                 </View>
             </Animated.ScrollView>
-            {canDiscuss ? (
+            {loadedEvent && canDiscuss ? (
                 <UMEventDiscussionBar
                     hasTopic={topicId > 0}
                     onCompose={handleDiscussionCompose}

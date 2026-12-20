@@ -6,11 +6,15 @@ export function bulletinTitle(item, language) {
     return (language?.startsWith('en') ? item.titleEn : item.titleZh) || item.titleZh || item.titleEn;
 }
 
-export function openBulletin(navigation, item, source) {
+export function openBulletin(navigation, item, source, openDetail) {
     if (!/^https:\/\/e-bulletin\.um\.edu\.mo\/notice\/\d+\/?$/.test(item.url)) {
         return;
     }
     logToFirebase('funcUse', { funcName: 'um_bulletin', source });
+    if (openDetail) {
+        openDetail('BulletinDetail', { bulletin: item });
+        return;
+    }
     navigateAfterDismissingModals(navigation, 'BulletinDetail', { bulletin: item });
 }
 

@@ -760,6 +760,7 @@ const UMEventContent = ({ navigation, route }) => {
                 showsVerticalScrollIndicator={false}>
                 <DetailHeroSection
                     accessibilityLabel={t('查看活動海報大圖', { ns: 'common' })}
+                    coverTransitionTag={route.params.coverTransitionTag}
                     eventLayout={eventLayout}
                     heroHeight={eventLayout.heroHeight}
                     reducedMotion={reducedMotion}

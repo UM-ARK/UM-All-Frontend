@@ -37,6 +37,7 @@ import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkSh
 import HyperlinkText from '../../../../components/HyperlinkText';
 import ImmersiveHeaderBackButton from '../../../../components/ImmersiveHeaderBackButton';
 import ScalePressable from '../../../../components/ScalePressable';
+import { SharedImage } from '../../../../components/SharedImageTransition';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { BASE_HOST } from '../../../../utils/pathMap';
@@ -384,6 +385,7 @@ export const DetailHeroSection = memo(
     ({
         accessibilityLabel,
         contentFit = 'cover',
+        coverTransitionTag,
         eventLayout,
         heroHeight = DETAIL_HERO_HEIGHT,
         imageUrl,
@@ -417,7 +419,8 @@ export const DetailHeroSection = memo(
             };
         }, [heroHeight, reducedMotion]);
 
-        const showOverlay = imageLoading && hasRemoteUrl;
+        const sharedTag = !reducedMotion && hasRemoteUrl ? coverTransitionTag : undefined;
+        const showOverlay = imageLoading && hasRemoteUrl && !sharedTag;
         const frame = eventLayout?.frame;
         const banner = eventLayout?.banner;
 
@@ -443,7 +446,8 @@ export const DetailHeroSection = memo(
                             />
                         ) : null}
                         <View style={frame ? [frame, frame.borderRadius ? theme.viewShadow : null] : styles.heroImage}>
-                            <Image
+                            <SharedImage
+                                sharedTransitionTag={sharedTag}
                                 source={imageUrl}
                                 style={[styles.heroImage, frame?.borderRadius ? { borderRadius: frame.borderRadius } : null]}
                                 contentFit={frame ? 'contain' : contentFit}
@@ -459,7 +463,7 @@ export const DetailHeroSection = memo(
                                     setImageLoading(false);
                                 }}
                                 onError={() => setImageLoading(false)}
-                                transition={reducedMotion ? 0 : 350}
+                                transition={reducedMotion || sharedTag ? 0 : 350}
                             />
                         </View>
                         {!frame ? (

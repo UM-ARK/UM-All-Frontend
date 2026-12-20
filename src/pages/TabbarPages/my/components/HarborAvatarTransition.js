@@ -1,13 +1,12 @@
 import React from 'react';
-import { useIsFocused } from '@react-navigation/native';
-import { Image } from 'expo-image';
-import Animated, {
-    Easing, SharedTransition, SharedTransitionBoundary,
-} from 'react-native-reanimated';
 
+import { SharedImage } from '../../../../components/SharedImageTransition';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 
-export const PROFILE_FADE_DURATION = 460;
+export {
+    SHARED_IMAGE_DURATION as PROFILE_FADE_DURATION,
+    withSharedImageBoundary as withHarborAvatarBoundary,
+} from '../../../../components/SharedImageTransition';
 
 // 顯示和回程共用同一個收合比例，避免捲到一半時頭像跳位。
 export function profileAvatarLayout(offset, size) {
@@ -21,30 +20,13 @@ export function profileAvatarLayout(offset, size) {
     };
 }
 
-const AnimatedImage = Animated.createAnimatedComponent(Image);
-const transition = SharedTransition.duration(PROFILE_FADE_DURATION)
-    .easing(Easing.bezier(0.23, 1, 0.32, 1));
-
-// 只包住需要配對的兩個頁面。外層 Tabbar 仍有焦點時，不能蓋過內層「我的」。
-export function withHarborAvatarBoundary(Screen) {
-    return function HarborAvatarScreen(props) {
-        const focused = useIsFocused();
-        return (
-            <SharedTransitionBoundary isActive={focused}>
-                <Screen {...props} />
-            </SharedTransitionBoundary>
-        );
-    };
-}
-
 export function SharedHarborAvatar({ userId, ...props }) {
     const reduced = useAppReducedMotion();
     return (
-        <AnimatedImage
+        <SharedImage
             {...props}
             contentFit="cover"
             sharedTransitionTag={!reduced && userId != null ? `harbor-avatar-${userId}` : undefined}
-            sharedTransitionStyle={transition}
         />
     );
 }

@@ -4,17 +4,10 @@ import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/component
 import { HeaderBackButton } from '@react-navigation/elements';
 
 import ScalePressable from '../components/ScalePressable';
-import ImmersiveHeaderBackButton from '../components/ImmersiveHeaderBackButton';
 import { trigger } from '../utils/trigger';
-import { getImmersiveHeroScreenOptions } from './nativeStackOptions';
+import { renderInfoScreens } from './infoScreens';
 
-import ClubDetail from '../pages/TabbarPages/info/club/ClubDetail';
-import EventDetail from '../pages/TabbarPages/info/club/EventDetail';
-import BulletinDetail from '../pages/TabbarPages/info/news/BulletinDetail';
-import NewsDetail from '../pages/TabbarPages/info/news/NewsDetail';
-import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
 import AllEvents from '../pages/TabbarPages/info/club/AllEvents';
-import ArkEvents from '../pages/TabbarPages/info/ArkEvents';
 import SearchScreen from '../pages/TabbarPages/info/home/search/SearchScreen';
 import { renderHarborTopicScreens } from './harborTopicScreens';
 import {
@@ -82,23 +75,8 @@ const ModalIosBackButton = ({ navigation, headerBackProps }) => (
     />
 );
 
-const getImmersiveHeroRouteOptions = (navigation, theme) => ({
-    ...getImmersiveHeroScreenOptions({ theme }),
-    // iOS 沿用原生 Regular 液態玻璃返回鈕；僅 Android 用深色圓鈕兼顧深淺海報
-    ...(Platform.OS === 'android'
-        ? {
-            headerLeft: () => (
-                <ImmersiveHeaderBackButton navigation={navigation} />
-            ),
-        }
-        : {}),
-});
-
-/**
- * 全站共用的二級頁路由註冊：
- * 統一掛載於外層 Root Stack（src/Nav.js），供全站各 Tab、深度鏈接、推播與 Quick Actions 共用。
- */
-export const renderSharedStackScreens = (Stack, { theme, t }) => (
+// 首頁卡片展開後沿用相同的二級頁，讓詳情內的導覽保留返回歷史。
+export const renderTabStackScreens = (Stack, { theme, t }) => (
     <>
         {/* iPhone 維持 Modal 呈現的二級頁（iPad 與 Android 走 card） */}
         <Stack.Group
@@ -149,43 +127,11 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 headerTitle: '',
                 presentation: 'card',
             }}>
-            <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
+            {renderInfoScreens(Stack, { theme, t })}
             <Stack.Screen
                 name="Bus"
                 component={Bus}
                 options={{ headerTitle: t('校園巴士') }}
-            />
-            {/* 圖片大標題頁：沉浸式透明導覽列，海報延伸進狀態列（對齊 UMEventDetail） */}
-            <Stack.Screen
-                name="ClubDetail"
-                component={ClubDetail}
-                options={({ navigation }) =>
-                    getImmersiveHeroRouteOptions(navigation, theme)
-                }
-            />
-            <Stack.Screen
-                name="EventDetail"
-                component={EventDetail}
-                options={({ navigation }) =>
-                    getImmersiveHeroRouteOptions(navigation, theme)
-                }
-            />
-            <Stack.Screen
-                name="BulletinDetail"
-                component={BulletinDetail}
-                options={{ headerTitle: t('公告') }}
-            />
-            <Stack.Screen
-                name="NewsDetail"
-                component={NewsDetail}
-                options={{ headerTitle: t('澳大新聞') }}
-            />
-            <Stack.Screen
-                name="UMEventDetail"
-                component={UMEventDetail}
-                options={({ navigation }) =>
-                    getImmersiveHeroRouteOptions(navigation, theme)
-                }
             />
             {renderHarborTopicScreens(Stack)}
             <Stack.Screen
