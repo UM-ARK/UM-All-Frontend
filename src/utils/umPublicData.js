@@ -25,11 +25,12 @@ const validSnapshot = (source, items) => Array.isArray(items) && items.length > 
         (source === 'agenda' ? row.common.dateFrom : row.common.publishDate);
 });
 
-async function requestData(source, cached, params) {
+async function requestData(source, cached, params, signal) {
     const { fallback } = sources[source];
     try {
         const response = await axios.get(`${UM_EVENTS_API_BASE}/${source}/`, {
             timeout: 5000,
+            signal,
             params: source === 'agenda' ? { fresh: 1 } : undefined,
             headers: {
                 Accept: 'application/json',
@@ -54,9 +55,10 @@ async function requestData(source, cached, params) {
         };
     } catch (error) {
         // 沙盒只用本機快照。校方授權資料只可隨回退請求傳給原有校方網址。
-        if (CAMPUS_SANDBOX) {throw error;}
+        if (CAMPUS_SANDBOX || signal?.aborted) {throw error;}
         const response = await axios.get(fallback, {
             timeout: 15000,
+            signal,
             params,
             headers: { Accept: 'application/json', Authorization: UM_API_TOKEN },
         });
@@ -67,19 +69,25 @@ async function requestData(source, cached, params) {
 }
 
 // 共用時間線與獨立列表的請求，車位每次入頁都向後端確認，只在記憶體保留上次回應。
-export function fetchUMPublicData(source, params) {
+export function fetchUMPublicData(source, params, signal) {
     if (pending.has(source)) {return pending.get(source);}
+    // 放棄預取後，下一次開頁毋須等已取消的請求結束。
+    const release = () => {
+        if (pending.get(source) === request) {pending.delete(source);}
+        signal?.removeEventListener('abort', release);
+    };
     const request = (async () => {
         const { key } = sources[source];
         const cached = key ? await readUMOpenDataCache(key) : lastCarPark;
-        const result = await requestData(source, cached, params);
+        const result = await requestData(source, cached, params, signal);
         if (key) {
             await writeUMOpenDataCache(key, result.items, result);
         } else {
             lastCarPark = result;
         }
         return result;
-    })().finally(() => pending.delete(source));
+    })().finally(release);
     pending.set(source, request);
+    signal?.addEventListener('abort', release);
     return request;
 }

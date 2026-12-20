@@ -250,6 +250,7 @@ function DraggableFrequentTile({
 
                     if (nextTarget !== dragTargetIndex.get()) {
                         dragTargetIndex.set(nextTarget);
+                        scheduleOnRN(trigger, 'snap');
                     }
                 })
                 .onFinalize(() => {
@@ -463,6 +464,7 @@ export default function FrequentFeaturesGrid({
     featureLabelLineHeight,
     featureLabelHeight,
     isTc,
+    getItemPressIn,
     onPressItem,
     onLongPressItem,
     onRemoveItem,
@@ -593,6 +595,7 @@ export default function FrequentFeaturesGrid({
                         },
                     ]}
                     activeOpacity={0.7}
+                    onPressIn={getItemPressIn?.(item)}
                     onPress={() => {
                         onPressItem(item);
                     }}

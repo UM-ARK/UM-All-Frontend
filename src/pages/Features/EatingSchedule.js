@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Clock } from 'phosphor-react-native/src/icons/Clock';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -10,7 +10,7 @@ import Text from '../../components/AppText';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
 import ScalePressable from '../../components/ScalePressable';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
-import { getCourseCatalog } from '../../utils/checkCoursesKits';
+import { getCourseCatalog, getCourseCatalogUpdateVersion } from '../../utils/checkCoursesKits';
 import { useWindowSizeClass } from '../../utils/windowSizeClass';
 import { adddropCatalog } from '../../static/UMCourses/courseCatalogs';
 import { BuildingChart, TimeChart } from './eatingSchedule/EatingScheduleCharts';
@@ -18,6 +18,12 @@ import { SAMPLE_MINUTES, WEEKDAYS, buildSchedule, formatTime, formatWindow, getB
 
 const DAY_LABELS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
 const EMPTY_EVENTS = [];
+const LOADING_SCHEDULE = buildSchedule([]);
+let cachedSchedule;
+
+const getInitialSchedule = () => cachedSchedule?.version === getCourseCatalogUpdateVersion()
+    ? cachedSchedule.schedule
+    : LOADING_SCHEDULE;
 
 /**
  * 根據本科課表統計每日上、下課 Section 數量，
@@ -30,7 +36,7 @@ const EatingSchedule = () => {
     const { isExpanded } = useWindowSizeClass();
     const styles = useMemo(() => getStyles(theme), [theme]);
 
-    const [courses, setCourses] = useState(adddropCatalog?.Courses || []);
+    const [schedule, setSchedule] = useState(getInitialSchedule);
     const [statMode, setStatMode] = useState('end');
     const [now, setNow] = useState(() => moment.tz('Asia/Macau'));
     const [selectedDay, setSelectedDay] = useState(null);
@@ -49,19 +55,24 @@ const EatingSchedule = () => {
     useEffect(() => {
         let isMounted = true;
 
-        const loadScheduleCourses = async () => {
-            const courseData = await getCourseCatalog('adddrop');
-            if (isMounted) {
-                setCourses(
-                    courseData?.Courses ||
-                    adddropCatalog?.Courses ||
-                    [],
-                );
+        const loadSchedule = async () => {
+            const version = getCourseCatalogUpdateVersion();
+            if (cachedSchedule?.version === version) {
+                setSchedule(cachedSchedule.schedule);
+                return;
             }
+            // 先顯示頁面，讀到本機目錄後才統計，避免首屏重複計算內置及快取課表。
+            const catalog = await getCourseCatalog('adddrop').catch(() => null);
+            if (!isMounted) return;
+            const next = buildSchedule(catalog?.Courses || adddropCatalog?.Courses || []);
+            if (catalog?.Courses && version === getCourseCatalogUpdateVersion()) {
+                cachedSchedule = { version, schedule: next };
+            }
+            setSchedule(next);
         };
 
         if (isFocused) {
-            loadScheduleCourses();
+            loadSchedule();
         }
 
         return () => {
@@ -93,7 +104,6 @@ const EatingSchedule = () => {
         };
     }, [isFocused]);
 
-    const schedule = useMemo(() => buildSchedule(courses), [courses]);
     const todayIndex = now.isoWeekday() - 1;
     const today = WEEKDAYS[todayIndex];
     const modeDays = schedule.days[statMode];
@@ -141,7 +151,9 @@ const EatingSchedule = () => {
                             }}
                         />
                     </View>
-                    {daySchedule ? (
+                    {schedule === LOADING_SCHEDULE ? (
+                        <ActivityIndicator color={theme.themeColor} />
+                    ) : daySchedule ? (
                         <>
                             <View style={styles.dayList}>
                                 {visibleDays.map(weekday => {

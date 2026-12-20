@@ -1,7 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
-import { useForeground } from '../../../../utils/useForeground';
+import { useCalendarActivity } from './useCalendarActivity';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     Easing,
@@ -265,7 +264,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
     const theme = coast.moon ? themes.dark : appTheme;
     const { coastCalendar, black, accentForeground, themeColor, themeColorLight, trueWhite, sand, disabled } = theme;
     const { t, i18n } = useTranslation('features');
-    const active = useForeground(useIsFocused());
     const reducedMotion = useAppReducedMotion();
     const isTc = i18n.language === 'tc';
 
@@ -299,13 +297,16 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         reducedMotionSV.set(reducedMotion);
     }, [reducedMotion, reducedMotionSV]);
 
-    useEffect(() => {
+    useCalendarActivity(useCallback(() => {
         phase.set(0);
-        if (active && !reducedMotion) {
+        if (!reducedMotion) {
             phase.set(withRepeat(withTiming(1, { duration: 8000, easing: Easing.linear }), -1));
         }
-        return () => cancelAnimation(phase);
-    }, [active, phase, reducedMotion]);
+        return () => {
+            cancelAnimation(phase);
+            phase.set(0);
+        };
+    }, [phase, reducedMotion]));
 
     const pageMonths = useMemo(() => listYearMonths(minYM, maxYM), [minYM, maxYM]);
     const pageIndex = Math.max(0, pageMonths.indexOf(viewYM));

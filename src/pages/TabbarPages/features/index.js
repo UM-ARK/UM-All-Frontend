@@ -65,6 +65,7 @@ import {
 import { balanceColumns } from '../../../utils/balanceColumns';
 import CustomBottomSheet from '../../../utils/BottomSheet';
 import { getFunctionArr } from './FeatureList';
+import { getServicePressIn } from '../../Features/serviceRequests';
 import FeatureSearchBar from './FeatureSearchBar';
 import { FeaturesChromeProvider, useFeaturesChrome } from './FeaturesChromeContext';
 import ImportantDates, { DateDetailSheet, DateTerms, SearchMatch, datePreview } from './calendar/ImportantDatesPanel';
@@ -630,20 +631,18 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 return;
             }
 
-            setTimeout(() => {
-                if (go_where === 'Webview' || go_where === 'Linking') {
-                    // 有指定 mode（如校園地圖 fullScreen）時傳入；其餘預設 Modal
-                    openLink({
-                        URL: webview_param.url,
-                        mode: webview_param.mode,
-                    });
-                } else if (go_where === COURSE_TAB_ROUTE) {
-                    // 此入口對應「課表模擬」，需落在選課頁的課表段落
-                    navigateToCourseTab(navigation, { segment: 'timetable' });
-                } else {
-                    navigation.navigate(go_where);
-                }
-            }, 50);
+            if (!isInAppRoute) {
+                // 有指定 mode（如校園地圖 fullScreen）時傳入；其餘預設 Modal
+                openLink({
+                    URL: webview_param.url,
+                    mode: webview_param.mode,
+                });
+            } else if (go_where === COURSE_TAB_ROUTE) {
+                // 此入口對應「課表模擬」，需落在選課頁的課表段落
+                navigateToCourseTab(navigation, { segment: 'timetable' });
+            } else {
+                navigation.navigate(go_where);
+            }
         },
         [harborStatus, harborUser, login, navigation, t, openDates],
     );
@@ -733,6 +732,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                             paddingTop: isEditingFrequent ? verticalScale(2) : 0,
                         }}
                         activeOpacity={0.7}
+                        onPressIn={isEditingFrequent ? undefined : getServicePressIn(item)}
                         onPress={handlePress}
                         onLongPress={isEditingFrequent ? undefined : () => handleFeatureLongPress(item)}>
                         {isMatch ? (
@@ -1171,6 +1171,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                                     featureLabelLineHeight={featureLabelLineHeight}
                                     featureLabelHeight={featureLabelHeight}
                                     isTc={isTc}
+                                    getItemPressIn={getServicePressIn}
                                     onPressItem={handleFeaturePress}
                                     onLongPressItem={handleFeatureLongPress}
                                     onRemoveItem={handleRemoveFrequent}

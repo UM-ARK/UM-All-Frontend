@@ -12,7 +12,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTheme} from '../../components/ThemeContext';
 import ARKImageView from '../../components/ARKImageView';
 import ScalePressable from '../../components/ScalePressable';
-import {UM_BUS_LIVE, UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS_STATS, UM_MAP} from '../../utils/pathMap';
+import {UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS_STATS, UM_MAP} from '../../utils/pathMap';
+import {busLiveRequest} from './serviceRequests';
 import {openLink} from '../../utils/browser';
 import {logToFirebase} from '../../utils/firebaseAnalytics';
 import {getLocalStorage, setLocalStorageSilently} from '../../utils/storageKits';
@@ -379,7 +380,7 @@ const BusScreen = ({navigation}) => {
         }
         requestInFlightRef.current = true;
         controllerRef.current?.abort();
-        const controller = new AbortController();
+        const {controller, promise} = busLiveRequest.take();
         controllerRef.current = controller;
         if (manual) {
             setIsRefreshing(true);
@@ -389,12 +390,10 @@ const BusScreen = ({navigation}) => {
 
         let staleLive = null;
         try {
-            const response = await axios.get(UM_BUS_LIVE, {
-                signal: controller.signal,
-                timeout: 8000,
-                // 避免 Android OkHttp 的 HTTP 磁碟快取回傳過時的校巴快照。
-                headers: {'Cache-Control': 'no-cache'},
-            });
+            const response = await promise;
+            if (controller.signal.aborted) {
+                return;
+            }
             const live = normalizeBusLive(response.data);
             if (!isBusLiveSnapshotFresh(live)) {
                 staleLive = live;

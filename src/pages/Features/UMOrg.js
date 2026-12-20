@@ -5,12 +5,11 @@ import { View, TouchableOpacity, StyleSheet, Image, ImageBackground, ScrollView,
 import Text from '../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../components/ThemeContext';
 import Skeleton, { SkeletonBone } from '../../components/Skeleton';
-import { UM_API_TOKEN, UM_ORG } from '../../utils/pathMap';
+import { umOrgRequest } from './serviceRequests';
 import { openLink } from '../../utils/browser';
 
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
-import axios from 'axios';
 import { t } from 'i18next';
 import Toast from 'react-native-simple-toast';
 import lodash from 'lodash';
@@ -164,24 +163,22 @@ const UMOrg = ({ navigation }) => {
     const [loading, setLoading] = useState(true);
     const [searchText, setSearchText] = useState('');
 
-    const controller = new AbortController();
+    const controllerRef = useRef(null);
     const searchBarRef = useRef(null);
 
     async function getUMOrg() {
+        controllerRef.current?.abort();
+        const { controller, promise } = umOrgRequest.take();
+        controllerRef.current = controller;
         try {
-            const res = await axios.get(UM_ORG, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
-                signal: controller.signal,
-            });
-
+            const res = await promise;
+            if (controller.signal.aborted) return;
             const data = res.data;
             setOrgData(data._embedded);
             setDisplayOrgData(data._embedded);
             setLoading(false);
         } catch (error) {
+            if (controller.signal.aborted) return;
             if (error.code == 'ERR_NETWORK' || error.code == 'ECONNABORTED') {
                 Toast.show('Network Error!');
             }
@@ -193,7 +190,7 @@ const UMOrg = ({ navigation }) => {
         getUMOrg();
 
         return () => {
-            controller.abort();
+            controllerRef.current?.abort();
         };
     }, []);
 

@@ -7,7 +7,7 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import {fetchUMPublicData} from '../../utils/umPublicData';
+import {carParkRequest} from './serviceRequests';
 import moment from 'moment-timezone';
 import {
     moderateScale,
@@ -144,13 +144,8 @@ const CarPark = () => {
     );
 
     const getData = useCallback(async () => {
-        const macauTime = moment
-            .tz(new Date(), 'Asia/Macau')
-            .subtract(30, 'minutes')
-            .format('YYYY-MM-DDTHH:mm:ss');
-
         try {
-            const {items: result} = await fetchUMPublicData('car-park', {date_from: macauTime});
+            const {items: result} = await carParkRequest.take().promise;
 
             setData(Array.isArray(result) ? result.slice(0, 5) : []);
         } catch (error) {
