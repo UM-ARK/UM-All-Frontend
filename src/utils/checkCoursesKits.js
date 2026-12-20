@@ -394,17 +394,21 @@ async function upgradeHistoricalCourseCatalog(cachedCatalog, programmeLevel, sto
                     formatCreditUnits(row.credits),
                 ]),
         );
+        let filledCredits = false;
         const Courses = cachedCatalog.Courses.map(row => {
             const courseCode = String(row?.['Course Code'] || '').trim();
+            const existing = formatCreditUnits(row?.['Credit Units']);
+            const credits = existing || creditsByCode.get(courseCode) || '';
+            if (!existing && credits) {
+                filledCredits = true;
+            }
             return {
                 ...row,
-                'Credit Units': creditsByCode.has(courseCode)
-                    ? creditsByCode.get(courseCode)
-                    : formatCreditUnits(row?.['Credit Units']),
+                'Credit Units': credits,
             };
         });
         // 目錄暫時缺失時保留舊版，下次讀取再補學分。
-        if (!Courses.some(row => row['Credit Units'] !== '')) {
+        if (!filledCredits && (!Courses.length || Courses.some(row => !row['Credit Units']))) {
             return { catalog: cachedCatalog, source: 'cache' };
         }
         const upgradedCatalog = {
