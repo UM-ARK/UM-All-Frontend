@@ -147,6 +147,7 @@ import { Umbrella } from 'phosphor-react-native/src/icons/Umbrella';
 import { Coffee } from 'phosphor-react-native/src/icons/Coffee';
 import { ArrowRight } from 'phosphor-react-native/src/icons/ArrowRight';
 import { ArrowUp } from 'phosphor-react-native/src/icons/ArrowUp';
+import { ArrowDown } from 'phosphor-react-native/src/icons/ArrowDown';
 import { ArrowSquareUp } from 'phosphor-react-native/src/icons/ArrowSquareUp';
 import { At } from 'phosphor-react-native/src/icons/At';
 import { Checks } from 'phosphor-react-native/src/icons/Checks';
@@ -338,6 +339,7 @@ export const phosphorFeatureIcons = {
     // 共用操作及通知
     'arrow-right': ArrowRight,
     'arrow-up': ArrowUp,
+    'arrow-down': ArrowDown,
     'arrow-square-up': ArrowSquareUp,
     at: At,
     checks: Checks,

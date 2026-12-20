@@ -101,7 +101,7 @@ export default function NewsScreen() {
     const pageScrollPosition = useRef(new Animated.Value(INITIAL_TAB_INDEX)).current;
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
 
-    const [campusAway, setCampusAway] = useState(false);
+    const [campusReturnDirection, setCampusReturnDirection] = useState('up');
     const [resultsAway, setResultsAway] = useState(false);
     const [campusSearching, setCampusSearching] = useState(false);
     const [pageIndex, setPageIndex] = useState(INITIAL_TAB_INDEX);
@@ -384,7 +384,7 @@ export default function NewsScreen() {
     const listTopChromeHeight = useNativeHeader ? nativeHeaderHeight : androidChromeHeight;
 
     const showSharedScrollTop = activeTabKey === 'campus'
-        ? (searchingCampus ? !!searchQueries.campus?.trim() && resultsAway : campusAway)
+        ? (!searchingCampus || (!!searchQueries.campus?.trim() && resultsAway))
         : activeTabKey === 'home' && !homeSearching;
 
     return (
@@ -511,7 +511,7 @@ export default function NewsScreen() {
                             searchQuery={searchQueries.campus}
                             onSelectQuery={selectSearchQuery}
                             searching={searchingCampus}
-                            onShowReturn={setCampusAway}
+                            onReturnDirectionChange={setCampusReturnDirection}
                             onShowResultsReturn={setResultsAway}
                         />
                     ) : null}
@@ -523,6 +523,7 @@ export default function NewsScreen() {
                     viewport={viewport}
                     topInset={listTopChromeHeight}
                     visible={showSharedScrollTop}
+                    direction={activeTabKey === 'campus' && !searchingCampus ? campusReturnDirection : 'up'}
                     onScrollToTop={onScrollToTopPress}
                     style={styles.scrollTopButton}
                 />

@@ -45,7 +45,7 @@ const Separator = ({ leadingItem, trailingItem }) => (
 
 const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     active, topHeaderHeight, searchQuery: inputQuery, searching, onSelectQuery,
-    onShowReturn, onShowResultsReturn,
+    onReturnDirectionChange, onShowResultsReturn,
 }, ref) {
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
@@ -181,7 +181,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     }, [focusIndex, topHeaderHeight]);
 
     // 今天前面已有歷史資料，回頂按鈕以封面為基準。
-    const away = useRef(false);
+    const returnDirection = useRef('up');
 
     const handleScroll = ({ nativeEvent }) => {
         updateIndicator(nativeEvent);
@@ -193,10 +193,10 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         if (!layout) {return;}
         const y = nativeEvent.contentOffset.y;
         const distance = y - (layout.y + list.getFirstItemOffset() - topHeaderHeight);
-        const show = Math.abs(distance) > verticalScale(140);
-        if (away.current !== show) {
-            away.current = show;
-            onShowReturn(show);
+        const direction = distance < -1 ? 'down' : 'up';
+        if (returnDirection.current !== direction) {
+            returnDirection.current = direction;
+            onReturnDirectionChange(direction);
         }
     };
 
