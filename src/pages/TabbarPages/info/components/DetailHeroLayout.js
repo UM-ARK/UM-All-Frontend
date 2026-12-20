@@ -371,6 +371,7 @@ export const useEventHeroLayout = imageUrl => {
     return {
         heroHeight,
         clearPosterTop: Boolean(frame && ratio < 1),
+        ratio,
         frame,
         banner,
         onLoad,
@@ -423,6 +424,18 @@ export const DetailHeroSection = memo(
         const showOverlay = imageLoading && hasRemoteUrl && !sharedTag;
         const frame = eventLayout?.frame;
         const banner = eventLayout?.banner;
+        const imageFrameRef = useRef(null);
+        const handleImagePress = () => {
+            const ratio = eventLayout?.ratio;
+            if (reducedMotion || !ratio || !imageFrameRef.current?.measureInWindow) {
+                onImagePress?.();
+                return;
+            }
+            imageFrameRef.current.measureInWindow((x, y, width, height) => {
+                const origin = width > 0 && height > 0 ? { x, y, width, height, ratio } : null;
+                onImagePress?.({ origin });
+            });
+        };
 
         return (
             <View
@@ -434,7 +447,7 @@ export const DetailHeroSection = memo(
                         accessibilityLabel={accessibilityLabel}
                         accessibilityRole="button"
                         disabled={!imageUrl || !onImagePress}
-                        onPress={onImagePress}
+                        onPress={handleImagePress}
                         style={styles.heroPressable}>
                         {frame ? (
                             <Image
@@ -445,7 +458,10 @@ export const DetailHeroSection = memo(
                                 blurRadius={banner ? 32 : 55}
                             />
                         ) : null}
-                        <View style={frame ? [frame, frame.borderRadius ? theme.viewShadow : null] : styles.heroImage}>
+                        <View
+                            ref={imageFrameRef}
+                            collapsable={false}
+                            style={frame ? [frame, frame.borderRadius ? theme.viewShadow : null] : styles.heroImage}>
                             <SharedImage
                                 sharedTransitionTag={sharedTag}
                                 source={imageUrl}

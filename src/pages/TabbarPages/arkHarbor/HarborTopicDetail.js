@@ -552,8 +552,8 @@ const HarborTopicDetail = ({
         [listHeaderHeight, listBottomInset],
     );
 
-    const openImage = useCallback(index => {
-        imageViewerRef.current?.handleOpenImage(index);
+    const openImage = useCallback((index, previewUri) => {
+        imageViewerRef.current?.handleOpenImage(index, { previewUri });
     }, []);
 
     const openMentionedCourse = useCallback(

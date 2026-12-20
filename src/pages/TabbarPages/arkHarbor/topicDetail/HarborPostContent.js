@@ -802,7 +802,7 @@ const HarborPostContent = memo(
                         });
                         if (action?.type === 'image') {
                             trigger();
-                            onOpenImage(action.imageIndex);
+                            onOpenImage(action.imageIndex, normalizeHtmlUrl(sourceUrl));
                             return;
                         }
                         if (action?.type === 'link') {
@@ -821,7 +821,7 @@ const HarborPostContent = memo(
                         });
                         if (action?.type === 'image') {
                             trigger();
-                            onOpenImage(action.imageIndex);
+                            onOpenImage(action.imageIndex, normalizeHtmlUrl(src));
                             return;
                         }
                         if (action?.type === 'link') {

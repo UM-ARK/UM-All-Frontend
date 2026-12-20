@@ -740,9 +740,9 @@ const UMEventContent = ({ navigation, route }) => {
         setSelectedLanguage(opt.langIndex);
     }, [languageSegmentOptions, selectedLanguage]);
 
-    const handleImagePress = useCallback(() => {
+    const handleImagePress = useCallback(options => {
         trigger();
-        imageScrollViewer.current?.handleOpenImage(0);
+        imageScrollViewer.current?.handleOpenImage(0, options);
     }, []);
 
     return (

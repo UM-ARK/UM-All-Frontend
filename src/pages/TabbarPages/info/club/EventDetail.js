@@ -488,11 +488,11 @@ const EventDetailContent = ({ navigation, route }) => {
         [loadedEvent?.relate_image_url],
     );
 
-    const handleOpenCover = useCallback(() => {
+    const handleOpenCover = useCallback(options => {
         if (!coverImgUrl) { return; }
         trigger();
         setViewerImages(coverImgUrl);
-        imageScrollViewer.current?.handleOpenImage(0);
+        imageScrollViewer.current?.handleOpenImage(0, options);
     }, [coverImgUrl]);
 
     const handleOpenRelatedPhoto = useCallback(index => {
