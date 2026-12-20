@@ -130,6 +130,14 @@ describe('ARK ALL 程式碼規範靜態守門', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('分開渲染的捲動頂欄須傳入 blurTarget，普通列表可直接用 ScrollEdgeContent', () => {
+        const offenders = findOffenders(
+            pageFiles,
+            /<(?:Top|Harbor)ScrollEdgeBackdrop\b(?![^>]*\bblurTarget\s*=)/,
+        );
+        expect(offenders).toEqual([]);
+    });
+
     it('僅 src/utils/trigger.js 可直接匯入 expo-haptics', () => {
         const offenders = findOffenders(
             allAppFiles,

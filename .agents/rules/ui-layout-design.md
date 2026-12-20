@@ -32,6 +32,13 @@
 - **底部 ActionSheet 生命週期與 Modal 切換**：一律透過 `ControlledActionSheet`（`src/components/ControlledActionSheet.js`）使用 `react-native-actions-sheet`（由狀態機防止在 `closed`/`closing` 時重複呼叫 `hide()` 觸發 ~700ms 動畫／`onDismiss` 鎖並吞掉下一次 `show()`）；從 Sheet 內跳轉頁面、開 `AppShareSheet`／`WebBrowser`／系統分享前，必須先 `hide()` 並於 `onClose` 後才執行後續切換，禁止在 `ActionSheet` 仍呈現在畫面上時直接 `navigate()` 或僅等一幀 `requestAnimationFrame` 搶開第二個原生 Modal。
 - **液態玻璃克制原則**：僅用於每頁 **2–4 個關鍵懸浮點**（導覽列、底部 Tabbar、懸浮 FAB、圖片檢視器疊加鈕），**不可用於列表卡片內、小 Badge、輸入框或整頁背景**。`isLiquidGlassSupported === false` 時必須手動提供實色／半透明背景（`theme.white`／`theme.glass`）與 `theme.viewShadow`。
 
+### 捲動頂欄柔化
+
+- 一般列表參考 `src/pages/TabbarPages/info/home/index.js`。將列表放入 `ScrollEdgeContent`，傳入含安全區和固定工具列的 `headerHeight`，以及該列表的 `scrollY`。頂部留白、跳樓和閱讀位置要避開同一段懸浮區。左右分欄各自綁定，參考搵課。
+- 頂欄與列表分開渲染時，先掛載 `<ScrollEdgeTarget target={target}>` 包住捲動內容，再於外面渲染 `<TopScrollEdgeBackdrop blurTarget={target} ... />`。兩者共用同一個穩定的 ref。固定標題、搜尋、返回、回覆欄和遮罩本身留在取樣範圍外。
+- iOS 17／18 也支援模糊。Android 12 起由共用元件指定原生取樣方法，較舊版本由 Expo 自動降級。頁面沿用共用強度和漸變，避免再疊一層白底或壁紙藍色。卡片、海報和獨立按鈕的局部效果另行處理。
+- 視覺判斷見[捲動頂欄驗收](../skills/verify-ark-all/features/scroll-edge.md)。半透明仍可能看清背後細字，單靠截圖顏色變淡不足以證明有模糊。
+
 ## 三、觸覺回饋語意（`trigger()`）
 
 - 所有可互動元件應有觸覺回饋；語意分類詳見 `src/utils/trigger.js`。

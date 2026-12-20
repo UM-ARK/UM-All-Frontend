@@ -14,6 +14,7 @@
 
 ## 核心設計與領域護欄（機器無法完全攔截的判斷）
 
+- **捲動頂欄**：內容會捲到固定頂欄下方時，優先用 `src/components/TopScrollEdgeBackdrop.js` 的 `ScrollEdgeContent` 包住捲動區，每欄獨立取樣。固定按鈕留在外面。分開渲染時見 `.agents/rules/ui-layout-design.md`，勿以液態玻璃支援狀態決定是否柔化。
 - **篩選與分段切換**：選課頁的小型文字篩選（如搵課 CMRE／GE）複用 `CourseFilterChip`；頁內滑塊式分段切換用 `SegmentedTabControl`（計劃修讀狀態用 `inset medium fullWidth`），導覽列用 `NativeHeaderSegmentControl`。勿逐頁自製選中樣式。
 - **大按鈕**：表單提交、底部面板及並排確認用 `SheetActionButton`。同一組最多一個實心主操作，次要、取消及破壞性操作按 `.agents/rules/ui-layout-design.md` 選 `variant`。勿在頁面另寫膠囊樣式或重複觸發輕觸回饋。
 - **主題與排版**：顏色全取 `useTheme()`（`src/components/ThemeContext.js`），日常容器用 `theme.tonal` 淺底配原色前景，跨平台陰影用 `theme.viewShadow`（勿手寫 `shadowColor`/`elevation`），文字套 `uiStyle.defaultText` 與 `scale()`。
