@@ -31,7 +31,6 @@ import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
 import { uiStyle, ThemeContext } from '../../../components/ThemeContext';
 import { NEWS_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
-import { trigger } from '../../../utils/trigger';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { readUMOpenDataCache } from '../../../utils/umOpenDataCache';
 
@@ -316,7 +315,6 @@ const NewsPage = forwardRef(function NewsPage({
                     accessibilityRole="button"
                     style={[styles.topNewsPressable, { minHeight: topNewsHeight, paddingTop: topHeaderHeight }]}
                     onPress={() => {
-                        trigger();
                         navigation.navigate('NewsDetail', { data: topNews });
                     }}>
                     <View style={styles.topNewsOverlay}>

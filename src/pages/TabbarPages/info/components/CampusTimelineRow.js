@@ -5,7 +5,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
-import { trigger } from '../../../../utils/trigger';
 import { bulletinTitle, openBulletin } from '../utils/bulletinDisplay';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import { agendaRowStyles } from './EventAgendaRow';
@@ -133,7 +132,6 @@ const CampusTimelineRow = ({
     const typeLabel = isBulletin ? t('公告') : t('新聞');
 
     const handlePress = useCallback(() => {
-        trigger();
         onSearchResultPress?.(searchQuery);
         if (isBulletin) {
             openBulletin(navigation, item, 'campus_timeline');

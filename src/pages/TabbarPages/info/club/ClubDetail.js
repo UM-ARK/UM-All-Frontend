@@ -42,7 +42,6 @@ import {
     GET,
     MAIL,
 } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../utils/windowSizeClass';
 import {
     CLUB_HERO_HEIGHT,
@@ -344,7 +343,6 @@ const ClubDetail = ({ navigation, route }) => {
         } catch (err) {
             console.log('err', err);
             if (refreshing) {
-                trigger('error');
                 Toast.show(t('組織資料載入失敗，請檢查網絡後再試'));
             } else {
                 setLoadError(true);
@@ -398,21 +396,18 @@ const ClubDetail = ({ navigation, route }) => {
         : Boolean(clubData?.intro);
 
     const handleOpenCover = useCallback(() => {
-        trigger();
         setViewerImages(photos.length > 0 ? photos : ARK_LETTER_IMG);
         imageScrollViewer.current?.handleOpenImage(0);
     }, [photos]);
 
     const handleOpenLogo = useCallback(() => {
         if (!clubData?.logo_url) { return; }
-        trigger();
         setViewerImages(clubData.logo_url);
         imageScrollViewer.current?.handleOpenImage(0);
     }, [clubData?.logo_url]);
 
     const handleOpenPhoto = useCallback(index => {
         if (!photos.length) { return; }
-        trigger();
         setViewerImages(photos);
         imageScrollViewer.current?.handleOpenImage(index);
     }, [photos]);
@@ -446,7 +441,6 @@ const ClubDetail = ({ navigation, route }) => {
                     <ScalePressable
                         accessibilityRole="button"
                         onPress={() => {
-                            trigger();
                             getData(clubNum);
                         }}
                         style={styles.retryButton}>
@@ -628,7 +622,6 @@ const ClubDetail = ({ navigation, route }) => {
                                 <ScalePressable
                                     accessibilityRole="button"
                                     onPress={() => {
-                                        trigger();
                                         navigation.navigate('AllEvents', { clubData });
                                     }}
                                     style={styles.checkAllButton}>

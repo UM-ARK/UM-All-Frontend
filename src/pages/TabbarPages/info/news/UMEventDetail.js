@@ -36,7 +36,6 @@ import {
 } from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../utils/trigger';
 import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
 import {
     DetailHeroSection,
@@ -525,7 +524,6 @@ const UMEventDetail = ({ navigation, route }) => {
                     accessibilityRole="button"
                     style={{ padding: scale(14) }}
                     onPress={() => {
-                        trigger();
                         setLoaded(null);
                         setAttempt(value => value + 1);
                     }}>
@@ -736,12 +734,10 @@ const UMEventContent = ({ navigation, route }) => {
         if (!opt || opt.langIndex === selectedLanguage) {
             return;
         }
-        trigger('selection');
         setSelectedLanguage(opt.langIndex);
     }, [languageSegmentOptions, selectedLanguage]);
 
     const handleImagePress = useCallback(options => {
-        trigger();
         imageScrollViewer.current?.handleOpenImage(0, options);
     }, []);
 

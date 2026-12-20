@@ -9,7 +9,6 @@ import Skeleton, { SkeletonBone } from '../../../components/Skeleton';
 import { BASE_HOST, USUAL_Q } from '../../../utils/pathMap';
 import { clubTagList, clubTagMap } from '../../../utils/clubMap';
 import { openLink } from '../../../utils/browser';
-import { trigger } from '../../../utils/trigger';
 import { overlayTabBarOffset } from '../../../utils/tabBarLayout';
 import ClubCard, { clubCardStyles } from './components/ClubCard';
 import ArkEventsPreview from './components/ArkEventsPreview';
@@ -407,7 +406,6 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
                             return (
                                 <ScalePressable
                                     onPress={() => {
-                                        trigger('selection');
                                         scrollToSection(isEventsItem ? -1 : sectionIndex);
                                     }}
                                     style={{

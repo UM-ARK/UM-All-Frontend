@@ -15,7 +15,6 @@ import {
     ARK_WIKI_ABOUT_ARK,
     GITHUB_ACTIVITY,
 } from '../../../utils/pathMap';
-import { trigger } from '../../../utils/trigger';
 import { getLocalAppVersion } from '../../../utils/appUpdateKits';
 import { useSupportUs } from '../../../contexts/SupportUsContext';
 
@@ -101,7 +100,6 @@ const AboutPage = ({ navigation }) => {
                                 borderColor: themeColorUltraLight,
                             }}
                             onPress={() => {
-                                trigger();
                                 i18n.changeLanguage('tc');
                             }}
                             disabled={i18n.language === 'tc'}
@@ -116,7 +114,6 @@ const AboutPage = ({ navigation }) => {
                                 borderColor: themeColorUltraLight,
                             }}
                             onPress={() => {
-                                trigger();
                                 i18n.changeLanguage('en');
                             }}
                             disabled={i18n.language === 'en'}
@@ -135,7 +132,6 @@ const AboutPage = ({ navigation }) => {
                         }}
                         activeOpacity={0.8}
                         onPress={() => {
-                            trigger();
                             Alert.alert(
                                 t('重要提示', { ns: 'about' }),
                                 `${t('您可能需要重新加載圖片，會消耗流量！', { ns: 'about' })}
@@ -145,15 +141,11 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                                     {
                                         text: 'No',
                                         style: 'cancel',
-                                        onPress: () => {
-                                            trigger();
-                                        },
                                     },
                                     {
                                         text: 'Yes',
                                         style: 'destructive',
                                         onPress: async () => {
-                                            trigger();
                                             await AsyncStorage.clear();
                                             reloadAppAsync();
                                             Alert.alert('已清除所有緩存');
@@ -180,7 +172,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                             {t('ARK Describe 4_1', { ns: 'about' })}
                             <Text style={{ ...s.highlightText }}
                                 onPress={() => {
-                                    trigger();
                                     openLink(GITHUB_PAGE);
                                 }}
                             >
@@ -200,7 +191,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                         <Text style={{ ...s.bodyText }}>
                             {t('Official Website', { ns: 'about' })}
                             <Text style={{ ...s.highlightText }} onPress={() => {
-                                trigger();
                                 openLink(BASE_HOST);
                             }}
                                 selectable
@@ -214,7 +204,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                             <Text style={{ ...s.highlightText }}
                                 selectable
                                 onPress={() => {
-                                    trigger();
                                     Linking.openURL('mailto:' + MAIL);
                                 }}
                             >{MAIL}</Text>
@@ -223,7 +212,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
 
                     <TouchableOpacity
                         onPress={() => {
-                            trigger();
                             openSupportUs('about');
                         }}
                         style={{ marginTop: scale(5) }}
@@ -232,7 +220,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={() => {
-                            trigger();
                             openLink(GITHUB_UPDATE_PLAN);
                         }}
                         style={{ marginTop: scale(5) }}
@@ -241,7 +228,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={() => {
-                            trigger();
                             openLink(GITHUB_ACTIVITY);
                         }}
                         style={{ marginTop: scale(5) }}
@@ -255,7 +241,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                     <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => {
-                            trigger();
                             openLink(ARK_WIKI_ABOUT_ARK);
                         }}>
                         <Text style={{ ...s.highlightText }}>{`${t('ABOUT')} ARK ALL`}</Text>
@@ -264,7 +249,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                     <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => {
-                            trigger();
                             openLink(USUAL_Q);
                         }}>
                         <Text style={{ ...s.highlightText }}>{`${t('Common Issues', { ns: 'about' })}`}</Text>
@@ -273,7 +257,6 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                     <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => {
-                            trigger();
                             openLink(USER_AGREE);
                         }}>
                         <Text style={{ ...s.highlightText }}>{`${t('Privacy Policy & User Agreement', { ns: 'about' })}`}</Text>

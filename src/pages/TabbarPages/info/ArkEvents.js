@@ -5,7 +5,6 @@ import { scale } from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
-import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import ArkEventRow from './components/ArkEventRow';
 import { useArkEvents } from './useArkEvents';
@@ -57,7 +56,6 @@ const ArkEvents = ({ route }) => {
                         </Text>
                         {error && (
                             <ScalePressable accessibilityRole="button" onPress={() => {
-                                trigger('tap');
                                 refresh();
                             }}>
                                 <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>

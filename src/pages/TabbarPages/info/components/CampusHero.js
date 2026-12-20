@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 
 import { NavigationContext } from '@react-navigation/native';
@@ -101,7 +100,6 @@ const CampusHero = ({ news }) => {
                 accessibilityRole="button"
                 accessibilityLabel={[t('澳大焦點'), title].filter(Boolean).join(' ')}
                 onPress={() => {
-                    trigger();
                     navigation.navigate('NewsDetail', { data: news });
                 }}>
                 <View pointerEvents="none" style={styles.photo}>

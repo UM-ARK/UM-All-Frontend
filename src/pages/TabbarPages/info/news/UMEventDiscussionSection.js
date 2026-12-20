@@ -42,7 +42,6 @@ import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
 import { useTranslation } from 'react-i18next';
 import { isClubEventId } from '../../../../utils/eventDiscussionId';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 // 24 小時內顯示相對時間，其餘顯示日期。
@@ -305,7 +304,6 @@ export function useEventDiscussionActions({
                 outcome: 'no_target',
                 ...discussionStateParams,
             });
-            trigger('warning');
             Toast.show('此活動暫時無法建立討論，請稍後再試');
         }
     }, [actionEvent, arkEventId, eventTopicTitle, harborLogin, harborStatus, hasReplies, navigation, refreshMeta, t, topicId]);
@@ -492,7 +490,6 @@ const UMEventDiscussionSection = ({
                         accessibilityLabel="查看全部討論"
                         hitSlop={scale(8)}
                         onPress={() => {
-                            trigger();
                             onOpenTopic?.('section_open_all');
                         }}
                         style={staticStyles.openAll}>
@@ -677,7 +674,6 @@ export const UMEventDiscussionBar = ({
                 accessibilityRole="button"
                 accessibilityLabel="參與活動討論"
                 onPress={() => {
-                    trigger();
                     onCompose?.('bar_input');
                 }}
                 style={[
@@ -706,7 +702,6 @@ export const UMEventDiscussionBar = ({
                     accessibilityRole="button"
                     accessibilityLabel="查看全部討論"
                     onPress={() => {
-                        trigger();
                         onOpenTopic?.('bar_count');
                     }}
                     style={[
@@ -732,7 +727,6 @@ export const UMEventDiscussionBar = ({
                     accessibilityRole="button"
                     accessibilityLabel="查看同學討論"
                     onPress={() => {
-                        trigger();
                         onScrollToDiscussion?.();
                     }}
                     style={[

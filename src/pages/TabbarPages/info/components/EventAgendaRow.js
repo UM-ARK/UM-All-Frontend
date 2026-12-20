@@ -5,7 +5,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
-import { trigger } from '../../../../utils/trigger';
 import {
     formatAgendaDateRange,
     readEventDetailText,
@@ -133,7 +132,6 @@ const EventAgendaRow = ({
     const endColor = timeStart || dimmed ? black.third : accentForeground;
 
     const handlePress = useCallback(() => {
-        trigger();
         onSearchResultPress?.(searchQuery);
         setTimeout(() => {
             navigateAfterDismissingModals(navigation, 'UMEventDetail', {

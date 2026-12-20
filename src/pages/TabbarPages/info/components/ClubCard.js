@@ -3,7 +3,6 @@ import { View, StyleSheet } from 'react-native';
 
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -21,7 +20,6 @@ const ClubCard = ({ data }) => {
 
     // 點擊跳轉組織詳情
     const handleJumpToDetail = useCallback(() => {
-        trigger();
         setTimeout(() => {
             navigation.navigate('ClubDetail', {
                 data: data,

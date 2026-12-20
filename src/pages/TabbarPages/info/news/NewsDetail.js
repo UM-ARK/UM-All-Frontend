@@ -7,7 +7,6 @@ import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/
 import { ANDROID_UI_FONT_FAMILY } from '../../../../components/typography';
 import ARKImageView from '../../../../components/ARKImageView';
 import { openLink } from '../../../../utils/browser';
-import { trigger } from '../../../../utils/trigger';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import {
@@ -408,7 +407,6 @@ const NewsDetail = ({ route, navigation }) => {
                     if (!href || href.startsWith('#')) {
                         return;
                     }
-                    trigger();
                     handleHyperLink(href);
                 },
             },
@@ -428,11 +426,9 @@ const NewsDetail = ({ route, navigation }) => {
                         return;
                     }
                     if (action.type === 'image') {
-                        trigger();
                         imageScrollViewer.current?.handleOpenImage(action.index);
                         return;
                     }
-                    trigger();
                     handleHyperLink(action.url);
                 },
             },
@@ -462,7 +458,6 @@ const NewsDetail = ({ route, navigation }) => {
                                     if (!opt || opt.langIndex === chooseMode) {
                                         return;
                                     }
-                                    trigger('selection');
                                     setChooseMode(opt.langIndex);
                                 }}
                                 compact

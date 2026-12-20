@@ -19,7 +19,6 @@ import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
-import { trigger } from '../../../utils/trigger';
 import { sanitizeSearchHistory } from '../../../utils/searchHistory';
 import { getLocalStorage, setLocalStorage } from '../../../utils/storageKits';
 import InfoSearchOverlay from './components/InfoSearchOverlay';
@@ -87,7 +86,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     }, [updateHistory]);
 
     const clearHistory = () => {
-        trigger();
         Alert.alert(t('清除搜索歷史？', { ns: 'home' }), t('清除後將無法復原。', { ns: 'home' }), [
             { text: t('取消', { ns: 'home' }), style: 'cancel' },
             { text: t('清除', { ns: 'home' }), style: 'destructive', onPress: () => updateHistory('') },
@@ -223,7 +221,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         return (
             <View style={[styles.day, isToday && styles.today]}>
                 <ScalePressable style={[styles.date, isToday && styles.todayDate]} disabled={inSearch} accessibilityRole={inSearch ? 'header' : 'button'}
-                    onPress={() => {trigger(); setPicked(date);}}>
+                    onPress={() => {setPicked(date);}}>
                     <Text style={[styles.title, isToday && styles.todayTitle, { color: theme.black.main }]}>{label || formatted}</Text>
                     <Text numberOfLines={1} style={[styles.aside, styles.dateText, { color: theme.black.third }]}>
                         {[label && formatted, formatAgendaWeekday(date, language)].filter(Boolean).join(' ')}
@@ -232,7 +230,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                 </ScalePressable>
                 {isToday && previousIndex >= 0 && (
                     <ScalePressable accessibilityRole="button" style={styles.tool} onPress={() => {
-                        trigger();
                         jump(previousIndex, topHeaderHeight);
                     }}>
                         <PhosphorFeatureIcon weight="regular" name="arrow-up" size={scale(13)} color={theme.accentForeground} />
@@ -241,7 +238,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                 )}
                 {isToday && (
                     <ScalePressable accessibilityRole="button" accessibilityLabel={t('重新整理')}
-                        style={styles.refresh} onPress={() => {trigger(); refresh();}} disabled={refreshing}>
+                        style={styles.refresh} onPress={() => {refresh();}} disabled={refreshing}>
                         {refreshing ? <ActivityIndicator size="small" color={theme.themeColor} /> :
                             <PhosphorFeatureIcon weight="regular" name="arrow-clockwise" size={scale(17)} color={theme.accentForeground} />}
                     </ScalePressable>
@@ -303,7 +300,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                 <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
                     <View style={styles.filters}>
                         <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
-                            onChange={index => {trigger('selection'); setScope(scopes[index]);}} />
+                            onChange={index => {setScope(scopes[index]);}} />
                     </View>
                     {!keyword ? (
                         <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -320,7 +317,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                                         {history.map(({ query }) => (
                                             <ScalePressable key={query} accessibilityRole="button"
                                                 style={[styles.chip, { backgroundColor: theme.tonal.primary15 }]}
-                                                onPress={() => {trigger(); onSelectQuery(query); saveQuery(query);}}>
+                                                onPress={() => {onSelectQuery(query); saveQuery(query);}}>
                                                 <Text numberOfLines={1} style={[styles.chipText, { color: theme.black.main }]}>{query}</Text>
                                             </ScalePressable>
                                         ))}
@@ -345,7 +342,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                 </InfoSearchOverlay>
             )}
             {!!errors.length && (
-                <ScalePressable onPress={() => {trigger(); refresh();}}
+                <ScalePressable onPress={() => {refresh();}}
                     style={[styles.failure, { bottom: bottom + scale(8), backgroundColor: theme.white }, theme.viewShadow]}>
                     <Text style={[styles.aside, { color: theme.accentForeground }]}>
                         {errors.map(key => options[scopes.indexOf(key)].label).join(' · ')}　{t('載入失敗，點按重試')}

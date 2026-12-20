@@ -12,7 +12,6 @@ import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useCampusCardRead } from '../../../utils/campusSubscription';
-import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import { filterBulletins, filterBulletinsByAudience, loadBulletins, readCachedBulletins } from './utils/umBulletins';
 import { usePageBulletinAudience } from './utils/bulletinAudience';
@@ -39,7 +38,6 @@ export function BulletinAudienceFilter({ audience, setAudience }) {
                         accessibilityState={{ selected }}
                         onPress={() => {
                             if (selected) {return;}
-                            trigger('selection');
                             setAudience(value);
                         }}
                         style={{
@@ -79,7 +77,6 @@ export function BulletinCard({ item, cardWidth, openDetail }) {
         <ScalePressable
             accessibilityRole="link"
             onPress={() => {
-                trigger();
                 openBulletin(navigation, item, cardWidth ? 'info_feed' : 'bulletin_list', openDetail);
             }}
             style={{
@@ -197,7 +194,7 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
                 <View>
                     {audience !== 'none' && <BulletinAudienceFilter audience={audience} setAudience={setAudience} />}
                     {failed ? (
-                        <ScalePressable accessibilityRole="button" onPress={() => {trigger(); refresh(true);}}>
+                        <ScalePressable accessibilityRole="button" onPress={() => {refresh(true);}}>
                             <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>
                                 {t('公告更新失敗，點按重試')}
                             </Text>

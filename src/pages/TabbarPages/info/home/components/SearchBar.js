@@ -12,7 +12,6 @@ import searchFieldStyles, {
 } from '../../../../../components/searchFieldStyles';
 import { useTheme } from '../../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../../utils/trigger';
 import { useIsFocused } from '@react-navigation/native';
 import { useForeground } from '../../../../../utils/useForeground';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
@@ -70,7 +69,6 @@ const SearchBar = ({
     }, [active, fadeAnim]);
 
     const handlePress = () => {
-        trigger();
         logToFirebase('funcUse', { funcName: entryFuncName });
         navigation.navigate('Search');
     };

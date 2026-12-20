@@ -35,7 +35,6 @@ import searchFieldStyles, {
 import { useTheme } from '../../../../components/ThemeContext';
 import { GlassView } from '../../../../utils/glassEffect';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../utils/trigger';
 
 const TIMING_MS = 220;
 const PLACEHOLDER_ROTATE_MS = 4000;
@@ -138,7 +137,6 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     }, [onFocus]);
 
     const handleCancel = useCallback(() => {
-        trigger();
         inputRef.current?.blur();
         setSearchActive(false);
         onChangeText?.('');
@@ -146,7 +144,6 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     }, [onCancel, onChangeText]);
 
     const handleClear = useCallback(() => {
-        trigger();
         onChangeText?.('');
     }, [onChangeText]);
 

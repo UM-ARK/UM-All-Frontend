@@ -21,7 +21,6 @@ import searchFieldStyles, {
     SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
 } from '../../../../components/searchFieldStyles';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import { scale, verticalScale } from 'react-native-size-matters';
 import TouchableScale from '../../../../components/TouchableScale';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -76,7 +75,6 @@ function ClubSearchBar({
     }, [onFocus]);
 
     const handleCancel = useCallback(() => {
-        trigger();
         inputRef.current?.blur();
         setSearchActive(false);
         onChangeText('');
@@ -84,7 +82,6 @@ function ClubSearchBar({
     }, [onChangeText, onCancel]);
 
     const handleClear = useCallback(() => {
-        trigger();
         onChangeText('');
     }, [onChangeText]);
 

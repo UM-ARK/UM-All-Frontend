@@ -11,7 +11,6 @@ import { scale, moderateScale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { clubTagMap } from '../../../../utils/clubMap';
-import { trigger } from '../../../../utils/trigger';
 
 /**
  * 篩選標籤組件 - 液態玻璃效果
@@ -32,7 +31,6 @@ const FilterTag = ({ tag, active, onPress, count }) => {
     }));
 
     const handlePress = () => {
-        trigger('selection');
         onPress();
     };
 

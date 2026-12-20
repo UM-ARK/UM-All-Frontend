@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import SegmentedTabControl, { SMALL_SEGMENTED_TAB_CONTROL_HEIGHT } from '../../../components/SegmentedTabControl';
 import { useTheme } from '../../../components/ThemeContext';
 import ScrollToTopButton from '../../../components/ScrollToTopButton';
-import { trigger } from '../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../utils/windowSizeClass';
 
 import UMEventPage from './UMEventPage';
@@ -34,8 +33,6 @@ const CampusPage = ({ topChromeHeight, useNativeLiquidGlassHeader = false }) => 
     const pageIndexRef = useRef(0);
     const pageScrollPosition = useRef(new Animated.Value(0)).current;
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
-    // 點分段時已有 selection 觸覺，落頁時不要再打一次
-    const tappedIndexRef = useRef(null);
     const [pageIndex, setPageIndex] = useState(0);
     const [viewport, setViewport] = useState(null);
     // 延遲掛載未造訪分頁，避免進校園就同時打兩支 Open Data API
@@ -77,11 +74,8 @@ const CampusPage = ({ topChromeHeight, useNativeLiquidGlassHeader = false }) => 
     const onSegmentPress = useCallback(
         index => {
             if (pageIndexRef.current === index) {
-                trigger();
                 return;
             }
-            trigger('selection');
-            tappedIndexRef.current = index;
             ensureMounted(index);
             pageIndexRef.current = index;
             setPageIndex(index);
@@ -93,11 +87,6 @@ const CampusPage = ({ topChromeHeight, useNativeLiquidGlassHeader = false }) => 
     const onPageSelected = useCallback(
         e => {
             const next = e.nativeEvent.position;
-            const fromTap = tappedIndexRef.current === next;
-            tappedIndexRef.current = null;
-            if (!fromTap && pageIndexRef.current !== next) {
-                trigger('selection');
-            }
             ensureMounted(next);
             pageIndexRef.current = next;
             setPageIndex(next);
