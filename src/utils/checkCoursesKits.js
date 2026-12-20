@@ -7,10 +7,9 @@ import {
     setLocalStorage,
 } from './storageKits';
 import {
+    CAMPUS_SANDBOX,
     COURSE_API_CF_WORKERS,
-    UM_API_COURSE_CATALOG,
-    UM_API_COURSES,
-    UM_API_TOKEN,
+    HISTORICAL_COURSE_API_BASE,
 } from './pathMap';
 import { getLocalAppVersion } from './appUpdateKits';
 import {
@@ -40,7 +39,7 @@ export const POSTGRADUATE_CATALOG_STORAGE_KEYS = {
 };
 
 export const HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX =
-    'ARK_CourseCatalog_history_v1';
+    CAMPUS_SANDBOX ? 'ARK_CourseCatalog_history_local_v1' : 'ARK_CourseCatalog_history_v1';
 
 const COURSE_CATALOG_MODES = ['preenroll', 'adddrop'];
 export const COURSE_CATALOG_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -82,8 +81,6 @@ export const subscribeCourseCatalogUpdate = (listener, { includeCatalogs = false
     };
 };
 
-const OPEN_DATA_PAGE_SIZE = 100;
-const OPEN_DATA_PAGE_BATCH_SIZE = 4;
 const DAY_NAMES = {
     1: 'MON',
     2: 'TUE',
@@ -214,56 +211,26 @@ export const isValidHistoricalCourseCatalog = (
     typeof catalog?.revision === 'string' &&
     Array.isArray(catalog?.Courses);
 
-const getEmbeddedRows = payload => {
-    if (Array.isArray(payload?._embedded)) {
-        return payload._embedded;
-    }
-    if (payload?._embedded && typeof payload._embedded === 'object') {
-        return Object.values(payload._embedded);
-    }
-    throw new Error('Invalid UM Open Data response');
-};
+const isCourseRows = rows =>
+    Array.isArray(rows) && rows.every(row => typeof row?.courseCode === 'string' && row.courseCode.trim());
 
-async function fetchOpenDataPage(url, params) {
-    if (!UM_API_TOKEN) {
-        throw new Error('Missing UM Open Data API token');
-    }
-    const response = await axios.get(url, {
-        params,
-        headers: { Authorization: UM_API_TOKEN },
-    });
-    return response.data;
-}
+const isCourseSnapshot = (data, level) =>
+    data?.schemaVersion === 1 && data.level === level && isCourseRows(data.catalogRows) &&
+    (level === 'unclassified' || data.catalogRows.length > 0);
 
-async function fetchAllOpenDataRows(url, params) {
-    const firstPayload = await fetchOpenDataPage(url, {
-        ...params,
-        count: true,
-        page: 1,
-        pagesize: OPEN_DATA_PAGE_SIZE,
-    });
-    const firstRows = getEmbeddedRows(firstPayload);
-    const totalPages = Number(firstPayload?._total_pages || 1);
-    if (!Number.isInteger(totalPages) || totalPages < 1) {
-        throw new Error('Invalid UM Open Data pagination');
+async function fetchHistoricalSnapshot(level, year, sem) {
+    if (!Number.isInteger(year) || !['1', '2'].includes(String(sem))) {
+        throw new Error('Invalid historical course period');
     }
-
-    const rows = [...firstRows];
-    for (let page = 2; page <= totalPages; page += OPEN_DATA_PAGE_BATCH_SIZE) {
-        const pages = Array.from(
-            { length: Math.min(OPEN_DATA_PAGE_BATCH_SIZE, totalPages - page + 1) },
-            (_, index) => page + index,
-        );
-        const payloads = await Promise.all(
-            pages.map(nextPage => fetchOpenDataPage(url, {
-                ...params,
-                page: nextPage,
-                pagesize: OPEN_DATA_PAGE_SIZE,
-            })),
-        );
-        payloads.forEach(payload => rows.push(...getEmbeddedRows(payload)));
+    const { data } = await axios.get(
+        `${HISTORICAL_COURSE_API_BASE}/v2/catalog/historical/${year}/${sem}/${level}`,
+        { timeout: 15000 },
+    );
+    if (!isCourseSnapshot(data, level) || data.year !== year || data.sem !== String(sem) ||
+        !isCourseRows(data.courseRows) || !data.courseRows.length) {
+        throw new Error('Invalid historical course snapshot');
     }
-    return rows;
+    return data;
 }
 
 const formatHistoricalTime = value => {
@@ -386,7 +353,7 @@ export const buildHistoricalCourseCatalog = ({
 
 // 現行目錄已移除的課號仍可能有歷年班別。僅供點進該課時查閱，不寫入分級課表快取。
 export async function getUnclassifiedCourseReference({ courseCode, programmeLevel, year, sem }) {
-    const courseRows = await fetchAllOpenDataRows(UM_API_COURSES, { year, sem: Number(sem) });
+    const { courseRows } = await fetchHistoricalSnapshot('unclassified', year, sem);
     const catalog = buildHistoricalCourseCatalog({
         catalogRows: [{ courseCode }],
         courseRows,
@@ -398,12 +365,9 @@ export async function getUnclassifiedCourseReference({ courseCode, programmeLeve
 }
 
 async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
-    const [catalogRows, courseRows] = await Promise.all([
-        fetchAllOpenDataRows(UM_API_COURSE_CATALOG, {
-            offering_prog_level: getHistoricalOfferingProgLevel(programmeLevel),
-        }),
-        fetchAllOpenDataRows(UM_API_COURSES, { year, sem: Number(sem) }),
-    ]);
+    const { catalogRows, courseRows } = await fetchHistoricalSnapshot(
+        getHistoricalOfferingProgLevel(programmeLevel), year, sem,
+    );
     return buildHistoricalCourseCatalog({
         catalogRows,
         courseRows,
@@ -415,12 +379,16 @@ async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
 
 async function upgradeHistoricalCourseCatalog(cachedCatalog, programmeLevel, storageKey) {
     try {
-        const catalogRows = await fetchAllOpenDataRows(UM_API_COURSE_CATALOG, {
-            offering_prog_level: getHistoricalOfferingProgLevel(programmeLevel),
-        });
+        const level = getHistoricalOfferingProgLevel(programmeLevel);
+        const { data } = await axios.get(
+            `${HISTORICAL_COURSE_API_BASE}/v2/course-catalog/${level}`,
+            { timeout: 15000 },
+        );
+        if (!isCourseSnapshot(data, level)) {
+            return { catalog: cachedCatalog, source: 'cache' };
+        }
         const creditsByCode = new Map(
-            (catalogRows || [])
-                .filter(row => row?.courseCode)
+            data.catalogRows
                 .map(row => [
                     String(row.courseCode).trim(),
                     formatCreditUnits(row.credits),

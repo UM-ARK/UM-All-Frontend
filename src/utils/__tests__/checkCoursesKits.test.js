@@ -30,9 +30,7 @@ import {
 jest.mock('axios');
 jest.mock('../pathMap', () => ({
     COURSE_API_CF_WORKERS: 'https://course-api.test',
-    UM_API_COURSE_CATALOG: 'https://open-data.test/course-catalog',
-    UM_API_COURSES: 'https://open-data.test/courses',
-    UM_API_TOKEN: 'test-token',
+    HISTORICAL_COURSE_API_BASE: 'https://history.test',
 }));
 jest.mock('../appUpdateKits', () => ({
     getLocalAppVersion: () => '9.8.7',
@@ -896,10 +894,13 @@ describe('v2 course catalog adapter', () => {
     });
 
     test('已離開目錄的課號只讀取指定學期的班別，不混入分級緩存', async () => {
-        axios.get.mockResolvedValue({data: {_embedded: [
-            {courseCode: 'HONR1000', courseTitleEng: 'HONOURS PROJECT', sections: [{sectionCode: '001'}]},
-            {courseCode: 'HONR1001', sections: [{sectionCode: '002'}]},
-        ]}});
+        axios.get.mockResolvedValue({data: {
+            schemaVersion: 1, year: 2019, sem: '1', level: 'unclassified', catalogRows: [],
+            courseRows: [
+                {courseCode: 'HONR1000', courseTitleEng: 'HONOURS PROJECT', sections: [{sectionCode: '001'}]},
+                {courseCode: 'HONR1001', sections: [{sectionCode: '002'}]},
+            ],
+        }});
         const {catalog} = await getUnclassifiedCourseReference({
             courseCode: 'HONR1000', programmeLevel: 'undergraduate', year: 2019, sem: '1',
         });
@@ -907,8 +908,8 @@ describe('v2 course catalog adapter', () => {
             'Course Code': 'HONR1000', 'Course Title': 'HONOURS PROJECT', Section: '001',
         })]);
         expect(axios.get).toHaveBeenCalledTimes(1);
-        expect(axios.get).toHaveBeenCalledWith('https://open-data.test/courses',
-            expect.objectContaining({params: expect.objectContaining({year: 2019, sem: 1})}));
+        expect(axios.get).toHaveBeenCalledWith('https://history.test/v2/catalog/historical/2019/1/unclassified',
+            {timeout: expect.any(Number)});
         expect(setLocalStorage).not.toHaveBeenCalled();
     });
 
@@ -949,13 +950,16 @@ describe('v2 course catalog adapter', () => {
         };
         setStorageValues({[key]: cached});
         axios.get.mockRejectedValueOnce(new Error('offline'))
-            .mockResolvedValueOnce({data: {_embedded: []}})
-            .mockResolvedValueOnce({data: {_embedded: [
+            .mockResolvedValueOnce({data: {schemaVersion: 1, level: 'UG', catalogRows: []}})
+            .mockResolvedValueOnce({data: {schemaVersion: 1, level: 'PG', catalogRows: [
+                {courseCode: 'CIVL1004', credits: '9.0'},
+            ]}})
+            .mockResolvedValueOnce({data: {schemaVersion: 1, level: 'UG', catalogRows: [
                 {courseCode: 'CIVL1004', credits: '3.0'},
                 {courseCode: 'ZERO', credits: 0},
             ]}});
 
-        for (let attempt = 0; attempt < 2; attempt += 1) {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
             await expect(getHistoricalCourseCatalog(period))
                 .resolves.toEqual({catalog: cached, source: 'cache'});
         }
@@ -965,9 +969,9 @@ describe('v2 course catalog adapter', () => {
             getHistoricalCourseCatalog(period),
         ]);
         expect(first).toEqual(second);
-        expect(axios.get).toHaveBeenCalledTimes(3);
-        expect(axios.get).toHaveBeenLastCalledWith('https://open-data.test/course-catalog',
-            expect.objectContaining({params: expect.objectContaining({offering_prog_level: 'UG'})}));
+        expect(axios.get).toHaveBeenCalledTimes(4);
+        expect(axios.get).toHaveBeenLastCalledWith('https://history.test/v2/course-catalog/UG',
+            {timeout: expect.any(Number)});
         expect(first.catalog).toEqual({
             ...cached,
             schemaVersion: 2,
@@ -980,32 +984,16 @@ describe('v2 course catalog adapter', () => {
         expect(setLocalStorage).toHaveBeenCalledWith(key, first.catalog);
     });
 
-    test('歷史課表首次下載會完整分頁並寫入獨立緩存', async () => {
+    test('歷史課表首次下載只取一次指定學期快照並寫入獨立緩存', async () => {
         setStorageValues({});
-        axios.get.mockImplementation((url, options) => {
-            const page = options.params.page;
-            if (url.endsWith('/course-catalog')) {
-                return Promise.resolve({
-                    data: {
-                        _total_pages: 2,
-                        _embedded: page === 1
-                            ? [{courseCode: 'TEST7001', offeringUnit: 'FST'}]
-                            : [{courseCode: 'OTHER7001', offeringUnit: 'FBA'}],
-                    },
-                });
-            }
-            return Promise.resolve({
-                data: {
-                    _total_pages: 2,
-                    _embedded: page === 1
-                        ? [{
-                            courseCode: 'TEST7001',
-                            sections: [{sectionCode: '001', schedules: []}],
-                        }]
-                        : [{courseCode: 'UNMATCHED7001', sections: []}],
-                },
-            });
-        });
+        axios.get.mockResolvedValue({data: {
+            schemaVersion: 1, year: 2025, sem: '2', level: 'PG',
+            catalogRows: [{courseCode: 'TEST7001', offeringUnit: 'FST', credits: '3.0'}],
+            courseRows: [{
+                courseCode: 'TEST7001',
+                sections: [{sectionCode: '001', schedules: []}],
+            }],
+        }});
 
         const result = await getHistoricalCourseCatalog({
             programmeLevel: 'postgraduate',
@@ -1016,15 +1004,37 @@ describe('v2 course catalog adapter', () => {
         expect(result.source).toBe('network');
         expect(result.catalog.Courses[0]).toMatchObject({
             'Course Code': 'TEST7001',
+            'Credit Units': '3.0',
             Section: '001',
         });
-        expect(axios.get).toHaveBeenCalledTimes(4);
-        expect(axios.get.mock.calls[0][1].headers).toEqual({
-            Authorization: 'test-token',
-        });
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        expect(axios.get).toHaveBeenCalledWith('https://history.test/v2/catalog/historical/2025/2/PG',
+            {timeout: expect.any(Number)});
         expect(setLocalStorage).toHaveBeenCalledWith(
             `${HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX}_postgraduate_2025_2`,
             result.catalog,
         );
+    });
+
+    test.each([
+        {schemaVersion: 2},
+        {year: 2024},
+        {sem: '2'},
+        {level: 'PG'},
+        {catalogRows: []},
+        {courseRows: [{courseCode: 'TEST1001'}, null]},
+    ])('歷史課表快照不符時不寫入緩存 %j', async mismatch => {
+        setStorageValues({});
+        axios.get.mockResolvedValue({data: {
+            schemaVersion: 1, year: 2025, sem: '1', level: 'UG',
+            catalogRows: [{courseCode: 'TEST1001'}],
+            courseRows: [{courseCode: 'TEST1001'}],
+            ...mismatch,
+        }});
+        await expect(getHistoricalCourseCatalog({
+            programmeLevel: 'undergraduate', year: 2025, sem: '1',
+        })).rejects.toThrow('Invalid historical course snapshot');
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        expect(setLocalStorage).not.toHaveBeenCalled();
     });
 });

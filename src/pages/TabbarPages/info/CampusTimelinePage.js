@@ -27,7 +27,7 @@ import CampusHero from './components/CampusHero';
 import CampusTimelineRow from './components/CampusTimelineRow';
 import EventAgendaRow, { agendaRowStyles } from './components/EventAgendaRow';
 import { NewsRowSeparator } from './components/NewsCard';
-import { buildCampusTimeline } from './utils/campusTimeline';
+import { buildCampusTimeline, selectCampusHero } from './utils/campusTimeline';
 import { formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
 import { useBulletinAudience } from './utils/bulletinAudience';
 import { filterBulletinsByAudience } from './utils/umBulletins';
@@ -99,7 +99,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const [today, setToday] = useState(dayNow);
     const [picked, setPicked] = useState(null);
     const [scope, setScope] = useState('all');
-    const { events, news, bulletins: notices, meta, loading, bulletinsLoading, refreshing, refresh, errors } = useCampusSources(active);
+    const { events, news, newsSavedAt, bulletins: notices, meta, loading, bulletinsLoading, refreshing, refresh, errors } = useCampusSources(active);
     const [audience] = useBulletinAudience();
     const bulletins = useMemo(() => filterBulletinsByAudience(notices, audience), [notices, audience]);
     const options = [
@@ -120,8 +120,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         if (!searching) {setScope('all');}
     }, [searching]);
 
-    const hero = useMemo(() => news.filter(item => item?._id && item.common?.imageUrls?.[0])
-        .sort((a, b) => String(b.common.publishDate).localeCompare(String(a.common.publishDate)))[0], [news]);
+    const hero = useMemo(() => selectCampusHero(news), [news]);
     const groups = useMemo(() => buildCampusTimeline({ events, news, bulletins, today }),
         [events, news, bulletins, today]);
     const rows = useMemo(() => {
@@ -347,6 +346,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     style={[styles.failure, { bottom: bottom + scale(8), backgroundColor: theme.white }, theme.viewShadow]}>
                     <Text style={[styles.aside, { color: theme.accentForeground }]}>
                         {errors.map(key => options[scopes.indexOf(key)].label).join(' · ')}　{t('載入失敗，點按重試')}
+                        {errors.includes('news') && newsSavedAt && news.length > 0
+                            ? '\n' + t('新聞快取時間 {{time}}', { time: moment(newsSavedAt).format('MM/DD HH:mm') })
+                            : null}
                     </Text>
                 </ScalePressable>
             )}

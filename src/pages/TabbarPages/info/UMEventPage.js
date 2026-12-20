@@ -114,7 +114,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     const listBottomPad = isLiquidGlassSupported
         ? tabBarHeight + verticalScale(10)
         : verticalScale(10);
-    const { i18n } = useTranslation('common');
+    const { t, i18n } = useTranslation('common');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
 
     const [data, setData] = useState(undefined);
@@ -170,12 +170,8 @@ const UMEventPage = forwardRef(function UMEventPage({
             if (!canApply()) {
                 return;
             }
-            if (
-                error.code !== 'ERR_NETWORK' &&
-                error.code !== 'ECONNABORTED' &&
-                !hasVisibleDataRef.current
-            ) {
-                alert('澳大活動頁，未知錯誤，請聯繫開發者！');
+            if (refreshing || !hasVisibleDataRef.current) {
+                alert(t('未能更新活動，請稍後再試'));
             }
             return false;
         } finally {
@@ -184,7 +180,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                 setIsRefreshing(false);
             }
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         let cancelled = false;

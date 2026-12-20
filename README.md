@@ -67,7 +67,7 @@ ARK ALL 的功能及更新繼續免費。歡迎閱讀源碼、討論及參與開
   - [前置環境](#前置環境)
   - [1. 克隆與安裝依賴](#1-克隆與安裝依賴)
   - [2. 配置環境變數與 Firebase](#2-配置環境變數與-firebase)
-    - [🔑 UM Open Data API Token 配置](#-um-open-data-api-token-配置)
+    - [澳大公開資料](#澳大公開資料)
     - [📋 Firebase 配置文件說明](#-firebase-配置文件說明)
   - [3. 生成原生工程（Expo CNG）](#3-生成原生工程expo-cng)
   - [4. 啟動開發與常用指令](#4-啟動開發與常用指令)
@@ -114,22 +114,13 @@ pnpm install
 
 ### 2. 配置環境變數與 Firebase
 
-#### 🔑 UM Open Data API Token 配置
+#### 澳大公開資料
 
-新聞、活動、停車場即時資料等 `api.data.um.edu.mo` 請求需要授權金鑰。程式透過 `src/utils/pathMap.js` 匯出的 `UM_API_TOKEN` 讀取 **`process.env.EXPO_PUBLIC_UM_API_TOKEN`**（Expo 僅內嵌 `EXPO_PUBLIC_*` 前綴變數）。
+App 和 Web 毋須配置澳大 Open Data 金鑰。新聞、活動、車位和部門名錄由 ARK 後端提供，歷史班別和學分由課程服務提供。只有後端同步工作需要校方憑證，切勿放在前端環境變數、EAS 建置設定或 Web 產物。詳見[資料使用政策](./DATA_POLICY.md)。
 
-1. 在專案根目錄（與 `package.json` 同層）建立 `.env` 或 `.env.local`：
+在 UM-All-Backend 執行 `sh dev.sh`，由後端用本機憑證定期同步澳大新聞及原圖連結、車位和部門名錄。活動沿用本機資料庫。模擬器使用 `pnpm start:local`，真機使用 `pnpm start:lan:local`。歷史課表另用 course-data-parse 的本機 Worker（8787），匯入方式見該專案的 `docs/course-snapshots.md`。這些資料使用獨立的沙盒快取。
 
-```bash
-EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
-```
-
-2. 修改環境變數後請**重啟 Metro**（如 `pnpm start` 清除快取）。
-3. **版控與安全**：`.env`、`.env.local` 已列於 `.gitignore`，**切勿將真實 Token 提交到 Git**（舊版 `umAPIToken.json` 已不再讀取）。
-4. **EAS 雲端建置**：雲端不會自動帶上本機 `.env`，請於 [Expo Environment variables](https://docs.expo.dev/eas/environment-variables/) 為對應 profile 設定同名變數 `EXPO_PUBLIC_UM_API_TOKEN`。
-5. **取得方式**：依澳門大學 Open Data 官方流程申請；貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
-
-請勿分享個人金鑰。`EXPO_PUBLIC_*` 會隨建置寫入客戶端，切勿將含有個人金鑰的安裝包、Web 產物或更新檔提供給他人。詳見[資料使用政策](./DATA_POLICY.md)及[澳大使用條款](https://data.um.edu.mo/terms-and-conditions-of-use)。
+發版前先準備後端快照和課程服務。舊版仍可能直連校方，須另行安排舊金鑰的停用時間。
 
 #### 真機連接本機 Harbor 和活動後端
 

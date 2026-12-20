@@ -150,6 +150,7 @@ const CarPark = () => {
             setData(Array.isArray(result) ? result.slice(0, 5) : []);
             return Array.isArray(result);
         } catch (error) {
+            setData([]);
             console.error(error);
             Alert.alert(
                 '未能更新車位資料',

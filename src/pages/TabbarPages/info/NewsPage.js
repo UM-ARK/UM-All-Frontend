@@ -31,6 +31,7 @@ import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
 import { uiStyle, ThemeContext } from '../../../components/ThemeContext';
 import { NEWS_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
+import { CAMPUS_SANDBOX } from '../../../utils/pathMap';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { readUMOpenDataCache } from '../../../utils/umOpenDataCache';
 
@@ -186,7 +187,7 @@ const NewsPage = forwardRef(function NewsPage({
         [currentLanguage, searchQuery],
     );
 
-    // 請求澳大api返回新聞數據
+    // 更新新聞快照
     const getData = useCallback(async ({ refreshing = false, shouldApply } = {}) => {
         const requestId = ++requestIdRef.current;
         const canApply = () =>
@@ -207,12 +208,8 @@ const NewsPage = forwardRef(function NewsPage({
             if (!canApply()) {
                 return;
             }
-            if (
-                error.code !== 'ERR_NETWORK' &&
-                error.code !== 'ECONNABORTED' &&
-                !hasVisibleDataRef.current
-            ) {
-                alert('澳大新聞頁，未知錯誤，請聯繫開發者！');
+            if (refreshing || !hasVisibleDataRef.current) {
+                alert(t('未能更新新聞，請稍後再試'));
             }
             return false;
         } finally {
@@ -221,9 +218,8 @@ const NewsPage = forwardRef(function NewsPage({
                 setIsRefreshing(false);
             }
         }
-    }, []);
+    }, [t]);
 
-    // 請求澳大新聞API
     useEffect(() => {
         let cancelled = false;
         mountedRef.current = true;
@@ -237,7 +233,7 @@ const NewsPage = forwardRef(function NewsPage({
                 hasVisibleDataRef.current = true;
                 setNewsItems(cached.items);
                 setIsLoading(false);
-                if (cached.isFresh) {
+                if (cached.isFresh && !CAMPUS_SANDBOX) {
                     return;
                 }
             }

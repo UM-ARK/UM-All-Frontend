@@ -249,6 +249,9 @@ export function getOfficialCourseSearchUrl(courseCode, isPostgraduate = false) {
 }
 
 export const COURSE_API_CF_WORKERS = 'https://course-api.umall.one';
+export const HISTORICAL_COURSE_API_BASE = CAMPUS_SANDBOX
+    ? `http://${LOCAL_LOOPBACK_HOST}:8787`
+    : COURSE_API_CF_WORKERS;
 export const COURSE_OFFERINGS_API = `${COURSE_API_CF_WORKERS}/v2/course-offerings`;
 export const IMPORTANT_DATES_API = `${COURSE_API_CF_WORKERS}/v2/important-dates`;
 
@@ -362,24 +365,6 @@ export const UMEH_API = {
 
 // 澳大開放數據平台
 export const UM_OPEN_DATA = 'https://data.um.edu.mo';
-
-// 澳大 - API 車位
-export const UM_API_CAR_PARK =
-    'https://api.data.um.edu.mo/service/facilities/car_park_availability/all';
-// 澳大 - API 活動
-export const UM_API_EVENT =
-    'https://api.data.um.edu.mo/service/media/events/all';
-// 澳大 - API 新聞
-export const UM_API_NEWS =
-    'https://api.data.um.edu.mo/service/media/news/all';
-// 澳大 - 歷史開課資料
-export const UM_API_COURSES =
-    'https://api.data.um.edu.mo/service/academic/courses/all';
-// 澳大 - 最新課程目錄（歷史開課用它辨認本科／研究生及補充學分、學院資料）
-export const UM_API_COURSE_CATALOG =
-    'https://api.data.um.edu.mo/service/academic/course_catalog/all';
-// 澳大 - API token
-export const UM_API_TOKEN = process.env.EXPO_PUBLIC_UM_API_TOKEN;
 
 // 澳大 Webview
 // 澳大 - 環校巴士報站
@@ -509,7 +494,7 @@ export const UM_ALUMNI = 'https://ado.um.edu.mo/alumni-community/alumni-associat
 export const UM_RC = 'https://ado.um.edu.mo/rc/?lang=zh-hant';
 
 // 澳大 - 組織架構
-export const UM_ORG = 'https://api.data.um.edu.mo/service/aboutum/organizational_units/all';
+export const UM_ORG = UM_EVENTS_API_BASE + '/organizations/';
 
 // 飯堂排隊
 export const CANTEEN_QUEUE = 'https://queue.umall.one/';

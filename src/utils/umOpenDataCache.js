@@ -23,6 +23,7 @@ export const readUMOpenDataCache = async (cacheKey, now = Date.now()) => {
 
     return {
         items: cached.items,
+        cachedAt: cached.cachedAt,
         isFresh: now - cached.cachedAt < (cached.etag ? SNAPSHOT_FRESH_MS : CACHE_FRESH_MS),
         ...(typeof cached.etag === 'string' && cached.etag ? { etag: cached.etag } : {}),
         ...(cached.meta && typeof cached.meta === 'object' && !Array.isArray(cached.meta)

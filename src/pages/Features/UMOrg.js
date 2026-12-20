@@ -173,18 +173,20 @@ const UMOrg = ({ navigation }) => {
         const { controller, promise } = umOrgRequest.take();
         controllerRef.current = controller;
         try {
-            const res = await promise;
+            const { rows, savedAt, stale } = await promise;
             if (controller.signal.aborted) return;
-            const data = res.data;
-            setOrgData(data._embedded);
-            setDisplayOrgData(data._embedded);
+            setOrgData(rows);
+            setDisplayOrgData(rows);
+            if (stale) {
+                Toast.show(t('未能更新部門名錄，正顯示 {{time}} 的資料', {
+                    ns: 'common', time: new Date(savedAt).toLocaleString(),
+                }));
+            }
             setLoading(false);
-            return true;
+            return !stale;
         } catch (error) {
             if (controller.signal.aborted) return;
-            if (error.code == 'ERR_NETWORK' || error.code == 'ECONNABORTED') {
-                Toast.show('Network Error!');
-            }
+            Toast.show(t('未能載入部門名錄，請稍後再試', { ns: 'common' }));
             setLoading(false);
         }
     }
@@ -215,9 +217,9 @@ const UMOrg = ({ navigation }) => {
                     setDisplayOrgData(orgData.filter(org => {
                         // 检查主组织的名称和代码
                         const matchesMainOrg =
-                            org.chinUnitName.toLowerCase().includes(converter(searchText)) ||
-                            org.unitName.toLowerCase().includes(searchText) ||
-                            org.unitCode.toLowerCase().includes(searchText);
+                            org.chinUnitName?.toLowerCase().includes(converter(searchText)) ||
+                            org.unitName?.toLowerCase().includes(searchText) ||
+                            org.unitCode?.toLowerCase().includes(searchText);
 
                         // 检查子组织的名称和代码
                         const matchesSubUnit =
@@ -226,9 +228,9 @@ const UMOrg = ({ navigation }) => {
                             org.subUnit.some(
                                 (subUnit) =>
                                     subUnit && (
-                                        subUnit.subUnitName.toLowerCase().includes(searchText) ||
-                                        subUnit.subUnitCode.toLowerCase().includes(searchText) ||
-                                        subUnit.chinSubUnitName.toLowerCase().includes(converter(searchText))
+                                        subUnit.subUnitName?.toLowerCase().includes(searchText) ||
+                                        subUnit.subUnitCode?.toLowerCase().includes(searchText) ||
+                                        subUnit.chinSubUnitName?.toLowerCase().includes(converter(searchText))
                                     ));
 
                         return matchesMainOrg || matchesSubUnit;

@@ -8,6 +8,14 @@ const DAY_PATTERN = /^(\d{4}-\d{2}-\d{2})/;
 const CANCEL_OR_RESCHEDULE_PATTERN = /取消|改期|延期|更改日期|cancel|postpon|reschedul/i;
 const EVENT_PROMO_LOOKBACK_DAYS = 31;
 
+export const selectCampusHero = news => news.reduce((latest, item) => {
+    const image = item?.common?.imageUrls?.[0];
+    if (!item?._id || typeof image !== 'string' || !image.trim() || !item.common.publishDate) {
+        return latest;
+    }
+    return !latest || item.common.publishDate > latest.common.publishDate ? item : latest;
+}, null);
+
 const isValidDay = day => (
     typeof day === 'string'
     && DAY_PATTERN.test(day)

@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 import axios from 'axios';
-import moment from 'moment-timezone';
-import { UM_API_TOKEN, UM_BUS_LIVE, UM_ORG } from '../../utils/pathMap';
+import { UM_BUS_LIVE } from '../../utils/pathMap';
 import { fetchUMPublicData } from '../../utils/umPublicData';
+import { loadDepartmentSnapshot } from '../TabbarPages/info/utils/departmentDirectory';
 
 // 按下至頁面接手之間只保留一次請求。滑走或長按未進頁時，短暫等候後放棄預取。
 const PREFETCH_WINDOW_MS = 1500;
@@ -47,20 +47,10 @@ export const busLiveRequest = createServiceRequest(signal => axios.get(UM_BUS_LI
     headers: { 'Cache-Control': 'no-cache' },
 }));
 
-export const carParkRequest = createServiceRequest(signal => {
-    const macauTime = moment.tz(new Date(), 'Asia/Macau')
-        .subtract(30, 'minutes')
-        .format('YYYY-MM-DDTHH:mm:ss');
-    return fetchUMPublicData('car-park', { date_from: macauTime }, signal);
-});
+export const carParkRequest = createServiceRequest(signal => fetchUMPublicData('car-park', signal));
 
-export const umOrgRequest = createServiceRequest(signal => axios.get(UM_ORG, {
-    headers: {
-        Accept: 'application/json',
-        Authorization: UM_API_TOKEN,
-    },
-    signal,
-}));
+// 服務頁與搜尋共用名錄，離開頁面只放棄本次顯示。
+export const umOrgRequest = createServiceRequest(loadDepartmentSnapshot);
 
 export function getServicePressIn(item) {
     if (Platform.OS === 'web' || item.needLogin) return undefined;

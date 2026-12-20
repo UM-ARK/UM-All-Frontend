@@ -9,6 +9,7 @@ const SOURCE_ORDER = ['event', 'news', 'bulletin'];
 export function useCampusSources(active) {
     const [events, setEvents] = useState([]);
     const [news, setNews] = useState([]);
+    const [newsSavedAt, setNewsSavedAt] = useState(null);
     const [bulletins, setBulletins] = useState([]);
     const [meta, setMeta] = useState(null);
     const [errors, setErrors] = useState([]);
@@ -82,6 +83,7 @@ export function useCampusSources(active) {
             }
             hasVisibleDataRef.current.news = true;
             setNews(result.items);
+            setNewsSavedAt(Date.now());
             setSourceError('news', false);
             return true;
         } catch (error) {
@@ -180,8 +182,9 @@ export function useCampusSources(active) {
                 if (cached) {
                     hasVisibleDataRef.current.news = true;
                     setNews(cached.items);
+                    setNewsSavedAt(cached.cachedAt);
                     syncLoading();
-                    if (cached.isFresh) {
+                    if (cached.isFresh && !CAMPUS_SANDBOX) {
                         return;
                     }
                 }
@@ -232,5 +235,5 @@ export function useCampusSources(active) {
         mountedRef.current = false;
     }, []);
 
-    return { events, news, bulletins, meta, loading, bulletinsLoading, refreshing, refresh, errors };
+    return { events, news, newsSavedAt, bulletins, meta, loading, bulletinsLoading, refreshing, refresh, errors };
 }

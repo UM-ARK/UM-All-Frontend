@@ -28,6 +28,7 @@ describe('澳大 Open Data 列表快取', () => {
             readUMOpenDataCache(UM_EVENT_CACHE_KEY, 1_000_000 + 29 * 60 * 1000),
         ).resolves.toEqual({
             items: [{ _id: 'event-1' }],
+            cachedAt: 1_000_000,
             isFresh: true,
         });
     });
@@ -53,6 +54,7 @@ describe('澳大 Open Data 列表快取', () => {
             readUMOpenDataCache(UM_EVENT_CACHE_KEY, 1_000_000 + 31 * 60 * 1000),
         ).resolves.toEqual({
             items: [{ _id: 'event-1' }],
+            cachedAt: 1_000_000,
             isFresh: false,
         });
     });
