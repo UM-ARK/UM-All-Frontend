@@ -23,13 +23,14 @@ export function withSharedImageBoundary(Screen) {
     };
 }
 
-export function SharedImage({ sharedTransitionTag, ...props }) {
-    if (!sharedTransitionTag) {return <Image {...props} />;}
+export function SharedImage({ sharedTransitionTag, sharedTransitionStyle, ...props }) {
+    // 自訂轉場可在進場後解除配對，保留同一個圖片元件，避免重新載入。
+    if (!sharedTransitionTag && !sharedTransitionStyle) {return <Image {...props} />;}
     return (
         <AnimatedImage
             {...props}
             sharedTransitionTag={sharedTransitionTag}
-            sharedTransitionStyle={transition}
+            sharedTransitionStyle={sharedTransitionStyle ?? transition}
         />
     );
 }
