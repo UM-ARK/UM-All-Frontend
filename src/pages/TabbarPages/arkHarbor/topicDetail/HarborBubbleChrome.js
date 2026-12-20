@@ -31,7 +31,8 @@ export const HarborReadingBanner = memo(({ title, progress, onResume }) => {
                 trigger();
                 onResume();
             }}
-            style={[styles.banner, theme.viewShadow, { backgroundColor: theme.white }]}>
+            style={styles.banner}>
+            <HarborBubbleGlass />
             <View style={styles.bannerBody}>
                 <Text style={[styles.label, { color: theme.themeColor }]}>{label}</Text>
                 <Text numberOfLines={1} style={[styles.title, { color: theme.black.third }]}>
@@ -292,7 +293,7 @@ const styles = StyleSheet.create({
         marginHorizontal: scale(10),
         marginBottom: scale(6),
         gap: scale(8),
-        borderRadius: scale(13),
+        borderRadius: scale(20),
     },
     bannerBody: {
         flex: 1,

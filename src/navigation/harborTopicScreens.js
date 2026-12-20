@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { getI18n } from 'react-i18next';
 
 import { isLiquidGlassSupported } from '../utils/glassEffect';
@@ -7,10 +8,26 @@ import HarborComposerPage from '../pages/TabbarPages/arkHarbor/HarborComposerPag
 import { harborTopicMoreItems } from '../pages/TabbarPages/arkHarbor/components/HarborHeaderAction';
 import { HarborBubbleTitle } from '../pages/TabbarPages/arkHarbor/topicDetail/useHarborBubbleReading';
 
+export const harborBubbleListOptions = {
+    headerTransparent: true,
+    headerShadowVisible: false,
+    headerBlurEffect: null,
+    headerStyle: { backgroundColor: 'transparent' },
+};
+
 // UIKit 開始轉場時已需要目的頁的按鈕，不能等首帖請求完成才建立。
 const getInitialTopicOptions = ({ route }) => {
     const params = route.params;
-    if (!isLiquidGlassSupported || !params?.bubbleSkeleton || !params.topicTitle || params.focusWikiSection) {
+    if (params?.focusWikiSection) {
+        return {};
+    }
+    if (!isLiquidGlassSupported) {
+        // 氣泡帖已自行預留頂部空間，舊版 iOS 推入時也要立即使用透明導覽列。
+        return Platform.OS === 'ios' && (params?.bubbleSkeleton || params?.fromUmEvent === true)
+            ? harborBubbleListOptions
+            : {};
+    }
+    if (!params?.bubbleSkeleton || !params.topicTitle) {
         return {};
     }
     return {

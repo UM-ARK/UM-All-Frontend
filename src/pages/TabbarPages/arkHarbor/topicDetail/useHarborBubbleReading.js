@@ -9,9 +9,9 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { SCROLL_EDGE_FADE_DISTANCE } from '../../../../components/TopScrollEdgeBackdrop';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
+import HarborBubbleGlass from './HarborBubbleGlass';
 
 // 標題與進度線共用百分比，不因捲動而重繪整份帖子列表。
 const createReadingMeter = () => {
@@ -49,19 +49,8 @@ export const HarborBubbleTitle = ({ title, count, reading, meter = initialMeter,
                 Keyboard.dismiss();
                 onTop();
             }}
-            style={[
-                styles.header,
-                { maxWidth: maxWidth ?? width * 0.65 },
-                !isLiquidGlassSupported && theme.viewShadow,
-            ]}>
-            <View
-                pointerEvents="none"
-                style={[
-                    StyleSheet.absoluteFill,
-                    styles.pill,
-                    { backgroundColor: theme.white },
-                ]}
-            />
+            style={[styles.header, { maxWidth: maxWidth ?? width * 0.65 }]}>
+            <HarborBubbleGlass />
             <Text numberOfLines={1} style={[styles.title, { color: theme.black.main }]}>
                 {title}
             </Text>
@@ -90,10 +79,6 @@ const styles = StyleSheet.create({
         borderRadius: scale(24),
         paddingHorizontal: scale(13),
         paddingVertical: scale(3),
-    },
-    pill: {
-        borderRadius: scale(24),
-        opacity: isLiquidGlassSupported ? 0.76 : 1,
     },
     title: { ...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600' },
     caption: { ...uiStyle.defaultText, fontSize: scale(10) },
