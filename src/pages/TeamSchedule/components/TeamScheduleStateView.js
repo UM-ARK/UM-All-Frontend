@@ -11,10 +11,9 @@ import {LockKey} from 'phosphor-react-native/src/icons/LockKey';
 import {WarningCircle} from 'phosphor-react-native/src/icons/WarningCircle';
 import {scale, verticalScale} from 'react-native-size-matters';
 
-import Text from '../../../components/AppText';
+import InlineRetry from '../../../components/InlineRetry';
 import PageState from '../../../components/PageState';
-import ScalePressable from '../../../components/ScalePressable';
-import {uiStyle, useTheme} from '../../../components/ThemeContext';
+import {useTheme} from '../../../components/ThemeContext';
 import Skeleton, {SkeletonBone} from '../../../components/Skeleton';
 import {teamScheduleRowStyles as rowStyles} from './TeamScheduleEventRow';
 
@@ -86,64 +85,7 @@ export const TeamScheduleFullState = ({icon, ...props}) => (
 /**
  * 區塊內錯誤＋重試（不遮住 Harbor 個人資料）
  */
-export const TeamScheduleInlineError = ({
-    message,
-    actionLabel,
-    onRetry,
-    disabled = false,
-}) => {
-    const {theme} = useTheme();
-
-    return (
-        <View
-            style={[
-                styles.inlineRetry,
-                {
-                    backgroundColor: theme.tonal.unread15,
-                    borderColor: theme.tonal.unread30,
-                },
-            ]}>
-            <WarningCircle
-                weight="regular"
-                size={scale(18)}
-                color={theme.unread}
-            />
-            <Text
-                numberOfLines={2}
-                style={[styles.inlineRetryText, {color: theme.black.second}]}>
-                {message}
-            </Text>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityState={{disabled}}
-                disabled={disabled}
-                hitSlop={scale(8)}
-                onPress={() => {
-                    onRetry();
-                }}
-                style={[
-                    styles.inlineRetryButton,
-                    {
-                        backgroundColor: disabled
-                          ? theme.tonal.primary08
-                          : theme.tonal.primary15,
-                    },
-                ]}>
-                <Text
-                    style={[
-                        styles.inlineRetryButtonText,
-                        {
-                            color: disabled
-                                ? theme.black.third
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    {actionLabel}
-                </Text>
-            </ScalePressable>
-        </View>
-    );
-};
+export const TeamScheduleInlineError = InlineRetry;
 
 /**
  * 依 variant 渲染狀態（skeleton／empty／error）
@@ -200,31 +142,6 @@ const styles = StyleSheet.create({
     },
     skeletonSub: {
         marginTop: verticalScale(6),
-    },
-    inlineRetry: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(12),
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: scale(11),
-        paddingVertical: verticalScale(9),
-    },
-    inlineRetryText: {
-        ...uiStyle.defaultText,
-        flex: 1,
-        fontSize: scale(11),
-        lineHeight: scale(16),
-        marginHorizontal: scale(8),
-    },
-    inlineRetryButton: {
-        borderRadius: scale(8),
-        paddingHorizontal: scale(9),
-        paddingVertical: verticalScale(6),
-    },
-    inlineRetryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
 });
 

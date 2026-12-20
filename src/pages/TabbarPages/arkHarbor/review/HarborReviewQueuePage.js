@@ -40,7 +40,7 @@ import {
     performHarborReviewAction,
 } from '../../../../utils/harbor/harborReview';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import {HarborInlineRetry} from '../components/HarborListStates';
+import {HarborFullState, HarborInlineRetry} from '../components/HarborListStates';
 import {
     HarborBubbleListState,
     HarborListAvatar,
@@ -319,12 +319,7 @@ const ReviewDetailHeader = ({
 
     if (isLoading) {
         return (
-            <View style={styles.detailLoading}>
-                <ActivityIndicator color={theme.themeColor} size="small" />
-                <Text style={[styles.detailLoadingText, {color: theme.black.third}]}>
-                    {t('正在載入審核內容…')}
-                </Text>
-            </View>
+            <HarborFullState inline loading description={t('正在載入審核內容…')} />
         );
     }
 
@@ -383,9 +378,7 @@ const ReviewDetailHeader = ({
                     </Text>
                 </View>
             ) : (
-                <Text style={[styles.detailEmptyContent, {color: theme.black.third}]}>
-                    {t('此案件沒有可在 App 內顯示的內容。')}
-                </Text>
+                <HarborFullState inline icon="file-text" description={t('此案件沒有可在 App 內顯示的內容。')} />
             )}
             {scoreDetails.length > 0 ? (
                 <View
@@ -1060,9 +1053,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                     keyExtractor={actionKeyExtractor}
                     ListEmptyComponent={
                         !isDetailLoading ? (
-                            <Text style={[styles.noActions, {color: theme.black.third}]}>
-                                {t('此案件目前沒有可執行的操作。')}
-                            </Text>
+                            <HarborFullState inline icon="checks" description={t('此案件目前沒有可執行的操作。')} />
                         ) : null
                     }
                     ListHeaderComponent={
@@ -1239,14 +1230,6 @@ const styles = StyleSheet.create({
     detailHeader: {
         paddingBottom: verticalScale(14),
     },
-    detailLoading: {
-        alignItems: 'center',
-        paddingVertical: verticalScale(35),
-    },
-    detailLoadingText: {
-        fontSize: scale(14),
-        marginTop: verticalScale(10),
-    },
     detailType: {
         alignSelf: 'flex-start',
         alignItems: 'center',
@@ -1279,11 +1262,6 @@ const styles = StyleSheet.create({
     detailContentText: {
         fontSize: scale(15),
         lineHeight: scale(23),
-    },
-    detailEmptyContent: {
-        fontSize: scale(14),
-        lineHeight: scale(21),
-        marginTop: verticalScale(13),
     },
     contextCard: {
         borderWidth: StyleSheet.hairlineWidth,
@@ -1326,11 +1304,6 @@ const styles = StyleSheet.create({
         fontSize: scale(12),
         lineHeight: scale(18),
         marginTop: verticalScale(4),
-    },
-    noActions: {
-        fontSize: scale(14),
-        paddingVertical: verticalScale(14),
-        textAlign: 'center',
     },
     reasonModalPage: {
         alignItems: 'center',

@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-    ActivityIndicator,
     Modal,
     Pressable,
     StyleSheet,
@@ -17,6 +16,7 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
+import {HarborFullState} from '../../arkHarbor/components/HarborListStates';
 
 const HarborAvatarPickerModal = ({
     avatars,
@@ -97,17 +97,13 @@ const HarborAvatarPickerModal = ({
                         </ScalePressable>
                     </View>
 
-                    {isLoading ? (
-                        <View style={styles.loadingState}>
-                            <ActivityIndicator color={theme.themeColor} />
-                            <Text
-                                style={[
-                                    styles.hint,
-                                    {color: theme.black.third},
-                                ]}>
-                                {t('正在載入可選頭像…')}
-                            </Text>
-                        </View>
+                    {isLoading || !avatars?.length ? (
+                        <HarborFullState
+                            inline
+                            loading={isLoading}
+                            icon="user"
+                            description={isLoading ? t('正在載入可選頭像…') : t('站點目前沒有提供可選頭像。')}
+                        />
                     ) : (
                         <FlashList
                             contentContainerStyle={styles.avatarList}
@@ -180,17 +176,6 @@ const HarborAvatarPickerModal = ({
                             }}
                             showsVerticalScrollIndicator={false}
                             style={styles.avatarGrid}
-                            ListEmptyComponent={
-                                <View style={styles.emptyState}>
-                                    <Text
-                                        style={[
-                                            styles.hint,
-                                            {color: theme.black.third},
-                                        ]}>
-                                        {t('站點目前沒有提供可選頭像。')}
-                                    </Text>
-                                </View>
-                            }
                         />
                     )}
 
@@ -200,18 +185,14 @@ const HarborAvatarPickerModal = ({
                             {borderTopColor: theme.themeColorUltraLight},
                         ]}>
                         {canUpload ? (
-                            <Pressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                variant="tonal"
                                 disabled={isSubmitting}
-                                onPress={() => {
-                                    onUpload();
-                                }}
-                                style={({pressed}) => [
-                                    styles.uploadButton,
-                                    {backgroundColor: theme.tonal.primary08},
-                                    pressed && {opacity: 0.78},
-                                ]}>
-                                {selectedAvatar?.type === 'upload' ? (
+                                onPress={onUpload}
+                                label={selectedAvatar?.type === 'upload'
+                                    ? t('已選擇自訂頭像')
+                                    : t('從相簿上傳自訂頭像')}
+                                leadingIcon={selectedAvatar?.type === 'upload' ? (
                                     <Image
                                         contentFit="cover"
                                         source={{uri: selectedAvatar.url}}
@@ -219,22 +200,12 @@ const HarborAvatarPickerModal = ({
                                     />
                                 ) : (
                                     <PhosphorFeatureIcon
-                                        weight="regular"
-                                        color={theme.themeColor}
+                                        color={theme.accentForeground}
                                         name="image"
                                         size={scale(18)}
                                     />
                                 )}
-                                <Text
-                                    style={[
-                                        styles.uploadText,
-                                        {color: theme.themeColor},
-                                    ]}>
-                                    {selectedAvatar?.type === 'upload'
-                                        ? t('已選擇自訂頭像')
-                                        : t('從相簿上傳自訂頭像')}
-                                </Text>
-                            </Pressable>
+                            />
                         ) : null}
                         <View style={styles.actionRow}>
                             <SheetActionButton
@@ -328,41 +299,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    loadingState: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: verticalScale(10),
-    },
-    emptyState: {
-        minHeight: verticalScale(220),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(20),
-    },
-    hint: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        textAlign: 'center',
-    },
     footer: {
         borderTopWidth: StyleSheet.hairlineWidth,
         gap: verticalScale(10),
         paddingHorizontal: scale(14),
         paddingVertical: verticalScale(12),
-    },
-    uploadButton: {
-        minHeight: verticalScale(42),
-        borderRadius: scale(12),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(8),
-    },
-    uploadText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
     uploadPreview: {
         width: scale(28),

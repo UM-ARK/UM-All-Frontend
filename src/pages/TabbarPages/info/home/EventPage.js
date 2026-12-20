@@ -17,7 +17,9 @@ import {
     useWindowDimensions,
 } from 'react-native';
 
+import { Sparkle } from 'phosphor-react-native/src/icons/Sparkle';
 import Text from '../../../../components/AppText';
+import PageState, { PageLoadError } from '../../../../components/PageState';
 import { TideAnimatedFlashList } from '../../../../components/TideRefresh';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
@@ -341,13 +343,6 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             // 以內容寬度置中，避免 flex:1 把多餘空白擠到兩欄中間
             justifyContent: 'center',
         },
-        archiveTitle: {
-            ...uiStyle.defaultText,
-            color: black.third,
-            textAlign: 'center',
-            fontSize: scale(13),
-            marginVertical: scale(10),
-        },
         loadMore: {
             alignItems: 'center',
             justifyContent: 'center',
@@ -358,9 +353,10 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             marginBottom: scale(5),
             ...viewShadow,
         },
-    }), [bg_color, black.third, themeColor, viewShadow]);
+    }), [bg_color, themeColor, viewShadow]);
 
     const [eventRawList, setEventRawList] = useState([]);
+    const [firstPageFailed, setFirstPageFailed] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [showSkeleton, setShowSkeleton] = useState(false);
     const [headerHeight, setHeaderHeight] = useState(0);
@@ -369,6 +365,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const [noMoreData, setNoMoreData] = useState(true);
     const [containerWidth, setContainerWidth] = useState(0);
     const windowLayout = useWindowDimensions();
+    const emptyHeight = windowLayout.height - topPadding - bottomPadding - headerHeight - FEED_GAP;
     const pageRef = useRef(1);
     // 下一頁沿用游標，刷新時傳回上一批的識別碼。
     const cursorRef = useRef(null);
@@ -438,6 +435,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                 return;
             }
 
+            setFirstPageFailed(false);
             if (options?.manual && result.recommendedCount === 0 &&
                 eventListRef.current.length && sessionIdRef.current && !options.expired) {
                 Toast.show(t('暫時沒有新推薦'));
@@ -464,7 +462,10 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             return true;
         } catch (error) {
             if (!isCanceledRequest(error, controller.signal) && requestGeneration === requestGenerationRef.current) {
-                Toast.show(t('活動資料載入失敗，請檢查網絡後再試', { ns: 'common' }));
+                setFirstPageFailed(true);
+                if (options?.manual || eventListRef.current.length) {
+                    Toast.show(t('活動資料載入失敗，請檢查網絡後再試', { ns: 'common' }));
+                }
             }
             return false;
         } finally {
@@ -655,7 +656,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     }, [active, audience, digestVersion, loadFirstPage, scrollToTop, checkForUpdatesNow]);
 
     const renderLoadMoreView = () => {
-        if (eventRawList.length === 0 && !sessionIdRef.current) {
+        if (!listData.length) {
             return null;
         }
         const feedBase = getFeedBase();
@@ -898,9 +899,17 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     onEndReached={handleEndReached}
                     onEndReachedThreshold={1.5}
                     ListHeaderComponent={header}
-                    ListEmptyComponent={!isLoading && eventRawList.length === 0 ? (
-                        <Text style={s.archiveTitle}>{sessionIdRef.current ? t('暫時沒有新推薦') : '活動資料暫時無法載入，請下拉刷新'}</Text>
-                    ) : null}
+                    ListEmptyComponent={isLoading ? null : firstPageFailed ? (
+                        <PageLoadError minHeight={emptyHeight} title={t('未能載入推薦')} onAction={onRefresh} />
+                    ) : (
+                        <PageState
+                            minHeight={emptyHeight}
+                            icon={Sparkle}
+                            title={t('暫時沒有新推薦')}
+                            actionLabel={t('重新整理')}
+                            onAction={onRefresh}
+                        />
+                    )}
                     ListFooterComponent={renderLoadMoreView()}
                 />
                 {scrollIndicator}

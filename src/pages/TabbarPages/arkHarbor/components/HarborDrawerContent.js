@@ -524,8 +524,8 @@ const HarborDrawerContent = ({ navigation }) => {
                     />
                     <DrawerMenuItem
                         icon="message-circle"
-                        iconTone="pink"
-                        label={t('即時聊天')}
+                        iconTone="orange"
+                        label={t('私聊')}
                         onPress={handleChatPress}
                     />
                     {status === 'signedIn' ? (

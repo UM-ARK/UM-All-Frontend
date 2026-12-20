@@ -11,7 +11,9 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
-import { TideFlashList } from '../../../components/TideRefresh';
+import { TideFlashList, TideScrollView } from '../../../components/TideRefresh';
+import { PageLoadError } from '../../../components/PageState';
+import InlineRetry from '../../../components/InlineRetry';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
@@ -123,6 +125,26 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const hero = useMemo(() => selectCampusHero(news), [news]);
     const groups = useMemo(() => buildCampusTimeline({ events, news, bulletins, today }),
         [events, news, bulletins, today]);
+    const showFullError = errors.length > 0 && !hero && !bulletinsLoading &&
+        !groups.some(group => group.items.length);
+    const renderFailure = (filter = 'all') => {
+        const failed = errors.filter(key => filter === 'all' || key === filter);
+        if (!failed.length) {return null;}
+        const sources = failed.map(key => options[scopes.indexOf(key)].label).join(' · ');
+        const savedAt = failed.includes('news') && newsSavedAt && news.length
+            ? '\n' + t('新聞快取時間 {{time}}', { time: moment(newsSavedAt).format('MM/DD HH:mm') })
+            : '';
+        return (
+            <InlineRetry
+                style={styles.failure}
+                numberOfLines={0}
+                message={t('未能更新{{sources}}', { sources }) + savedAt}
+                actionLabel={t('重試')}
+                disabled={refreshing}
+                onRetry={refresh}
+            />
+        );
+    };
     const rows = useMemo(() => {
         const list = flatten(groups);
         const index = list.findIndex(row => row.date === today);
@@ -248,7 +270,14 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     };
 
     const renderRow = (row, inSearch) => {
-        if (row.kind === 'focus') {return hero ? <CampusHero news={hero} /> : <View />;}
+        if (row.kind === 'focus') {
+            return (
+                <View>
+                    {hero ? <CampusHero news={hero} /> : null}
+                    {renderFailure()}
+                </View>
+            );
+        }
         if (row.kind === 'day') {return renderDay(row, inSearch);}
         if (row.kind === 'bulletinsLoading') {
             return (
@@ -281,7 +310,19 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     return (
         <View style={styles.page}>
             <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY} zIndex={0}>
-            {loading ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : (
+            {loading && !refreshing ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : showFullError ? (
+                <TideScrollView
+                    contentInsetAdjustmentBehavior="never"
+                    contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: topHeaderHeight, paddingBottom: indicatorBottom }}
+                    accessibilityElementsHidden={searching} importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
+                    scrollsToTop={!searching} refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight}>
+                    <PageLoadError
+                        title={t('未能載入校園資訊')}
+                        actionDisabled={refreshing}
+                        onAction={refresh}
+                    />
+                </TideScrollView>
+            ) : (
                 <TideFlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
                     onCommitLayoutEffect={alignFocus} onScroll={handleScroll} scrollEventThrottle={16}
                     onScrollBeginDrag={releaseFocus}
@@ -294,7 +335,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     scrollIndicatorInsets={{ top: topHeaderHeight, bottom: indicatorBottom, right: 1 }}
                     refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight} />
             )}
-            {!loading && !searching && indicator}
+            {!loading && !searching && !showFullError && indicator}
             </ScrollEdgeContent>
             {searching && (
                 <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
@@ -302,6 +343,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                         <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
                             onChange={index => {setScope(scopes[index]);}} />
                     </View>
+                    {renderFailure(scope)}
                     {!keyword ? (
                         <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
                             contentContainerStyle={[styles.history, { paddingBottom: bottom + verticalScale(48) }]}>
@@ -341,17 +383,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     ) : null}
                 </InfoSearchOverlay>
             )}
-            {!!errors.length && (
-                <ScalePressable onPress={() => {refresh();}}
-                    style={[styles.failure, { bottom: bottom + scale(8), backgroundColor: theme.white }, theme.viewShadow]}>
-                    <Text style={[styles.aside, { color: theme.accentForeground }]}>
-                        {errors.map(key => options[scopes.indexOf(key)].label).join(' · ')}　{t('載入失敗，點按重試')}
-                        {errors.includes('news') && newsSavedAt && news.length > 0
-                            ? '\n' + t('新聞快取時間 {{time}}', { time: moment(newsSavedAt).format('MM/DD HH:mm') })
-                            : null}
-                    </Text>
-                </ScalePressable>
-            )}
             <DateTimePickerModal isVisible={!!picked} mode="date" date={moment(picked || today).toDate()}
                 locale={language.startsWith('en') ? 'en' : 'zh-HK'}
                 confirmTextIOS={t('確定')} cancelTextIOS={t('取消')}
@@ -384,7 +415,7 @@ const styles = StyleSheet.create({
     title: { ...uiStyle.defaultText, fontSize: scale(17), fontWeight: '700', flex: 1 },
     aside: { ...uiStyle.defaultText, fontSize: scale(12) },
     empty: { ...uiStyle.defaultText, textAlign: 'center', padding: scale(24) },
-    failure: { position: 'absolute', alignSelf: 'center', padding: scale(12), borderRadius: scale(12) },
+    failure: { marginHorizontal: scale(16), marginVertical: verticalScale(6) },
 });
 
 export default CampusTimelinePage;

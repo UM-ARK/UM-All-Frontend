@@ -783,14 +783,15 @@ export const getFunctionArr = (t) => [
             },
             {
                 phosphorIcon: 'messages-square',
-                iconTone: 'live',
-                fn_name: t('私信', { ns: 'features' }),
+                iconTone: 'life',
+                fn_name: t('私聊', { ns: 'features' }),
                 needLogin: true,
                 go_where: 'HarborChatList',
                 loginRoute: 'HarborChatList',
-                describe: t('登入 Harbor 後查看私信對話、未讀消息，或搜尋其他使用者開始聊天', { ns: 'features' }),
+                describe: t('登入 Harbor 後查看私聊和未讀訊息，或找人聊天', { ns: 'features' }),
+                // 保留原有識別碼，沿用已釘選的常用服務。
                 key_name: '私信',
-                keywords: 'Harbor, Direct Message, Private Message, DM, Chat, Inbox, Conversation, 私信, 私訊, 消息, 聊天, 對話, 收件箱, 未讀',
+                keywords: 'Harbor, Direct Message, Private Message, DM, Chat, Inbox, Conversation, 私聊, 私信, 私訊, 消息, 聊天, 即時聊天, 對話, 收件箱, 未讀',
             },
             {
                 phosphorIcon: 'users',

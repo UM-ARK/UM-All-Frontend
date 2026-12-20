@@ -1,11 +1,11 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     Switch,
     View,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { Bell } from 'phosphor-react-native/src/icons/Bell';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
+import PageState, { PageLoadError } from '../../components/PageState';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
 import { usePushRegistration } from '../../contexts/PushRegistrationContext';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
@@ -154,7 +155,18 @@ const NotificationSettingsPage = () => {
             ? t('正在設定此裝置的推送通知…')
             : t('請在 Harbor 帳戶查看此裝置的推送設定。');
     }
-    const rows = isLoading || loadFailed ? [] : (preferences?.groups || []).flatMap(group =>
+    const contentInsets = {
+        paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+        paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
+    };
+    if (isLoading) {
+        return <PageState fullPage loading contentInsets={contentInsets} />;
+    }
+    if (loadFailed) {
+        return <PageLoadError fullPage contentInsets={contentInsets} title={t('未能載入通知設定')} onAction={loadPreferences} />;
+    }
+
+    const rows = (preferences?.groups || []).flatMap(group =>
         group.items.map((item, index) => ({
             ...item,
             heading: index === 0 ? preferenceTitle(group.title, language) : null,
@@ -205,11 +217,8 @@ const NotificationSettingsPage = () => {
                     renderItem={renderPreference}
                     extraData={savingId}
                     contentInsetAdjustmentBehavior="never"
-                    contentContainerStyle={{
-                        paddingTop: isLiquidGlassSupported ? headerHeight : 0,
-                        paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
-                    }}
-                    ListHeaderComponent={!isLoading && !loadFailed && pushNotice ? (
+                    contentContainerStyle={contentInsets}
+                    ListHeaderComponent={pushNotice ? (
                         <>
                             <Text style={[uiStyle.defaultText, {
                                 marginHorizontal: scale(28), marginTop: scale(18),
@@ -230,22 +239,9 @@ const NotificationSettingsPage = () => {
                             ) : null}
                         </>
                     ) : null}
-                    ListEmptyComponent={isLoading ? (
-                        <View style={{ alignItems: 'center', paddingVertical: verticalScale(40) }}>
-                            <ActivityIndicator color={themeColor} />
-                        </View>
-                    ) : loadFailed ? (
-                        <SettingSectionCard style={{ marginTop: scale(10) }}>
-                            <SettingItem
-                                grouped
-                                icon="clock-counter-clockwise"
-                                iconColor={themeColor}
-                                title={t('重試')}
-                                subtitle={t('無法載入通知設定，請稍後再試。')}
-                                onPress={loadPreferences}
-                            />
-                        </SettingSectionCard>
-                    ) : null}
+                    ListEmptyComponent={(
+                        <PageState icon={Bell} title={t('暫時沒有可設定的通知')} />
+                    )}
                     ListFooterComponent={(
                         <Text style={[uiStyle.defaultText, {
                             marginHorizontal: scale(28), marginTop: scale(7),

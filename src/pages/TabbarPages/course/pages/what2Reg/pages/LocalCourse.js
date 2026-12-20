@@ -5,8 +5,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from 'i18next';
+import { Calendar } from 'phosphor-react-native/src/icons/Calendar';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
 
 import Text from '../../../../../../components/AppText';
+import PageState from '../../../../../../components/PageState';
 import ScalePressable from '../../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import Skeleton, { SkeletonBone } from '../../../../../../components/Skeleton';
@@ -198,6 +201,8 @@ const LocalCourse = (props) => {
     const sharePlan = shareCatalog && plan.planReady;
     const sharedPlanSlots = sharePlan ? plan.planSlots : null;
     const [loading, setIsLoading] = useState(!timetable);
+    const [historyAttempt, setHistoryAttempt] = useState(0);
+    const [historyFailed, setHistoryFailed] = useState(false);
     const isLoading = !shareCatalog && loading;
     const [loadedCatalog, setLocalAdddropCatalog] = useState(
         timetable?.catalog ?? (selectedProgrammeLevel === PROGRAMME_LEVELS.postgraduate
@@ -392,9 +397,11 @@ const LocalCourse = (props) => {
                         sem: historicalPeriod.sem,
                     });
                     if (cancelled) {return;}
+                    setHistoryFailed(false);
                     setLocalAdddropCatalog(catalog);
                 } catch {
                     if (cancelled) {return;}
+                    setHistoryFailed(true);
                     setLocalAdddropCatalog(null);
                 }
                 setIsLoading(false);
@@ -419,7 +426,7 @@ const LocalCourse = (props) => {
 
         init();
         return () => { cancelled = true; };
-    }, [courseCode, historicalPeriod, referenceOnly, selectedProgrammeLevel, timetable, shareCatalog]);
+    }, [courseCode, historicalPeriod, referenceOnly, selectedProgrammeLevel, timetable, shareCatalog, historyAttempt]);
 
     useEffect(() => {
         if (isLoading || courseInfo || preenrollCourseInfo || historicalPeriod) return;
@@ -745,9 +752,21 @@ const LocalCourse = (props) => {
                     topInset={overlayHeaderHeight}
                 />
             ) : historicalPeriod && !relateList.length ? (
-                <Text style={{ ...uiStyle.defaultText, marginTop: overlayHeaderHeight + scale(24), textAlign: 'center', color: black.second }}>
-                    {t('無法載入歷史課表', { ns: 'catalog' })}
-                </Text>
+                <DetailScrollView
+                    contentInsetAdjustmentBehavior="never"
+                    contentContainerStyle={{ flexGrow: 1, justifyContent: renderSheet ? 'flex-start' : 'center', paddingTop: overlayHeaderHeight, paddingBottom: bottomInset }}>
+                    <PageState
+                        icon={historyFailed ? CloudSlash : Calendar}
+                        tone={historyFailed ? 'orange' : 'blue'}
+                        title={t(historyFailed ? '無法載入歷史課表' : '這學期沒有此課程的班別資料', { ns: 'catalog' })}
+                        description={t('{{academicYear}} 第{{sem}}學期', { ns: 'catalog', academicYear: historicalPeriod.academicYear, sem: historicalPeriod.sem })}
+                        actionLabel={t('重試', { ns: 'common' })}
+                        onAction={historyFailed && !timetable && !shareCatalog ? () => {
+                            setIsLoading(true);
+                            setHistoryAttempt(value => value + 1);
+                        } : undefined}
+                    />
+                </DetailScrollView>
             ) : preenrollCourseInfo ? (
                 <DetailScrollView
                     contentContainerStyle={{
@@ -1033,7 +1052,7 @@ const LocalCourse = (props) => {
     let sectionCount = routeParams?.sectionCount;
     if (sectionCount == null && relateSectionObj) {
         sectionCount = Object.keys(relateSectionObj).length;
-    } else if (preenrollCourseInfo || (historicalPeriod && !isLoading && !relateList.length)) {
+    } else if (preenrollCourseInfo || (historicalPeriod && (!isLoading || historyAttempt > 0) && !relateList.length)) {
         sectionCount = 0;
     }
     return renderSheet(content, sectionCount);

@@ -1,21 +1,36 @@
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from './AppText';
 import SheetActionButton from './SheetActionButton';
 import { uiStyle, useTheme } from './ThemeContext';
 
+export function PageLoadError({ description, ...props }) {
+    const { t } = useTranslation('common');
+    return (
+        <PageState
+            icon={CloudSlash}
+            tone="orange"
+            description={description ?? t('請檢查網絡後再試')}
+            actionLabel={t('重試')}
+            {...props}
+        />
+    );
+}
+
 // 列表及面板沿用外層捲動，獨立頁面才自行處理短屏和頂欄留白。
 export default function PageState({
-    icon: Icon, tone = 'blue', title, description, loading, fullPage,
+    icon: Icon, tone = 'blue', title, description, loading, fullPage, minHeight, contentInsets,
     actionLabel, onAction, actionDisabled, actionIcon,
     secondaryLabel, onSecondaryAction, secondaryDisabled, secondaryIcon,
 }) {
     const { theme } = useTheme();
     const { foreground, background } = theme.featureIconTones[tone];
     const content = (
-        <View style={styles.state}>
+        <View style={[styles.state, minHeight != null && { minHeight: Math.max(0, minHeight) }]}>
             {loading ? (
                 <ActivityIndicator color={foreground} />
             ) : Icon ? (
@@ -58,8 +73,8 @@ export default function PageState({
     return (
         <ScrollView
             style={{ backgroundColor: theme.bg_color }}
-            contentContainerStyle={styles.page}
-            contentInsetAdjustmentBehavior="automatic">
+            contentContainerStyle={[styles.page, contentInsets]}
+            contentInsetAdjustmentBehavior={contentInsets ? 'never' : 'automatic'}>
             {content}
         </ScrollView>
     );
@@ -70,6 +85,7 @@ const styles = StyleSheet.create({
     state: {
         alignSelf: 'center',
         alignItems: 'center',
+        justifyContent: 'center',
         width: '100%',
         maxWidth: scale(360),
         paddingHorizontal: scale(24),

@@ -6,7 +6,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import InlineRetry from '../../../../components/InlineRetry';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import HarborBubbleFrame from './HarborBubbleFrame';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
@@ -64,7 +64,8 @@ export const HarborFullState = ({
     secondaryLabel,
     onSecondaryAction,
     loading = false,
-    compact = false,
+    inline = false,
+    compact = inline,
     style,
     children,
 }) => {
@@ -80,9 +81,9 @@ export const HarborFullState = ({
     return (
         <View style={[styles.fullState, listSpace, compact && styles.compactState, style]}>
             <HarborBubbleFrame
-                backgroundColor={theme.white}
+                backgroundColor={inline ? 'transparent' : theme.white}
                 showTail={false}
-                style={[styles.stateBubble, theme.viewShadow]}>
+                style={[styles.stateBubble, inline ? styles.inlineState : theme.viewShadow]}>
                 {loading ? (
                     <ActivityIndicator color={accent} />
                 ) : illustration || (icon ? (
@@ -128,64 +129,9 @@ export const HarborFullState = ({
     );
 };
 
-export const HarborInlineRetry = ({
-    message,
-    actionLabel,
-    onRetry,
-    disabled = false,
-}) => {
-    const { theme } = useTheme();
-
-    return (
-        <View
-            style={[
-                styles.inlineRetry,
-                {
-                    backgroundColor: theme.tonal.unread15,
-                    borderColor: theme.tonal.unread30,
-                },
-            ]}>
-            <PhosphorFeatureIcon
-                name="warning-circle"
-                size={scale(18)}
-                color={theme.unread}
-            />
-            <Text
-                numberOfLines={2}
-                style={[styles.inlineRetryText, { color: theme.black.second }]}>
-                {message}
-            </Text>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled }}
-                disabled={disabled}
-                hitSlop={scale(8)}
-                onPress={() => {
-                    onRetry();
-                }}
-                style={[
-                    styles.inlineRetryButton,
-                    {
-                        backgroundColor: disabled
-                            ? theme.tonal.primary08
-                            : theme.tonal.primary15,
-                    },
-                ]}>
-                <Text
-                    style={[
-                        styles.inlineRetryButtonText,
-                        {
-                            color: disabled
-                                ? theme.black.third
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    {actionLabel}
-                </Text>
-            </ScalePressable>
-        </View>
-    );
-};
+export const HarborInlineRetry = props => (
+    <InlineRetry {...props} style={styles.inlineRetry} />
+);
 
 const styles = StyleSheet.create({
     skeletonHeader: {
@@ -228,6 +174,10 @@ const styles = StyleSheet.create({
         paddingVertical: scale(22),
         borderRadius: scale(24),
     },
+    inlineState: {
+        paddingHorizontal: scale(8),
+        paddingVertical: 0,
+    },
     stateTitle: {
         ...uiStyle.defaultText,
         fontSize: scale(17),
@@ -251,30 +201,7 @@ const styles = StyleSheet.create({
         marginTop: scale(8),
     },
     inlineRetry: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(12),
-        flexDirection: 'row',
-        alignItems: 'center',
         marginHorizontal: scale(14),
         marginBottom: verticalScale(10),
-        paddingHorizontal: scale(11),
-        paddingVertical: verticalScale(9),
-    },
-    inlineRetryText: {
-        ...uiStyle.defaultText,
-        flex: 1,
-        fontSize: scale(11),
-        lineHeight: scale(16),
-        marginHorizontal: scale(8),
-    },
-    inlineRetryButton: {
-        borderRadius: scale(8),
-        paddingHorizontal: scale(9),
-        paddingVertical: verticalScale(6),
-    },
-    inlineRetryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
 });
