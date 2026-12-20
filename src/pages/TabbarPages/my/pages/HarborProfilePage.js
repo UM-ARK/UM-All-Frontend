@@ -534,13 +534,13 @@ const HarborProfilePage = ({ navigation, route }) => {
     const shareAvatar = Boolean(showProfile && isOwnProfile && user?.id != null &&
         route?.params?.fromMy && !reducedMotion);
     const transparentHeader = isLiquidGlassSupported || shareAvatar;
+    const [entered, setEntered] = React.useState(false);
     React.useLayoutEffect(() => {
-        if (Platform.OS !== 'ios' || !route.params?.fromMy || reducedMotion) return undefined;
-        // 保留進場淡入。iOS 的自訂淡出未能連續帶動共享頭像，回程沿用系統導航進度。
+        if (!route.params?.avatarFrame) return undefined;
         return navigation.addListener('transitionEnd', event => {
-            if (!event.data.closing) navigation.setOptions({ animation: 'default' });
+            if (!event.data.closing) setEntered(true);
         });
-    }, [navigation, reducedMotion, route.params?.fromMy]);
+    }, [navigation, route.params?.avatarFrame]);
     const ProfileScrollView = isEditing ? KeyboardAwareScrollView : Animated.ScrollView;
     React.useLayoutEffect(() => {
         scrollY.set(0);
@@ -1694,6 +1694,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             {shareAvatar ? (
                 <ProfileAvatarLayer
                     userId={user.id}
+                    returnFrame={entered ? route.params?.avatarFrame : undefined}
                     source={avatarSource}
                     scrollY={scrollY}
                     miniFrame={miniFrame}

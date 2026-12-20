@@ -295,6 +295,7 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 options={({ route }) => route.params?.fromMy ? {
                     animation: 'fade',
                     animationDuration: PROFILE_FADE_DURATION,
+                    animationMatchesGesture: true,
                     headerTransparent: true,
                     headerBlurEffect: null,
                     headerStyle: { backgroundColor: 'transparent' },
