@@ -13,7 +13,6 @@ import {
     View,
 } from 'react-native';
 
-import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import RenderHTML, {
     HTMLContentModel,
@@ -24,10 +23,7 @@ import RenderHTML, {
     useIMGElementState,
     useRendererProps,
 } from '@native-html/render';
-import { Check } from 'phosphor-react-native/src/icons/Check';
-import { Copy } from 'phosphor-react-native/src/icons/Copy';
 import { Globe } from 'phosphor-react-native/src/icons/Globe';
-import Toast from 'react-native-simple-toast';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -37,8 +33,8 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { openLink } from '../../../../utils/browser';
-import { APP_LINKING, parseChatLink } from '../../../../utils/appLinks';
-import useArkLinkPreview from '../components/useArkLinkPreview';
+import { APP_LINKING, parseArkAppLink, parseChatLink } from '../../../../utils/appLinks';
+import ArkLinkCard, { LinkCopyButton } from '../components/ArkLinkCard';
 import { preloadCourseLinkIndex } from '../../../../utils/harbor/harborCourseMentions';
 import {
     groupConsecutiveHarborImages,
@@ -50,6 +46,7 @@ import { hasHarborInteractiveContent } from '../../../../utils/harbor/harborPost
 import { ARK_HARBOR, ARK_HARBOR_UPLOAD_URL } from '../../../../utils/pathMap';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { getBubbleHighlight } from './harborBubbleQuotes';
+import { addHarborLinkCards, harborLinkVisitors } from './harborLinkCards';
 import {
     getHarborImagePressAction,
     normalizeHtmlUrl,
@@ -361,8 +358,6 @@ const HarborImageGridRenderer = ({ tnode }) => {
 };
 
 const HarborOneboxRenderer = ({ tnode }) => {
-    const { theme } = useTheme();
-    const { t } = useTranslation('harbor');
     const rendererProps = useRendererProps('harbor-onebox');
     const onPressLink = rendererProps?.onPressLink;
     const compact = Boolean(rendererProps?.compact);
@@ -370,51 +365,35 @@ const HarborOneboxRenderer = ({ tnode }) => {
     const url = normalizeHtmlUrl(tnode?.attributes?.url);
     const domain = tnode?.attributes?.domain || url;
     const originalTitle = tnode?.attributes?.title;
+    const description = tnode?.attributes?.description || '';
     const part = useMemo(() => {
         const appLink = parseChatLink(url);
         if (!appLink) {return null;}
         const generic = !originalTitle || originalTitle === domain || originalTitle === url ||
             /^(?:ARK ALL|Harbor|Wiki|課程|活動|組織|社團|澳大公告|澳大新聞|澳大活動|Harbor 帖子)\s*(?:#?\w+)?(?: · ARK ALL)?$/i.test(originalTitle);
-        return {appLink, title: generic ? '' : originalTitle};
-    }, [domain, originalTitle, url]);
-    const card = useArkLinkPreview(part);
-    const title = card?.title || originalTitle || url;
-    const description = card?.summary || tnode?.attributes?.description || card?.description || '';
-    const iconUrl = normalizeHtmlUrl(tnode?.attributes?.icon);
-
-    const [iconFailed, setIconFailed] = useState(false);
-    const [copied, setCopied] = useState(false);
-    const copyTimerRef = useRef(null);
-
-    useEffect(() => {
-        setIconFailed(false);
-    }, [iconUrl]);
-
-    useEffect(() => {
-        return () => {
-            if (copyTimerRef.current) {
-                clearTimeout(copyTimerRef.current);
-            }
-        };
-    }, []);
-
-    if (!url) {
-        return null;
+        return { appLink, title: generic ? '' : originalTitle, fallbackDescription: description };
+    }, [description, domain, originalTitle, url]);
+    if (!url) {return null;}
+    if (part) {
+        return <ArkLinkCard part={part} onPressLink={onPressLink} variant={compact ? 'reply' : 'post'} />;
     }
 
-    const handleCopy = event => {
-        event?.stopPropagation?.();
-        Clipboard.setStringAsync(url);
-        Toast.show(t('common:已複製連結'));
-        setCopied(true);
-        if (copyTimerRef.current) {
-            clearTimeout(copyTimerRef.current);
-        }
-        copyTimerRef.current = setTimeout(() => {
-            setCopied(false);
-        }, 1800);
-    };
+    return (
+        <ExternalLinkCard
+            key={url}
+            url={url}
+            title={originalTitle || url}
+            domain={domain}
+            iconUrl={normalizeHtmlUrl(tnode?.attributes?.icon)}
+            description={compact ? '' : description}
+            onPressLink={onPressLink}
+        />
+    );
+};
 
+const ExternalLinkCard = ({ url, title, domain, iconUrl, description, onPressLink }) => {
+    const { theme } = useTheme();
+    const [iconFailed, setIconFailed] = useState(false);
     const handleOpen = () => {
         onPressLink?.(url);
     };
@@ -470,35 +449,9 @@ const HarborOneboxRenderer = ({ tnode }) => {
                         {domain}
                     </Text>
                 </View>
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('複製連結')}
-                    hitSlop={scale(6)}
-                    onPress={handleCopy}
-                    style={[
-                        styles.oneboxCopyButton,
-                        {
-                            backgroundColor: copied
-                                ? theme.tonal.success15
-                                : theme.tonal.primary15,
-                        },
-                    ]}>
-                    {copied ? (
-                        <Check
-                            size={scale(16)}
-                            color={theme.successForeground}
-                            weight="bold"
-                        />
-                    ) : (
-                        <Copy
-                            size={scale(16)}
-                            color={theme.themeColor}
-                            weight="regular"
-                        />
-                    )}
-                </ScalePressable>
+                <LinkCopyButton url={url} />
             </View>
-            {!compact && description ? (
+            {description ? (
                 <Text
                     numberOfLines={2}
                     style={[
@@ -512,7 +465,21 @@ const HarborOneboxRenderer = ({ tnode }) => {
     );
 };
 
+const HarborAnchorRenderer = ({ InternalRenderer, ...props }) => {
+    const { tnode } = props;
+    const href = tnode.attributes.href;
+    const inlineLink = tnode.type !== 'block' && href && APP_LINKING.prefixes.some(prefix => href.startsWith(prefix))
+        ? parseArkAppLink(href) : null;
+    return (
+        <>
+            <InternalRenderer {...props} />
+            {inlineLink ? <LinkCopyButton key={href} url={inlineLink.url} inline /> : null}
+        </>
+    );
+};
+
 const htmlRenderers = {
+    a: HarborAnchorRenderer,
     'harbor-emoji': HarborEmojiRenderer,
     'harbor-image-grid': HarborImageGridRenderer,
     'harbor-onebox': HarborOneboxRenderer,
@@ -609,12 +576,13 @@ const HarborPostContent = memo(
                 preloadCourseLinkIndex();
             }
         }, [normalizedCooked]);
-        const highlight = useMemo(
-            () => !wikiRegistry && highlightText
-                ? getBubbleHighlight(normalizedCooked, highlightText)
-                : null,
-            [highlightText, normalizedCooked, wikiRegistry],
-        );
+        const highlight = useMemo(() => {
+            if (wikiRegistry || !highlightText) {return null;}
+            const result = getBubbleHighlight(normalizedCooked, highlightText);
+            // 引用定位直接傳入 DOM，會略過 RenderHTML 的解析回調。
+            if (result) {addHarborLinkCards(result.dom);}
+            return result;
+        }, [highlightText, normalizedCooked, wikiRegistry]);
         const renderers = useMemo(() => {
             if (wikiRegistry) {
                 return wikiRenderers;
@@ -861,6 +829,7 @@ const HarborPostContent = memo(
                         renderers={renderers}
                         renderersProps={renderersProps}
                         customHTMLElementModels={customHTMLElementModels}
+                        domVisitors={harborLinkVisitors}
                         ignoredDomTags={['svg']}
                         defaultTextProps={{
                             selectable: !compact,

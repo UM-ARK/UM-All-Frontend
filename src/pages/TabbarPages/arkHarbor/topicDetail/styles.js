@@ -626,14 +626,6 @@ const styles = StyleSheet.create({
         lineHeight: scale(16),
         marginTop: verticalScale(1),
     },
-    oneboxCopyButton: {
-        width: scale(34),
-        height: scale(34),
-        borderRadius: scale(9),
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-    },
     oneboxDescription: {
         ...uiStyle.defaultText,
         fontSize: scale(12),

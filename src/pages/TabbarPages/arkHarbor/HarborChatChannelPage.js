@@ -34,9 +34,8 @@ import HarborScrollEdgeBackdrop, {HarborBlurTarget} from './components/HarborScr
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {useWindowSizeClass} from '../../../utils/windowSizeClass';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
-import {useOpenAppLink} from '../../../navigation/useOpenAppLink';
+import {useOpenHarborContentLink} from '../../../navigation/useOpenAppLink';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
-import {preloadCourseLinkIndex} from '../../../utils/harbor/harborCourseMentions';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
 import {
     fetchHarborChatChannels,
@@ -65,7 +64,7 @@ import {
 import {getHarborDraftAccountId} from '../../../utils/harbor/harborDrafts';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {ChatAvatar} from './components/HarborChatContent';
-import useArkLinkPreview from './components/useArkLinkPreview';
+import ArkLinkCard from './components/ArkLinkCard';
 import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
 import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 import HarborBubbleGlass from './topicDetail/HarborBubbleGlass';
@@ -165,72 +164,7 @@ const formatChatDate = (date, t) => {
     return date.format('YYYY/M/D');
 };
 
-const ArkAppLinkCard = ({part, navigation}) => {
-    const {appLink} = part;
-    const {theme} = useTheme();
-    const openAppLink = useOpenAppLink(navigation);
-    const {t} = useTranslation('harbor');
-    const content = useArkLinkPreview(part);
-
-    useEffect(() => {
-        if (appLink?.type === 'course') preloadCourseLinkIndex();
-    }, [appLink?.type, appLink?.params?.courseCode]);
-
-    if (!content) {
-        return null;
-    }
-
-    return (
-        <ScalePressable
-            accessibilityHint={t('在 ARK ALL 內開啟')}
-            accessibilityLabel={[content.label, content.title, content.summary].filter(Boolean).join('，')}
-            accessibilityRole="link"
-            onPress={() => openAppLink(appLink)}
-            style={[
-                styles.appLinkCard,
-                {
-                    backgroundColor: theme.harborChat.surface,
-                },
-            ]}>
-            <View
-                style={[
-                    styles.appLinkIcon,
-                    {backgroundColor: theme.white},
-                ]}>
-                <PhosphorFeatureIcon
-                    color={theme.harborChat.accent}
-                    name={content.icon}
-                    size={scale(22)}
-                />
-            </View>
-            <View style={styles.appLinkContent}>
-                <Text
-                    numberOfLines={1}
-                    style={[styles.appLinkLabel, {color: theme.harborChat.accent}]}>
-                    {content.label}
-                </Text>
-                <Text
-                    numberOfLines={3}
-                    style={[styles.appLinkTitle, {color: theme.black.main}]}>
-                    {content.title}
-                </Text>
-                <Text
-                    numberOfLines={2}
-                    style={[styles.appLinkDescription, {color: theme.black.third}]}>
-                    {content.summary || content.description}
-                </Text>
-            </View>
-            <PhosphorFeatureIcon
-                color={theme.black.third}
-                name="caret-right"
-                size={scale(19)}
-                weight="regular"
-            />
-        </ScalePressable>
-    );
-};
-
-const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}) => {
+const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation, onPressLink}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
     const date = moment(message.createdAt);
@@ -273,10 +207,11 @@ const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}
                     ) : null}
                     <View style={inlineTime ? styles.messageLine : styles.messageStack}>
                         {parts.map((part, index) => part.type === 'appLink' ? (
-                            <ArkAppLinkCard
+                            <ArkLinkCard
                                 part={part}
                                 key={`${part.type}-${index}`}
-                                navigation={navigation}
+                                onPressLink={onPressLink}
+                                variant="chat"
                             />
                         ) : (
                             <HyperlinkText
@@ -316,6 +251,7 @@ const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}
 
 const HarborChatChannelPage = ({navigation, route}) => {
     const {theme} = useTheme();
+    const openLink = useOpenHarborContentLink(navigation);
     const {t} = useTranslation('harbor');
     const reducedMotion = useAppReducedMotion();
     const [isSettingsVisible, setIsSettingsVisible] = useState(false);
@@ -951,6 +887,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         onScroll={handleListScroll}
                         renderItem={({item, index}) => (
                             <HarborChatMessage
+                                onPressLink={openLink}
                                 isGroup={isGroup}
                                 isOwn={item.user.username === user?.username}
                                 previous={messages[index - 1]}
@@ -1068,43 +1005,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
 };
 
 const styles = StyleSheet.create({
-    appLinkCard: {
-        alignItems: 'center',
-        borderRadius: scale(9),
-        flexDirection: 'row',
-        gap: scale(9),
-        maxWidth: '100%',
-        paddingHorizontal: scale(8),
-        paddingVertical: scale(8),
-        width: scale(218),
-    },
-    appLinkContent: {
-        flex: 1,
-    },
-    appLinkDescription: {
-        ...uiStyle.defaultText,
-        fontSize: scale(10),
-        lineHeight: verticalScale(14),
-        marginTop: verticalScale(3),
-    },
-    appLinkIcon: {
-        alignItems: 'center',
-        borderRadius: scale(11),
-        height: scale(34),
-        justifyContent: 'center',
-        width: scale(34),
-    },
-    appLinkLabel: {
-        ...uiStyle.defaultText,
-        fontSize: scale(9),
-        fontWeight: '620',
-    },
-    appLinkTitle: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
-        marginTop: verticalScale(1),
-    },
     bubble: {
         flexShrink: 1,
         gap: scale(1),
