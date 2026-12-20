@@ -82,6 +82,7 @@ export function useHarborDraft({
     editMetadata,
     images,
     initialEditImages,
+    initialReplyDraft,
     inlineReplyParams,
     restoreReplyTarget,
     isComposerLoading,
@@ -136,6 +137,26 @@ export function useHarborDraft({
     const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
     // 同一話題切換回覆對象時只更新保存目標，不重新載入草稿覆蓋輸入。
     const replyParams = inlineReplyParams ?? route.params;
+    const [previewOnly, setPreviewOnly] = useState(Boolean(initialReplyDraft));
+    const previewRef = useRef(null);
+    const replyNumber = replyParams?.replyToPostNumber;
+    useLayoutEffect(() => {
+        if (!previewOnly || isDraftLoading || !hasRestoredDraft) {
+            return;
+        }
+        // 以還原後的狀態為準，單純閱讀不應重寫圖片資料、更新時間或提示已保存。
+        const preview = previewRef.current;
+        if (!preview) {
+            previewRef.current = {raw, images, replyNumber};
+        } else if (
+            raw !== preview.raw ||
+            images !== preview.images ||
+            replyNumber !== preview.replyNumber
+        ) {
+            previewRef.current = null;
+            setPreviewOnly(false);
+        }
+    }, [hasRestoredDraft, images, isDraftLoading, previewOnly, raw, replyNumber]);
 
     const composedRaw = supportsImages
         ? buildHarborComposerRaw(raw, images)
@@ -172,7 +193,7 @@ export function useHarborDraft({
         .filter(Boolean)
         .sort()
         .join('\n');
-    const isReady = sessionStatus === 'signedIn' &&
+    const isReady = !previewOnly && sessionStatus === 'signedIn' &&
         !isEditingBlocked && !isComposerLoading && !isDraftLoading;
     // 比較時沿用編輯器的拆圖及換行規則，提交及衝突判定仍保留伺服器原文。
     const initialBody = useMemo(() => {
@@ -390,7 +411,10 @@ export function useHarborDraft({
         setRestoredSignature(null);
         setHasRestoredDraft(false);
 
-        loadHarborComposerDraft(accountId, draftKey)
+        const draftRequest = initialReplyDraft?.draftKey === draftKey && !draftRef.current
+            ? Promise.resolve(initialReplyDraft)
+            : loadHarborComposerDraft(accountId, draftKey);
+        draftRequest
             .then(draft => {
                 if (
                     controller.signal.aborted ||
@@ -584,6 +608,7 @@ export function useHarborDraft({
         draftKey,
         editMetadata,
         initialEditImages,
+        initialReplyDraft,
         route.params,
         isComposerLoading,
         isEditingBlocked,

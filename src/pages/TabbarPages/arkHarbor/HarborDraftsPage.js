@@ -103,10 +103,11 @@ const HarborDraftsPage = ({
     } = useHarborSession();
     const controllerRef = useRef(null);
     const [drafts, setDrafts] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
+    const [loadedAccountId, setLoadedAccountId] = useState();
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [loadError, setLoadError] = useState('');
     const accountId = getHarborDraftAccountId(user);
+    const hasLoadedDrafts = loadedAccountId === accountId;
 
     useEffect(() => {
         if (!embedded) {
@@ -131,7 +132,7 @@ const HarborDraftsPage = ({
     const loadDrafts = useCallback(async ({refreshing = false} = {}) => {
         if (sessionStatus !== 'signedIn') {
             setDrafts([]);
-            setIsLoading(false);
+            setLoadedAccountId(undefined);
             setIsRefreshing(false);
             return;
         }
@@ -139,11 +140,7 @@ const HarborDraftsPage = ({
         const controller = new AbortController();
         controllerRef.current = controller;
         setLoadError('');
-        if (refreshing) {
-            setIsRefreshing(true);
-        } else {
-            setIsLoading(true);
-        }
+        setIsRefreshing(refreshing);
 
         try {
             const localDrafts = await getLocalHarborDrafts(accountId);
@@ -155,6 +152,7 @@ const HarborDraftsPage = ({
                             second.updatedAt - first.updatedAt,
                     ),
                 );
+                setLoadedAccountId(accountId);
             }
         } catch (error) {
             if (!controller.signal.aborted) {
@@ -163,7 +161,6 @@ const HarborDraftsPage = ({
             }
         } finally {
             if (!controller.signal.aborted) {
-                setIsLoading(false);
                 setIsRefreshing(false);
                 controllerRef.current = null;
             }
@@ -416,7 +413,8 @@ const HarborDraftsPage = ({
         );
     }
 
-    if (isLoading) {
+    // 從詳情頁返回時保留同一帳號的列表及捲動位置，等候最新草稿寫入。
+    if (!hasLoadedDrafts && !loadError) {
         return (
             <View
                 style={[
@@ -461,7 +459,7 @@ const HarborDraftsPage = ({
                 </View>
             ) : null}
             <FlashList
-                data={drafts}
+                data={hasLoadedDrafts ? drafts : []}
                 keyExtractor={item => item.draftKey}
                 renderItem={renderDraft}
                 contentContainerStyle={[

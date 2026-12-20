@@ -35,15 +35,15 @@ const HarborInlineReply = ({
         composerSettings: composer.composerSettings, isEdit: false, raw, t,
     });
     const { handleAddImages } = images;
-    const hasImages = images.images.length > 0;
-    const hadImages = useRef(false);
+    const hasContent = Boolean(raw.trim() || images.images.length);
+    const hadContent = useRef(false);
     useEffect(() => {
-        // 開相簿會收起鍵盤，長文模式仍要保留圖片列供排序。
-        if (hasImages || hadImages.current) {
-            onEditing(hasImages || Boolean(inputRef.current?.isFocused()));
+        // 有草稿時，即使鍵盤收起，長文的閱讀工具列也不應蓋住回覆。
+        if (hasContent || hadContent.current) {
+            onEditing(hasContent || Boolean(inputRef.current?.isFocused()));
         }
-        hadImages.current = hasImages;
-    }, [hasImages, onEditing]);
+        hadContent.current = hasContent;
+    }, [hasContent, onEditing]);
     const initialPosts = useRef(posts).current;
     const restoreReplyTarget = useCallback(data => {
         const number = Number(data.reply_to_post_number ?? data.appContext?.replyToPostNumber);
@@ -67,6 +67,7 @@ const HarborInlineReply = ({
         ...composer,
         navigation,
         route: initialRoute,
+        initialReplyDraft: initial.draft,
         inlineReplyParams: route.params,
         restoreReplyTarget,
         images: images.images,
@@ -93,7 +94,12 @@ const HarborInlineReply = ({
         onEditing(true);
         requestAnimationFrame(() => inputRef.current?.focus());
     }, [onEditing]);
-    useEffect(() => {
+    const openLogged = useRef(false);
+    const logOpen = useCallback(() => {
+        if (openLogged.current) {
+            return;
+        }
+        openLogged.current = true;
         logToFirebase('harbor_composer_open', {
             mode: 'reply',
             source: initial.params.fromDraftBox ? 'draft_box' : 'composer_entry',
@@ -106,6 +112,10 @@ const HarborInlineReply = ({
             return;
         }
         handledRequest.current = request;
+        if (request.draft) {
+            return;
+        }
+        logOpen();
         // 首次點圖片時先恢復草稿，按已有附件數量限制相簿可選張數。
         if (request.pickImages) {
             if (canReply) {
@@ -117,7 +127,7 @@ const HarborInlineReply = ({
             setTarget(request.target);
         }
         focus();
-    }, [ready, request, initial, focus, canReply, handleAddImages]);
+    }, [ready, request, initial, focus, canReply, handleAddImages, logOpen]);
     useEffect(() => {
         onBusy(busy);
         return () => onBusy(false);
@@ -153,7 +163,12 @@ const HarborInlineReply = ({
                 trigger();
                 setTarget(null);
             }}
-            onEditing={focused => onEditing(focused || hasImages)}
+            onEditing={focused => {
+                if (focused) {
+                    logOpen();
+                }
+                onEditing(focused || hasContent);
+            }}
             onJumpToComments={onJumpToComments}
             placeholder={placeholder}
             submit={submit}

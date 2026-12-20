@@ -22,6 +22,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useLiftScrollLock } from 'react-native-lift';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useFocusEffect } from '@react-navigation/native';
 import Toast from 'react-native-simple-toast';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +40,11 @@ import {
     HARBOR_TOPIC_NOTIFICATION_LEVELS,
     stripHtml,
 } from '../../../utils/harbor/harborApi';
+import {
+    getHarborComposerDraftKey,
+    getHarborDraftAccountId,
+    loadHarborComposerDraft,
+} from '../../../utils/harbor/harborDrafts';
 import {
     openHarborComposer,
     parseHarborUrl,
@@ -105,6 +111,15 @@ import useHarborTopicData from './topicDetail/useHarborTopicData';
 
 // 列表即帖子序列（話題標題已併入 1 樓）
 const LIST_POST_INDEX_OFFSET = 0;
+const getReplyTarget = (posts, postNumber) => {
+    const number = Number(postNumber);
+    if (!Number.isInteger(number) || number <= 0) {
+        return null;
+    }
+    const post = posts.find(item => Number(item.post_number) === number);
+    return post ? bubbleReplyParams(post) : { postNumber: number, username: '' };
+};
+
 const TOPIC_VIEWABILITY_CONFIG = {
     // 保留所有仍在畫面的樓層，再以標題下緣判斷目前閱讀樓層
     itemVisiblePercentThreshold: 1,
@@ -198,10 +213,12 @@ const HarborTopicDetail = ({
     const requestedPostNumber = Number(route.params?.postNumber);
     const composerRefreshAt = route.params?.composerRefreshAt;
     const [inlineRequest, setInlineRequest] = useState(null);
+    const [wikiDraft, setWikiDraft] = useState(null);
     const [inlineEditing, setInlineEditing] = useState(false);
     const [inlineResult, setInlineResult] = useState(null);
     const inlineBusy = useRef(false);
-    const inlineKey = String(topicId) + ':' + sessionGeneration;
+    const draftAccountId = getHarborDraftAccountId(harborUser);
+    const inlineKey = String(topicId) + ':' + sessionGeneration + ':' + draftAccountId;
     const sentReply = inlineResult?.key === inlineKey &&
         inlineResult.refreshAt > Number(composerRefreshAt || 0) ? inlineResult : null;
     useEffect(() => {
@@ -776,6 +793,51 @@ const HarborTopicDetail = ({
     const setReplyBusy = useCallback(busy => {
         inlineBusy.current = busy;
     }, []);
+    // 一般進帖先讀本機草稿。沒有草稿時維持輕量底欄，點回覆才載入編輯器。
+    useFocusEffect(useCallback(() => {
+        if (
+            Number(topic?.id) !== topicId ||
+            sessionStatus !== 'signedIn' || !draftAccountId ||
+            pendingReply || inlineRequest
+        ) {
+            return;
+        }
+        let cancelled = false;
+        const draftKey = getHarborComposerDraftKey({ mode: 'reply', topicId });
+        loadHarborComposerDraft(draftAccountId, draftKey).then(draft => {
+            if (cancelled) {
+                return;
+            }
+            if (!useBubbles) {
+                setWikiDraft(draft?.mode === 'reply' ? { key: inlineKey, draft } : null);
+                return;
+            }
+            if (draft?.mode !== 'reply') {
+                return;
+            }
+            const params = {
+                mode: 'reply',
+                draftKey,
+                topicId,
+                topicTitle: topic.title || initialTopicTitle,
+                categoryId: topic.category_id ?? draft.data.categoryId,
+                arkEventId: draft.data.appContext?.arkEventId,
+            };
+            // 讀取期間若已點選樓層或相簿，保留使用者主動開啟的回覆。
+            setInlineRequest(current => current || { key: inlineKey, params, target: null, draft });
+        }).catch(() => {
+            if (!cancelled) {
+                Toast.show(t('草稿載入失敗，請稍後再試。'));
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        draftAccountId, initialTopicTitle, inlineKey, inlineRequest, pendingReply,
+        sessionStatus, t, topic?.category_id, topic?.id, topic?.title, topicId, useBubbles,
+    ]));
+
     // 主帖、樓層、登入後返回與草稿續寫共用同一個回覆入口。
     const activateReply = useCallback((pickImages = false, target = null, resume = null) => {
         if ((!canReplyToTopic && !resume?.fromDraftBox) || inlineBusy.current) {
@@ -854,11 +916,7 @@ const HarborTopicDetail = ({
             return;
         }
         // 閱讀流程會按路由定位；未載入或已收起的樓層也要保留回覆對象。
-        const number = Number(pendingReply.replyToPostNumber);
-        const post = posts.find(item => Number(item.post_number) === number);
-        const target = Number.isInteger(number) && number > 0
-            ? post ? bubbleReplyParams(post) : { postNumber: number, username: '' }
-            : null;
+        const target = getReplyTarget(posts, pendingReply.replyToPostNumber);
         if (route.params?.pendingReply) {
             navigation.setParams({ pendingReply: undefined });
         }
@@ -1478,6 +1536,9 @@ const HarborTopicDetail = ({
     const activeReply = sessionStatus === 'signedIn' && inlineRequest?.key === inlineKey
         ? inlineRequest
         : null;
+    const wikiReply = sessionStatus === 'signedIn' && wikiDraft?.key === inlineKey
+        ? wikiDraft.draft.data
+        : null;
     return (
         <View style={[styles.page, { backgroundColor: white }]}>
             {useBubbles ? <HarborBubbleBackground /> : null}
@@ -1668,7 +1729,10 @@ const HarborTopicDetail = ({
                 onJumpToComments={jumpToComments}
                 onLayoutHeight={setTopicActionBarHeight}
                 onPressBookmark={handleFirstPostBookmark}
-                onPressCompose={activateReply}
+                replyDraft={wikiReply}
+                onPressCompose={() => activateReply(false, getReplyTarget(
+                    posts, wikiReply?.reply_to_post_number ?? wikiReply?.appContext?.replyToPostNumber,
+                ))}
                 onPressDisabledReaction={handleFirstPostDisabledReaction}
                 onPressLike={handleFirstPostLike}
                 onSelectReaction={handleFirstPostReaction}

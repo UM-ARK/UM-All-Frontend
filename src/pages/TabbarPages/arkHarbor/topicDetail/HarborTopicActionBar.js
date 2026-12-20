@@ -61,6 +61,7 @@ const HarborTopicActionBar = memo(
         reactionPending,
         reactions,
         reactionsEnabled,
+        replyDraft,
     }) => {
         const { theme } = useTheme();
         const { t } = useTranslation('harbor');
@@ -73,16 +74,20 @@ const HarborTopicActionBar = memo(
             white,
         } = theme;
 
+        const draftText = replyDraft && String(replyDraft.appText ?? replyDraft.reply ?? '').trim();
+        const draftPreview = replyDraft && canReply
+            ? `${t('回覆草稿')} · ${draftText || t('只有圖片內容')}`
+            : '';
         const composePlaceholder = archived
             ? t('已封存，無法回覆')
             : closed
                 ? t('已關閉，無法回覆')
-                : t('說點什麼...');
+                : draftPreview || t('說點什麼...');
         const composeAccessibilityLabel = archived
             ? t('此話題已封存，暫時無法發布回覆。')
             : closed
                 ? t('此話題已關閉，暫時無法發布回覆。')
-                : t('回覆話題');
+                : draftPreview || t('回覆話題');
         const composeIconName = archived
             ? 'archive'
             : closed
@@ -180,7 +185,7 @@ const HarborTopicActionBar = memo(
                         numberOfLines={1}
                         style={[
                             styles.topicActionComposeText,
-                            { color: black.third },
+                            { color: draftPreview ? theme.accentForeground : black.third },
                         ]}>
                         {composePlaceholder}
                     </Text>
