@@ -10,6 +10,7 @@ import Nav from './src/Nav';
 import { uiStyle, ThemeProvider, themes } from './src/components/ThemeContext';
 import { refreshActiveCourseCatalogs } from './src/utils/checkCoursesKits';
 import { getLocalStorage } from './src/utils/storageKits';
+import { preloadFrequentFeatures } from './src/utils/customFrequentFeatures';
 
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { scale } from 'react-native-size-matters';
@@ -60,6 +61,7 @@ const App = () => {
         };
 
         loadSavedTheme();
+        preloadFrequentFeatures();
     }, []);
 
     // 初始化：課程目錄檢查，並啟用與 App 同一套 GA4 的 Web Analytics（client=web）

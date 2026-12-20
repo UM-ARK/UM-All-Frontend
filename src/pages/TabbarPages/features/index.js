@@ -36,11 +36,13 @@ import {
 import { canNavigateTo } from '../../../utils/routeAvailability';
 import {
     addCustomFrequentFeatureKey,
-    getCustomFrequentFeatureKeys,
+    getFrequentFeaturesSnapshot,
+    preloadFrequentFeatures,
     removeCustomFrequentFeatureKey,
     reorderCustomFrequentFeatureKeys,
     resolveCustomFrequentFeatures,
-    saveCustomFrequentFeatureKeys,
+    subscribeFrequentFeatures,
+    updateFrequentFeatures,
 } from '../../../utils/customFrequentFeatures';
 import FrequentFeaturesGrid, {
     FeatureCornerBadge,
@@ -250,8 +252,11 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     const isTc = i18n.language === 'tc';
     const fontSize = isTc ? verticalScale(11) : verticalScale(9);
     const [bottomSheetInfo, setBottomSheetInfo] = useState(null);
-    const [frequentKeys, setFrequentKeys] = useState([]);
-    const frequentState = useRef({ keys: null, saved: null, pending: null });
+    const frequentKeys = React.useSyncExternalStore(
+        subscribeFrequentFeatures,
+        getFrequentFeaturesSnapshot,
+        getFrequentFeaturesSnapshot,
+    );
     const [isDraggingFrequent, setIsDraggingFrequent] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -522,21 +527,6 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         addSearchHistory(query);
     };
 
-    const refreshFrequentKeys = useCallback(async () => {
-        const state = frequentState.current;
-        if (state.pending) return;
-        const previous = state.keys;
-        try {
-            const keys = await getCustomFrequentFeatureKeys();
-            if (state.keys !== previous) return;
-            state.keys = keys;
-            state.saved = keys;
-            setFrequentKeys(keys);
-        } catch {
-            // 背景讀取失敗時保留原有清單，避免用空清單覆蓋。
-        }
-    }, []);
-
     useEffect(() => {
         if (isEditingFrequent) {
             searchInputRef.current?.blur();
@@ -549,50 +539,25 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
 
     useFocusEffect(
         useCallback(() => {
-            refreshFrequentKeys();
+            preloadFrequentFeatures();
             return () => {
                 searchInputRef.current?.blur();
                 setIsEditingFrequent(false);
             };
-        }, [refreshFrequentKeys, setIsEditingFrequent]),
+        }, [setIsEditingFrequent]),
     );
 
     const updateFrequent = useCallback(async (change, confirmation) => {
-        const state = frequentState.current;
-        if (!state.keys) await refreshFrequentKeys();
-        const showError = () => {
-            trigger('error');
-            Toast.show(t('未能儲存常用服務，請再試一次。', { ns: 'features' }));
-        };
-        if (!state.keys) {
-            showError();
-            return;
-        }
-
-        // 連續操作先更新畫面，再依序寫入。只有最後一次失敗才回退至已儲存的清單。
-        const next = change(state.keys);
-        state.keys = next;
-        setFrequentKeys(next);
-        const write = (state.pending ?? Promise.resolve()).then(async () => {
-            try {
-                await saveCustomFrequentFeatureKeys(next);
-                state.saved = next;
-            } catch {
-                if (state.keys === next) {
-                    state.keys = state.saved;
-                    setFrequentKeys(state.saved);
-                    showError();
-                }
-                return;
-            } finally {
-                if (state.pending === write) state.pending = null;
-            }
-            if (confirmation && state.keys === next) {
+        try {
+            const isLatest = await updateFrequentFeatures(change);
+            if (confirmation && isLatest) {
                 Toast.show(confirmation);
             }
-        });
-        state.pending = write;
-    }, [refreshFrequentKeys, t]);
+        } catch {
+            trigger('error');
+            Toast.show(t('未能儲存常用服務，請再試一次。', { ns: 'features' }));
+        }
+    }, [t]);
 
     const handleAddFrequent = useCallback((item, confirmation) => {
         const key = item.key_name || item.fn_name;
@@ -693,6 +658,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     const gridItemDimension = scale(64);
     const cardHorizontalMargin = scale(12);
     const cardHorizontalPadding = scale(6);
+    const frequentGridWidth = Math.min(windowWidth, WIDE_CONTENT_MAX_WIDTH) - 2 * (cardHorizontalMargin + cardHorizontalPadding);
     const gridMaxItemsPerRow = isCompact
         ? COMPACT_GRID_MAX_ITEMS_PER_ROW
         : WIDE_GRID_MAX_ITEMS_PER_ROW;
@@ -1195,6 +1161,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                                 </View>
                                 <FrequentFeaturesGrid
                                     items={frequentFeatures}
+                                    initialWidth={frequentGridWidth}
                                     isEditing={isEditingFrequent}
                                     wiggleViewport={wiggleViewport}
                                     itemDimension={gridItemDimension}

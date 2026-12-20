@@ -6,6 +6,7 @@ import Nav from './src/Nav';
 import { uiStyle } from './src/components/ThemeContext';
 import { refreshActiveCourseCatalogs } from './src/utils/checkCoursesKits';
 import { getLocalStorage } from './src/utils/storageKits';
+import { preloadFrequentFeatures } from './src/utils/customFrequentFeatures';
 import { ThemeProvider, themes } from './src/components/ThemeContext';
 import { getPreciseDeviceName } from './src/utils/iosModel';
 
@@ -79,6 +80,7 @@ const App = () => {
         };
 
         loadSavedTheme();
+        preloadFrequentFeatures();
     }, []);
 
     const theme = appTheme;
