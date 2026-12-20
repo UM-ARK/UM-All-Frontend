@@ -90,7 +90,7 @@ const CAMPUS_BUILDINGS = [
 ];
 const CAMPUS_WALKWAYS = [
     'M172 344 C178 344 178 358 192 358', // E21B 至 E6
-    'M160 397 L149 422', // E22 至 E31
+    'M154.1 398 V424', // E22 至 E31
 ].join(' ');
 // 三座拱橋各用一個連續輪廓，橋腳略厚，拱頂收薄。
 const CAMPUS_ARCH_BRIDGES = [
