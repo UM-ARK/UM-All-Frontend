@@ -2,10 +2,10 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    ScrollView,
     Switch,
     View,
 } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,10 +28,24 @@ import {
     useWindowSizeClass,
 } from '../../utils/windowSizeClass';
 import {
+    SettingGroupRow,
     SettingItem,
     SettingSection,
     SettingSectionCard,
 } from './components/SettingPrimitives';
+
+const notificationIcons = new Map([
+    ['um', ['calendar', 'blue']],
+    ['ark', ['users', 'green']],
+    ['bulletin_student', ['graduation-cap', 'blue']],
+    ['bulletin_staff', ['briefcase', 'orange']],
+    ['harbor', ['anchor', 'blue']],
+    ['forum_replies', ['messages-square', 'blue']],
+    ['forum_messages', ['message-circle', 'green']],
+    ['forum_reactions', ['heart', 'pink']],
+    ['forum_following', ['star', 'orange']],
+    ['forum_review', ['shield', 'blue']],
+]);
 
 const NotificationSettingsPage = () => {
     const { theme } = useTheme();
@@ -126,120 +140,111 @@ const NotificationSettingsPage = () => {
     };
 
     const language = i18n.language;
+    const rows = isLoading || loadFailed ? [] : (preferences?.groups || []).flatMap(group =>
+        group.items.map((item, index) => ({
+            ...item,
+            heading: index === 0 ? preferenceTitle(group.title, language) : null,
+            last: index === group.items.length - 1,
+        })),
+    );
+
+    const renderPreference = ({ item }) => {
+        const title = preferenceTitle(item.title, language);
+        const [icon, tone] = notificationIcons.get(item.id) || ['bell', 'blue'];
+        return (
+            <View>
+                {item.heading && <SettingSection title={item.heading} />}
+                <SettingGroupRow first={!!item.heading} last={item.last}>
+                    <SettingItem
+                        grouped
+                        icon={icon}
+                        iconColor={theme.featureIconTones[tone].foreground}
+                        title={title}
+                        showArrow={false}
+                        rightElement={
+                            <Switch
+                                accessibilityLabel={title}
+                                disabled={savingId !== null || (item.requiresLogin && !preferences.current)}
+                                hitSlop={8}
+                                style={{ alignSelf: 'center', transform: [{ scale: 0.82 }] }}
+                                ios_backgroundColor={theme.disabled}
+                                trackColor={{ false: theme.disabled, true: themeColor }}
+                                value={item.enabled}
+                                onValueChange={enabled => handleToggle(item.id, enabled)}
+                            />
+                        }
+                    />
+                </SettingGroupRow>
+            </View>
+        );
+    };
 
     return (
         <View style={{ flex: 1, backgroundColor: bg_color }}>
-            <ScrollView
-                contentInsetAdjustmentBehavior="never"
-                contentContainerStyle={{
-                    paddingTop: isLiquidGlassSupported ? headerHeight : 0,
-                    paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
-                }}>
-                <View
-                    style={
-                        isExpanded
-                            ? {
-                                width: '100%',
-                                maxWidth: WIDE_CONTENT_MAX_WIDTH,
-                                alignSelf: 'center',
-                            }
-                            : null
-                    }>
-                    {!isLoading && !loadFailed && !preferences?.current && (
-                        <Text style={[uiStyle.defaultText, { margin: scale(16), color: black.third }]}>
-                            {CAMPUS_SANDBOX ? t('尚未連接沙盒測試帳戶，暫時只能查看通知類型。')
-                                : preferences?.bound ? t('校園通知目前由其他裝置接收。')
-                                    : t('請先在 Harbor 帳號開啟推送通知。')}
-                        </Text>
-                    )}
-                    {!isLoading && !loadFailed && !CAMPUS_SANDBOX && preferences?.bound && !preferences.current ? (
-                        <SettingSectionCard>
-                            <SettingItem grouped icon="bell" iconColor={themeColor}
-                                title={t('在此裝置接收', {ns: 'my'})}
-                                onPress={transferNotifications} />
-                        </SettingSectionCard>
+            <View style={[
+                { flex: 1, width: '100%' },
+                isExpanded && { maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center' },
+            ]}>
+                <FlashList
+                    data={rows}
+                    keyExtractor={item => item.id}
+                    renderItem={renderPreference}
+                    extraData={savingId}
+                    contentInsetAdjustmentBehavior="never"
+                    contentContainerStyle={{
+                        paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+                        paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
+                    }}
+                    ListHeaderComponent={!isLoading && !loadFailed && !preferences?.current ? (
+                        <>
+                            <Text style={[uiStyle.defaultText, {
+                                marginHorizontal: scale(28), marginTop: scale(18),
+                                fontSize: scale(12), lineHeight: scale(18), color: black.third,
+                            }]}>
+                                {CAMPUS_SANDBOX ? t('尚未連接沙盒測試帳戶，暫時只能查看通知類型。')
+                                    : preferences?.bound ? t('校園通知目前由其他裝置接收。')
+                                        : t('請先在 Harbor 帳號開啟推送通知。')}
+                            </Text>
+                            {!CAMPUS_SANDBOX && preferences?.bound ? (
+                                <SettingSectionCard style={{ marginTop: scale(7) }}>
+                                    <SettingItem
+                                        grouped
+                                        icon="bell"
+                                        iconColor={themeColor}
+                                        title={t('在此裝置接收', {ns: 'my'})}
+                                        onPress={transferNotifications}
+                                    />
+                                </SettingSectionCard>
+                            ) : null}
+                        </>
                     ) : null}
-                    {isLoading ? (
-                        <View
-                            style={{
-                                alignItems: 'center',
-                                paddingVertical: verticalScale(40),
-                            }}>
+                    ListEmptyComponent={isLoading ? (
+                        <View style={{ alignItems: 'center', paddingVertical: verticalScale(40) }}>
                             <ActivityIndicator color={themeColor} />
                         </View>
                     ) : loadFailed ? (
-                        <>
-                            <SettingSection
-                                title={t('通知設定')}
-                                icon="bell"
+                        <SettingSectionCard style={{ marginTop: scale(10) }}>
+                            <SettingItem
+                                grouped
+                                icon="clock-counter-clockwise"
+                                iconColor={themeColor}
+                                title={t('重試')}
+                                subtitle={t('無法載入通知設定，請稍後再試。')}
+                                onPress={loadPreferences}
                             />
-                            <SettingSectionCard>
-                                <SettingItem
-                                    grouped
-                                    icon="clock-counter-clockwise"
-                                    iconColor={themeColor}
-                                    title={t('重試')}
-                                    subtitle={t('無法載入通知設定，請稍後再試。')}
-                                    onPress={loadPreferences}
-                                />
-                            </SettingSectionCard>
-                        </>
-                    ) : (
-                        (preferences?.groups || []).map(group => (
-                            <React.Fragment key={group.id}>
-                                <SettingSection
-                                    title={preferenceTitle(group.title, language)}
-                                    icon="bell"
-                                />
-                                <SettingSectionCard>
-                                    {group.items.map(item => {
-                                        const title = preferenceTitle(
-                                            item.title,
-                                            language,
-                                        );
-                                        return (
-                                            <SettingItem
-                                                key={item.id}
-                                                grouped
-                                                title={title}
-                                                showArrow={false}
-                                                rightElement={
-                                                    <Switch
-                                                        accessibilityLabel={title}
-                                                        disabled={savingId !== null || (item.requiresLogin && !preferences.current)}
-                                                        hitSlop={8}
-                                                        style={{
-                                                            alignSelf: 'center',
-                                                            transform: [{ scale: 0.82 }],
-                                                        }}
-                                                        ios_backgroundColor={theme.disabled}
-                                                        trackColor={{
-                                                            false: theme.disabled,
-                                                            true: themeColor,
-                                                        }}
-                                                        value={item.enabled}
-                                                        onValueChange={enabled =>
-                                                            handleToggle(item.id, enabled)
-                                                        }
-                                                    />
-                                                }
-                                            />
-                                        );
-                                    })}
-                                </SettingSectionCard>
-                            </React.Fragment>
-                        ))
+                        </SettingSectionCard>
+                    ) : null}
+                    ListFooterComponent={(
+                        <Text style={[uiStyle.defaultText, {
+                            marginHorizontal: scale(28), marginTop: scale(7),
+                            fontSize: scale(12), lineHeight: scale(18), color: black.third,
+                        }]}>
+                            {t('每日最多兩則校園通知。關閉通知不影響已讀狀態。')}
+                            {CAMPUS_SANDBOX ? '\n' + t('本機沙盒使用測試帳戶，不會發送真實推送。') : null}
+                        </Text>
                     )}
-
-                    <Text style={[uiStyle.defaultText, {
-                        marginHorizontal: scale(20), marginVertical: verticalScale(12),
-                        fontSize: scale(12), lineHeight: scale(18), color: black.third,
-                    }]}>
-                        {t('每日最多兩則校園通知。關閉通知不影響已讀狀態。')}
-                        {CAMPUS_SANDBOX ? '\n' + t('本機沙盒使用測試帳戶，不會發送真實推送。') : null}
-                    </Text>
-                </View>
-            </ScrollView>
+                />
+            </View>
         </View>
     );
 };

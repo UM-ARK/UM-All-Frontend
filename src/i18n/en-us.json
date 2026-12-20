@@ -2173,6 +2173,8 @@
     },
     "setting": {
         "Settings": "Settings",
+        "搜尋設置": "Search settings",
+        "Harbor 帳戶": "Harbor Account",
         "Appearance": "Appearance",
         "Theme": "Theme",
         "Language": "Language",

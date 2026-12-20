@@ -386,11 +386,15 @@ export const ThemeProvider = ({ children }) => {
 
     // 設置主題模式
     const setThemeModeWithStorage = useCallback(async (mode) => {
+        const result = await setLocalStorage('themePreference', mode);
+        if (result !== 'ok') {
+            return result;
+        }
         setThemeMode(mode);
         const effectiveTheme = getEffectiveTheme(mode, Appearance.getColorScheme());
         setTheme(effectiveTheme);
         setIsLightMode(getIsLight(mode, Appearance.getColorScheme()));
-        await setLocalStorage('themePreference', mode);
+        return result;
     }, []);
 
     const themeContextValue = {

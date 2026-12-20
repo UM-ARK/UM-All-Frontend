@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { FlashList } from '@shopify/flash-list';
@@ -20,7 +20,7 @@ import { uiStyle, useTheme } from '../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import { trigger } from '../../utils/trigger';
 import { useWindowSizeClass, WIDE_CONTENT_MAX_WIDTH } from '../../utils/windowSizeClass';
-import { SettingItem } from './components/SettingPrimitives';
+import { SettingGroupRow, SettingItem, SettingSection } from './components/SettingPrimitives';
 import notices from '../../static/thirdPartyNotices.json';
 
 const headings = {
@@ -30,6 +30,7 @@ const headings = {
 };
 const entryKey = entry => entry.name + '@' + entry.version;
 const subtitle = entry => [entry.version, entry.license].filter(Boolean).join(' · ');
+const nativeLayout = Platform.OS !== 'web';
 
 function NoticeList({ navigation, bottom }) {
     const { theme } = useTheme();
@@ -59,6 +60,33 @@ function NoticeList({ navigation, bottom }) {
         setQuery(value);
     };
     const hintStyle = [styles.hint, { color: theme.black.second }];
+    const renderNotice = ({ item, index }) => {
+        if (item.heading) {
+            return nativeLayout ? (
+                <SettingSection title={t(headings[item.heading])} />
+            ) : (
+                <Text accessibilityRole="header" style={[styles.heading, { color: theme.black.main }]}>
+                    {t(headings[item.heading])}
+                </Text>
+            );
+        }
+        const row = (
+            <SettingItem
+                grouped={nativeLayout}
+                title={item.name}
+                subtitle={subtitle(item)}
+                onPress={() => navigation.push('ThirdPartyNotices', { notice: entryKey(item) })}
+            />
+        );
+        return nativeLayout ? (
+            <SettingGroupRow
+                hasIcon={false}
+                first={!!rows[index - 1]?.heading}
+                last={index === rows.length - 1 || !!rows[index + 1]?.heading}>
+                {row}
+            </SettingGroupRow>
+        ) : row;
+    };
 
     return (
         <>
@@ -106,17 +134,7 @@ function NoticeList({ navigation, bottom }) {
                     <Text style={hintStyle}>{t('以下包括開發工具及其他平台的套件。各項目沿用原作者的授權。')}</Text>
                 ) : null}
                 ListEmptyComponent={<Text style={hintStyle}>{t('沒有符合的項目')}</Text>}
-                renderItem={({ item }) => item.heading ? (
-                    <Text accessibilityRole="header" style={[styles.heading, { color: theme.black.main }]}>
-                        {t(headings[item.heading])}
-                    </Text>
-                ) : (
-                    <SettingItem
-                        title={item.name}
-                        subtitle={subtitle(item)}
-                        onPress={() => navigation.push('ThirdPartyNotices', { notice: entryKey(item) })}
-                    />
-                )}
+                renderItem={renderNotice}
             />
         </>
     );
@@ -162,7 +180,7 @@ export default function ThirdPartyNoticesPage({ navigation, route }) {
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%' },
     wide: { alignSelf: 'center', maxWidth: WIDE_CONTENT_MAX_WIDTH },
-    search: { paddingHorizontal: scale(15), paddingVertical: verticalScale(10) },
+    search: { paddingHorizontal: scale(nativeLayout ? 13 : 15), paddingVertical: verticalScale(10) },
     heading: {
         ...uiStyle.defaultText,
         fontSize: scale(16),
@@ -181,8 +199,8 @@ const styles = StyleSheet.create({
         ...uiStyle.defaultText,
         fontSize: scale(14),
         lineHeight: scale(21),
-        margin: scale(15),
+        margin: scale(nativeLayout ? 13 : 15),
         padding: scale(16),
-        borderRadius: scale(16),
+        borderRadius: scale(nativeLayout ? 23 : 16),
     },
 });

@@ -4,7 +4,6 @@ import {
     Alert,
     Linking,
     Platform,
-    Pressable,
     ScrollView,
     StyleSheet,
     View,
@@ -16,6 +15,7 @@ import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {usePushRegistration} from '../../../../contexts/PushRegistrationContext';
@@ -26,7 +26,6 @@ import {PUSH_SERVICE_UNAVAILABLE_ERROR_CODE} from '../../../../utils/pushRegistr
 import {trigger} from '../../../../utils/trigger';
 import {
     SettingItem,
-    SettingSection,
     SettingSectionCard,
 } from '../../../Features/components/SettingPrimitives';
 
@@ -54,7 +53,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
     const pushActionInFlightRef = React.useRef(false);
 
     React.useEffect(() => {
-        navigation.setOptions({headerTitle: t('Harbor 帳號')});
+        navigation.setOptions({headerTitle: t('setting:Harbor 帳戶')});
     }, [navigation, t]);
 
     const openHarborPath = path => {
@@ -267,20 +266,19 @@ const HarborAccountSettingsPage = ({navigation}) => {
                 }
                 contentContainerStyle={styles.content}
                 showsVerticalScrollIndicator={false}>
-                <SettingSection title={t('個人資料')} icon="user-circle" />
-                <SettingSectionCard>
+                <SettingSectionCard style={{marginBottom: scale(18)}}>
                     <SettingItem
                         grouped
                         icon="user-circle"
                         iconColor={theme.themeColor}
                         title={hasDisplayName ? displayName : accountHandle}
-                        subtitle={hasDisplayName ? accountHandle : undefined}
+                        value={hasDisplayName ? accountHandle : undefined}
                         showArrow={false}
                     />
                     <SettingItem
                         grouped
                         icon="pencil-simple"
-                        iconColor={theme.themeColor}
+                        iconColor={theme.featureIconTones.green.foreground}
                         title={t('編輯個人資料')}
                         onPress={() =>
                             navigation.navigate('HarborProfile', {mode: 'edit'})
@@ -295,33 +293,27 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     />
                 </SettingSectionCard>
 
-                <SettingSection title={t('通知')} icon="bell" />
                 <SettingSectionCard>
                     {!CAMPUS_SANDBOX ? (
                         <SettingItem
                             grouped
                             icon="bell"
-                            iconColor={theme.secondThemeColor}
+                            iconColor={theme.featureIconTones.pink.foreground}
                             title={t('推送通知')}
                             subtitle={currentPushCopy.title}
                             showArrow={false}
                             rightElement={
-                                <Pressable
+                                <ScalePressable
                                     accessibilityRole="button"
+                                    accessibilityLabel={`${t('推送通知')}，${pushActionLabel}`}
                                     hitSlop={8}
                                     accessibilityState={{
                                         busy: isPushActionLoading,
                                         disabled: isPushActionLoading,
                                     }}
                                     disabled={isPushActionLoading}
-                                    style={({pressed}) => [
+                                    style={[
                                         styles.pushButton,
-                                        {
-                                            backgroundColor: isPushEnabled
-                                                ? theme.bg_color
-                                                : theme.tonal.primary15,
-                                        },
-                                        pressed && {opacity: 0.7},
                                         isPushActionLoading && styles.disabled,
                                     ]}
                                     onPress={handlePushAction}>
@@ -334,24 +326,20 @@ const HarborAccountSettingsPage = ({navigation}) => {
                                     <Text
                                         style={[
                                             styles.pushButtonText,
-                                            {
-                                                color: isPushEnabled
-                                                    ? theme.black.third
-                                                    : theme.themeColor,
-                                            },
+                                            {color: theme.themeColor},
                                         ]}>
                                         {isPushActionLoading
                                             ? t('處理中…')
                                             : pushActionLabel}
                                     </Text>
-                                </Pressable>
+                                </ScalePressable>
                             }
                         />
                     ) : null}
                     {Platform.OS !== 'web' ? (
                         <SettingItem
                             grouped
-                            icon="bell"
+                            icon="sliders-horizontal"
                             iconColor={theme.themeColor}
                             title={t('通知設定', {ns: 'common'})}
                             onPress={() => navigation.navigate('NotificationSettings')}
@@ -361,7 +349,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
                         <SettingItem
                             grouped
                             icon="gear"
-                            iconColor={theme.themeColor}
+                            iconColor={theme.black.third}
                             title={t('前往設定')}
                             onPress={() => Linking.openSettings()}
                         />
@@ -369,7 +357,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     <SettingItem
                         grouped
                         icon="envelope"
-                        iconColor={theme.themeColor}
+                        iconColor={theme.featureIconTones.orange.foreground}
                         title={t('站內及電郵通知')}
                         onPress={() =>
                             openHarborPath(`/u/${username}/preferences/notifications`)
@@ -382,12 +370,11 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     </Text>
                 )}
 
-                <SettingSection title={t('帳戶連接')} icon="shield" />
-                <SettingSectionCard>
+                <SettingSectionCard style={{marginTop: scale(18)}}>
                     <SettingItem
                         grouped
                         icon="key"
-                        iconColor={theme.black.third}
+                        iconColor={theme.themeColor}
                         title={t('重新授權')}
                         onPress={handleReauthorize}
                     />
@@ -409,24 +396,24 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     content: {
+        paddingTop: scale(10),
         paddingBottom: verticalScale(36),
     },
     pushHint: {
         ...uiStyle.defaultText,
-        fontSize: scale(11),
-        marginHorizontal: scale(15),
-        paddingHorizontal: scale(15),
+        fontSize: scale(12),
+        lineHeight: scale(18),
+        marginTop: scale(7),
+        marginHorizontal: scale(28),
     },
     pushButton: {
         minHeight: 32,
         maxWidth: '48%',
         marginLeft: scale(8),
-        borderRadius: scale(20),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: scale(5),
-        paddingHorizontal: scale(12),
         paddingVertical: verticalScale(5),
     },
     disabled: {
@@ -435,7 +422,7 @@ const styles = StyleSheet.create({
     pushButtonText: {
         ...uiStyle.defaultText,
         flexShrink: 1,
-        fontSize: scale(11),
+        fontSize: scale(14),
         textAlign: 'center',
     },
 });
