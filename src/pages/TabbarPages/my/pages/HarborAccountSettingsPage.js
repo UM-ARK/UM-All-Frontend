@@ -81,13 +81,13 @@ const HarborAccountSettingsPage = ({navigation}) => {
     const pushStatusCopy = {
         disabled: {
             title: t('未開啟'),
-            description: t('在此裝置接收 Harbor 的中性通知。'),
+            description: t('開啟後，這部裝置會接收你選擇的校園及 Harbor 通知。'),
         },
         needs_permission: {
             title: t('需要系統權限'),
             description:
                 permission?.canAskAgain === false
-                    ? t('請在系統設定允許通知，返回 App 後按「檢查並繼續」。')
+                    ? t('請在系統設定允許 ARK ALL 發送通知。', {ns: 'common'})
                     : t('請允許通知、聲音及 App 圖示角標。'),
         },
         needs_harbor_authorization: {
@@ -106,7 +106,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
         },
         enabled: {
             title: t('已啟用'),
-            description: t('推送通知預設不顯示私人訊息或回覆內容。'),
+            description: t('通知預覽會隱藏私人訊息及回覆內容。'),
         },
         silent: {
             title: t('靜默通知'),

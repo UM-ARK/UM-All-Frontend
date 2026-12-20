@@ -14,6 +14,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
+import { usePushRegistration } from '../../contexts/PushRegistrationContext';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import {
     getNotificationPreferences,
@@ -54,6 +55,8 @@ const NotificationSettingsPage = () => {
     const headerHeight = useHeaderHeight();
     const insets = useSafeAreaInsets();
     const { isExpanded } = useWindowSizeClass();
+    const { harborDisplayStatus, harborState } = usePushRegistration();
+    const pushStatus = CAMPUS_SANDBOX ? null : harborDisplayStatus;
 
     const [preferences, setPreferences] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -77,12 +80,12 @@ const NotificationSettingsPage = () => {
         }
     }, []);
 
-    // 每次返回本頁都重新拉取，反映伺服器最新設定
+    // 登入後可能在推送登記完成前已進入本頁，狀態變更時重新取得本機綁定。
     useFocusEffect(
         useCallback(() => {
             loadPreferences();
             return () => {generation.current++;};
-        }, [loadPreferences]),
+        }, [loadPreferences, pushStatus]),
     );
 
     const handleToggle = useCallback(
@@ -122,6 +125,9 @@ const NotificationSettingsPage = () => {
         [t],
     );
 
+    // 只供仍限制單一接收裝置的舊版伺服器使用。
+    const needsLegacyTransfer = !CAMPUS_SANDBOX && !preferences?.multiDevice &&
+        preferences?.bound && !preferences.current;
     const transferNotifications = async () => {
         if (savingRef.current) {return;}
         savingRef.current = true;
@@ -140,6 +146,18 @@ const NotificationSettingsPage = () => {
     };
 
     const language = i18n.language;
+    let pushNotice = null;
+    if (CAMPUS_SANDBOX && !preferences?.current) {
+        pushNotice = t('尚未連接沙盒測試帳戶，暫時只能查看通知類型。');
+    } else if (pushStatus === 'needs_permission') {
+        pushNotice = t('請在系統設定允許 ARK ALL 發送通知。');
+    } else if (needsLegacyTransfer) {
+        pushNotice = t('目前的伺服器只支援一部裝置接收校園通知。');
+    } else if (!preferences?.current) {
+        pushNotice = pushStatus === 'syncing' && !harborState.errorCode
+            ? t('正在設定此裝置的推送通知…')
+            : t('請在 Harbor 帳戶查看此裝置的推送設定。');
+    }
     const rows = isLoading || loadFailed ? [] : (preferences?.groups || []).flatMap(group =>
         group.items.map((item, index) => ({
             ...item,
@@ -195,23 +213,21 @@ const NotificationSettingsPage = () => {
                         paddingTop: isLiquidGlassSupported ? headerHeight : 0,
                         paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
                     }}
-                    ListHeaderComponent={!isLoading && !loadFailed && !preferences?.current ? (
+                    ListHeaderComponent={!isLoading && !loadFailed && pushNotice ? (
                         <>
                             <Text style={[uiStyle.defaultText, {
                                 marginHorizontal: scale(28), marginTop: scale(18),
                                 fontSize: scale(12), lineHeight: scale(18), color: black.third,
                             }]}>
-                                {CAMPUS_SANDBOX ? t('尚未連接沙盒測試帳戶，暫時只能查看通知類型。')
-                                    : preferences?.bound ? t('校園通知目前由其他裝置接收。')
-                                        : t('請先在 Harbor 帳號開啟推送通知。')}
+                                {pushNotice}
                             </Text>
-                            {!CAMPUS_SANDBOX && preferences?.bound ? (
+                            {needsLegacyTransfer && pushStatus !== 'needs_permission' ? (
                                 <SettingSectionCard style={{ marginTop: scale(7) }}>
                                     <SettingItem
                                         grouped
                                         icon="bell"
                                         iconColor={themeColor}
-                                        title={t('在此裝置接收', {ns: 'my'})}
+                                        title={t('改用此裝置接收校園通知')}
                                         onPress={transferNotifications}
                                     />
                                 </SettingSectionCard>
@@ -239,6 +255,9 @@ const NotificationSettingsPage = () => {
                             marginHorizontal: scale(28), marginTop: scale(7),
                             fontSize: scale(12), lineHeight: scale(18), color: black.third,
                         }]}>
+                            {preferences?.multiDevice && !CAMPUS_SANDBOX
+                                ? t('同一 Harbor 帳號共用通知設定。每部已開啟推送的裝置都可接收校園通知。') + '\n'
+                                : null}
                             {t('每日最多兩則校園通知。關閉通知不影響已讀狀態。')}
                             {CAMPUS_SANDBOX ? '\n' + t('本機沙盒使用測試帳戶，不會發送真實推送。') : null}
                         </Text>

@@ -782,7 +782,7 @@ export const PushRegistrationProvider = ({children}) => {
         reconcileHarborPush,
     ]);
 
-    const enableHarborPush = useCallback(async ({automaticAccountKey} = {}) => {
+    const enableHarborPush = useCallback(async ({automaticAccountKey, requestPermission = true} = {}) => {
         const operationAccountKey =
             automaticAccountKey || await ensureCurrentHarborAccountState();
         await updateRegistration({
@@ -800,7 +800,7 @@ export const PushRegistrationProvider = ({children}) => {
             return null;
         }
         return reconcileHarborPush({
-            requestPermission: true,
+            requestPermission,
             upgradeProvisional: !automaticAccountKey,
             allowReauthorization: !automaticAccountKey,
             expectedAccountKey: operationAccountKey,
@@ -813,9 +813,10 @@ export const PushRegistrationProvider = ({children}) => {
     ]);
 
     useEffect(() => {
+        // 首次登入可以詢問權限。還原舊帳號時只在系統已允許通知的情況下自動登記。
         if (
             (Platform.OS !== 'ios' && Platform.OS !== 'android') ||
-            !sessionFromLogin || authorizationPhase ||
+            (!sessionFromLogin && !permission?.usable) || authorizationPhase ||
             harborSessionStatus !== 'signedIn' || !registrationRestored ||
             !accountKey || restoredUserRef.current !== user ||
             !harborCredentialPush || harborState.updatedAt != null ||
@@ -832,7 +833,10 @@ export const PushRegistrationProvider = ({children}) => {
                 return;
             }
             autoEnableAccountRef.current = accountKey;
-            enableHarborPush({automaticAccountKey: accountKey}).catch(error => {
+            enableHarborPush({
+                automaticAccountKey: accountKey,
+                requestPermission: sessionFromLogin,
+            }).catch(error => {
                 logPushError('harbor.auto_enable.failed', error);
             });
         };
@@ -853,9 +857,25 @@ export const PushRegistrationProvider = ({children}) => {
         harborCredentialPush,
         harborSessionStatus,
         harborState,
+        permission?.usable,
         registrationRestored,
         sessionFromLogin,
         user,
+    ]);
+
+    // 上次登記因欠缺權限中斷，從系統設定開啟通知後直接繼續。
+    useEffect(() => {
+        if (harborSessionStatus !== 'signedIn' || authorizationPhase ||
+            !accountKey || !registrationRestored || !harborCredentialPush ||
+            !permission?.usable || !harborState.desiredEnabled ||
+            harborState.pendingAction !== 'enable' || harborState.errorCode !== 'push_permission_required') {
+            return;
+        }
+        reconcileHarborPush({requestPermission: false, expectedAccountKey: accountKey}).catch(() => {});
+    }, [
+        accountKey, authorizationPhase, harborCredentialPush, harborSessionStatus,
+        harborState.desiredEnabled, harborState.errorCode, harborState.pendingAction,
+        permission?.usable, reconcileHarborPush, registrationRestored,
     ]);
 
     // 升級後更新裝置版本，讓後端只發送此版本能直達的通知。
