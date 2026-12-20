@@ -20,14 +20,14 @@ import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import ARKImageView from '../../../../components/ARKImageView';
-import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
+import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
+import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppShare } from '../../../../contexts/AppShareContext';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../utils/trigger';
 import {
     WIDE_CONTENT_MAX_WIDTH,
     useWindowSizeClass,
@@ -83,10 +83,6 @@ const BulletinDetail = ({ route, navigation }) => {
     const { width } = useWindowSizeClass();
     const imageViewerRef = useRef(null);
     const [languageIndex, setLanguageIndex] = useState(null);
-
-    useLayoutEffect(() => {
-        navigation?.setOptions?.({ headerTitle: t('公告') });
-    }, [navigation, t]);
 
     useEffect(() => {
         setLanguageIndex(null);
@@ -171,6 +167,8 @@ const BulletinDetail = ({ route, navigation }) => {
     const eyebrow = [category, bulletin.department].filter(Boolean).join(' · ');
     const date = typeof bulletin.date === 'string' ? bulletin.date.trim() : '';
     const restricted = Boolean(data?.restricted);
+    const showLanguage = languageOptions.length > 1;
+    const showOriginal = Boolean(bulletinUrl && !error && !restricted && (loading || displayedSections.length || attachments.length));
 
     useEffect(() => {
         if (!restricted && (sections.length || attachments.length)) {
@@ -187,7 +185,6 @@ const BulletinDetail = ({ route, navigation }) => {
         ) {
             return;
         }
-        trigger();
         logToFirebase('funcUse', { funcName: 'um_bulletin', source });
         if (/^https?:\/\//i.test(target)) {
             openLink({ URL: target, mode: fullScreen ? 'fullScreen' : undefined });
@@ -209,7 +206,6 @@ const BulletinDetail = ({ route, navigation }) => {
     }, [openBulletinUrl]);
 
     const handleOpenImage = useCallback(index => {
-        trigger();
         imageViewerRef.current?.handleOpenImage(index);
     }, []);
 
@@ -217,13 +213,22 @@ const BulletinDetail = ({ route, navigation }) => {
         if (!bulletinUrl) {
             return;
         }
-        trigger();
         logToFirebase('funcUse', { funcName: 'um_bulletin', source: 'bulletin_detail_share' });
         openShare({ title: displayTitle, url: bulletinUrl });
     }, [bulletinUrl, displayTitle, openShare]);
 
+    useLayoutEffect(() => {
+        navigation?.setOptions?.({
+            headerTitle: t('公告'),
+            ...(bulletinUrl ? getDeepLinkShareHeaderOptions({
+                accessibilityLabel: t('分享'),
+                onPress: handleShare,
+                themeColor: theme.black.main,
+            }) : { headerRight: undefined, unstable_headerRightItems: undefined }),
+        });
+    }, [bulletinUrl, handleShare, navigation, t, theme.black.main]);
+
     const handleRetry = useCallback(() => {
-        trigger();
         retry();
     }, [retry]);
 
@@ -232,7 +237,6 @@ const BulletinDetail = ({ route, navigation }) => {
         if (!option || option.langIndex === activeLanguageIndex) {
             return;
         }
-        trigger('selection');
         setLanguageIndex(option.langIndex);
     }, [activeLanguageIndex, languageOptions]);
 
@@ -471,59 +475,35 @@ const BulletinDetail = ({ route, navigation }) => {
                             </Text>
                         ) : null}
 
-                        <View style={styles.toolbar}>
-                            {languageOptions.length > 1 ? (
-                                <NativeHeaderSegmentControl
-                                    options={languageOptions}
-                                    selectedIndex={selectedSegmentIndex}
-                                    onChange={handleLanguageChange}
-                                    compact
-                                />
-                            ) : <View />}
-                            <View style={styles.actions}>
-                                <ScalePressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={t('分享')}
-                                    disabled={!bulletinUrl}
-                                    onPress={handleShare}
-                                    style={[
-                                        styles.actionButton,
-                                        { backgroundColor: theme.tonal.primary15 },
-                                        !bulletinUrl && styles.disabled,
-                                    ]}>
-                                    <AnimatedActionIcon
-                                        name="share"
-                                        size={scale(16)}
-                                        color={theme.themeColor}
+                        {showLanguage || showOriginal ? (
+                            <View style={styles.toolbar}>
+                                {showLanguage ? (
+                                    <SegmentedTabControl
+                                        options={languageOptions}
+                                        selectedIndex={selectedSegmentIndex}
+                                        onChange={handleLanguageChange}
+                                        compact
+                                        inset
                                     />
-                                    <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
-                                        {t('分享')}
-                                    </Text>
-                                </ScalePressable>
-                                <ScalePressable
-                                    accessibilityRole="link"
-                                    accessibilityLabel={t('查看原文')}
-                                    disabled={!bulletinUrl}
-                                    onPress={handleOpenOriginal}
-                                    style={[
-                                        styles.actionButton,
-                                        {
-                                            backgroundColor: theme.white,
-                                            borderColor: theme.tonal.primary30,
-                                        },
-                                        !bulletinUrl && styles.disabled,
-                                    ]}>
-                                    <AnimatedActionIcon
-                                        name="open"
-                                        size={scale(16)}
-                                        color={theme.themeColor}
-                                    />
-                                    <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
-                                        {t('查看原文')}
-                                    </Text>
-                                </ScalePressable>
+                                ) : null}
+                                {showOriginal ? (
+                                    <ScalePressable
+                                        accessibilityRole="link"
+                                        accessibilityLabel={t('查看原文')}
+                                        onPress={handleOpenOriginal}
+                                        style={styles.originalLink}>
+                                        <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
+                                            {t('查看原文')}
+                                        </Text>
+                                        <AnimatedActionIcon
+                                            name="open"
+                                            size={scale(16)}
+                                            color={theme.themeColor}
+                                        />
+                                    </ScalePressable>
+                                ) : null}
                             </View>
-                        </View>
+                        ) : null}
                     </View>
 
                     {body}
@@ -569,36 +549,23 @@ const styles = StyleSheet.create({
     },
     toolbar: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: scale(8),
-        marginTop: verticalScale(12),
-    },
-    actions: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
         alignItems: 'center',
         gap: scale(8),
+        marginTop: verticalScale(8),
     },
-    actionButton: {
-        minHeight: scale(34),
-        paddingHorizontal: scale(11),
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: 'transparent',
+    originalLink: {
+        minHeight: 44,
+        marginLeft: 'auto',
+        flexShrink: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
         gap: scale(5),
     },
     actionButtonText: {
         ...uiStyle.defaultText,
+        flexShrink: 1,
         fontSize: moderateScale(13),
         fontWeight: '600',
-    },
-    disabled: {
-        opacity: 0.5,
     },
     contentCard: {
         marginHorizontal: scale(12),
