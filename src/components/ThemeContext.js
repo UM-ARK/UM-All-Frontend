@@ -151,6 +151,7 @@ const getColorDiy = (isLight) => {
             dawn: {
                 sky: isLight ? '#FFE0BD' : '#674554',
                 shallow: isLight ? '#D9EEFF' : '#203D59',
+                deep: isLight ? '#97C7EB' : '#2D5373',
                 beach: isLight ? '#F8DCBA' : '#59443C',
                 wetSand: isLight ? '#E7BA8B' : '#805B47',
                 sun: '#FFAD50',
@@ -158,6 +159,7 @@ const getColorDiy = (isLight) => {
             day: {
                 sky: isLight ? '#7AC0F9' : '#275D88',
                 shallow: isLight ? '#D2EEFF' : '#193E60',
+                deep: isLight ? '#74C4EF' : '#18517B',
                 beach: isLight ? '#FFDB99' : '#5B452B',
                 wetSand: isLight ? '#E6AB52' : '#846034',
                 sun: '#FFE072',
@@ -165,6 +167,7 @@ const getColorDiy = (isLight) => {
             dusk: {
                 sky: isLight ? '#FFC49F' : '#714052',
                 shallow: isLight ? '#E2E7FA' : '#2A3356',
+                deep: isLight ? '#9EADDF' : '#414B73',
                 beach: isLight ? '#F6CAA1' : '#593C37',
                 wetSand: isLight ? '#E8A169' : '#8A5140',
                 sun: '#FF8245',
@@ -172,6 +175,7 @@ const getColorDiy = (isLight) => {
             night: {
                 sky: isLight ? '#305D92' : '#223F70',
                 shallow: isLight ? '#204574' : '#162E50',
+                deep: isLight ? '#376390' : '#20406A',
                 beach: isLight ? '#695546' : '#403631',
                 wetSand: isLight ? '#947557' : '#65503E',
                 moon: '#FFF4C8',
@@ -263,10 +267,6 @@ const getColorDiy = (isLight) => {
 
         // Harbor頁面配色
         harbor_bg_color: isLight ? '#fbfbfb' : '#111111',
-        harborSearch: {
-            background: isLight ? '#EDF0F2' : whiteColor,
-            foreground: isLight ? '#666666' : '#A8A8AC',
-        },
         harborOutgoingBubble: isLight ? '#FFF0CC' : '#4C3B24',
         harborWallpaper: {
             topLeft: isLight ? '#E4EFFC' : '#345883',
@@ -289,6 +289,10 @@ const getColorDiy = (isLight) => {
                 bottomRight: isLight ? '#FFE6C8' : '#57352F',
                 ink: rgba(isLight ? '#B66550' : '#FFC4AB', 0.18),
             },
+        },
+        harborSearch: {
+            background: isLight ? '#EDF0F2' : whiteColor,
+            foreground: isLight ? '#666666' : '#A8A8AC',
         },
 
         // expo-image 通用圖片佔位（可直接傳給 placeholder prop）

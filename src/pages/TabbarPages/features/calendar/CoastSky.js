@@ -28,9 +28,9 @@ function coastTime(now) {
     };
 }
 
-export function useSummerCoast() {
+export function useSummerCoast(enabled = true) {
     const { theme } = useTheme();
-    const active = useForeground(useIsFocused());
+    const active = useForeground(useIsFocused() && enabled);
     const initial = coastTime(Date.now());
     const [period, setPeriod] = useState(initial.period);
     const progress = useSharedValue(initial.progress);
