@@ -1,7 +1,7 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
-import {scale, verticalScale} from 'react-native-size-matters';
+import {scale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../../components/AppText';
@@ -16,17 +16,13 @@ const HarborReplyTarget = ({username, postNumber, preview, onClear, disabled}) =
     const accent = getBubbleAuthorColor(username, theme);
 
     return (
-        <View
-            style={[
-                styles.preview,
-                {backgroundColor: theme.white},
-            ]}>
+        <View style={styles.preview}>
             <View style={[styles.previewText, {borderLeftColor: accent}]}>
                 <Text numberOfLines={1} style={[styles.author, {color: accent}]}>
                     {username ? t('回覆 @{{username}}', {username}) : t('回覆樓層', {postNumber})}
                 </Text>
                 {preview ? (
-                    <Text numberOfLines={2} style={[styles.excerpt, {color: theme.black.second}]}>
+                    <Text numberOfLines={1} style={[styles.excerpt, {color: theme.black.main}]}>
                         {preview}
                     </Text>
                 ) : null}
@@ -53,16 +49,12 @@ const HarborReplyTarget = ({username, postNumber, preview, onClear, disabled}) =
 const styles = StyleSheet.create({
     preview: {
         alignItems: 'center',
-        borderRadius: scale(15),
         flexDirection: 'row',
-        marginBottom: verticalScale(7),
-        paddingLeft: scale(9),
-        paddingRight: scale(4),
+        paddingTop: scale(7),
     },
     previewText: {
         flex: 1,
         minWidth: 0,
-        marginVertical: verticalScale(6),
         borderLeftWidth: scale(2.5),
         paddingLeft: scale(8),
     },
@@ -80,8 +72,8 @@ const styles = StyleSheet.create({
     action: {
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: scale(38),
-        minWidth: scale(34),
+        minHeight: scale(37),
+        minWidth: scale(37),
         paddingHorizontal: scale(6),
     },
 });

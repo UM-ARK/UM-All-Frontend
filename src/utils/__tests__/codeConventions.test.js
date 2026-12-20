@@ -60,7 +60,6 @@ const LEGACY_PAGE_HARDCODED_COLOR_ALLOWLIST = new Set([
 const LEGACY_DIMENSIONS_GET_ALLOWLIST = new Set([
     'src/components/IntegratedWebView.js',
     'src/components/ModalBottom.js',
-    'src/pages/TabbarPages/arkHarbor/topicDetail/HarborPostMoreSheet.js',
     'src/pages/TabbarPages/info/ClubPage.js',
     'src/pages/TabbarPages/info/news/NewsDetail.js',
     'src/utils/scaling.js',

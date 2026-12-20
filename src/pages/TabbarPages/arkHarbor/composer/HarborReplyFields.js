@@ -17,6 +17,7 @@ import HarborReplyTarget from './HarborReplyTarget';
 export const ReplyInputRow = ({
     canReply, placeholder, onActivate, onJumpToComments, inputRef, raw, setRaw,
     autoFocus, onAddImages, imageLimitReached, onSubmit, busy, disabled, loading, onFocusChange,
+    target, onClearTarget,
 }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
@@ -40,53 +41,64 @@ export const ReplyInputRow = ({
             </ScalePressable>
             <View style={styles.field}>
                 <HarborBubbleGlass />
-                {inputRef ? (
-                    <TextInput
-                        ref={inputRef}
-                        accessibilityLabel={placeholder}
-                        autoFocus={autoFocus}
-                        multiline
-                        scrollEnabled
-                        editable={canReply && !busy}
-                        value={raw}
-                        onChangeText={setRaw}
-                        onFocus={() => onFocusChange(true)}
-                        onBlur={() => onFocusChange(false)}
-                        placeholder={placeholder}
-                        placeholderTextColor={theme.black.third}
-                        style={[styles.text, { color: theme.black.main }]}
+                {target ? (
+                    <HarborReplyTarget
+                        username={target.username}
+                        postNumber={target.postNumber}
+                        preview={target.preview}
+                        disabled={busy}
+                        onClear={onClearTarget}
                     />
-                ) : (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={placeholder}
-                        disabled={!canReply || loading}
-                        onPress={() => onActivate(false)}
-                        style={styles.start}>
-                        {loading ? <ActivityIndicator color={theme.themeColor} /> : (
-                            <Text numberOfLines={1} style={[styles.placeholder, { color: theme.black.third }]}>
-                                {placeholder}
-                            </Text>
-                        )}
-                    </ScalePressable>
-                )}
-                {onJumpToComments ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('看回覆')}
-                        onPress={() => {
-                            Keyboard.dismiss();
-                            onJumpToComments();
-                        }}
-                        style={styles.circle}>
-                        <PhosphorFeatureIcon
-                            name="message-circle"
-                            size={scale(19)}
-                            weight="regular"
-                            color={theme.black.third}
-                        />
-                    </ScalePressable>
                 ) : null}
+                <View style={styles.inputRow}>
+                    {inputRef ? (
+                        <TextInput
+                            ref={inputRef}
+                            accessibilityLabel={placeholder}
+                            autoFocus={autoFocus}
+                            multiline
+                            scrollEnabled
+                            editable={canReply && !busy}
+                            value={raw}
+                            onChangeText={setRaw}
+                            onFocus={() => onFocusChange(true)}
+                            onBlur={() => onFocusChange(false)}
+                            placeholder={placeholder}
+                            placeholderTextColor={theme.black.third}
+                            style={[styles.text, { color: theme.black.main }]}
+                        />
+                    ) : (
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={placeholder}
+                            disabled={!canReply || loading}
+                            onPress={() => onActivate(false)}
+                            style={styles.start}>
+                            {loading ? <ActivityIndicator color={theme.themeColor} /> : (
+                                <Text numberOfLines={1} style={[styles.placeholder, { color: theme.black.third }]}>
+                                    {placeholder}
+                                </Text>
+                            )}
+                        </ScalePressable>
+                    )}
+                    {onJumpToComments ? (
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('看回覆')}
+                            onPress={() => {
+                                Keyboard.dismiss();
+                                onJumpToComments();
+                            }}
+                            style={styles.circle}>
+                            <PhosphorFeatureIcon
+                                name="message-circle"
+                                size={scale(19)}
+                                weight="regular"
+                                color={theme.black.third}
+                            />
+                        </ScalePressable>
+                    ) : null}
+                </View>
             </View>
             <ScalePressable
                 accessibilityRole="button"
@@ -132,15 +144,6 @@ const HarborReplyFields = ({
         (tooShort || (composer.maximumPostLength && length >= composer.maximumPostLength * 0.9));
     return (
         <View pointerEvents="box-none">
-            {target ? (
-                <HarborReplyTarget
-                    username={target.username}
-                    postNumber={target.postNumber}
-                    preview={target.preview}
-                    disabled={busy}
-                    onClear={onClearTarget}
-                />
-            ) : null}
             {images.images.length > 0 ? (
                 <HarborComposerImageGrid
                     compact
@@ -177,6 +180,8 @@ const HarborReplyFields = ({
             <ReplyInputRow
                 autoFocus={autoFocus}
                 canReply={canReply}
+                target={target}
+                onClearTarget={onClearTarget}
                 placeholder={target ? t('說點什麼...') : placeholder}
                 onJumpToComments={onJumpToComments}
                 inputRef={inputRef}
@@ -203,8 +208,10 @@ const styles = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center',
     },
     field: {
-        flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-end',
-        borderRadius: scale(20), paddingLeft: scale(13), minHeight: scale(37),
+        flex: 1, minWidth: 0, borderRadius: scale(20), paddingLeft: scale(13),
+    },
+    inputRow: {
+        flexDirection: 'row', alignItems: 'flex-end', minHeight: scale(37),
     },
     start: { flex: 1, minWidth: 0, minHeight: scale(37), justifyContent: 'center' },
     text: {

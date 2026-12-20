@@ -942,6 +942,11 @@ const HarborComposerPage = ({route, navigation}) => {
                     isUploadingImages,
                 }}
                 onClose={closeReplyComposer}
+                onClearTarget={() => navigation.setParams({
+                    replyToPostNumber: undefined,
+                    replyToUsername: undefined,
+                    replyPreview: undefined,
+                })}
                 onOpenPendingPosts={handleOpenPendingPosts}
                 pendingPostCount={pendingPostCount}
                 route={route}

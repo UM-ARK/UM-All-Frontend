@@ -90,7 +90,7 @@ import useHarborBubbleReading, {
     HarborBubbleTitle,
     HarborReadingProgress,
 } from './topicDetail/useHarborBubbleReading';
-import HarborPostMoreSheet from './topicDetail/HarborPostMoreSheet';
+import { HarborPostMenuButton, postHeaderMenuItems } from './topicDetail/HarborPostMenu';
 import HarborRelatedTopics from './topicDetail/HarborRelatedTopics';
 import HarborTopicActionBar from './topicDetail/HarborTopicActionBar';
 import HarborTopicDetailOverlays from './topicDetail/HarborTopicDetailOverlays';
@@ -160,24 +160,8 @@ const TOPIC_NOTIFICATION_OPTIONS = [
     },
 ];
 
-const HarborTopicMoreButton = ({ accessibilityLabel, onPress, themeColor }) => (
-    <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        hitSlop={scale(8)}
-        onPress={onPress}
-        style={styles.headerMoreButton}>
-        <PhosphorFeatureIcon
-            name="dots-three"
-            size={scale(22)}
-            color={themeColor}
-            weight="bold"
-        />
-    </ScalePressable>
-);
-
-const createHarborTopicMoreButton = props => () => (
-    <HarborTopicMoreButton {...props} />
+const createHarborTopicMoreButton = (actions, onAction) => () => (
+    <HarborPostMenuButton actions={actions} onAction={onAction} style={styles.headerMoreButton} />
 );
 
 const HarborBubbleList = ({ blurTarget, ...props }) => {
@@ -245,7 +229,7 @@ const HarborTopicDetail = ({
     const readingBridgeRef = useRef({});
     const sessionStatusRef = useRef(sessionStatus);
     const lastSplitPaneTopicIdRef = useRef(null);
-    const openFirstPostMoreRef = useRef(null);
+    const firstPostActionRef = useRef(null);
     const lastWikiFocusRef = useRef(null);
     const resetTopicReading = useCallback(() => {
         readingBridgeRef.current.resetTopicReading?.();
@@ -372,7 +356,6 @@ const HarborTopicDetail = ({
     const [collapsedPostNumbers, setCollapsedPostNumbers] = useState(() => (
         fromUmEvent ? { 1: true } : {}
     ));
-    const [postMoreMenu, setPostMoreMenu] = useState(null);
     const [isOpeningEvent, setIsOpeningEvent] = useState(false);
     const linkedArkEventId =
         route.params?.arkEventId ||
@@ -736,10 +719,6 @@ const HarborTopicDetail = ({
         });
     }, [navigation, openCategory, topic, wikiIndexTopicId]);
 
-    const openPostMoreMenu = useCallback(menu => {
-        setPostMoreMenu(menu);
-    }, []);
-
     const copyPostPermalink = useCallback(
         post => {
             Clipboard.setStringAsync(
@@ -1067,62 +1046,43 @@ const HarborTopicDetail = ({
     }, [currentPostNumber, topicId]);
 
     const hasFirstPost = Boolean(firstPost);
-    const openFirstPostMore = useCallback(() => {
-        if (!firstPost) {
-            return;
+    const firstPostActions = useMemo(() => {
+        if (!firstPost || isSplitPane) {
+            return [];
         }
-        const actions = buildHarborPostMoreActions({
+        return buildHarborPostMoreActions({
             post: firstPost,
             topic,
             isFirstPost: true,
             canReply: canReplyToTopic,
             canShowFlag: canShowFlagMenu(firstPost, harborUser?.username),
-            pendingNotification: Boolean(
-                pendingMutations[`notification:${topicId}`],
-            ),
+            pendingNotification: Boolean(pendingMutations[`notification:${topicId}`]),
             pendingDelete: Boolean(pendingMutations[`delete:${firstPost.id}`]),
             pendingFlag: Boolean(pendingMutations[`flag:${firstPost.id}`]),
             t,
         });
-        openPostMoreMenu({
-            actions,
-            onPressAction: actionId =>
-                dispatchHarborPostMoreAction({
-                    actionId,
-                    post: firstPost,
-                    onPressOpenOriginal: openOriginalTopic,
-                    onPressOpenNotifications: openNotificationLevels,
-                    onPressComposeReply: openPostReplyComposer,
-                    onPressEdit: openPostEditComposer,
-                    onPressDelete: confirmDeletePost,
-                    onPressBookmark: openBookmarkEditor,
-                    onPressCopyContent: copyPostContent,
-                    onPressCopy: copyPostPermalink,
-                    onPressShare: sharePost,
-                    onPressFlag: openFlagEditor,
-                }),
+    }, [canReplyToTopic, firstPost, harborUser?.username, isSplitPane, pendingMutations, t, topic, topicId]);
+    // 捲動時「查看 Web 原文」要用最新樓層，毋須每次重建原生選單。
+    firstPostActionRef.current = actionId => {
+        if (!firstPost) {
+            return;
+        }
+        dispatchHarborPostMoreAction({
+            actionId,
+            post: firstPost,
+            onPressOpenOriginal: openOriginalTopic,
+            onPressOpenNotifications: openNotificationLevels,
+            onPressComposeReply: openPostReplyComposer,
+            onPressEdit: openPostEditComposer,
+            onPressDelete: confirmDeletePost,
+            onPressBookmark: openBookmarkEditor,
+            onPressCopyContent: copyPostContent,
+            onPressCopy: copyPostPermalink,
+            onPressShare: sharePost,
+            onPressFlag: openFlagEditor,
         });
-    }, [
-        canReplyToTopic,
-        confirmDeletePost,
-        copyPostContent,
-        copyPostPermalink,
-        firstPost,
-        harborUser?.username,
-        openBookmarkEditor,
-        openFlagEditor,
-        openNotificationLevels,
-        openOriginalTopic,
-        openPostEditComposer,
-        openPostMoreMenu,
-        openPostReplyComposer,
-        pendingMutations,
-        sharePost,
-        t,
-        topic,
-        topicId,
-    ]);
-    openFirstPostMoreRef.current = openFirstPostMore;
+    };
+    const runFirstPostAction = useCallback(actionId => firstPostActionRef.current?.(actionId), []);
 
     // 轉場開始時先沿用列表的標題及回覆數，首帖載入後才開放更多操作。
     const showBubbleTitle = useBubbles ||
@@ -1160,23 +1120,20 @@ const HarborTopicDetail = ({
             // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
             headerRight:
                 hasFirstPost && !isLiquidGlassSupported
-                    ? createHarborTopicMoreButton({
-                        accessibilityLabel: t('更多'),
-                        onPress: () => openFirstPostMoreRef.current?.(),
-                        themeColor: black.main,
-                    })
+                    ? createHarborTopicMoreButton(firstPostActions, runFirstPostAction)
                     : undefined,
             unstable_headerRightItems:
                 (hasFirstPost || showBubbleTitle) && isLiquidGlassSupported
                     ? harborTopicMoreItems(
                         t('更多'),
-                        hasFirstPost ? () => openFirstPostMoreRef.current?.() : undefined,
+                        postHeaderMenuItems(firstPostActions, runFirstPostAction),
                     )
                     : undefined,
         });
     }, [
         bg_color,
-        black.main,
+        firstPostActions,
+        runFirstPostAction,
         hasFirstPost,
         isSplitPane,
         navigation,
@@ -1309,7 +1266,6 @@ const HarborTopicDetail = ({
                         }
                         imageUrls={imageUrls}
                         onOpenImage={openImage}
-                        onOpenMoreMenu={openPostMoreMenu}
                         showFirstPostMore={isFirstPost && isSplitPane}
                         onPressAuthor={openAuthor}
                         onPressBookmark={openBookmarkEditor}
@@ -1449,7 +1405,6 @@ const HarborTopicDetail = ({
             openMentionedCourse,
             openNotificationLevels,
             openOriginalTopic,
-            openPostMoreMenu,
             isSplitPane,
             openPostEditComposer,
             openPostReplyComposer,
@@ -1885,10 +1840,6 @@ const HarborTopicDetail = ({
 
             </ListViewport>
             </Content>
-            <HarborPostMoreSheet
-                menu={postMoreMenu}
-                onClose={() => setPostMoreMenu(null)}
-            />
 
             <HarborTopicDetailOverlays
                 bookmarkEditor={bookmarkEditor}

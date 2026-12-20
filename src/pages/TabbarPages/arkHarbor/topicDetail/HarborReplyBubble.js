@@ -254,7 +254,7 @@ const HarborReplyBubble = ({
     onPressAuthor, postUrl, postEvent, contentWidth, imageUrls, onOpenImage,
     onPressLink, onPostBodyLayout, onPressReply, onToggleNestedReplies,
     isPostCollapsed, postContentToggle, likeButton, onDoubleTap, onReply, canReply,
-    onMore, menuActions, onMenuAction, time, highlightText, onHighlightLayout,
+    menuActions, onMenuAction, time, highlightText, onHighlightLayout,
 }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
@@ -263,29 +263,20 @@ const HarborReplyBubble = ({
         () => getBubbleQuote(post, parent, topicId),
         [parent, post, topicId],
     );
-    const tap = useRef(null);
+    const lastTap = useRef(null);
     const menuOpen = useRef(false);
-    useEffect(() => () => {
-        clearTimeout(tap.current);
-        tap.current = null;
-    }, [post.id]);
 
     const pressBody = () => {
         if (menuOpen.current) {
             return;
         }
-        if (tap.current) {
-            clearTimeout(tap.current);
-            tap.current = null;
+        const now = Date.now();
+        if (lastTap.current && lastTap.current.id === post.id && now - lastTap.current.time < 230) {
+            lastTap.current = null;
             onDoubleTap();
             return;
         }
-        tap.current = setTimeout(() => {
-            tap.current = null;
-            if (canReply) {
-                onReply();
-            }
-        }, 230);
+        lastTap.current = { id: post.id, time: now };
     };
     const author = !nested && own ? null : (
         <ScalePressable
@@ -312,21 +303,6 @@ const HarborReplyBubble = ({
     );
     const color = own ? theme.themeColor : getBubbleAuthorColor(displayName, theme);
     const ownBackground = theme.harborOutgoingBubble;
-    const moreButton = (
-        <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel={t('更多')}
-            hitSlop={scale(4)}
-            onPress={onMore}
-            style={s.icon}>
-            <PhosphorFeatureIcon
-                name="dots-three"
-                size={scale(16)}
-                color={theme.black.third}
-                weight="bold"
-            />
-        </ScalePressable>
-    );
     const replyButton = canReply ? (
         <ScalePressable
             accessibilityRole="button"
@@ -359,8 +335,7 @@ const HarborReplyBubble = ({
                     fullWidth={nested || continues || toggle}
                     onOpen={() => {
                         menuOpen.current = true;
-                        clearTimeout(tap.current);
-                        tap.current = null;
+                        lastTap.current = null;
                         trigger('longPress');
                     }}
                     onClose={() => { menuOpen.current = false; }}
@@ -407,7 +382,6 @@ const HarborReplyBubble = ({
                                     {nested ? time + ' · ' : ''}#{post.post_number}
                                 </Text>
                                 {nested ? replyButton : null}
-                                {nested && !canReply ? moreButton : null}
                             </View>
                             {quote ? (
                                 <HarborBubbleQuote
@@ -419,8 +393,10 @@ const HarborReplyBubble = ({
                             <View style={nested && s.childBody}>
                                 <Pressable
                                     onPress={pressBody}
-                                    accessibilityRole={canReply ? 'button' : undefined}
-                                    accessibilityLabel={canReply ? t('回覆') : undefined}
+                                    accessibilityActions={menuActions
+                                        .filter(action => !action.attributes?.hidden && !action.attributes?.disabled)
+                                        .map(action => ({ name: action.id, label: action.title }))}
+                                    onAccessibilityAction={event => onMenuAction(event.nativeEvent.actionName)}
                                     style={[nested && s.spacer, isPostCollapsed && s.collapsed]}>
                                     <View onLayout={onPostBodyLayout}>
                                         <HarborPostContent
@@ -448,7 +424,6 @@ const HarborReplyBubble = ({
                                     {likeButton}
                                     <View style={s.spacer} />
                                     <Text style={[s.meta, { color: theme.black.third }]}>{time}</Text>
-                                    {moreButton}
                                 </View>
                             ) : null}
                         </View>

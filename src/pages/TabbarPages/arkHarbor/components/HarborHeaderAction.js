@@ -14,16 +14,16 @@ export const HEADER_ICON_SIZE = Math.min(scale(20), 24);
 // 首頁的建立話題與詳情的更多共用最右側位置，讓 UIKit 配對轉場。
 const HARBOR_TOPIC_ACTION_ID = 'harbor-topic-action';
 
-export const harborTopicMoreItems = (label, onPress) => ({ tintColor }) => [
+export const harborTopicMoreItems = (label, items) => ({ tintColor }) => [
     {
-        type: 'button',
+        ...(items?.length
+            ? { type: 'menu', menu: { items } }
+            : { type: 'button', disabled: true, onPress: () => {} }),
         identifier: HARBOR_TOPIC_ACTION_ID,
         label,
         accessibilityLabel: label,
         icon: { type: 'sfSymbol', name: 'ellipsis' },
         tintColor,
-        disabled: !onPress,
-        onPress: () => onPress?.(),
     },
 ];
 

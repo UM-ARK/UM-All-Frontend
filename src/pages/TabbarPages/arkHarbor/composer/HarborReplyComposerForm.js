@@ -119,6 +119,7 @@ export const HarborReplyComposerState = ({
 const HarborReplyComposerForm = ({
     composer,
     imagesState,
+    onClearTarget,
     onClose,
     onOpenPendingPosts,
     pendingPostCount,
@@ -187,6 +188,7 @@ const HarborReplyComposerForm = ({
                         imagesState={imagesState}
                         inputRef={inputRef}
                         onAddImages={addImages}
+                        onClearTarget={onClearTarget}
                         placeholder={route.params?.isFirstDiscussion
                             ? t('說點什麼，發起討論…')
                             : t('回覆主帖…')}

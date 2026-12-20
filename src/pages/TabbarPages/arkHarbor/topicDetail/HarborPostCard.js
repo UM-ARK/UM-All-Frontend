@@ -1,7 +1,6 @@
 import React, {
     memo,
     useMemo,
-    useRef,
 } from 'react';
 import {
     ActivityIndicator,
@@ -32,13 +31,13 @@ import {
     ARK_HARBOR_AVATAR_TEMPLATE,
     ARK_HARBOR_TOPIC_URL,
 } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from '../components/HarborCategoryIcon';
 import HarborLikeFeedback, {
     useHarborLikeFeedback,
 } from './HarborLikeFeedback';
 import HarborPostContent from './HarborPostContent';
+import { HarborPostMenuButton, HarborReplyMenu } from './HarborPostMenu';
 import HarborPostCourseCards from './HarborPostCourseCards';
 import HarborPostEventCard from './HarborPostEventCard';
 import HarborReplyBubble, { HarborUnavailableBubble } from './HarborReplyBubble';
@@ -129,7 +128,6 @@ const HarborPostCard = memo(
         contentWidth,
         imageUrls,
         onOpenImage,
-        onOpenMoreMenu,
         onPressAuthor,
         onPressBookmark,
         onPressCategory,
@@ -179,10 +177,8 @@ const HarborPostCard = memo(
     }) => {
         const { theme } = useTheme();
         const { t, i18n } = useTranslation('harbor');
-        const contentLongPressRef = useRef(false);
         const {
             black,
-            bg_color,
             disabled,
             themeColor,
             tonal,
@@ -446,41 +442,14 @@ const HarborPostCard = memo(
             });
         };
 
-        const openMoreMenu = () => {
-            onOpenMoreMenu({
-                actions: moreMenuActions,
-                onPressAction: handleMoreMenuAction,
-            });
-        };
-
-        const moreMenu =
-            isFirstPost && showFirstPostMore ? (
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('更多')}
-                hitSlop={scale(8)}
-                onLongPress={event => {
-                    event?.stopPropagation?.();
-                }}
-                onPress={event => {
-                    event?.stopPropagation?.();
-                    openMoreMenu();
-                }}
-                onPressIn={event => {
-                    event?.stopPropagation?.();
-                }}
-                style={({ pressed }) => [
-                    styles.firstPostMoreButton,
-                    pressed ? styles.pressedLink : null,
-                ]}>
-                <PhosphorFeatureIcon
-                    name="dots-three"
-                    size={scale(20)}
-                    color={black.main}
-                    weight="bold"
-                />
-            </Pressable>
-            ) : null;
+        const moreMenu = isFirstPost && showFirstPostMore ? (
+            <HarborPostMenuButton
+                actions={moreMenuActions}
+                onAction={handleMoreMenuAction}
+                style={styles.firstPostMoreButton}
+                size={20}
+            />
+        ) : null;
 
         const reactionSummaryView =
             displayedReactions.length > 0 ? (
@@ -672,24 +641,6 @@ const HarborPostCard = memo(
             onPressComposeReply(post);
         };
 
-        const handleReplyAreaPress = () => {
-            if (contentLongPressRef.current) {
-                contentLongPressRef.current = false;
-                return;
-            }
-            openReplyComposer();
-        };
-
-        const handleReplyAreaLongPress = () => {
-            contentLongPressRef.current = true;
-            trigger('longPress');
-            openMoreMenu();
-        };
-
-        const handleReplyAreaPressIn = () => {
-            contentLongPressRef.current = false;
-        };
-
         const postContentToggle = isPostLong && (!bubble || !isFirstPost || isPostCollapsed || expandPostLabel) ? (
             <Pressable
                 accessibilityRole="button"
@@ -846,7 +797,6 @@ const HarborPostCard = memo(
                     staffAvatarBadge={staffAvatarBadge}
                     authorAccessibilityLabel={authorAccessibilityLabel}
                     onPressAuthor={onPressAuthor}
-                    onMore={openMoreMenu}
                     menuActions={moreMenuActions}
                     onMenuAction={handleMoreMenuAction}
                     onReply={openReplyComposer}
@@ -1292,25 +1242,7 @@ const HarborPostCard = memo(
                         )}
                     </>
                 ) : (
-                    <Pressable
-                        accessibilityRole={
-                            canReply ? 'button' : undefined
-                        }
-                        accessibilityLabel={
-                            canReply ? t('回覆') : undefined
-                        }
-                        onLongPress={handleReplyAreaLongPress}
-                        onPress={handleReplyAreaPress}
-                        onPressIn={handleReplyAreaPressIn}
-                        style={({ pressed }) => [
-                            styles.replyLayout,
-                            styles.replyPressable,
-                            pressed
-                                ? {
-                                      backgroundColor: bg_color,
-                                  }
-                                : null,
-                        ]}>
+                    <View style={styles.replyLayout}>
                         <Pressable
                             accessibilityRole="link"
                             accessibilityLabel={authorAccessibilityLabel}
@@ -1344,11 +1276,15 @@ const HarborPostCard = memo(
                             {staffAvatarBadge}
                         </Pressable>
                         <View style={styles.replyMain}>
-                            <View>
+                            <HarborReplyMenu actions={moreMenuActions} onAction={handleMoreMenuAction}>
                                 <View style={styles.replyHeader}>
                                     <View style={styles.replyAuthorArea}>
                                         <View style={styles.authorNameRow}>
                                             <Text
+                                                accessibilityActions={moreMenuActions
+                                                    .filter(action => !action.attributes?.hidden && !action.attributes?.disabled)
+                                                    .map(action => ({ name: action.id, label: action.title }))}
+                                                onAccessibilityAction={event => handleMoreMenuAction(event.nativeEvent.actionName)}
                                                 style={[
                                                     styles.authorName,
                                                     styles.replyAuthorName,
@@ -1446,33 +1382,32 @@ const HarborPostCard = memo(
                                     </View>
                                 </View>
 
-                                {postContentToggle}
+                            </HarborReplyMenu>
+                            {postContentToggle}
 
-                                <View style={styles.postMetaRow}>
-                                    <Text
-                                        style={[
-                                            styles.postTime,
-                                            { color: black.third },
-                                        ]}
-                                        numberOfLines={1}>
-                                        {formatHarborPostTime(
-                                            post.created_at,
-                                            i18n.language,
-                                        )}
-                                        {wasEdited
-                                            ? ` · ${t('已編輯')}`
-                                            : ''}
-                                        {` · #${post.post_number}`}
-                                    </Text>
-                                    <View style={styles.postMetaActions}>
-                                        {reactionControl}
-                                        {/* 長按回覆卡片可開啟同一操作 Sheet，暫不顯示更多按鈕。 */}
-                                    </View>
+                            <View style={styles.postMetaRow}>
+                                <Text
+                                    style={[
+                                        styles.postTime,
+                                        { color: black.third },
+                                    ]}
+                                    numberOfLines={1}>
+                                    {formatHarborPostTime(
+                                        post.created_at,
+                                        i18n.language,
+                                    )}
+                                    {wasEdited
+                                        ? ` · ${t('已編輯')}`
+                                        : ''}
+                                    {` · #${post.post_number}`}
+                                </Text>
+                                <View style={styles.postMetaActions}>
+                                    {reactionControl}
                                 </View>
                             </View>
                             {nestedRepliesButton}
                         </View>
-                    </Pressable>
+                    </View>
                 )}
             </View>
         );

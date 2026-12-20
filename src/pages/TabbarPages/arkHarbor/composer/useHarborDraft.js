@@ -136,6 +136,7 @@ export function useHarborDraft({
     const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
     // 同一話題切換回覆對象時只更新保存目標，不重新載入草稿覆蓋輸入。
     const replyParams = inlineReplyParams ?? route.params;
+    const editParams = mode === 'edit' ? route.params : null;
     const [previewOnly, setPreviewOnly] = useState(Boolean(initialReplyDraft));
     const previewRef = useRef(null);
     const replyNumber = replyParams?.replyToPostNumber;
@@ -202,10 +203,10 @@ export function useHarborDraft({
         const body = prepareHarborEditBody(
             String(editMetadata.raw ?? originalText ?? ''),
             editMetadata,
-            route.params,
+            editParams,
         );
         return buildHarborComposerRaw(body.text, body.images);
-    }, [editMetadata, mode, originalText, route.params]);
+    }, [editMetadata, mode, originalText, editParams]);
     const hasDraftContent = !isReady
         ? false
         : mode === 'edit'
@@ -446,7 +447,7 @@ export function useHarborDraft({
                         const body = prepareHarborEditBody(
                             fullText,
                             editMetadata,
-                            route.params,
+                            editParams,
                             {existingImages: [...initialEditImages, ...draftImages]},
                         );
                         setRequiresWebImageEditing(body.inline);
@@ -606,7 +607,7 @@ export function useHarborDraft({
         editMetadata,
         initialEditImages,
         initialReplyDraft,
-        route.params,
+        editParams,
         isComposerLoading,
         isEditingBlocked,
         isEditingFirstPost,
