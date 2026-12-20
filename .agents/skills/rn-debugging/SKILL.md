@@ -1,6 +1,6 @@
 ---
 name: rn-debugging
-description: 排查 React Native / Expo CNG 開發、Worklets 版本不符、Metro 快取與埠號、Jest Watchman 權限錯誤、iOS 預編譯依賴下載失敗、模擬器控制台日誌讀取與截圖狀態列覆寫。
+description: 排查 React Native / Expo CNG 開發、卡片轉場後原生頂欄與狀態列重疊、安全區間距異常、Worklets 版本不符、Metro 快取與埠號、Jest Watchman 權限錯誤、iOS 預編譯依賴下載失敗、模擬器控制台日誌讀取與截圖狀態列覆寫。
 ---
 
 # React Native 與 Expo CNG 除錯排雷手冊
@@ -87,3 +87,10 @@ xcrun simctl status_bar booted override \
 ```bash
 xcrun simctl status_bar booted clear
 ```
+
+## 六、卡片展開後頂欄與狀態列重疊
+
+- 返回和分享同時偏高時，先追查進入詳情的路徑。由卡片展開、一般推入和 Deep Link 直達可以共用同一頁，卻由不同的導覽容器排頂欄。
+- 從 `useHomeCardTransition` 追到 `HomeCardDetail`，找出所有共用入口。縮放中的原生導覽棧可能漏算頂部安全區。分清外層的 `insets.top`、包含安全區的頂欄總高度和封面留白，避免重複加高或移動海報來補償按鈕位置。
+- 卡片首層的共用修正放在 `getHomeCardHeaderOptions`，以 `fromHomeCard` 區分首層與後續推入的頁面。保留各頁標題、透明度和操作按鈕，按平台及液態玻璃支援情況選擇頂欄，避免寫死機型高度或逐頁列名。
+- 獲授權驗收時，按[卡片轉場與頂部安全區](../verify-ark-all/features/navigation.md#卡片轉場與頂部安全區)從實際入口操作。

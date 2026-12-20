@@ -1,6 +1,6 @@
 ---
 name: verify-ark-all
-description: 在 iOS 或 Android 驗收 ARK ALL 行動端的啟動與分頁、觸覺回饋與滑選刻度、ActionSheet 捲動及下拉手勢、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒、通知設定及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
+description: 在 iOS 或 Android 驗收 ARK ALL 行動端的啟動與分頁、卡片轉場與頂部安全區、觸覺回饋與滑選刻度、ActionSheet 捲動及下拉手勢、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒、通知設定及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
 ---
 
 # 驗收 ARK ALL 行動端

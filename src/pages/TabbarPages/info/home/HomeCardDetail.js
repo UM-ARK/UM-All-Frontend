@@ -1,6 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { HeaderBackButton } from '@react-navigation/elements';
 import { usePreventRemove } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -8,6 +7,7 @@ import Animated, {
     Easing, interpolate, LayoutAnimationConfig, useAnimatedStyle, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
@@ -15,9 +15,9 @@ import { useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { getNativeStackScreenOptions } from '../../../../navigation/nativeStackOptions';
 import { renderTabStackScreens } from '../../../../navigation/sharedScreens';
-import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import ArkEventRow from '../components/ArkEventRow';
+import { getHomeCardHeaderOptions } from './homeCardHeaderOptions';
 import HomeFeedCard from './HomeFeedCard';
 
 const Stack = createNativeStackNavigator();
@@ -40,6 +40,7 @@ export default function HomeCardDetail({ route, navigation }) {
     const originBackground = cardLayout === 'arkPreview' ? theme.white : theme.bg_color;
     const { t } = useTranslation(['common', 'features', 'event', 'home', 'my']);
     const { width, height } = useWindowSizeClass();
+    const { top } = useSafeAreaInsets();
     const reduced = useAppReducedMotion();
     const canZoom = !reduced && frame.width === width && frame.height === height;
     const [atRoot, setAtRoot] = useState(true);
@@ -158,18 +159,8 @@ export default function HomeCardDetail({ route, navigation }) {
     }, [close]);
     const options = useMemo(() => ({ route: child }) => ({
         ...getNativeStackScreenOptions({ theme, reducedMotion: reduced, headerTitle: '' }),
-        ...(child.params?.fromHomeCard ? {
-            headerBackVisible: false,
-            ...(isLiquidGlassSupported ? {
-                unstable_headerLeftItems: () => [{
-                    type: 'button', label: t('返回'), icon: { type: 'sfSymbol', name: 'chevron.backward' },
-                    onPress: goBack,
-                }],
-            } : {
-                headerLeft: props => <HeaderBackButton {...props} label="" onPress={goBack} />,
-            }),
-        } : {}),
-    }), [goBack, reduced, t, theme]);
+        ...getHomeCardHeaderOptions({ route: child, top, goBack, t }),
+    }), [goBack, reduced, t, theme, top]);
 
     return (
         <GestureHandlerRootView style={styles.root} onLayout={Platform.OS === 'android' ? open : undefined}>
