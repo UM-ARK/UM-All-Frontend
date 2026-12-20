@@ -100,8 +100,9 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
             isModal={!routed}
             animated={!reducedMotion}
             gestureEnabled
-            snapPoints={[compactSnap, 100]}
-            initialSnapIndex={startExpanded ? 1 : 0}
+            useBottomSafeAreaPadding={false}
+            snapPoints={startExpanded ? [100] : [compactSnap, 100]}
+            initialSnapIndex={0}
             containerStyle={{
                 backgroundColor: theme.bg_color,
                 borderTopLeftRadius: scale(24),
@@ -130,7 +131,7 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
                 onClose();
                 action?.();
             }}>
-            <View style={{ height: sheetHeight, paddingBottom: insets.bottom }}>
+            <View style={{ height: sheetHeight }}>
                 <View style={{
                     flexDirection: 'row',
                     alignItems: 'center',

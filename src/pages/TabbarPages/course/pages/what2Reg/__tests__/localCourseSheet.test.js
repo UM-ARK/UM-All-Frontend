@@ -66,6 +66,7 @@ jest.mock('@shopify/flash-list', () => ({
             data.map((item, index) => React.cloneElement(renderItem({ item, index }), { key: keyExtractor(item) })));
     },
 }));
+jest.mock('../components/CourseSheetScrollView', () => 'SheetScrollView');
 jest.mock('../../../../../../components/ControlledActionSheet', () => ({
     __esModule: true,
     default: ({ ref, onOpen, onClose, children, isModal, initialSnapIndex, snapPoints }) => {
@@ -73,6 +74,7 @@ jest.mock('../../../../../../components/ControlledActionSheet', () => ({
         return jest.requireActual('react').createElement('SheetHost', { onOpen, onClose, isModal, initialSnapIndex, snapPoints }, children);
     },
     ScrollView: 'ScrollView',
+    SheetGestureBlocker: 'SheetGestureBlocker',
 }));
 jest.mock('../../../../../../components/AppText', () => 'Text');
 jest.mock('../../../../../../components/DeepLinkShareButton', () => 'Share');
@@ -322,10 +324,10 @@ test('計劃修讀的快捷預覽保留來源，關閉跨頁面板後才導航',
     }
 });
 
-test.each([[1, 56, 0], [2, 66, 0], [3, 56, 1]])('按 %i 個班別決定初始面板高度', async (sectionCount, compact, initial) => {
+test.each([[1, [56, 100]], [2, [66, 100]], [3, [100]]])('按 %i 個班別決定面板停靠高度', async (sectionCount, snapPoints) => {
     await open({ sectionCount });
-    expect(find('SheetHost').snapPoints).toEqual([compact, 100]);
-    expect(find('SheetHost').initialSnapIndex).toBe(initial);
+    expect(find('SheetHost').snapPoints).toEqual(snapPoints);
+    expect(find('SheetHost').initialSnapIndex).toBe(0);
 });
 
 test.each(['section', 'teacher'])('點 %s 列開選單，查看班別不直接加課', async variant => {

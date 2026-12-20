@@ -8,6 +8,7 @@ import React, {
 import ActionSheet, {
     ScrollView,
     SheetGestureBlocker,
+    useSheetScrollable,
 } from 'react-native-actions-sheet';
 
 /**
@@ -200,5 +201,5 @@ const ControlledActionSheet = forwardRef(
     },
 );
 
-export { ScrollView, SheetGestureBlocker };
+export { ScrollView, SheetGestureBlocker, useSheetScrollable };
 export default ControlledActionSheet;
