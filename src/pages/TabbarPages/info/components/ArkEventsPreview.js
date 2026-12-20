@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import ArkEventRow from './ArkEventRow';
 
 import { NavigationContext } from '@react-navigation/native';
@@ -56,7 +55,6 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
 
     const allLabel = searchQuery ? t('全部 {{count}} 項', { count: total }) : t('全部');
     const handlePressAll = useCallback(() => {
-        trigger();
         navigation.push('ArkEvents', { searchQuery });
     }, [navigation, searchQuery]);
 
@@ -105,7 +103,7 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
                         {index > 0 && (
                             <View style={[staticStyles.divider, { backgroundColor: tonal.primary15 }]} />
                         )}
-                        <ArkEventRow event={item} />
+                        <ArkEventRow event={item} inPreview />
                     </View>
                 ))}
             </View>

@@ -1,12 +1,10 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback } from 'react';
 import { Platform, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
-import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
-import { trigger } from '../../../../utils/trigger';
-import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
+import useHomeCardTransition from './useHomeCardTransition';
 import { BulletinCard } from '../BulletinPage';
 import EventCard from '../components/EventCard';
 import HarborFeedCard from '../components/HarborFeedCard';
@@ -14,50 +12,26 @@ import HarborFeedCard from '../components/HarborFeedCard';
 // 列表與收合時共用同一張卡片。量度外層，不受按壓縮放或瀑布流間距影響。
 export default function HomeFeedCard({ item, cardWidth, allowTransition = false }) {
     const navigation = useNavigation();
-    const cardRef = useRef(null);
-    const { width, height } = useWindowSizeClass();
-    const expand = allowTransition && Platform.OS === 'ios';
-    const openCard = useCallback((screen, params) => {
-        const openNormally = () => navigateAfterDismissingModals(navigation, screen, params);
-        if (!cardRef.current) {return openNormally();}
-        cardRef.current.measureInWindow((x, y, w, h) => {
-            if (!(w > 0 && h > 0)) {return openNormally();}
-            navigateAfterDismissingModals(navigation, 'HomeCardDetail', {
-                screen,
-                params: { ...params, fromHomeCard: true },
-                card: item,
-                cardFrame: {
-                    x: x + w / 2, y: y + h / 2, width, height,
-                    cardWidth: w, cardHeight: h,
-                },
-            });
-        });
-    }, [height, item, navigation, width]);
+    const isTopic = item.type === 'HARBOR_TOPIC';
+    const { cardRef, openDetail } = useHomeCardTransition(navigation, item, allowTransition && !isTopic);
 
     const openTopic = useCallback(topic => {
         if (!topic?.topic_id) {return;}
-        trigger();
         logToFirebase('funcUse', { funcName: 'home_harbor_topic' });
         logToFirebase('clickEvent', { content_type: 'harbor_topic', source: 'info_feed' });
-        const params = {
+        navigation.navigate('HarborTopicDetail', {
             topicId: topic.topic_id,
             topicTitle: topic.title,
-            ...(isLiquidGlassSupported ? {
+            ...(isLiquidGlassSupported || Platform.OS === 'android' ? {
                 bubbleSkeleton: true,
                 initialReplyCount: topic.reply_count,
             } : {}),
-        };
-        if (expand) {
-            openCard('HarborTopicDetail', params);
-        } else {
-            navigation.navigate('HarborTopicDetail', params);
-        }
-    }, [expand, navigation, openCard]);
+        });
+    }, [navigation]);
 
-    const openDetail = expand ? openCard : undefined;
     const content = item.type === 'um_bulletin' ? (
         <BulletinCard item={item.bulletin} cardWidth={cardWidth} openDetail={openDetail} />
-    ) : item.type === 'HARBOR_TOPIC' ? (
+    ) : isTopic ? (
         <HarborFeedCard data={item} cardWidth={cardWidth} onPress={openTopic} />
     ) : (
         <EventCard
@@ -68,7 +42,7 @@ export default function HomeFeedCard({ item, cardWidth, allowTransition = false 
             allowCoverTransition={allowTransition}
         />
     );
-    return expand ? (
+    return openDetail ? (
         <View ref={cardRef} collapsable={false} style={{ width: cardWidth }}>{content}</View>
     ) : content;
 }

@@ -6,7 +6,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     Linking,
     Platform,
     RefreshControl,
@@ -19,7 +18,6 @@ import moment from 'moment-timezone';
 import Toast from 'react-native-simple-toast';
 import { useTranslation } from 'react-i18next';
 import Animated, {
-    FadeInUp,
     useAnimatedScrollHandler,
     useSharedValue,
 } from 'react-native-reanimated';
@@ -51,7 +49,6 @@ import {
     LOCAL_FEED_URL,
     MAIL,
 } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../utils/windowSizeClass';
 import {
     DetailHeroSection,
@@ -68,6 +65,14 @@ import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const PHOTO_GAP = scale(8);
 const PHOTO_COLUMNS = 3;
+
+const normalizeEvent = raw => ({
+    ...raw,
+    cover_image_url: resolveDetailMediaUrl(raw.cover_image_url),
+    relate_image_url: Array.isArray(raw.relate_image_url)
+        ? raw.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
+        : [],
+});
 
 const createStyles = theme => {
     const {
@@ -316,8 +321,12 @@ const EventDetailContent = ({ navigation, route }) => {
 
     const routeEventData = route.params?.data;
     const coverTransitionTag = route.params?.coverTransitionTag;
-    // 首幀先用推薦卡的海報、標題和時間。詳情載入後沿用同一個封面元件。
-    const eventData = loadedEvent ?? (coverTransitionTag && isLoading ? routeEventData : undefined);
+    // 展開時直接顯示卡片已有的資料，背景更新毋須等候主辦方回應。
+    const cardData = useMemo(() => (
+        routeEventData && (route.params?.fromHomeCard || coverTransitionTag)
+            ? normalizeEvent(routeEventData) : undefined
+    ), [routeEventData, route.params?.fromHomeCard, coverTransitionTag]);
+    const eventData = loadedEvent ?? (isLoading ? cardData : undefined);
     const eventId = route.params?.eventId ?? routeEventData?._id;
     const eventTitle = eventData?.title || routeEventData?.title || '';
     const loadedEventId = loadedEvent?._id;
@@ -350,8 +359,8 @@ const EventDetailContent = ({ navigation, route }) => {
         });
     }, [eventId, eventTitle, openShare]);
 
-    const feedCoverUrl = coverTransitionTag ? resolveDetailMediaUrl(routeEventData?.cover_image_url) : '';
-    const coverImgUrl = loadedEvent?.cover_image_url ?? feedCoverUrl;
+    const feedCoverUrl = cardData?.cover_image_url;
+    const coverImgUrl = eventData?.cover_image_url || '';
     const eventLayout = useEventHeroLayout(coverImgUrl);
     const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
         canShare: Boolean(eventId && eventTitle),
@@ -404,15 +413,9 @@ const EventDetailContent = ({ navigation, route }) => {
                 }
             }
             if (card?._id === targetId) {
-                const coverUrl = resolveDetailMediaUrl(card.cover_image_url);
-                setLoadedEvent({
-                    ...card,
-                    cover_image_url: coverUrl,
-                    relate_image_url: Array.isArray(card.relate_image_url)
-                        ? card.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
-                        : [],
-                });
-                setViewerImages(coverUrl);
+                const normalizedEvent = cardData ?? normalizeEvent(card);
+                setLoadedEvent(normalizedEvent);
+                setViewerImages(normalizedEvent.cover_image_url);
                 setLoadError(false);
             } else {
                 setLoadError(true);
@@ -434,25 +437,17 @@ const EventDetailContent = ({ navigation, route }) => {
             const json = res.data;
             if (json.message === 'success' && json.content) {
                 const raw = json.content;
-                const normalizedEvent = {
-                    ...raw,
-                    cover_image_url: resolveDetailMediaUrl(raw.cover_image_url),
-                    relate_image_url: Array.isArray(raw.relate_image_url)
-                        ? raw.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
-                        : [],
-                };
-                const fetchedClub = await getClubData(raw.created_by);
+                const normalizedEvent = normalizeEvent(raw);
                 setLoadedEvent(normalizedEvent);
-                setClubData(fetchedClub);
                 setViewerImages(normalizedEvent.cover_image_url);
                 setLoadError(false);
+                setClubData(await getClubData(raw.created_by));
             } else {
                 throw new Error(json.message || 'Load failed');
             }
         } catch (err) {
             console.log('err', err);
             if (refreshing) {
-                trigger('error');
                 Toast.show(t('活動資料載入失敗，請檢查網絡後再試'));
             } else {
                 setLoadError(true);
@@ -461,7 +456,7 @@ const EventDetailContent = ({ navigation, route }) => {
             setIsLoading(false);
             setIsRefreshing(false);
         }
-    }, [getClubData, routeEventData, t]);
+    }, [cardData, getClubData, routeEventData, t]);
 
     useEffect(() => {
         if (eventId) {
@@ -484,20 +479,18 @@ const EventDetailContent = ({ navigation, route }) => {
     });
 
     const relateImgUrl = useMemo(
-        () => (Array.isArray(loadedEvent?.relate_image_url) ? loadedEvent.relate_image_url : []),
-        [loadedEvent?.relate_image_url],
+        () => eventData?.relate_image_url ?? [],
+        [eventData?.relate_image_url],
     );
 
     const handleOpenCover = useCallback(options => {
         if (!coverImgUrl) { return; }
-        trigger();
         setViewerImages(coverImgUrl);
         imageScrollViewer.current?.handleOpenImage(0, options);
     }, [coverImgUrl]);
 
     const handleOpenRelatedPhoto = useCallback(index => {
         if (!relateImgUrl.length) { return; }
-        trigger();
         setViewerImages(relateImgUrl);
         imageScrollViewer.current?.handleOpenImage(index);
     }, [relateImgUrl]);
@@ -548,8 +541,9 @@ const EventDetailContent = ({ navigation, route }) => {
         [eventData?.enddatetime, eventData?.startdatetime],
     );
 
+    const organizerName = clubData?.name || eventData?.club_name;
     const detailRows = useMemo(() => {
-        if (!loadedEvent) { return []; }
+        if (!eventData) { return []; }
         const rows = [];
         if (eventData.location) {
             rows.push({
@@ -558,15 +552,6 @@ const EventDetailContent = ({ navigation, route }) => {
                 label: t('地點'),
                 value: eventData.location,
                 hyperlink: true,
-            });
-        }
-        if (!clubData && eventData.club_name) {
-            rows.push({
-                key: 'organiser',
-                icon: 'building',
-                label: t('主辦方'),
-                value: eventData.club_name,
-                hyperlink: false,
             });
         }
         if (eventData.introduction) {
@@ -580,15 +565,11 @@ const EventDetailContent = ({ navigation, route }) => {
             });
         }
         return rows;
-    }, [clubData, eventData, loadedEvent, t]);
+    }, [eventData, t]);
 
     const photoTileWidth = photoGridWidth > 0
         ? Math.floor((photoGridWidth - PHOTO_GAP * (PHOTO_COLUMNS - 1)) / PHOTO_COLUMNS)
         : undefined;
-
-    const enterAnimation = delay => (
-        reducedMotion || !coverTransitionTag ? undefined : FadeInUp.delay(delay).duration(350)
-    );
 
     if (isLoading && !eventData) {
         return <EventDetailSkeleton heroHeight={eventLayout.heroHeight} />;
@@ -611,7 +592,6 @@ const EventDetailContent = ({ navigation, route }) => {
                     <ScalePressable
                         accessibilityRole="button"
                         onPress={() => {
-                            trigger();
                             getEventData(eventId);
                         }}
                         style={styles.retryButton}>
@@ -660,6 +640,7 @@ const EventDetailContent = ({ navigation, route }) => {
                     coverTransitionTag={coverImgUrl === feedCoverUrl ? coverTransitionTag : undefined}
                     eventLayout={eventLayout}
                     heroHeight={eventLayout.heroHeight}
+                    imageTransition={0}
                     imageUrl={coverImgUrl}
                     onImagePress={handleOpenCover}
                     reducedMotion={reducedMotion}
@@ -668,7 +649,7 @@ const EventDetailContent = ({ navigation, route }) => {
                 />
 
                 <View style={styles.contentWrapper}>
-                    <Animated.View entering={enterAnimation(80)}>
+                    <View>
                         <DetailSurfaceCard style={styles.titleCard}>
                             <View style={styles.titleTopRow}>
                                 <Text style={styles.eyebrow}>
@@ -694,9 +675,9 @@ const EventDetailContent = ({ navigation, route }) => {
                                 {eventData.title}
                             </Text>
                         </DetailSurfaceCard>
-                    </Animated.View>
+                    </View>
 
-                    <Animated.View entering={enterAnimation(140)}>
+                    <View>
                         <DetailSurfaceCard style={styles.scheduleCard}>
                             <View style={styles.scheduleItem}>
                                 <View style={styles.scheduleIcon}>
@@ -734,27 +715,33 @@ const EventDetailContent = ({ navigation, route }) => {
                                 </View>
                             </View>
                         </DetailSurfaceCard>
-                    </Animated.View>
+                    </View>
 
-                    {clubData ? (
-                        <Animated.View entering={enterAnimation(180)}>
+                    {organizerName ? (
+                        <View>
                             <DetailSurfaceCard style={styles.organizerCard}>
                                 <ScalePressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`${t('主辦方')} ${clubData.name}`}
+                                    accessibilityRole={clubData ? 'button' : 'text'}
+                                    accessibilityLabel={`${t('主辦方')} ${organizerName}`}
+                                    disabled={!clubData}
                                     onPress={() => {
-                                        trigger();
                                         navigation.navigate('ClubDetail', { data: clubData });
                                     }}
                                     style={styles.organizerPressable}>
-                                    <Image
-                                        source={clubData.logo_url}
-                                        style={styles.organizerAvatar}
-                                        contentFit="contain"
-                                        placeholder={theme.imagePlaceholder}
-                                        placeholderContentFit="contain"
-                                        transition={200}
-                                    />
+                                    {clubData?.logo_url ? (
+                                        <Image
+                                            source={clubData.logo_url}
+                                            style={styles.organizerAvatar}
+                                            contentFit="contain"
+                                            placeholder={theme.imagePlaceholder}
+                                            placeholderContentFit="contain"
+                                            transition={0}
+                                        />
+                                    ) : (
+                                        <View style={[styles.organizerAvatar, { alignItems: 'center', justifyContent: 'center' }]}>
+                                            <PhosphorFeatureIcon color={theme.themeColor} name="building" size={scale(22)} />
+                                        </View>
+                                    )}
                                     <View style={styles.organizerInfo}>
                                         <Text style={styles.organizerLabel}>
                                             {t('主辦方')}
@@ -762,25 +749,26 @@ const EventDetailContent = ({ navigation, route }) => {
                                         <Text
                                             numberOfLines={1}
                                             style={styles.organizerName}>
-                                            {clubData.name}
+                                            {organizerName}
                                         </Text>
                                     </View>
-                                    <PhosphorFeatureIcon
-                                        color={theme.black.third}
-                                        name="caret-right"
-                                        size={scale(18)}
-                                        weight="regular"
-                                    />
+                                    {clubData ? (
+                                        <PhosphorFeatureIcon
+                                            color={theme.black.third}
+                                            name="caret-right"
+                                            size={scale(18)}
+                                            weight="regular"
+                                        />
+                                    ) : null}
                                 </ScalePressable>
                             </DetailSurfaceCard>
-                        </Animated.View>
+                        </View>
                     ) : null}
 
                     {detailRows.length > 0 ? (
                         <DetailSectionCard
-                            delay={220}
                             icon="list"
-                            reducedMotion={reducedMotion}
+                            reducedMotion
                             title={t('活動詳情')}>
                             {detailRows.map((row, index) => (
                                 <DetailInfoRow
@@ -799,9 +787,8 @@ const EventDetailContent = ({ navigation, route }) => {
 
                     {relateImgUrl.length > 0 ? (
                         <DetailSectionCard
-                            delay={280}
                             icon="images"
-                            reducedMotion={reducedMotion}
+                            reducedMotion
                             title={t('相關照片')}>
                             <View
                                 onLayout={e => setPhotoGridWidth(e.nativeEvent.layout.width)}
@@ -824,7 +811,7 @@ const EventDetailContent = ({ navigation, route }) => {
                                             contentFit="cover"
                                             placeholder={theme.imagePlaceholder}
                                             placeholderContentFit="cover"
-                                            transition={200}
+                                            transition={0}
                                         />
                                     </ScalePressable>
                                 ))}
@@ -832,16 +819,12 @@ const EventDetailContent = ({ navigation, route }) => {
                         </DetailSectionCard>
                     ) : null}
 
-                    {loadedEvent ? (
-                        <DetailReportButton
-                            label={t('向管理員舉報該活動')}
-                            onPress={() => setReportChoice(true)}
-                        />
-                    ) : (
-                        <ActivityIndicator color={theme.themeColor} />
-                    )}
+                    <DetailReportButton
+                        label={t('向管理員舉報該活動')}
+                        onPress={() => setReportChoice(true)}
+                    />
 
-                    {loadedEvent && canDiscuss ? (
+                    {canDiscuss ? (
                         <UMEventDiscussionSection
                             discussion={discussion}
                             isPreviewLoading={isPreviewLoading}
@@ -859,7 +842,7 @@ const EventDetailContent = ({ navigation, route }) => {
                     ]} />
                 </View>
             </Animated.ScrollView>
-            {loadedEvent && canDiscuss ? (
+            {canDiscuss ? (
                 <UMEventDiscussionBar
                     hasTopic={topicId > 0}
                     onCompose={handleDiscussionCompose}

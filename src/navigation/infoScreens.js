@@ -46,7 +46,7 @@ export const renderInfoScreens = (Stack, { theme, t }) => (
             name="EventDetail"
             component={EventDetailScreen}
             options={({ navigation, route }) =>
-                getImmersiveHeroRouteOptions(navigation, theme, route.params?.coverTransitionTag)
+                getImmersiveHeroRouteOptions(navigation, theme, !route.params?.fromHomeCard && route.params?.coverTransitionTag)
             }
         />
         <Stack.Screen
@@ -63,7 +63,7 @@ export const renderInfoScreens = (Stack, { theme, t }) => (
             name="UMEventDetail"
             component={UMEventDetailScreen}
             options={({ navigation, route }) =>
-                getImmersiveHeroRouteOptions(navigation, theme, route.params?.coverTransitionTag)
+                getImmersiveHeroRouteOptions(navigation, theme, !route.params?.fromHomeCard && route.params?.coverTransitionTag)
             }
         />
     </>

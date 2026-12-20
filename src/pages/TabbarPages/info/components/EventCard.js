@@ -1,12 +1,11 @@
 import React, { useContext, useCallback, useMemo, memo } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
-import { trigger } from '../../../../utils/trigger';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { readEventDetailText } from '../utils/umEventAgenda';
@@ -132,7 +131,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
     const type = data?.type;
     const link = data?.link;
     // 同一張海報可用於多場活動，配對跟隨卡片 ID，列表回收時一併更新。
-    const coverTransitionTag = allowCoverTransition && data?._id && coverImgUrl && !isAnnouncement
+    const coverTransitionTag = allowCoverTransition && data?._id && coverImgUrl
         && (umEvent ? umEvent.common?.posterUrl?.replace('http:', 'https:') === coverImgUrl : type !== 'WEBSITE')
         ? `home-event-cover-${data._id}`
         : undefined;
@@ -203,16 +202,15 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
     }), [white, black, theme, imageSize, inFeed, aspectRatio]);
 
     const handleJumpToDetail = useCallback(() => {
-        trigger();
         const eventData = data;
-        // 海報尚未載入時，詳情頁仍用原有的載入提示及轉場。
+        // 封面未載入時保留載入提示，ARK 活動仍可從整張卡片展開。
         const transitionParams = coverTransitionTag && originalRatio ? { coverTransitionTag } : null;
         logToFirebase('clickEvent', {
             content_type: eventData?.um_event ? 'um_event' : type === 'WEBSITE' ? 'website' : 'ark_event',
             source: inFeed ? 'info_feed' : 'list',
             in_feed: inFeed ? 1 : 0,
         });
-        const openEvent = transitionParams && openDetail
+        const openEvent = openDetail && (!eventData?.um_event || transitionParams)
             ? openDetail
             : (screen, params) => navigateAfterDismissingModals(navigation, screen, params);
         setTimeout(() => {
@@ -258,7 +256,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
                 <View
                     style={staticStyles.coverWrap}>
                     {coverImgUrl ? <SharedImage
-                        sharedTransitionTag={Platform.OS === 'ios' ? undefined : coverTransitionTag}
+                        sharedTransitionTag={openDetail ? undefined : coverTransitionTag}
                         source={{ uri: coverImgUrl }}
                         style={[
                             dynamic.coverImage,

@@ -41,7 +41,6 @@ import { SharedImage } from '../../../../components/SharedImageTransition';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { BASE_HOST } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import useFeedImageRatio from './useFeedImageRatio';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
@@ -389,6 +388,7 @@ export const DetailHeroSection = memo(
         coverTransitionTag,
         eventLayout,
         heroHeight = DETAIL_HERO_HEIGHT,
+        imageTransition = 350,
         imageUrl,
         onImagePress,
         reducedMotion = false,
@@ -479,7 +479,7 @@ export const DetailHeroSection = memo(
                                     setImageLoading(false);
                                 }}
                                 onError={() => setImageLoading(false)}
-                                transition={reducedMotion || sharedTag ? 0 : 350}
+                                transition={reducedMotion || sharedTag ? 0 : imageTransition}
                             />
                         </View>
                         {!frame ? (
@@ -627,7 +627,6 @@ export const DetailReportButton = memo(({ label, onPress }) => {
             accessibilityRole="button"
             accessibilityLabel={label}
             onPress={() => {
-                trigger();
                 onPress();
             }}
             style={styles.reportButton}>
