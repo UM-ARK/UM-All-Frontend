@@ -38,6 +38,7 @@
 - 頂欄與列表分開渲染時，先掛載 `<ScrollEdgeTarget target={target}>` 包住捲動內容，再於外面渲染 `<TopScrollEdgeBackdrop blurTarget={target} ... />`。兩者共用同一個穩定的 ref。固定標題、搜尋、返回、回覆欄和遮罩本身留在取樣範圍外。
 - iOS 17／18 也支援模糊。Android 12 起由共用元件指定原生取樣方法，較舊版本由 Expo 自動降級。頁面沿用共用強度和漸變，避免再疊一層白底或壁紙藍色。卡片、海報和獨立按鈕的局部效果另行處理。
 - 視覺判斷見[捲動頂欄驗收](../skills/verify-ark-all/features/scroll-edge.md)。半透明仍可能看清背後細字，單靠截圖顏色變淡不足以證明有模糊。
+- [捲動指示器](../skills/verify-ark-all/features/scroll-indicator.md)的軌道只扣除覆蓋列表的固定區域。iOS 手動傳入完整 `scrollIndicatorInsets` 時關閉 `automaticallyAdjustsScrollIndicatorInsets`。Android 原生捲動條忽略此間距，滿版列表參考論壇首頁。若列表外層已避開頂欄或底欄，勿再扣一次。
 
 ## 三、觸覺回饋語意（`trigger()`）
 
