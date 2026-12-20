@@ -3,6 +3,7 @@ import { View, StyleSheet, Platform } from 'react-native';
 
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { trigger } from '../../../../utils/trigger';
@@ -105,6 +106,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
 
     const { theme } = useTheme();
     const { white, black, imagePlaceholder } = theme;
+    const reducedMotion = useAppReducedMotion();
 
     const imageSize = cardWidth || DEFAULT_IMAGE_SIZE;
     const umEvent = data?.um_event;
@@ -196,7 +198,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
         coverImage: {
             width: imageSize,
             aspectRatio,
-            backgroundColor: white,
+            backgroundColor: inFeed ? theme.pressOverlay : white,
         },
     }), [white, black, theme, imageSize, inFeed, aspectRatio]);
 
@@ -267,9 +269,9 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
                         recyclingKey={coverImgUrl}
                         onLoad={onLoad}
                         enforceEarlyResizing
-                        placeholder={imagePlaceholder}
+                        placeholder={inFeed ? undefined : imagePlaceholder}
                         placeholderContentFit="cover"
-                        transition={inFeed ? 0 : 200}
+                        transition={inFeed ? (reducedMotion || originalRatio ? 0 : 140) : 200}
                     /> : null}
 
                     {/* website類型活動展示link圖標 */}

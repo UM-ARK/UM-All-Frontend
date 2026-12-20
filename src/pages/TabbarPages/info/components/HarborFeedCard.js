@@ -5,6 +5,7 @@ import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import {
     ARK_HARBOR_UPLOAD_URL,
     ARK_HARBOR_AVATAR_TEMPLATE,
@@ -35,6 +36,7 @@ const normalizeText = text =>
 const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const { theme } = useTheme();
     const { black, imagePlaceholder } = theme;
+    const reducedMotion = useAppReducedMotion();
 
     const width = cardWidth || DEFAULT_CARD_WIDTH;
 
@@ -52,7 +54,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const replyCount = Number(data?.reply_count) || 0;
 
     const coverUri = ARK_HARBOR_UPLOAD_URL(data?.image_url);
-    const { aspectRatio, onLoad } = useFeedImageRatio(coverUri, 4 / 3);
+    const { aspectRatio, originalRatio, onLoad } = useFeedImageRatio(coverUri, 4 / 3);
     const avatarUri = ARK_HARBOR_AVATAR_TEMPLATE(data?.avatar_template);
     // FlashList 回收時同步重設：按 URI 記錄失敗，避免舊圖 onError / 舊 useEffect 重設污染新 item
     const [failedCoverUri, setFailedCoverUri] =
@@ -82,14 +84,13 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                 {hasCover ? (
                     <Image
                         source={{ uri: coverUri }}
-                        style={{ width, aspectRatio }}
+                        style={{ width, aspectRatio, backgroundColor: theme.pressOverlay }}
                         onLoad={onLoad}
                         contentFit="cover"
                         recyclingKey={coverUri}
                         cachePolicy="disk"
                         enforceEarlyResizing
-                        placeholder={imagePlaceholder}
-                        placeholderContentFit="cover"
+                        transition={reducedMotion || originalRatio ? 0 : 140}
                         onError={() => setFailedCoverUri(coverUri)}
                     />
                 ) : (

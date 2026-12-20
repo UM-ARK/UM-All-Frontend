@@ -29,9 +29,6 @@ import PhosphorFeatureIcon from './search/components/PhosphorFeatureIcon';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const MIN_REFRESH_DURATION = 800;
-const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
-
 const HomeScreen = forwardRef(function HomeScreen({
     active,
     focused,
@@ -107,11 +104,9 @@ const HomeScreen = forwardRef(function HomeScreen({
         setIsRefreshing(true);
 
         try {
-            await Promise.allSettled([
-                onRefresh(),
-                getAppData(true),
-                wait(MIN_REFRESH_DURATION),
-            ]);
+            // 版本檢查在背景完成，刷新指示只跟隨推薦請求。
+            void getAppData(true).catch(() => setNetworkError(true));
+            await onRefresh();
         } finally {
             refreshingRef.current = false;
             setIsRefreshing(false);

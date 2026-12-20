@@ -1,6 +1,7 @@
 import React, {
     useState,
     useEffect,
+    useLayoutEffect,
     forwardRef,
     useImperativeHandle,
     useRef,
@@ -16,6 +17,7 @@ import {
     useWindowDimensions,
 } from 'react-native';
 import { AnimatedFlashList } from '@shopify/flash-list';
+import Animated, { FadeOut } from 'react-native-reanimated';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -62,165 +64,51 @@ const getItemType = item => {
 };
 const REQUEST_TIMEOUT = 8000;
 const RETRY_DELAY = 600;
-const MIN_LOADING_DURATION = 500;
-const SKELETON_BORDER_RADIUS = scale(8);
+const SKELETON_DELAY = 150;
+const skeletonExit = FadeOut.duration(160);
 
-// 各欄骨架卡配置（僅 ARK 活動；Harbor 骨架已暫時關閉）
-const SKELETON_COLUMN_VARIANTS = [
-    [
-        { kind: 'event', imageRatio: 1, titleWidth: '88%' },
-        // { kind: 'harbor', excerptHeight: verticalScale(72) },
-        { kind: 'event', imageRatio: 0.78, titleWidth: '72%' },
-        { kind: 'event', imageRatio: 0.92, titleWidth: '76%' },
-    ],
-    [
-        // { kind: 'harbor', excerptHeight: verticalScale(56) },
-        { kind: 'event', imageRatio: 1, titleWidth: '84%' },
-        { kind: 'event', imageRatio: 0.9, titleWidth: '64%' },
-        { kind: 'event', imageRatio: 0.82, titleWidth: '90%' },
-    ],
-    [
-        { kind: 'event', imageRatio: 0.86, titleWidth: '80%' },
-        // { kind: 'harbor', excerptHeight: verticalScale(84) },
-        { kind: 'event', imageRatio: 1, titleWidth: '70%' },
-        { kind: 'event', imageRatio: 0.94, titleWidth: '68%' },
-    ],
+// 跟隨首批常見的活動、文字帖和公告，封面沿用各類卡片未取得原圖比例時的尺寸。
+const SKELETON_COLUMNS = [
+    ['event', 'topic', 'event', 'bulletin'],
+    ['event', 'bulletin', 'photo', 'event'],
+    ['topic', 'event', 'bulletin', 'photo'],
 ];
 
-const EventSkeletonCard = ({ cardWidth, imageRatio, titleWidth }) => {
+const SkeletonCard = ({ cardWidth, kind }) => {
     const { theme } = useTheme();
-    const { white, tonal } = theme;
-    const imageHeight = cardWidth * imageRatio;
+    const fill = { backgroundColor: theme.pressOverlay };
+    const topic = kind === 'topic';
+    const harbor = topic || kind === 'photo';
+    const line = { ...fill, borderRadius: scale(4), height: verticalScale(9) };
 
     return (
-        <View
-            style={{
-                backgroundColor: white,
-                borderRadius: SKELETON_BORDER_RADIUS,
-                width: cardWidth,
-                overflow: 'hidden',
-            }}>
-            <View
-                style={{
-                    width: cardWidth,
-                    height: imageHeight,
-                    backgroundColor: tonal.primary15,
-                }}
-            />
+        <View style={{ width: cardWidth, backgroundColor: theme.white, borderRadius: scale(8), overflow: 'hidden' }}>
+            {kind === 'event' || kind === 'photo' ? (
+                <View style={[fill, { width: cardWidth, aspectRatio: harbor ? 4 / 3 : 1 }]} />
+            ) : null}
+            {topic ? (
+                <View style={{ paddingHorizontal: scale(14), paddingVertical: verticalScale(15), gap: scale(7) }}>
+                    <View style={[fill, { width: scale(18), height: scale(18), borderRadius: scale(5) }]} />
+                    <View style={[line, { width: '96%', height: scale(15) }]} />
+                    <View style={[line, { width: '64%', height: scale(15) }]} />
+                </View>
+            ) : null}
             <View style={{ padding: scale(8) }}>
-                <View
-                    style={{
-                        height: verticalScale(11),
-                        width: titleWidth,
-                        borderRadius: scale(4),
-                        backgroundColor: tonal.primary15,
-                    }}
-                />
-                <View
-                    style={{
-                        marginTop: verticalScale(6),
-                        height: verticalScale(11),
-                        width: '62%',
-                        borderRadius: scale(4),
-                        backgroundColor: tonal.primary08,
-                    }}
-                />
-                <View
-                    style={{
-                        marginTop: verticalScale(10),
-                        height: verticalScale(9),
-                        width: '38%',
-                        borderRadius: scale(4),
-                        backgroundColor: tonal.primary08,
-                    }}
-                />
+                <View style={{ height: verticalScale(harbor ? 30 : 25), justifyContent: 'space-around' }}>
+                    <View style={[line, { width: '94%' }]} />
+                    <View style={[line, { width: harbor ? '76%' : '57%' }]} />
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: scale(5), gap: scale(harbor ? 5 : 3) }}>
+                    <View style={[fill, {
+                        width: scale(harbor ? 18 : 32), height: harbor ? scale(18) : verticalScale(12),
+                        borderRadius: scale(10),
+                    }]} />
+                    <View style={[line, { width: harbor ? '36%' : '52%', height: verticalScale(7), opacity: 0.62 }]} />
+                </View>
             </View>
         </View>
     );
 };
-
-// TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
-// const HarborSkeletonCard = ({ cardWidth, excerptHeight }) => {
-//     const { theme } = useTheme();
-//     const { white, tonal } = theme;
-//
-//     return (
-//         <View
-//             style={{
-//                 backgroundColor: tonal.primary15,
-//                 borderRadius: SKELETON_BORDER_RADIUS,
-//                 margin: scale(5),
-//                 width: cardWidth,
-//                 overflow: 'hidden',
-//             }}>
-//             <View
-//                 style={{
-//                     marginTop: verticalScale(13),
-//                     marginHorizontal: scale(8),
-//                     marginBottom: verticalScale(8),
-//                 }}>
-//                 <View
-//                     style={{
-//                         height: excerptHeight,
-//                         borderRadius: scale(4),
-//                         backgroundColor: tonal.primary08,
-//                     }}
-//                 />
-//             </View>
-//             <View
-//                 style={{
-//                     backgroundColor: white,
-//                     paddingTop: verticalScale(8),
-//                     paddingBottom: verticalScale(10),
-//                     paddingHorizontal: scale(8),
-//                     borderBottomStartRadius: SKELETON_BORDER_RADIUS,
-//                     borderBottomEndRadius: SKELETON_BORDER_RADIUS,
-//                 }}>
-//                 <View
-//                     style={{
-//                         height: verticalScale(11),
-//                         width: '86%',
-//                         borderRadius: scale(4),
-//                         backgroundColor: tonal.primary15,
-//                     }}
-//                 />
-//                 <View
-//                     style={{
-//                         marginTop: verticalScale(6),
-//                         height: verticalScale(11),
-//                         width: '58%',
-//                         borderRadius: scale(4),
-//                         backgroundColor: tonal.primary08,
-//                     }}
-//                 />
-//                 <View
-//                     style={{
-//                         marginTop: verticalScale(10),
-//                         flexDirection: 'row',
-//                         alignItems: 'center',
-//                         justifyContent: 'space-between',
-//                     }}>
-//                     <View
-//                         style={{
-//                             width: verticalScale(12),
-//                             height: verticalScale(12),
-//                             borderRadius: scale(50),
-//                             backgroundColor: tonal.primary15,
-//                         }}
-//                     />
-//                     <View
-//                         style={{
-//                             height: verticalScale(8),
-//                             width: '28%',
-//                             borderRadius: scale(4),
-//                             backgroundColor: tonal.primary08,
-//                         }}
-//                     />
-//                 </View>
-//             </View>
-//         </View>
-//     );
-// };
 
 const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
 
@@ -443,10 +331,13 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             paddingBottom: FEED_GAP,
         },
         waterFlowContainer: {
+            position: 'absolute',
+            bottom: 0,
+            overflow: 'hidden',
+            backgroundColor: bg_color,
             flexDirection: 'row',
             width: '100%',
             columnGap: FEED_GAP,
-            paddingVertical: FEED_GAP,
             alignItems: 'flex-start',
             // 以內容寬度置中，避免 flex:1 把多餘空白擠到兩欄中間
             justifyContent: 'center',
@@ -472,6 +363,8 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
 
     const [eventRawList, setEventRawList] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [showSkeleton, setShowSkeleton] = useState(false);
+    const [headerHeight, setHeaderHeight] = useState(0);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [loadMoreError, setLoadMoreError] = useState(false);
     const [noMoreData, setNoMoreData] = useState(true);
@@ -507,7 +400,19 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             item.bulletin?.audiences?.includes(audience));
     }, [eventRawList, audience]);
     const onViewableItemsChanged = useFeedImpressions(active && Boolean(getFeedBase()), listData, sessionIdRef.current);
-    const header = useMemo(() => <View>{children}</View>, [children]);
+    const header = useMemo(() => (
+        <View onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}>{children}</View>
+    ), [children]);
+
+    // 快速回應直接顯示內容。已有卡片時刷新，保留原本的列表和位置。
+    const waitingForCards = active && isLoading && listData.length === 0;
+    useLayoutEffect(() => {
+        if (!waitingForCards) {return undefined;}
+        const timer = setTimeout(() => setShowSkeleton(true), SKELETON_DELAY);
+        return () => clearTimeout(timer);
+    }, [waitingForCards]);
+
+    const hideSkeleton = useCallback(() => setShowSkeleton(false), []);
 
     const loadFirstPage = useCallback(async (options) => {
         updatesControllerRef.current?.abort();
@@ -528,44 +433,37 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         const focus = options?.focus ?? focusKeysRef.current ?? undefined;
 
         try {
-            const [eventResult] = await Promise.allSettled([
-                fetchEventPage({ page: 1, seed, previous, signal: controller.signal, since, focus }),
-                wait(MIN_LOADING_DURATION),
-            ]);
+            const result = await fetchEventPage({ page: 1, seed, previous, signal: controller.signal, since, focus });
 
-            if (
-                controller.signal.aborted ||
-                requestGeneration !== requestGenerationRef.current
-            ) {
+            if (controller.signal.aborted || requestGeneration !== requestGenerationRef.current) {
                 return;
             }
 
-            if (eventResult.status === 'fulfilled') {
-                if (options?.manual && eventResult.value.recommendedCount === 0 &&
-                    eventListRef.current.length && sessionIdRef.current && !options.expired) {
-                    Toast.show(t('暫時沒有新推薦'));
-                    return;
-                }
-                const seen = new Set();
-                const ordered = orderEventList(eventResult.value.items, seen, [], !focus && since == null);
-                seenRef.current = seen;
-                pageRef.current = 1;
-                cursorRef.current = eventResult.value.nextCursor;
-                if (eventResult.value.sessionId) {
-                    sessionIdRef.current = eventResult.value.sessionId;
-                }
-                if (Number.isInteger(eventResult.value.revision)) {
-                    revisionRef.current = eventResult.value.revision;
-                }
-                // 刷新成功才清掉浮動提示；成功前保留舊卡與位置。
-                focusKeysRef.current = null;
-                setPendingTotal(0);
-                eventListRef.current = ordered;
-                setEventRawList(ordered);
-                setNoMoreData(!eventResult.value.hasMore);
-                setLoadMoreError(false);
+            if (options?.manual && result.recommendedCount === 0 &&
+                eventListRef.current.length && sessionIdRef.current && !options.expired) {
+                Toast.show(t('暫時沒有新推薦'));
+                return;
             }
-            if (eventResult.status === 'rejected') {
+            const seen = new Set();
+            const ordered = orderEventList(result.items, seen, [], !focus && since == null);
+            seenRef.current = seen;
+            pageRef.current = 1;
+            cursorRef.current = result.nextCursor;
+            if (result.sessionId) {
+                sessionIdRef.current = result.sessionId;
+            }
+            if (Number.isInteger(result.revision)) {
+                revisionRef.current = result.revision;
+            }
+            // 刷新成功才清掉浮動提示；成功前保留舊卡與位置。
+            focusKeysRef.current = null;
+            setPendingTotal(0);
+            eventListRef.current = ordered;
+            setEventRawList(ordered);
+            setNoMoreData(!result.hasMore);
+            setLoadMoreError(false);
+        } catch (error) {
+            if (!isCanceledRequest(error, controller.signal) && requestGeneration === requestGenerationRef.current) {
                 Toast.show(t('活動資料載入失敗，請檢查網絡後再試', { ns: 'common' }));
             }
         } finally {
@@ -827,9 +725,9 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         );
     };
 
-    const renderItem = useCallback(({ item, target }) => {
+    const renderItem = useCallback(({ item, target, index }) => {
         return (
-            <View style={s.cell}>
+            <View style={s.cell} onLayout={index === 0 && target === 'Cell' ? hideSkeleton : undefined}>
                 <HomeFeedCard
                     item={item}
                     cardWidth={cardWidth}
@@ -837,40 +735,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                 />
             </View>
         );
-    }, [cardWidth, reducedMotion, s]);
-
-    // 首頁載入骨架：僅 ARK 活動卡（Harbor 骨架已暫時關閉）
-    const renderSkeletonPage = () => (
-        <View style={s.waterFlowContainer}>
-            {Array.from({ length: numColumns }, (_, columnIndex) => {
-                const variants =
-                    SKELETON_COLUMN_VARIANTS[columnIndex] ||
-                    SKELETON_COLUMN_VARIANTS[0];
-                return (
-                    <View
-                        key={`skeleton-col-${columnIndex}`}
-                        style={{ alignItems: 'center', rowGap: FEED_GAP }}>
-                        {variants.map((item, itemIndex) =>
-                            // item.kind === 'harbor' ? (
-                            //     <HarborSkeletonCard
-                            //         key={`skeleton-harbor-${columnIndex}-${itemIndex}`}
-                            //         cardWidth={cardWidth}
-                            //         excerptHeight={item.excerptHeight}
-                            //     />
-                            // ) : (
-                                <EventSkeletonCard
-                                    key={`skeleton-event-${columnIndex}-${itemIndex}`}
-                                    cardWidth={cardWidth}
-                                    imageRatio={item.imageRatio}
-                                    titleWidth={item.titleWidth}
-                                />
-                            // ),
-                        )}
-                    </View>
-                );
-            })}
-        </View>
-    );
+    }, [cardWidth, reducedMotion, s, hideSkeleton]);
 
     // TODO: Harbor Card 暫時關閉，恢復時取消下列註釋
     // // 渲染harbor的消息
@@ -1030,11 +895,26 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     onEndReached={handleEndReached}
                     onEndReachedThreshold={1.5}
                     ListHeaderComponent={header}
-                    ListEmptyComponent={isLoading ? renderSkeletonPage() : eventRawList.length === 0 ? (
+                    ListEmptyComponent={!isLoading && eventRawList.length === 0 ? (
                         <Text style={s.archiveTitle}>{sessionIdRef.current ? t('暫時沒有新推薦') : '活動資料暫時無法載入，請下拉刷新'}</Text>
                     ) : null}
                     ListFooterComponent={renderLoadMoreView()}
                 />
+                {/* 骨架不佔列表高度，等第一張實卡排好才淡出。 */}
+                {showSkeleton && (isLoading || listData.length > 0) ? (
+                    <Animated.View
+                        pointerEvents="none"
+                        exiting={reducedMotion ? undefined : skeletonExit}
+                        style={[s.waterFlowContainer, { top: topPadding + FEED_GAP + headerHeight }]}>
+                        {SKELETON_COLUMNS.slice(0, numColumns).map((column, index) => (
+                            <View key={index} style={{ rowGap: FEED_GAP }}>
+                                {column.map((kind, row) => (
+                                    <SkeletonCard key={row} kind={kind} cardWidth={cardWidth} />
+                                ))}
+                            </View>
+                        ))}
+                    </Animated.View>
+                ) : null}
                 {pendingTotal > 0 ? (
                     <View
                         pointerEvents="box-none"
