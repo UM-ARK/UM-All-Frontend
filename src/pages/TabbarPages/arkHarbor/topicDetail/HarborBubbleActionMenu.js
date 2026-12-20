@@ -24,6 +24,7 @@ import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { GlassView, isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import { trackBubbleMenuRow } from './bubbleMenuFeedback';
 
 const SLIDE_DISTANCE = 8;
 const menuScale = size => Math.min(scale(size), size * 1.2);
@@ -103,6 +104,7 @@ const HarborBubbleActionMenu = ({ actions, finger, onSelect }) => {
     const panel = useAnimatedRef();
     const ready = useSharedValue(false);
     const selected = useSharedValue(-1);
+    const lastRow = useSharedValue(-1);
     const offset = useSharedValue(0);
     const opacity = useSharedValue(0);
     const items = actions.filter(action => !action.attributes?.hidden);
@@ -115,8 +117,9 @@ const HarborBubbleActionMenu = ({ actions, finger, onSelect }) => {
         transform: [{ translateY: offset.value }],
     }));
 
-    const highlightRow = index => {
+    const highlightRow = (index, sliding = false) => {
         'worklet';
+        trackBubbleMenuRow(lastRow, index, sliding);
         const previous = selected.value;
         if (index === previous) {
             return;
@@ -172,7 +175,7 @@ const HarborBubbleActionMenu = ({ actions, finger, onSelect }) => {
         if (point.released) {
             release(index);
         } else {
-            highlightRow(index);
+            highlightRow(index, true);
         }
     });
 
@@ -192,7 +195,7 @@ const HarborBubbleActionMenu = ({ actions, finger, onSelect }) => {
         })
         .onTouchesMove(event => {
             const touch = event.changedTouches[0];
-            highlightRow(touch && event.numberOfTouches === 1 ? rowAt(touch.x, touch.y) : -1);
+            highlightRow(touch && event.numberOfTouches === 1 ? rowAt(touch.x, touch.y) : -1, true);
         })
         .onTouchesUp((event, manager) => {
             const touch = event.changedTouches[0];

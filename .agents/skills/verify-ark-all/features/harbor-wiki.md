@@ -6,6 +6,8 @@
 
 以 Deep Link 直達目標帖子、確認標題與正文載入，並檢查該輪改動的帖內互動（例如側邊標題導航、目錄面板、回覆或分享）。
 
+涉及氣泡選單或側邊章節預覽的震動時，按[觸覺回饋與滑選刻度](haptics.md)區分直接點選、連續滑選及取消。
+
 ## 使用入口
 
 - App Deep Link：`one.umall://app/harbor/topic/<topicId>`（可附 `/<postNumber>` 指定跳轉樓層）。

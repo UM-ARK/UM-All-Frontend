@@ -4,14 +4,18 @@ import { trigger } from '../trigger';
 
 jest.mock('expo-haptics', () => ({
     AndroidHaptics: {
+        Clock_Tick: 'clock-tick',
         Confirm: 'confirm',
         Context_Click: 'context-click',
         Drag_Start: 'drag-start',
         Long_Press: 'long-press',
         Reject: 'reject',
+        Segment_Tick: 'segment-tick',
+        Segment_Frequent_Tick: 'segment-frequent-tick',
     },
     ImpactFeedbackStyle: {
         Light: 'light',
+        Soft: 'soft',
     },
     NotificationFeedbackType: {
         Error: 'error',
@@ -25,9 +29,13 @@ jest.mock('expo-haptics', () => ({
 }));
 
 const originalOS = Platform.OS;
+const originalVersion = Object.getOwnPropertyDescriptor(Platform, 'Version');
 
 afterEach(() => {
     Platform.OS = originalOS;
+    if (originalVersion) Object.defineProperty(Platform, 'Version', originalVersion);
+    else delete Platform.Version;
+    jest.restoreAllMocks();
     jest.clearAllMocks();
 });
 
@@ -59,6 +67,65 @@ it('iOS 進入手勢時輕震，重要結果使用通知震感', async () => {
     expect(Haptics.notificationAsync).toHaveBeenNthCalledWith(2, 'warning');
     expect(Haptics.notificationAsync).toHaveBeenNthCalledWith(3, 'error');
     expect(Haptics.performAndroidHapticsAsync).not.toHaveBeenCalled();
+});
+
+it('滑選、換位及索引各自限頻，略過的刻度不推遲下一次回饋', async () => {
+    Platform.OS = 'ios';
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+
+    await trigger('menuTick');
+    await trigger('snap');
+    await trigger('indexTick');
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(2);
+    expect(Haptics.impactAsync.mock.calls).toEqual([['soft']]);
+
+    clock.mockReturnValue(1059);
+    await trigger('menuTick');
+    await trigger('snap');
+    await trigger('indexTick');
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(2);
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    await trigger('success');
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+
+    clock.mockReturnValue(1060);
+    await trigger('menuTick');
+    await trigger('indexTick');
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(3);
+    clock.mockReturnValue(1080);
+    await trigger('snap');
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+    clock.mockReturnValue(1100);
+    await trigger('indexTick');
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(4);
+});
+
+it('Android 14 使用系統刻度，密集索引使用較輕的刻度', async () => {
+    Platform.OS = 'android';
+    Object.defineProperty(Platform, 'Version', { configurable: true, value: 34 });
+    jest.spyOn(Date, 'now').mockReturnValue(2000);
+
+    await trigger('menuTick');
+    await trigger('snap');
+    await trigger('indexTick');
+
+    expect(Haptics.performAndroidHapticsAsync.mock.calls).toEqual([
+        ['segment-tick'], ['segment-tick'], ['segment-frequent-tick'],
+    ]);
+});
+
+it('舊版 Android 沿用系統時鐘刻度，密集索引不改用較強的震動', async () => {
+    Platform.OS = 'android';
+    Object.defineProperty(Platform, 'Version', { configurable: true, value: 33 });
+    jest.spyOn(Date, 'now').mockReturnValue(3000);
+
+    await trigger('menuTick');
+    await trigger('snap');
+    await trigger('indexTick');
+
+    expect(Haptics.performAndroidHapticsAsync.mock.calls).toEqual([['clock-tick'], ['clock-tick']]);
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
 });
 
 it('Android 優先使用系統語意震感', async () => {

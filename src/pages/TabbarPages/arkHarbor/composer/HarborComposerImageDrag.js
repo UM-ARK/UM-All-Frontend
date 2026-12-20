@@ -19,6 +19,7 @@ import {useTranslation} from 'react-i18next';
 import Text from '../../../../components/AppText';
 import {useTheme} from '../../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
+import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
 const SNAP_SPRING = {duration: 400, dampingRatio: 1, reduceMotion: ReduceMotion.System};
@@ -46,6 +47,7 @@ function getDragPosition(event, drag, stride, columns, count) {
         offsetX,
         offsetY,
         overDelete,
+        overGrid,
         targetIndex: overGrid && !overDelete
             ? Math.min(count - 1, row * columns + column)
             : drag.index,
@@ -120,7 +122,11 @@ export function HarborComposerDraggableImage({
         .onUpdate(event => {
             const drag = dragState.get();
             if (drag?.imageId === imageId) {
-                dragState.set(getDragPosition(event, drag, stride, columns, count));
+                const next = getDragPosition(event, drag, stride, columns, count);
+                dragState.set(next);
+                if (next.overGrid && !next.overDelete && next.targetIndex !== drag.targetIndex) {
+                    scheduleOnRN(trigger, 'snap');
+                }
             }
         })
         .onFinalize((event, success) => {

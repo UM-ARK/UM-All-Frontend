@@ -1,11 +1,13 @@
 ---
 name: verify-ark-all
-description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、ActionSheet 捲動及下拉手勢、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒、通知設定及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
+description: 在 iOS 或 Android 驗收 ARK ALL 行動端的啟動與分頁、觸覺回饋與滑選刻度、ActionSheet 捲動及下拉手勢、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒、通知設定及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
 ---
 
 # 驗收 ARK ALL 行動端
 
 先讀 [流程索引](features/README.md)，只執行這次獲授權的流程。端到端測試操作已安裝的 `one.umall`。純資料與邏輯邊界沿用 Jest。
+
+長按、滑選、拖曳排序或 Wiki 索引的震動調整，按[觸覺回饋與滑選刻度](features/haptics.md)分別記錄程式觸發、畫面落點和真機手感。
 
 列表抓手位置、懸浮頂欄或底欄間距變動時，按[捲動指示器](features/scroll-indicator.md)分別檢查真正的頂端與底端。
 

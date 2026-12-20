@@ -115,10 +115,10 @@ function WikiRail({ wiki, height }) {
                 setFine(true);
             }, 240);
         }
-        if (index === previewIndex.current) {
+        if (!items[index] || index === previewIndex.current) {
             return;
         }
-        if (previewIndex.current == null) trigger('preview');
+        trigger(previewIndex.current == null ? 'preview' : 'indexTick');
         previewIndex.current = index;
         setPreview(index);
     };
