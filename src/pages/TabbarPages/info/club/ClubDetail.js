@@ -8,7 +8,6 @@ import React, {
 import {
     Linking,
     Platform,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -27,6 +26,7 @@ import {
 } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
+import { TideScrollView } from '../../../../components/TideRefresh';
 import ARKImageView from '../../../../components/ARKImageView';
 import DialogDIY from '../../../../components/DialogDIY';
 import HyperlinkText from '../../../../components/HyperlinkText';
@@ -272,7 +272,7 @@ const ClubDetail = ({ navigation, route }) => {
     }, [clubData?.name, clubNum, openShare]);
 
     // club_num=0 為 ARK ALL 管理員帳號，不可用 truthy 判斷
-    const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
+    const { refreshOffset, topFadeHeight } = useImmersiveHeroChrome({
         canShare: hasClubNum,
         heroHeight: CLUB_HERO_HEIGHT,
         navigation,
@@ -291,15 +291,22 @@ const ClubDetail = ({ navigation, route }) => {
                 },
             });
             const json = res.data;
+            if (String(json.code) === '2') {
+                setEventData([]);
+                return true;
+            }
             if (json.message === 'success') {
                 const rawEvents = Array.isArray(json.content) ? json.content : [];
                 setEventData(rawEvents.map(itm => ({
                     ...itm,
                     cover_image_url: resolveDetailMediaUrl(itm?.cover_image_url),
                 })));
+                return true;
             }
+            return false;
         } catch (err) {
             console.log('err', err);
+            return false;
         }
     }, []);
 
@@ -336,7 +343,14 @@ const ClubDetail = ({ navigation, route }) => {
                 };
                 setClubData(normalizedClub);
                 setLoadError(false);
-                getEventData(club_num);
+                const events = getEventData(club_num);
+                if (refreshing) {
+                    const updated = await events;
+                    if (!updated) {
+                        Toast.show(t('活動資料載入失敗，請檢查網絡後再試'));
+                    }
+                    return updated;
+                }
             } else {
                 throw new Error(json.message || 'Load failed');
             }
@@ -344,6 +358,7 @@ const ClubDetail = ({ navigation, route }) => {
             console.log('err', err);
             if (refreshing) {
                 Toast.show(t('組織資料載入失敗，請檢查網絡後再試'));
+                return false;
             } else {
                 setLoadError(true);
             }
@@ -365,7 +380,7 @@ const ClubDetail = ({ navigation, route }) => {
 
     const handleRefresh = useCallback(() => {
         if (clubNum == null || clubNum === '') { return; }
-        getData(clubNum, { refreshing: true });
+        return getData(clubNum, { refreshing: true });
     }, [clubNum, getData]);
 
     const scrollHandler = useAnimatedScrollHandler({
@@ -465,7 +480,7 @@ const ClubDetail = ({ navigation, route }) => {
                 handleCancel={() => setReportChoice(false)}
             />
 
-            <Animated.ScrollView
+            <TideScrollView
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 contentInsetAdjustmentBehavior={
                     Platform.OS === 'web' ? 'automatic' : 'never'
@@ -474,15 +489,9 @@ const ClubDetail = ({ navigation, route }) => {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 alwaysBounceHorizontal={false}
-                refreshControl={
-                    <RefreshControl
-                        colors={[theme.themeColor]}
-                        progressViewOffset={androidRefreshOffset}
-                        tintColor={theme.themeColor}
-                        refreshing={isRefreshing}
-                        onRefresh={handleRefresh}
-                    />
-                }>
+                progressViewOffset={refreshOffset}
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}>
                 <DetailHeroSection
                     accessibilityLabel={t('查看組織封面大圖')}
                     heroHeight={CLUB_HERO_HEIGHT}
@@ -644,7 +653,7 @@ const ClubDetail = ({ navigation, route }) => {
 
                     <View style={styles.bottomSpacer} />
                 </View>
-            </Animated.ScrollView>
+            </TideScrollView>
         </View>
     );
 };

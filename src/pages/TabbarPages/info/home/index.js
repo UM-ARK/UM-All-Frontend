@@ -4,7 +4,6 @@ import {
     ScrollView,
     View,
     TouchableOpacity,
-    RefreshControl,
     Platform,
 } from 'react-native';
 import { SharedTransitionBoundary } from 'react-native-reanimated';
@@ -107,7 +106,7 @@ const HomeScreen = forwardRef(function HomeScreen({
         try {
             // 版本檢查在背景完成，刷新指示只跟隨推薦請求。
             void getAppData(true).catch(() => setNetworkError(true));
-            await onRefresh();
+            return await onRefresh();
         } finally {
             refreshingRef.current = false;
             setIsRefreshing(false);
@@ -147,15 +146,9 @@ const HomeScreen = forwardRef(function HomeScreen({
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 scrollIndicatorInsets={{ top: topChromeHeight, bottom: isLiquidGlassSupported ? tabBarHeight : 0, right: 1 }}
                 scrollIndicator={indicator}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        refreshing={isRefreshing}
-                        progressViewOffset={topChromeHeight}
-                        onRefresh={handleRefresh}
-                    />
-                }
+                refreshing={isRefreshing}
+                progressViewOffset={topChromeHeight}
+                onRefresh={handleRefresh}
                 alwaysBounceHorizontal={false}
                 showsVerticalScrollIndicator={!indicator}
                 onScroll={handleScroll}

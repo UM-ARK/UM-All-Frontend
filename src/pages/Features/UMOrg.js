@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, Image, ImageBackground, ScrollView, RefreshControl, Dimensions, TouchableWithoutFeedback, LayoutAnimation } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Image, ImageBackground, ScrollView, Dimensions, TouchableWithoutFeedback, LayoutAnimation } from 'react-native';
 
 // 引入本地工具
 import Text from '../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../components/ThemeContext';
+import { TideScrollView } from '../../components/TideRefresh';
 import Skeleton, { SkeletonBone } from '../../components/Skeleton';
 import { umOrgRequest } from './serviceRequests';
 import { openLink } from '../../utils/browser';
@@ -156,11 +157,12 @@ const OrgInfo = (props) => {
 
 const UMOrg = ({ navigation }) => {
     const { theme } = useTheme();
-    const { bg_color, white, black, themeColor } = theme;
+    const { bg_color, white, black } = theme;
 
     const [orgData, setOrgData] = useState([]);
     const [displayOrgData, setDisplayOrgData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
 
     const controllerRef = useRef(null);
@@ -177,6 +179,7 @@ const UMOrg = ({ navigation }) => {
             setOrgData(data._embedded);
             setDisplayOrgData(data._embedded);
             setLoading(false);
+            return true;
         } catch (error) {
             if (controller.signal.aborted) return;
             if (error.code == 'ERR_NETWORK' || error.code == 'ECONNABORTED') {
@@ -250,29 +253,24 @@ const UMOrg = ({ navigation }) => {
                         ) : null;
                     })}
                 </ScrollView>
-            ) : (<View style={{ alignItems: 'center' }}>
+            ) : (<View style={{ flex: 1, alignItems: 'center' }}>
                 {loading ? (
                     <Skeleton style={styles.skeletonList}>
                         <UMOrgSkeleton />
                     </Skeleton>
                 ) : (
-                    <ScrollView refreshControl={
-                        <RefreshControl
-                            colors={[themeColor]}
-                            tintColor={themeColor}
-                            refreshing={loading}
-                            onRefresh={() => {
-                                setLoading(true);
-                                getUMOrg();
-                                if (searchBarRef.current) {
-                                    searchBarRef.current.clearText(); // 清空搜索框
-                                }
-                            }}
-                        />
-                    }>
+                    <TideScrollView
+                        tideContainerStyle={styles.skeletonList}
+                        contentContainerStyle={{ alignItems: 'center' }}
+                        refreshing={isRefreshing}
+                        onRefresh={() => {
+                            setIsRefreshing(true);
+                            searchBarRef.current?.clearText();
+                            return getUMOrg().finally(() => setIsRefreshing(false));
+                        }}>
                         <Text style={{ ...uiStyle, color: black.main }}>No results found</Text>
                         <Text style={{ ...uiStyle, color: black.main }}>Please try to refresh</Text>
-                    </ScrollView>
+                    </TideScrollView>
                 )}
             </View>)}
         </View>

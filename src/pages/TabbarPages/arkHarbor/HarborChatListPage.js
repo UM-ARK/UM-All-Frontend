@@ -2,7 +2,6 @@ import React, {useCallback, useLayoutEffect, useMemo, useRef, useState} from 're
 import {
     ActivityIndicator,
     Alert,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -10,11 +9,11 @@ import {
 import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {useFocusEffect} from '@react-navigation/native';
 import {useHeaderHeight} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import {TideFlashList} from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
@@ -203,6 +202,7 @@ const HarborChatListPage = ({navigation}) => {
             await refreshChatChannels({force: force || refresh});
             logHarborOperation('chat_list_load', 'success', {stage: refresh ? 'refresh' : 'initial'});
             setError(null);
+            return true;
         } catch (error) {
             logHarborOperation('chat_list_load', 'failure', {stage: refresh ? 'refresh' : 'initial', error});
             const reason = getHarborChatFailureReason(error);
@@ -212,6 +212,7 @@ const HarborChatListPage = ({navigation}) => {
             if (refresh || chatChannels.length) {
                 Alert.alert(t('無法載入 Chat'), message);
             }
+            return false;
         } finally {
             setIsLoading(false);
             setIsRefreshing(false);
@@ -333,7 +334,7 @@ const HarborChatListPage = ({navigation}) => {
 
     return (
         <View style={[styles.page, {backgroundColor: theme.harbor_bg_color}]}>
-            <FlashList
+            <TideFlashList
                 contentContainerStyle={contentContainerStyle}
                 data={chatChannels}
                 keyExtractor={item => String(item.id)}
@@ -346,17 +347,9 @@ const HarborChatListPage = ({navigation}) => {
                         title={t('暫時沒有聊天')}
                     />
                 }
-                refreshControl={
-                    <RefreshControl
-                        colors={[theme.harborChat.accent]}
-                        onRefresh={() => loadChannels({refresh: true})}
-                        progressViewOffset={
-                            isLiquidGlassSupported ? headerHeight : undefined
-                        }
-                        refreshing={isRefreshing}
-                        tintColor={theme.harborChat.accent}
-                    />
-                }
+                onRefresh={() => loadChannels({refresh: true})}
+                progressViewOffset={isLiquidGlassSupported ? headerHeight : undefined}
+                refreshing={isRefreshing}
                 renderItem={({item}) => (
                     <HarborChatRow
                         channel={item}

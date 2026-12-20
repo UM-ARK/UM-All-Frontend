@@ -177,9 +177,9 @@ export const useImmersiveHeroChrome = ({
 
     return {
         topFadeHeight,
-        androidRefreshOffset: Platform.OS === 'android'
+        refreshOffset: Platform.OS === 'android'
             ? insets.top + verticalScale(44)
-            : undefined,
+            : insets.top,
     };
 };
 

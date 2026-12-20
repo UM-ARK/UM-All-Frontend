@@ -2,7 +2,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
     Alert,
-    RefreshControl,
     ScrollView,
     StyleSheet,
     View,
@@ -18,6 +17,7 @@ import {
 import Text from '../../components/AppText';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
+import {TideScrollView} from '../../components/TideRefresh';
 import Skeleton, {SkeletonBone} from '../../components/Skeleton';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
@@ -148,6 +148,7 @@ const CarPark = () => {
             const {items: result} = await carParkRequest.take().promise;
 
             setData(Array.isArray(result) ? result.slice(0, 5) : []);
+            return Array.isArray(result);
         } catch (error) {
             console.error(error);
             Alert.alert(
@@ -192,7 +193,7 @@ const CarPark = () => {
 
     const handleRefresh = useCallback(() => {
         setIsRefreshing(true);
-        getData();
+        return getData();
     }, [getData]);
 
     const renderParkingRecord = (record, index, recordCount) => {
@@ -261,18 +262,12 @@ const CarPark = () => {
 
     return (
         <View style={styles.container}>
-            <ScrollView
+            <TideScrollView
                 contentContainerStyle={styles.contentContainer}
                 showsVerticalScrollIndicator={false}
                 contentInsetAdjustmentBehavior="automatic"
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        refreshing={isRefreshing}
-                        onRefresh={handleRefresh}
-                    />
-                }>
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}>
                 <View style={styles.updateCard}>
                     <View style={styles.updateIcon}>
                         <PhosphorFeatureIcon
@@ -404,7 +399,7 @@ const CarPark = () => {
                         </Text>
                     </View>
                 )}
-            </ScrollView>
+            </TideScrollView>
         </View>
     );
 };

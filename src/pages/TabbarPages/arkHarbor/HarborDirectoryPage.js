@@ -6,7 +6,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -18,6 +17,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import { TideFlashList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import Skeleton, { SkeletonBone } from '../../../components/Skeleton';
@@ -356,10 +356,12 @@ const HarborDirectoryPane = ({
                             .filter(tag => !tag.pmOnly)
                             .sort((a, b) => b.topicCount - a.topicCount),
                 );
+                return true;
             } catch (error) {
                 if (!controller.signal.aborted) {
                     setLoadError(error);
                 }
+                return false;
             } finally {
                 if (requestGeneration === requestGenerationRef.current) {
                     setIsLoading(false);
@@ -453,7 +455,7 @@ const HarborDirectoryPane = ({
 
     return (
         <View style={[styles.page, { backgroundColor: theme.bg_color }]}>
-            <FlashList
+            <TideFlashList
                 data={visibleItems}
                 keyExtractor={item =>
                     `harbor-${isCategory ? 'category' : 'tag'}-${item.id || item.slug}`
@@ -493,16 +495,9 @@ const HarborDirectoryPane = ({
                         />
                     )
                 }
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        onRefresh={() => {
-                            loadDirectory({ refresh: true });
-                        }}
-                    />
-                }
+                refreshing={isRefreshing}
+                progressViewOffset={scrollIndicatorInsets?.top}
+                onRefresh={() => loadDirectory({ refresh: true })}
             />
         </View>
     );

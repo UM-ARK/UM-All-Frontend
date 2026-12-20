@@ -1,7 +1,6 @@
 import React, { useCallback } from 'react';
 import {
     Alert,
-    RefreshControl,
     StyleSheet,
     View,
     useWindowDimensions,
@@ -15,7 +14,6 @@ import Reanimated, {
     Easing,
     FadeInDown,
     ReduceMotion,
-    useAnimatedScrollHandler,
     useAnimatedStyle,
     useSharedValue,
 } from 'react-native-reanimated';
@@ -24,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
+import { TideScrollView } from '../../../components/TideRefresh';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useSupportUs } from '../../../contexts/SupportUsContext';
@@ -89,9 +88,6 @@ const MyScreen = ({ navigation }) => {
     const teamSchedulePreviewRef = React.useRef(null);
     const scrollY = useSharedValue(0);
 
-    const handleScroll = useAnimatedScrollHandler(event => {
-        scrollY.set(event.contentOffset.y);
-    });
     const profileArtStyle = useAnimatedStyle(() => {
         const offset = scrollY.get();
         const pullDistance = Math.max(0, -offset);
@@ -180,6 +176,7 @@ const MyScreen = ({ navigation }) => {
                 presentHarborError(results[0].reason);
             }
             // results[4] Scheduling 失敗：由 PreviewSection 自行顯示錯誤 UI
+            return results.every(result => result.status === 'fulfilled');
         } finally {
             setIsRefreshing(false);
         }
@@ -250,10 +247,10 @@ const MyScreen = ({ navigation }) => {
                     />
                 </Reanimated.View>
             ) : null}
-            <Reanimated.ScrollView
+            <TideScrollView
                 contentInsetAdjustmentBehavior="never"
                 showsVerticalScrollIndicator={false}
-                onScroll={handleScroll}
+                tideScrollY={scrollY}
                 scrollEventThrottle={16}
                 contentContainerStyle={[
                     styles.scrollContent,
@@ -264,17 +261,9 @@ const MyScreen = ({ navigation }) => {
                             : verticalScale(24),
                     },
                 ]}
-                refreshControl={
-                    isSignedIn ? (
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={contentTopInset}
-                            onRefresh={handleRefresh}
-                        />
-                    ) : undefined
-                }>
+                refreshing={isRefreshing}
+                progressViewOffset={contentTopInset}
+                onRefresh={isSignedIn ? handleRefresh : undefined}>
                 <View style={{ width: contentWidth }}>
                     <HarborPageHeader
                         compact={isSignedIn}
@@ -314,7 +303,7 @@ const MyScreen = ({ navigation }) => {
                         />
                     ) : null}
                 </View>
-            </Reanimated.ScrollView>
+            </TideScrollView>
         </View>
     );
 };

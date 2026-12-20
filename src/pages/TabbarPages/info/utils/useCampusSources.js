@@ -59,6 +59,7 @@ export function useCampusSources(active) {
             setEvents(result.items);
             setMeta(result.meta || null);
             setSourceError('event', false);
+            return true;
         } catch (error) {
             if (canApply()) {
                 setSourceError('event', true);
@@ -82,6 +83,7 @@ export function useCampusSources(active) {
             hasVisibleDataRef.current.news = true;
             setNews(result.items);
             setSourceError('news', false);
+            return true;
         } catch (error) {
             if (canApply()) {
                 setSourceError('news', true);
@@ -108,6 +110,7 @@ export function useCampusSources(active) {
             hasVisibleDataRef.current.bulletin = true;
             setBulletins(result);
             setSourceError('bulletin', false);
+            return true;
         } catch (error) {
             if (canApply()) {
                 setSourceError('bulletin', true);
@@ -123,7 +126,8 @@ export function useCampusSources(active) {
         const refreshId = ++refreshIdRef.current;
         setRefreshing(true);
         try {
-            await Promise.all([fetchEvents(), fetchNews(), fetchBulletins({ force: true })]);
+            const results = await Promise.all([fetchEvents(), fetchNews(), fetchBulletins({ force: true })]);
+            return refreshId === refreshIdRef.current && results.every(Boolean);
         } finally {
             if (mountedRef.current && refreshId === refreshIdRef.current) {
                 setRefreshing(false);

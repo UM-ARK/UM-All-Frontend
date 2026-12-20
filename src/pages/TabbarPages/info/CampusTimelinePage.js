@@ -11,6 +11,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
+import { TideFlashList } from '../../../components/TideRefresh';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
@@ -282,7 +283,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         <View style={styles.page}>
             <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY} zIndex={0}>
             {loading ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : (
-                <FlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
+                <TideFlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
                     onCommitLayoutEffect={alignFocus} onScroll={handleScroll} scrollEventThrottle={16}
                     onScrollBeginDrag={releaseFocus}
                     initialScrollIndexParams={{ viewOffset: -topHeaderHeight }}

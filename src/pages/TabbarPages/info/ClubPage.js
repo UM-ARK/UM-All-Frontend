@@ -1,7 +1,8 @@
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, } from 'react';
-import { View, RefreshControl, TouchableOpacity, Alert, SectionList, Dimensions, FlatList, Platform, Animated, } from 'react-native';
+import { View, TouchableOpacity, Alert, Dimensions, FlatList, Platform, Animated, } from 'react-native';
 
 import Text from '../../../components/AppText';
+import { TideSectionList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { uiStyle, ThemeContext, } from '../../../components/ThemeContext';
@@ -436,7 +437,7 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
             ) : null}
 
             <ScrollEdgeContent headerHeight={headerHeight} scrollY={scrollY}>
-            <SectionList
+            <TideSectionList
                 ref={sectionListRef}
                 style={{ flex: 1, width: '100%' }}
                 contentInsetAdjustmentBehavior="never"
@@ -513,23 +514,19 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
                         ))}
                     </View>
                 )}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        refreshing={isRefreshing}
-                        progressViewOffset={headerHeight - nativeTopInset}
-                        onRefresh={async () => {
-                            if (!isLoading) {
-                                const request = getData({ refreshing: true, force: true });
-                                refresh();
-                                if (!(await request)) {
-                                    Alert.alert(t('組織列表更新失敗，請下拉重試。'));
-                                }
-                            }
-                        }}
-                    />
-                }
+                refreshing={isRefreshing}
+                progressViewOffset={headerHeight - nativeTopInset}
+                onRefresh={async () => {
+                    if (isLoading) {return;}
+                    const [clubsUpdated, eventsUpdated] = await Promise.all([
+                        getData({ refreshing: true, force: true }),
+                        refresh(),
+                    ]);
+                    if (!clubsUpdated) {
+                        Alert.alert(t('組織列表更新失敗，請下拉重試。'));
+                    }
+                    return clubsUpdated && eventsUpdated;
+                }}
                 onScroll={handleScroll}
                 scrollEventThrottle={16}
                 onScrollBeginDrag={handleScrollStart}

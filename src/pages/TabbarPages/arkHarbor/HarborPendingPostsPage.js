@@ -13,12 +13,12 @@ import {
 
 import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
 import {useFocusEffect} from '@react-navigation/native';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import {TideFlashList} from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
@@ -78,11 +78,13 @@ const HarborPendingPostsPage = ({navigation}) => {
             });
             if (!controller.signal.aborted) {
                 setPendingPosts(result);
+                return true;
             }
         } catch {
             if (!controller.signal.aborted) {
                 setLoadError(t('待審內容載入失敗，請稍後再試。'));
             }
+            return false;
         } finally {
             if (!controller.signal.aborted) {
                 setIsLoading(false);
@@ -219,7 +221,7 @@ const HarborPendingPostsPage = ({navigation}) => {
 
     return (
         <View style={pageStyle}>
-            <FlashList
+            <TideFlashList
                 contentContainerStyle={styles.listContent}
                 contentInsetAdjustmentBehavior={
                     isLiquidGlassSupported ? 'never' : 'automatic'
@@ -228,9 +230,7 @@ const HarborPendingPostsPage = ({navigation}) => {
                 keyExtractor={(item, index) =>
                     String(item.id ?? `pending-${index}`)
                 }
-                onRefresh={() => {
-                    loadPendingPosts({refreshing: true});
-                }}
+                onRefresh={() => loadPendingPosts({refreshing: true})}
                 refreshing={isRefreshing}
                 renderItem={renderPendingPost}
                 showsVerticalScrollIndicator={false}

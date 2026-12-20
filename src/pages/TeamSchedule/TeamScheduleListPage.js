@@ -3,8 +3,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-    RefreshControl,
-    ScrollView,
     StyleSheet,
     View,
 } from 'react-native';
@@ -12,7 +10,7 @@ import {
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
-import { FlashList } from '@shopify/flash-list';
+import { TideFlashList, TideScrollView } from '../../components/TideRefresh';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 
@@ -49,8 +47,10 @@ const TeamScheduleListPage = ({ navigation }) => {
         setIsRefreshing(true);
         try {
             await refresh({ force: true });
+            return true;
         } catch (_error) {
             // 錯誤已寫入 hook state
+            return false;
         } finally {
             setIsRefreshing(false);
         }
@@ -95,45 +95,37 @@ const TeamScheduleListPage = ({ navigation }) => {
     );
 
     const showInitialLoading =
-        (status === 'loading' || status === 'idle') && events.length === 0;
+        !isRefreshing && (status === 'loading' || status === 'idle') && events.length === 0;
     const showFullError = status === 'error' && events.length === 0;
 
     const listTopPad = isLiquidGlassSupported
         ? { paddingTop: headerHeight + verticalScale(12) }
         : null;
 
-    const refreshControl = (
-        <RefreshControl
-            refreshing={isRefreshing}
-            tintColor={theme.themeColor}
-            colors={[theme.themeColor]}
-            progressViewOffset={
-                isLiquidGlassSupported
-                    ? headerHeight + verticalScale(12)
-                    : undefined
-            }
-            onRefresh={handleRefresh}
-        />
-    );
+    const refreshProps = {
+        refreshing: isRefreshing,
+        progressViewOffset: listTopPad?.paddingTop,
+        onRefresh: handleRefresh,
+    };
 
     // 初次載入也保留下拉刷新，避免 skeleton 期間無法重試
     if (showInitialLoading) {
         return (
             <View
                 style={[styles.container, { backgroundColor: theme.bg_color }]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.skeletonWrap, listTopPad]}
-                    refreshControl={refreshControl}>
+                    {...refreshProps}>
                     <TeamScheduleSkeletonList rows={3} />
-                </ScrollView>
+                </TideScrollView>
             </View>
         );
     }
 
     return (
         <View style={[styles.container, { backgroundColor: theme.bg_color }]}>
-            <FlashList
+            <TideFlashList
                 data={events}
                 keyExtractor={(item, index) =>
                     String(item?.event?.eventId || index)
@@ -177,7 +169,7 @@ const TeamScheduleListPage = ({ navigation }) => {
                         />
                     )
                 }
-                refreshControl={refreshControl}
+                {...refreshProps}
             />
         </View>
     );

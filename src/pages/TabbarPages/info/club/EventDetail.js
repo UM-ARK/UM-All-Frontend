@@ -8,7 +8,6 @@ import React, {
 import {
     Linking,
     Platform,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -17,7 +16,7 @@ import axios from 'axios';
 import moment from 'moment-timezone';
 import Toast from 'react-native-simple-toast';
 import { useTranslation } from 'react-i18next';
-import Animated, {
+import {
     useAnimatedScrollHandler,
     useSharedValue,
 } from 'react-native-reanimated';
@@ -28,6 +27,7 @@ import {
 } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
+import { TideScrollView } from '../../../../components/TideRefresh';
 import ARKImageView from '../../../../components/ARKImageView';
 import DialogDIY from '../../../../components/DialogDIY';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -363,7 +363,7 @@ const EventDetailContent = ({ navigation, route }) => {
     const feedCoverUrl = cardData?.cover_image_url;
     const coverImgUrl = eventData?.cover_image_url || '';
     const eventLayout = useEventHeroLayout(coverImgUrl);
-    const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
+    const { refreshOffset, topFadeHeight } = useImmersiveHeroChrome({
         canShare: Boolean(eventId && eventTitle),
         clearPosterTop: eventLayout.clearPosterTop,
         heroHeight: eventLayout.heroHeight,
@@ -423,7 +423,7 @@ const EventDetailContent = ({ navigation, route }) => {
             }
             setIsLoading(false);
             setIsRefreshing(false);
-            return;
+            return card?._id === targetId;
         }
 
         if (refreshing) {
@@ -443,6 +443,7 @@ const EventDetailContent = ({ navigation, route }) => {
                 setViewerImages(normalizedEvent.cover_image_url);
                 setLoadError(false);
                 setClubData(await getClubData(raw.created_by));
+                return true;
             } else {
                 throw new Error(json.message || 'Load failed');
             }
@@ -450,6 +451,7 @@ const EventDetailContent = ({ navigation, route }) => {
             console.log('err', err);
             if (refreshing) {
                 Toast.show(t('活動資料載入失敗，請檢查網絡後再試'));
+                return false;
             } else {
                 setLoadError(true);
             }
@@ -470,7 +472,7 @@ const EventDetailContent = ({ navigation, route }) => {
 
     const handleRefresh = useCallback(() => {
         if (!eventId) { return; }
-        getEventData(eventId, { refreshing: true });
+        return getEventData(eventId, { refreshing: true });
     }, [eventId, getEventData]);
 
     const scrollHandler = useAnimatedScrollHandler({
@@ -617,7 +619,7 @@ const EventDetailContent = ({ navigation, route }) => {
                 handleCancel={() => setReportChoice(false)}
             />
 
-            <Animated.ScrollView
+            <TideScrollView
                 ref={scrollViewRef}
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 contentInsetAdjustmentBehavior={
@@ -627,15 +629,9 @@ const EventDetailContent = ({ navigation, route }) => {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 alwaysBounceHorizontal={false}
-                refreshControl={
-                    <RefreshControl
-                        colors={[theme.themeColor]}
-                        progressViewOffset={androidRefreshOffset}
-                        tintColor={theme.themeColor}
-                        refreshing={isRefreshing}
-                        onRefresh={handleRefresh}
-                    />
-                }>
+                progressViewOffset={refreshOffset}
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}>
                 <DetailHeroSection
                     accessibilityLabel={t('查看活動海報大圖')}
                     coverTransitionTag={coverImgUrl === feedCoverUrl ? coverTransitionTag : undefined}
@@ -842,7 +838,7 @@ const EventDetailContent = ({ navigation, route }) => {
                         },
                     ]} />
                 </View>
-            </Animated.ScrollView>
+            </TideScrollView>
             {canDiscuss ? (
                 <UMEventDiscussionBar
                     hasTopic={topicId > 0}

@@ -13,7 +13,6 @@ import {
     View,
 } from 'react-native';
 
-import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { scale, verticalScale } from 'react-native-size-matters';
 import {
@@ -23,6 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
+import { TideFlashList } from '../../../../components/TideRefresh';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
@@ -356,6 +356,7 @@ const HarborDrawerContent = ({ navigation }) => {
             });
             if (!controller.signal.aborted) {
                 setCategories(response.items);
+                return true;
             }
         } catch (error) {
             if (
@@ -364,6 +365,7 @@ const HarborDrawerContent = ({ navigation }) => {
             ) {
                 setLoadError(true);
             }
+            return false;
         } finally {
             if (!controller.signal.aborted) {
                 setIsLoading(false);
@@ -637,7 +639,7 @@ const HarborDrawerContent = ({ navigation }) => {
         <SafeAreaView
             edges={['top']}
             style={[styles.page, { backgroundColor: theme.bg_color }]}>
-            <FlashList
+            <TideFlashList
                 data={isCategoriesExpanded ? categoryRows : []}
                 keyExtractor={item =>
                     `harbor-drawer-category-${item.id ?? item.slug}`

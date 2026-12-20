@@ -7,8 +7,6 @@ import {
     Alert,
     Platform,
     Pressable,
-    RefreshControl,
-    ScrollView,
     StyleSheet,
     Switch,
     View,
@@ -31,6 +29,7 @@ import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
 import SheetActionButton from '../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
+import {TideScrollView} from '../../components/TideRefresh';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {
@@ -373,12 +372,13 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             const shouldRefreshShared =
                 scheduleMode === 'shared' ||
                 loadedSharedTimetableEventRef.current === eventId;
-            await Promise.allSettled([
+            const results = await Promise.allSettled([
                 refresh(),
                 shouldRefreshShared
                     ? loadSharedTimetables({force: true})
                     : Promise.resolve(true),
             ]);
+            return results.every(result => result.status === 'fulfilled' && result.value);
         } finally {
             setIsPullRefreshing(false);
         }
@@ -1272,24 +1272,12 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     styles.container,
                     {backgroundColor: theme.bg_color},
                 ]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={refreshProgressOffset}
-                            onRefresh={() => {
-                                if (canRetry) {
-                                    retryJoin().catch(() => {});
-                                } else {
-                                    refresh();
-                                }
-                            }}
-                        />
-                    }>
+                    refreshing={isRefreshing}
+                    progressViewOffset={refreshProgressOffset}
+                    onRefresh={() => canRetry ? retryJoin().catch(() => false) : refresh()}>
                     <TeamScheduleFullState
                         icon="link-off"
                         title={t('組隊邀請')}
@@ -1303,7 +1291,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                             }
                         }}
                     />
-                </ScrollView>
+                </TideScrollView>
             </View>
         );
     }
@@ -1315,25 +1303,17 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     styles.container,
                     {backgroundColor: theme.bg_color},
                 ]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={refreshProgressOffset}
-                            onRefresh={() => {
-                                refresh();
-                            }}
-                        />
-                    }>
+                    refreshing={isRefreshing}
+                    progressViewOffset={refreshProgressOffset}
+                    onRefresh={refresh}>
                     <ActivityIndicator
                         color={theme.themeColor}
                         size="large"
                     />
-                </ScrollView>
+                </TideScrollView>
             </View>
         );
     }
@@ -1345,27 +1325,19 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     styles.container,
                     {backgroundColor: theme.bg_color},
                 ]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={refreshProgressOffset}
-                            onRefresh={() => {
-                                refresh();
-                            }}
-                        />
-                    }>
+                    refreshing={isRefreshing}
+                    progressViewOffset={refreshProgressOffset}
+                    onRefresh={refresh}>
                     <TeamScheduleFullState
                         icon="alert-circle-outline"
                         title={errorMessageForCode(error?.code, t)}
                         actionLabel={t('重試')}
                         onAction={() => refresh()}
                     />
-                </ScrollView>
+                </TideScrollView>
             </View>
         );
     }
@@ -1425,19 +1397,13 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
-            <ScrollView
+            <TideScrollView
                 contentInsetAdjustmentBehavior="never"
                 contentContainerStyle={contentPad}
                 scrollEnabled={!isPainting}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing || isPullRefreshing}
-                        onRefresh={handlePullRefresh}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        progressViewOffset={refreshProgressOffset}
-                    />
-                }>
+                refreshing={isRefreshing || isPullRefreshing}
+                onRefresh={editor.isEditing ? undefined : handlePullRefresh}
+                progressViewOffset={refreshProgressOffset}>
                 <TeamScheduleEventHeader
                     event={event}
                     membership={membership}
@@ -1835,7 +1801,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         style={{marginTop: verticalScale(12)}}
                     />
                 ) : null}
-            </ScrollView>
+            </TideScrollView>
 
             {showEditCta ? (
                 <View

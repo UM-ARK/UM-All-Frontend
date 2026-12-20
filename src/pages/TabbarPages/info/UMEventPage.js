@@ -9,10 +9,10 @@ import React, {
     useImperativeHandle,
     useMemo,
 } from 'react';
-import { View, RefreshControl, StyleSheet } from 'react-native';
-import { AnimatedFlashList } from '@shopify/flash-list';
+import { View, StyleSheet } from 'react-native';
 
 import Text from '../../../components/AppText';
+import { TideAnimatedFlashList } from '../../../components/TideRefresh';
 import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { EVENT_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
@@ -165,6 +165,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             hasVisibleDataRef.current = true;
             setData(result.items);
             setArkMeta(result.meta || null);
+            return true;
         } catch (error) {
             if (!canApply()) {
                 return;
@@ -176,6 +177,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             ) {
                 alert('澳大活動頁，未知錯誤，請聯繫開發者！');
             }
+            return false;
         } finally {
             if (canApply()) {
                 setIsLoading(false);
@@ -259,11 +261,10 @@ const UMEventPage = forwardRef(function UMEventPage({
 
     // 渲染主要內容
     const renderPage = () => {
-        const { themeColor } = theme;
         return (
             <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
                 <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY}>
-                <AnimatedFlashList
+                <TideAnimatedFlashList
                     ref={scrollViewRef}
                     style={{ flex: 1, width: '100%' }}
                     data={listItems}
@@ -292,17 +293,9 @@ const UMEventPage = forwardRef(function UMEventPage({
                     renderItem={renderItem}
                     ItemSeparatorComponent={EventRowSeparator}
                     drawDistance={500}
-                    refreshControl={
-                        <RefreshControl
-                            colors={[themeColor]}
-                            tintColor={themeColor}
-                            refreshing={isRefreshing}
-                            progressViewOffset={topHeaderHeight}
-                            onRefresh={() => {
-                                getData({ refreshing: true });
-                            }}
-                        />
-                    }
+                    refreshing={isRefreshing}
+                    progressViewOffset={topHeaderHeight}
+                    onRefresh={() => getData({ refreshing: true })}
                 />
                 </ScrollEdgeContent>
             </View>

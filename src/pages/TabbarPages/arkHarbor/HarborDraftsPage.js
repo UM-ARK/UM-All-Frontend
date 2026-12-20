@@ -15,7 +15,6 @@ import {
 
 import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
 import {useFocusEffect} from '@react-navigation/native';
 import {Image} from 'expo-image';
 import {scale, verticalScale} from 'react-native-size-matters';
@@ -23,6 +22,7 @@ import Toast from 'react-native-simple-toast';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import {TideFlashList} from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
@@ -153,12 +153,14 @@ const HarborDraftsPage = ({
                     ),
                 );
                 setLoadedAccountId(accountId);
+                return true;
             }
         } catch (error) {
             if (!controller.signal.aborted) {
                 logHarborOperation('draft_list_load', 'failure', {error, stage: 'local_storage'});
                 setLoadError(t('草稿載入失敗，請稍後再試。'));
             }
+            return false;
         } finally {
             if (!controller.signal.aborted) {
                 setIsRefreshing(false);
@@ -454,7 +456,7 @@ const HarborDraftsPage = ({
                     </Text>
                 </View>
             ) : null}
-            <FlashList
+            <TideFlashList
                 data={hasLoadedDrafts ? drafts : []}
                 keyExtractor={item => item.draftKey}
                 renderItem={renderDraft}
@@ -472,8 +474,9 @@ const HarborDraftsPage = ({
                 refreshing={isRefreshing}
                 progressViewOffset={contentTopInset}
                 onRefresh={() => {
-                    loadDrafts({refreshing: true});
+                    const result = loadDrafts({refreshing: true});
                     onProfileRefresh?.();
+                    return result;
                 }}
                 showsVerticalScrollIndicator={false}
                 onScroll={onScroll}

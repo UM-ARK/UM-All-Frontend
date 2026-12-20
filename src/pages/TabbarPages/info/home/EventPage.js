@@ -16,9 +16,9 @@ import {
     Platform,
     useWindowDimensions,
 } from 'react-native';
-import { AnimatedFlashList } from '@shopify/flash-list';
 
 import Text from '../../../../components/AppText';
+import { TideAnimatedFlashList } from '../../../../components/TideRefresh';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import Skeleton, { SkeletonBone, SKELETON_DELAY } from '../../../../components/Skeleton';
@@ -441,7 +441,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             if (options?.manual && result.recommendedCount === 0 &&
                 eventListRef.current.length && sessionIdRef.current && !options.expired) {
                 Toast.show(t('暫時沒有新推薦'));
-                return;
+                return true;
             }
             const seen = new Set();
             const ordered = orderEventList(result.items, seen, [], !focus && since == null);
@@ -461,10 +461,12 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             setEventRawList(ordered);
             setNoMoreData(!result.hasMore);
             setLoadMoreError(false);
+            return true;
         } catch (error) {
             if (!isCanceledRequest(error, controller.signal) && requestGeneration === requestGenerationRef.current) {
                 Toast.show(t('活動資料載入失敗，請檢查網絡後再試', { ns: 'common' }));
             }
+            return false;
         } finally {
             if (requestGeneration === requestGenerationRef.current) {
                 setIsLoading(false);
@@ -545,7 +547,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             trigger: loadMoreError === 'expired' ? 'expired' : 'pull',
         });
         focusKeysRef.current = null;
-        await loadFirstPage({ manual: true, expired: loadMoreError === 'expired' });
+        return loadFirstPage({ manual: true, expired: loadMoreError === 'expired' });
     }, [loadFirstPage, loadMoreError]);
 
     const scrollToTop = useCallback(() => {
@@ -871,7 +873,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             onLayout={({ nativeEvent }) => setContainerWidth(nativeEvent.layout.width)}
             style={s.container}>
             <View style={{ flex: 1, width: listWidth }}>
-                <AnimatedFlashList
+                <TideAnimatedFlashList
                     {...listProps}
                     onScrollBeginDrag={event => {
                         arkEventPrefetch.cancelUnconfirmed();

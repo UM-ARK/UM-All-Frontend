@@ -1,6 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +7,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import moment from 'moment-timezone';
 
 import Text from '../../../components/AppText';
+import { TideFlashList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
@@ -153,9 +153,12 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
                 if (cached?.length) {setItems(cached);}
             }
             const next = await loadBulletins({ force, audience: 'all' });
-            if (generation.current === key) {setItems(next);}
+            if (generation.current !== key) {return;}
+            setItems(next);
+            return true;
         } catch {
             if (generation.current === key) {setFailed(true);}
+            return false;
         } finally {
             if (generation.current === key) {setLoading(false);}
         }
@@ -172,7 +175,7 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
     }, [audience, searchQuery]);
 
     return (
-        <FlashList
+        <TideFlashList
             ref={list}
             data={results}
             maintainVisibleContentPosition={{ disabled: true }}

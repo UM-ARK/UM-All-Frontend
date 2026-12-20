@@ -1,8 +1,9 @@
 import React from 'react';
-import { ActivityIndicator, SectionList, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
 import Text from '../../../components/AppText';
+import { TideSectionList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
@@ -26,7 +27,7 @@ const ArkEvents = ({ route }) => {
 
     return (
         <View style={{ flex: 1, backgroundColor: theme.bg_color }}>
-            <SectionList
+            <TideSectionList
                 style={{ width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center' }}
                 contentContainerStyle={{ paddingHorizontal: scale(12), paddingBottom: scale(36) }}
                 contentInsetAdjustmentBehavior="automatic"

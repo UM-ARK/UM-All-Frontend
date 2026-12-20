@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     ActivityIndicator,
     AppState,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -15,6 +14,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Toast from 'react-native-toast-message';
 
 import Text from '../../../../components/AppText';
+import { TideAnimatedFlashList } from '../../../../components/TideRefresh';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import Skeleton from '../../../../components/Skeleton';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
@@ -297,6 +297,7 @@ const HarborTopicList = ({
                 if (isVisibleRef.current) {
                     logHarborOperation('topic_list_load', 'success', { stage: errorScope });
                 }
+                return true;
             } catch (error) {
                 if (!controller.signal.aborted) {
                     if (isVisibleRef.current) {
@@ -324,6 +325,7 @@ const HarborTopicList = ({
                         applyRateLimit(error, nextScope);
                     }
                 }
+                return false;
             } finally {
                 if (requestGeneration === requestGenerationRef.current) {
                     firstPageLoadingRef.current = false;
@@ -793,7 +795,7 @@ const HarborTopicList = ({
             showRateLimitToast(activeRateLimit);
             return;
         }
-        loadFirstPage({ refresh: true });
+        return loadFirstPage({ refresh: true });
     }, [getActiveRateLimit, loadFirstPage, showRateLimitToast]);
 
     const handleLoadMoreRetry = useCallback(() => {
@@ -977,7 +979,7 @@ const HarborTopicList = ({
     }
 
     return (
-        <AnimatedFlashList
+        <TideAnimatedFlashList
             data={displayItems}
             numColumns={isTwoColumn ? 2 : 1}
             masonry={isTwoColumn}
@@ -1005,15 +1007,9 @@ const HarborTopicList = ({
             onScrollEndDrag={onScrollEndDrag}
             onMomentumScrollEnd={onMomentumScrollEnd}
             scrollEventThrottle={16}
-            refreshControl={
-                <RefreshControl
-                    refreshing={isRefreshing}
-                    tintColor={theme.themeColor}
-                    colors={[theme.themeColor]}
-                    progressViewOffset={refreshProgressViewOffset}
-                    onRefresh={handleRefresh}
-                />
-            }
+            refreshing={isRefreshing}
+            progressViewOffset={refreshProgressViewOffset}
+            onRefresh={handleRefresh}
             onEndReached={() => loadMore()}
             onEndReachedThreshold={0.35}
             drawDistance={700}

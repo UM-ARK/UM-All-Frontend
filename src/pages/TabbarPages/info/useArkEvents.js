@@ -146,7 +146,9 @@ export const useArkEvents = (preview, active, searchQuery = '') => {
         setNow(Date.now());
         if (!await loadEvents(compact)) {
             Alert.alert(t('活動資料載入失敗，請檢查網絡後再試'));
+            return false;
         }
+        return true;
     }, [t, compact]);
     const matches = useMemo(
         () => filterArkEventsBySearchQuery(items || [], searchQuery),

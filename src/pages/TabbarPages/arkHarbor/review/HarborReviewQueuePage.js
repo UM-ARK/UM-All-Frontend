@@ -10,7 +10,6 @@ import {
     Alert,
     Modal,
     Pressable,
-    RefreshControl,
     StyleSheet,
     useWindowDimensions,
     View,
@@ -25,6 +24,7 @@ import {useTranslation} from 'react-i18next';
 
 import ARKImageView from '../../../../components/ARKImageView';
 import Text from '../../../../components/AppText';
+import {TideFlashList} from '../../../../components/TideRefresh';
 import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
@@ -614,6 +614,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 });
                 setNextPage(getNextPage(response, page, items.length));
                 setIsForbidden(false);
+                return true;
             } catch (error) {
                 if (controller.signal.aborted) {
                     return;
@@ -625,6 +626,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 } else {
                     setLoadError(true);
                 }
+                return false;
             } finally {
                 if (queueControllerRef.current === controller) {
                     queueControllerRef.current = null;
@@ -1128,7 +1130,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     return (
         <View style={queueStyle}>
             {background}
-            <FlashList
+            <TideFlashList
                 contentContainerStyle={styles.queueContent}
                 contentInsetAdjustmentBehavior="never"
                 data={reviewables}
@@ -1162,16 +1164,8 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 }
                 onEndReached={() => loadQueue({more: true})}
                 onEndReachedThreshold={0.45}
-                refreshControl={
-                    <RefreshControl
-                        colors={[theme.themeColor]}
-                        onRefresh={() => {
-                            loadQueue({refresh: true});
-                        }}
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                    />
-                }
+                onRefresh={() => loadQueue({refresh: true})}
+                refreshing={isRefreshing}
                 renderItem={renderQueueItem}
                 showsVerticalScrollIndicator={false}
                 ListFooterComponent={

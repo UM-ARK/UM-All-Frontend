@@ -3,13 +3,12 @@ import {
     ActivityIndicator,
     Animated,
     Alert,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
 
 import {HeaderHeightContext} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
+import {TideFlashList} from '../../../../components/TideRefresh';
 import PagerView from 'react-native-pager-view';
 import {useTranslation} from 'react-i18next';
 import Toast from 'react-native-simple-toast';
@@ -288,12 +287,14 @@ const useInboxList = ({
                             ])
                             : nextItems,
                     );
+                    return !partialError;
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
                     logHarborOperation('inbox_load', 'failure', {stage, error});
                     setLoadError(true);
                 }
+                return false;
             } finally {
                 if (!controller.signal.aborted) {
                     setIsLoading(false);
@@ -742,8 +743,9 @@ const HarborInboxPage = ({
         } = list;
         const active = index === notificationFilterIndex;
         const handleRefresh = () => {
-            loadItems({refresh: true});
+            const request = loadItems({refresh: true});
             onProfileRefresh?.();
+            return request;
         };
         const handleLoadMore = () => {
             if (active && hasMore && !isLoadingMore && !isRefreshing) {
@@ -756,7 +758,7 @@ const HarborInboxPage = ({
                 <ActivityIndicator size="large" color={theme.themeColor} />
             </View>
         ) : (
-            <FlashList
+            <TideFlashList
                 ref={listRef}
                 data={items}
                 extraData={items}
@@ -809,14 +811,8 @@ const HarborInboxPage = ({
                         }
                     />
                 }
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        onRefresh={handleRefresh}
-                    />
-                }
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}
                 ListFooterComponent={
                     isLoadingMore ? (
                         <ActivityIndicator

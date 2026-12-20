@@ -1,14 +1,13 @@
 import React from 'react';
 import {
     ActivityIndicator,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
 
 import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
+import {TideFlashList} from '../../../../components/TideRefresh';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 
@@ -125,10 +124,12 @@ const HarborActivityPage = ({
                     isTopicsKind ? result.nextPage : result.nextOffset,
                 );
                 setLoadMoreError(false);
+                return true;
             } catch (error) {
                 if (!controller.signal.aborted) {
                     setLoadError(true);
                 }
+                return false;
             } finally {
                 if (!controller.signal.aborted) {
                     setIsLoading(false);
@@ -263,8 +264,9 @@ const HarborActivityPage = ({
     );
 
     const handleRefresh = React.useCallback(() => {
-        loadFirstPage({refresh: true});
+        const request = loadFirstPage({refresh: true});
         onProfileRefresh?.();
+        return request;
     }, [loadFirstPage, onProfileRefresh]);
 
     const renderItem = React.useCallback(
@@ -345,7 +347,7 @@ const HarborActivityPage = ({
                 },
             ]}>
             {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
-            <FlashList
+            <TideFlashList
                 data={items}
                 extraData={showBubbles ? items : undefined}
                 keyExtractor={item => String(item.id)}
@@ -434,15 +436,13 @@ const HarborActivityPage = ({
                         />
                     ) : null
                 }
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        progressViewOffset={contentTopInset}
-                        onRefresh={handleRefresh}
-                    />
+                refreshing={isRefreshing}
+                progressViewOffset={
+                    !embedded && !showBubbles && isLiquidGlassSupported
+                        ? headerHeight
+                        : contentTopInset
                 }
+                onRefresh={handleRefresh}
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.35}
             />

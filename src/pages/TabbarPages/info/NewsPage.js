@@ -13,11 +13,11 @@ import {
     Animated,
     View,
     VirtualizedList,
-    RefreshControl,
     StyleSheet,
 } from 'react-native';
 
 import Text from '../../../components/AppText';
+import { withTideRefresh } from '../../../components/TideRefresh';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../components/ScalePressable';
 import NewsCard, { NewsRowSeparator } from './components/NewsCard';
@@ -43,7 +43,7 @@ import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 import lodash from 'lodash';
 
-const AnimatedVirtualizedList = Animated.createAnimatedComponent(VirtualizedList);
+const TideAnimatedVirtualizedList = withTideRefresh(Animated.createAnimatedComponent(VirtualizedList));
 const TOP_NEWS_BODY_HEIGHT = verticalScale(210);
 const TOP_NEWS_FADE_HEIGHT = verticalScale(165);
 
@@ -202,6 +202,7 @@ const NewsPage = forwardRef(function NewsPage({
             }
             hasVisibleDataRef.current = true;
             setNewsItems(result.items);
+            return true;
         } catch (error) {
             if (!canApply()) {
                 return;
@@ -213,6 +214,7 @@ const NewsPage = forwardRef(function NewsPage({
             ) {
                 alert('澳大新聞頁，未知錯誤，請聯繫開發者！');
             }
+            return false;
         } finally {
             if (canApply()) {
                 setIsLoading(false);
@@ -374,7 +376,7 @@ const NewsPage = forwardRef(function NewsPage({
             ) : (
                 <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
                     <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY}>
-                    <AnimatedVirtualizedList
+                    <TideAnimatedVirtualizedList
                         data={newsList}
                         ref={virtualizedList}
                         style={{ flex: 1, width: '100%' }}
@@ -409,17 +411,9 @@ const NewsPage = forwardRef(function NewsPage({
                         getItemCount={getItemCount}
                         // 列表頭部渲染的組件 - 頭條新聞
                         ListHeaderComponent={renderTopNews}
-                        refreshControl={
-                            <RefreshControl
-                                colors={[themeColor]}
-                                tintColor={themeColor}
-                                refreshing={isRefreshing}
-                                progressViewOffset={topHeaderHeight}
-                                onRefresh={() => {
-                                    getData({ refreshing: true });
-                                }}
-                            />
-                        }
+                        refreshing={isRefreshing}
+                        progressViewOffset={topHeaderHeight}
+                        onRefresh={() => getData({ refreshing: true })}
                         directionalLockEnabled
                         alwaysBounceHorizontal={false}
                         removeClippedSubviews

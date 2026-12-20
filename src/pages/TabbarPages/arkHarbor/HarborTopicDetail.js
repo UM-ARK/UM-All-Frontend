@@ -12,12 +12,10 @@ import {
     Alert,
     Keyboard,
     Pressable,
-    RefreshControl,
     View,
 } from 'react-native';
 
 import * as Clipboard from 'expo-clipboard';
-import { FlashList } from '@shopify/flash-list';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useLiftScrollLock } from 'react-native-lift';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
@@ -28,6 +26,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import { TideFlashList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme } from '../../../components/ThemeContext';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
@@ -168,7 +167,7 @@ const HarborBubbleList = ({ blurTarget, ...props }) => {
     const scrollEnabled = useLiftScrollLock();
     return (
         <HarborBlurTarget target={blurTarget} style={styles.page}>
-            <FlashList {...props} scrollEnabled={scrollEnabled} />
+            <TideFlashList {...props} scrollEnabled={scrollEnabled} />
         </HarborBlurTarget>
     );
 };
@@ -1522,7 +1521,7 @@ const HarborTopicDetail = ({
         );
     }
 
-    const PostList = useBubbles ? HarborBubbleList : FlashList;
+    const PostList = useBubbles ? HarborBubbleList : TideFlashList;
     const Content = useBubbles ? KeyboardAvoidingView : React.Fragment;
     const ListViewport = useBubbles ? View : React.Fragment;
     const readingBar = useBubbles ? (
@@ -1661,19 +1660,9 @@ const HarborTopicDetail = ({
                     beginDrag();
                     handleScrollBeginDrag();
                 } : handleScrollBeginDrag}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        progressViewOffset={
-                            transparentHeader ? listHeaderHeight : undefined
-                        }
-                        refreshing={isRefreshing}
-                        onRefresh={() => {
-                            loadTopic({ refresh: true, force: true });
-                        }}
-                    />
-                }
+                progressViewOffset={transparentHeader ? listHeaderHeight : undefined}
+                refreshing={isRefreshing}
+                onRefresh={() => loadTopic({ refresh: true, force: true })}
             />
 
             {showIndicator && indicator}

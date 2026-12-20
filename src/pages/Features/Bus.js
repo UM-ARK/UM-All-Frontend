@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect} from 'react';
-import {Image, Platform, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
+import {Image, Platform, StyleSheet, View} from 'react-native';
 import Animated, {useAnimatedStyle, useSharedValue} from 'react-native-reanimated';
 import {isLiquidGlassSupported} from '../../utils/glassEffect';
 import {useHeaderHeight} from '@react-navigation/elements';
@@ -10,6 +10,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 // 引入本地工具
 import {useTheme} from '../../components/ThemeContext';
+import {TideScrollView} from '../../components/TideRefresh';
 import ARKImageView from '../../components/ARKImageView';
 import ScalePressable from '../../components/ScalePressable';
 import {UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS_STATS, UM_MAP} from '../../utils/pathMap';
@@ -401,6 +402,7 @@ const BusScreen = ({navigation}) => {
             }
             setSnapshot(live);
             setLocalStorageSilently(BUS_LIVE_SNAPSHOT_KEY, live);
+            return true;
         } catch (error) {
             if (controller.signal.aborted) {
                 return;
@@ -427,6 +429,7 @@ const BusScreen = ({navigation}) => {
                     timeout: 8000,
                 });
                 setSnapshot(createFallbackBusLive(getBusData(response.data)));
+                return true;
             } catch (_fallbackError) {
                 if (controller.signal.aborted) {
                     return;
@@ -482,7 +485,7 @@ const BusScreen = ({navigation}) => {
     }, [selectedStop, toggleModal]);
 
     const handleRefresh = () => {
-        fetchBusInfo({manual: true});
+        return fetchBusInfo({manual: true});
     };
 
     const handlePanelRefresh = useCallback(() => {
@@ -569,23 +572,15 @@ const BusScreen = ({navigation}) => {
             style={[s.container, {paddingTop: topInset}]}>
             <View
                 style={[s.body, sideBySide && s.bodySideBySide, {paddingLeft: insets.left, paddingRight: insets.right}]}>
-                <ScrollView
-                    style={[s.routeScroll, {marginBottom: routeBottomInset}]}
+                <TideScrollView
+                    tideContainerStyle={[s.routeScroll, {marginBottom: routeBottomInset}]}
                     onLayout={event => setRouteWidth(event.nativeEvent.layout.width)}
                     contentContainerStyle={s.routeContent}
                     automaticallyAdjustContentInsets={false}
                     contentInsetAdjustmentBehavior="never"
                     showsVerticalScrollIndicator={false}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            onRefresh={() => {
-                                handleRefresh();
-                            }}
-                            tintColor={black.second}
-                            colors={[black.second]}
-                        />
-                    }>
+                    refreshing={isRefreshing}
+                    onRefresh={handleRefresh}>
                     {routeWidth > 0 && routeMapHeight > 0 ? (
                         <Animated.View style={[s.routeCanvas, {height: routeMapHeight}, routeScaleStyle]}>
                             <BusRouteMap
@@ -612,7 +607,7 @@ const BusScreen = ({navigation}) => {
                             />
                         </Animated.View>
                     ) : null}
-                </ScrollView>
+                </TideScrollView>
 
                 <View
                     pointerEvents="box-none"

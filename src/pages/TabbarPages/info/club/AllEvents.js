@@ -1,17 +1,22 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, FlatList, RefreshControl } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
 
 import Text from '../../../../components/AppText';
+import { withTideRefresh } from '../../../../components/TideRefresh';
 import EventCard from '../components/EventCard';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
 import { BASE_URI, BASE_HOST, GET } from '../../../../utils/pathMap';
 
 import Toast from 'react-native-easy-toast';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
+
+const TideFlatList = withTideRefresh(FlatList);
 
 const AllEvents = (props) => {
     const { theme } = useTheme();
+    const { t } = useTranslation('common');
     const { bg_color, white, black, viewShadow, themeColor } = theme;
     const styles = StyleSheet.create({
         loadMore: {
@@ -58,7 +63,7 @@ const AllEvents = (props) => {
     }, [dataPage]);
 
 
-    const getEventData = async (club_num) => {
+    const getEventData = async (club_num, page = dataPage) => {
         let URL = BASE_URI + GET.EVENT_INFO_CLUB_NUM_P;
         let num_of_item = 10;
         try {
@@ -66,7 +71,7 @@ const AllEvents = (props) => {
                 params: {
                     club_num,
                     num_of_item,
-                    page: dataPage,
+                    page,
                 },
             });
             let json = res.data;
@@ -80,18 +85,23 @@ const AllEvents = (props) => {
                 } else {
                     setNoMoreData(false);
                 }
-                if (dataPage === 1) {
+                if (page === 1) {
                     setEventData(newDataArr);
                 } else if (eventData && eventData.length > 0) {
                     const tempArr = eventData.concat(newDataArr);
                     setEventData(tempArr);
                 }
+                return true;
             } else if (json.code === '2') {
                 alert('已無更多數據');
                 setNoMoreData(true);
+                return false;
             }
+            throw new Error('Load failed');
         } catch (err) {
             console.log('err', err);
+            toastRef.current?.show(t('活動資料載入失敗，請檢查網絡後再試'), 2000);
+            return false;
         } finally {
             setIsLoading(false);
         }
@@ -134,7 +144,7 @@ const AllEvents = (props) => {
     // 活動列表渲染
     const renderEvent = useCallback(() => (
         eventData !== undefined && eventData.length > 0 && (
-            <FlatList
+            <TideFlatList
                 numColumns={2}
                 columnWrapperStyle={{ justifyContent: 'center' }}
                 data={eventData}
@@ -149,21 +159,13 @@ const AllEvents = (props) => {
                 )}
                 keyExtractor={item => item.event_id?.toString() || Math.random().toString()}
                 ListFooterComponent={renderLoadMoreView}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        refreshing={isLoading}
-                        onRefresh={() => {
-                            toastRef.current && toastRef.current.show('Data is Loading...', 2000);
-                            setIsLoading(true);
-                            if (dataPage > 1) {setDataPage(1);}
-                            setTimeout(() => {
-                                getEventData(clubNum);
-                            }, 100);
-                        }}
-                    />
-                }
+                refreshing={isLoading}
+                onRefresh={async () => {
+                    setIsLoading(true);
+                    const updated = await getEventData(clubNum, 1);
+                    if (updated) {setDataPage(1);}
+                    return updated;
+                }}
             />
         )
     ), [eventData, isLoading, clubNum, getEventData, renderLoadMoreView]);

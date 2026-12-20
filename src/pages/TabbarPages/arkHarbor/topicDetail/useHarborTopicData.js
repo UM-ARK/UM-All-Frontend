@@ -384,7 +384,7 @@ const useHarborTopicData = ({
                         pendingTopicRef.current = null;
                         setPendingNewPostIds([]);
                         setTopic(nextTopic);
-                        return;
+                        return true;
                     }
                     const currentTopic = latestTopicRef.current;
                     const currentStream = currentTopic?.post_stream?.stream || [];
@@ -407,7 +407,7 @@ const useHarborTopicData = ({
                             mergeTopicWindow(current, nextTopic),
                         );
                     }
-                    return;
+                    return true;
                 }
 
                 const serverLastReadPostNumber = Number(
@@ -432,6 +432,7 @@ const useHarborTopicData = ({
                         Toast.show(t('帖子更新失敗，請稍後再試'));
                     }
                 }
+                return false;
             } finally {
                 if (requestGeneration === requestGenerationRef.current) {
                     setIsLoading(false);
