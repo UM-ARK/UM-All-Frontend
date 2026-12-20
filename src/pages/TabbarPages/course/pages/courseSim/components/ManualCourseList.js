@@ -52,7 +52,7 @@ function confirmAction(title, message, label, onPress, cancel, destructive = fal
 function ManualCourseList({
     courses, hasQuery, drilled, searchBar, filters, day, from, to, scrollable, bottomInset,
     planSlots, sectionsByCourseCode,
-    onSelect, onBack, onClose, onAdd, onAddAll, onRemove, replacement,
+    onSelect, onBack, onClose, onAdd, onAddAll, onRemove, renderSectionMenu, replacement,
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('timetable');
@@ -160,37 +160,25 @@ function ManualCourseList({
                 </View>
             </>
         );
-        if (replacing) {
-            return (
-                <View style={styles.replacementRow}>
-                    {replacement.renderMenu(item, description, (
-                        <View style={styles.section}>{content}</View>
-                    ))}
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`${action} · ${code}-${section}`}
-                        style={styles.replaceButton}
-                        onPress={onPress}>
-                        <View style={[styles.action, { backgroundColor: tonal.primary15 }]}>
-                            <ArrowsLeftRight size={scale(18)} color={tint} weight="duotone" />
-                        </View>
-                    </ScalePressable>
-                </View>
-            );
-        }
+        const backgroundColor = added ? theme.sheetAction : conflict ? tonal.unread30 : tonal.primary15;
         return (
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={[description, tones[kind].label, warning, action].filter(Boolean).join(', ')}
-                style={styles.section}
-                onPress={onPress}>
-                {content}
-                <View style={[styles.action, { backgroundColor: added ? theme.sheetAction : conflict ? tonal.unread30 : tonal.primary15 }]}>
-                    {added ? <Check size={scale(18)} color={theme.trueWhite} weight="bold" />
-                        : conflict ? <Warning size={scale(17)} color={tones.conflict.color} weight="duotone" />
-                            : <Plus size={scale(18)} color={tint} weight="bold" />}
-                </View>
-            </ScalePressable>
+            <View style={styles.sectionRow}>
+                {renderSectionMenu(first, [description, tones[kind].label, warning].filter(Boolean).join(', '), (
+                    <View style={styles.section}>{content}</View>
+                ))}
+                <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${action} · ${code}-${section}`}
+                    style={styles.sectionButton}
+                    onPress={onPress}>
+                    <View style={[styles.action, { backgroundColor }]}>
+                        {replacing ? <ArrowsLeftRight size={scale(18)} color={tint} weight="duotone" />
+                            : added ? <Check size={scale(18)} color={theme.trueWhite} weight="bold" />
+                                : conflict ? <Warning size={scale(17)} color={tones.conflict.color} weight="duotone" />
+                                    : <Plus size={scale(18)} color={tint} weight="bold" />}
+                    </View>
+                </ScalePressable>
+            </View>
         );
     };
 
@@ -339,8 +327,8 @@ const styles = StyleSheet.create({
     search: { paddingHorizontal: scale(2), paddingTop: verticalScale(4) },
     replacementTitle: { textAlign: 'center', marginBottom: verticalScale(8) },
     replacementLegend: { alignContent: 'center', paddingVertical: verticalScale(10), marginBottom: 0 },
-    replacementRow: { flexDirection: 'row', alignItems: 'center' },
-    replaceButton: { minWidth: 44, minHeight: 44, paddingHorizontal: scale(11), alignItems: 'center', justifyContent: 'center' },
+    sectionRow: { flexDirection: 'row', alignItems: 'center' },
+    sectionButton: { alignSelf: 'stretch', minWidth: 44, minHeight: 44, paddingHorizontal: scale(11), alignItems: 'center', justifyContent: 'center' },
     nav: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
     back: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
     done: { flex: 1, alignItems: 'flex-end', justifyContent: 'center', minHeight: 44 },

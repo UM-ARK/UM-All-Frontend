@@ -1285,6 +1285,26 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         return { selectedCourse: selected, courses };
     }, [replacementResult, replacementCourseCode, replacementSearchText]);
 
+    const renderSectionMenu = (course, description, content) => (
+        <CourseActionMenuCard
+            accessibilityLabel={`${course['Course Code']} · ${description} · ${t('更多操作', { ns: 'timetable' })}`}
+            actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third })}
+            onPressAction={event => {
+                handleCourseInfoMenuAction({
+                    actionId: event.nativeEvent.event,
+                    programmeLevel,
+                    activeCoursePeriod,
+                    sectionsByCourseCode,
+                    course,
+                    navigation,
+                    inspector,
+                });
+            }}
+            menuStyle={{ flex: 1 }}>
+            {content}
+        </CourseActionMenuCard>
+    );
+
     /** 平替只展示已通過空檔和整週衝突篩選的班別。 */
     const renderReplacementSearch = () => {
         const { selectedCourse, courses } = replacementCourses;
@@ -1309,29 +1329,11 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     setReplacementCourseCode(null);
                 }}
                 onClose={closeCourseSearch}
+                renderSectionMenu={renderSectionMenu}
                 replacement={{
                     target: replacementTarget,
                     window: replacementResult.window,
                     onReplace: confirmReplacement,
-                    renderMenu: (item, description, content) => (
-                        <CourseActionMenuCard
-                            accessibilityLabel={`${selectedCourse['Course Code']} · ${description} · ${t('更多操作', { ns: 'timetable' })}`}
-                            actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third })}
-                            onPressAction={event => {
-                                handleCourseInfoMenuAction({
-                                    actionId: event.nativeEvent.event,
-                                    programmeLevel,
-                                    activeCoursePeriod,
-                                    sectionsByCourseCode,
-                                    course: item.slots[0],
-                                    navigation,
-                                    inspector,
-                                });
-                            }}
-                            menuStyle={{ flex: 1 }}>
-                            {content}
-                        </CourseActionMenuCard>
-                    ),
                 }}
             />
         );
@@ -1348,6 +1350,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const renderCourseSearch = () => (
         <ManualCourseList
             paused={!hasOpenCourseSearch}
+            renderSectionMenu={renderSectionMenu}
             sectionsByCourseCode={sectionsByCourseCode}
             planSlots={planSlots}
             hasQuery={Boolean(searchText.trim())}
