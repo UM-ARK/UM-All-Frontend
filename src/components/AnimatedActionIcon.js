@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import Svg, { Path } from 'react-native-svg';
 
 import IconMotion from './IconMotion';
@@ -34,7 +34,7 @@ function AnimatedActionIcon({ name, size, color, delay = 150 }) {
     if (name === 'forward') {
         return (
             <IconMotion frames={slide(-step, 0)} delay={delay}>
-                <Ionicons name="arrow-forward-outline" size={size} color={color} />
+                <PhosphorFeatureIcon weight="regular" name="arrow-right" size={size} color={color} />
             </IconMotion>
         );
     }

@@ -16,7 +16,7 @@ import PagerView from 'react-native-pager-view';
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
 import Toast from 'react-native-simple-toast';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -95,7 +95,8 @@ const HarborInboxLeading = ({
                             : theme.tonal.primary15,
                     },
                 ]}>
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="duotone"
                     name={fallbackIcon}
                     size={scale(20)}
                     color={accentColor}
@@ -137,8 +138,9 @@ const HarborInboxMarkAllButton = ({
             onPress();
         }}
         style={styles.headerButton}>
-        <Ionicons
-            name="checkmark-done-outline"
+        <PhosphorFeatureIcon
+            weight="regular"
+            name="checks"
             size={scale(22)}
             color={themeColor}
         />
@@ -793,7 +795,7 @@ const HarborInboxPage = ({
                         fallbackIcon={
                             isNotification
                                 ? presentation.icon
-                                : 'mail-outline'
+                                : 'envelope'
                         }
                         reactionValue={
                             isNotification ? item.reactionValue : ''
@@ -856,8 +858,9 @@ const HarborInboxPage = ({
                         ]}
                     />
                 ) : (
-                    <Ionicons
-                        name="chevron-forward"
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="caret-right"
                         size={scale(17)}
                         color={theme.black.third}
                     />
@@ -926,8 +929,8 @@ const HarborInboxPage = ({
                     <HarborEmptyState
                         icon={
                             loadError
-                                ? 'cloud-offline-outline'
-                                : 'notifications-off-outline'
+                                ? 'cloud-slash'
+                                : 'bell-slash'
                         }
                         title={
                             loadError

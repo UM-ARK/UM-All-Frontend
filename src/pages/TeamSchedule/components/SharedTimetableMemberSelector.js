@@ -3,7 +3,7 @@ import {ScrollView, StyleSheet, View} from 'react-native';
 
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
@@ -46,9 +46,10 @@ const SharedTimetableMemberSelector = ({
                             : theme.themeColorUltraLight,
                     },
                 ]}>
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="regular"
                     color={theme.themeColor}
-                    name="people-outline"
+                    name="users"
                     size={scale(19)}
                 />
                 <Text style={[styles.fixedLabel, {color: theme.themeColor}]}>
@@ -132,7 +133,8 @@ const SharedTimetableMemberSelector = ({
                         borderColor: theme.themeColorUltraLight,
                     },
                 ]}>
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="regular"
                     color={theme.themeColor}
                     name="search"
                     size={scale(20)}

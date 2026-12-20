@@ -382,8 +382,8 @@ const HarborActivityPage = ({
                     <HarborEmptyState
                         icon={
                             loadError
-                                ? 'cloud-offline-outline'
-                                : 'sparkles-outline'
+                                ? 'cloud-slash'
+                                : 'sparkles'
                         }
                         title={
                             loadError

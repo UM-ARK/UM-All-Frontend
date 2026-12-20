@@ -11,7 +11,7 @@ import * as Clipboard from 'expo-clipboard';
 import {PaperPlaneTilt} from 'phosphor-react-native/src/icons/PaperPlaneTilt';
 import {FlashList} from '@shopify/flash-list';
 import {Image} from 'expo-image';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import ActionSheet from './ControlledActionSheet';
 import Toast from 'react-native-simple-toast';
 import {useTranslation} from 'react-i18next';
@@ -96,9 +96,10 @@ const AppShareAvatar = ({channel, selected, onPress}) => {
                             styles.avatarFallback,
                             {backgroundColor: theme.tonal.primary15},
                         ]}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="fill"
                             color={theme.themeColor}
-                            name="person"
+                            name="user"
                             size={scale(24)}
                         />
                     </View>
@@ -109,9 +110,10 @@ const AppShareAvatar = ({channel, selected, onPress}) => {
                             styles.selectedBadge,
                             {backgroundColor: theme.themeColor},
                         ]}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="bold"
                             color={theme.trueWhite}
-                            name="checkmark"
+                            name="check"
                             size={scale(12)}
                         />
                     </View>
@@ -348,9 +350,10 @@ const AppShareSheet = ({visible, payload, onClose}) => {
                             hideSheet();
                         }}
                         style={styles.closeButton}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="regular"
                             color={theme.black.second}
-                            name="close"
+                            name="x"
                             size={scale(22)}
                         />
                     </ScalePressable>

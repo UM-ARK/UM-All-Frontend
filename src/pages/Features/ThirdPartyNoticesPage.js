@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -92,7 +92,7 @@ function NoticeList({ navigation, bottom }) {
         <>
             <View style={styles.search}>
                 <SearchFieldContainer fieldStyle={{ backgroundColor: theme.white }}>
-                    <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={theme.black.third} />
+                    <PhosphorFeatureIcon weight="regular" name="search" size={SEARCH_FIELD_ICON_SIZE} color={theme.black.third} />
                     <TextInput
                         value={query}
                         onChangeText={changeQuery}
@@ -114,7 +114,7 @@ function NoticeList({ navigation, bottom }) {
                                 trigger();
                                 changeQuery('');
                             }}>
-                            <Ionicons name="close-circle" size={SEARCH_FIELD_CLEAR_ICON_SIZE} color={theme.black.third} />
+                            <PhosphorFeatureIcon weight="fill" name="x-circle" size={SEARCH_FIELD_CLEAR_ICON_SIZE} color={theme.black.third} />
                         </ScalePressable>
                     )}
                 </SearchFieldContainer>

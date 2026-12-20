@@ -15,7 +15,7 @@ import { Image } from 'expo-image';
 import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { moderateScale, scale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const THUMBNAIL_SIZE = scale(60);
 
@@ -200,7 +200,7 @@ const ArkEventRow = ({ event }) => {
                             {clubName}
                         </Text>
                         {type === 'WEBSITE' && link ? (
-                            <Ionicons name="link" size={scale(12)} color={black.third} />
+                            <PhosphorFeatureIcon weight="regular" name="link" size={scale(12)} color={black.third} />
                         ) : null}
                     </View>
                 )}

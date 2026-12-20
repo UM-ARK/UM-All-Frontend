@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import { Clock } from 'phosphor-react-native/src/icons/Clock';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment-timezone';
@@ -132,7 +132,7 @@ const EatingSchedule = () => {
                 <View style={styles.scheduleCard}>
                     <View style={styles.summary}>
                         <View style={styles.summaryIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                            <MaterialCommunityIcons name="clock-time-four-outline" size={scale(22)} color={theme.accentForeground} />
+                            <Clock weight="duotone" size={scale(22)} color={theme.accentForeground} />
                         </View>
                         <Text style={styles.description}>{t('展示現在上課的 section 數')}</Text>
                     </View>

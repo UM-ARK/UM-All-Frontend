@@ -12,7 +12,7 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import Animated, {
     useAnimatedStyle,
     useDerivedValue,
@@ -169,7 +169,8 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                                 styles.pillField,
                                 !liquidGlass && { backgroundColor: white },
                             ]}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 name="search"
                                 size={SEARCH_FIELD_ICON_SIZE}
                                 color={black.third}
@@ -225,8 +226,9 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                                     accessibilityRole="button"
                                     accessibilityLabel={clearAccessibilityLabel ?? t('清除搜尋', { ns: 'common' })}
                                     style={searchFieldStyles.clearButton}>
-                                    <Ionicons
-                                        name="close-circle"
+                                    <PhosphorFeatureIcon
+                                        weight="fill"
+                                        name="x-circle"
                                         size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                                         color={black.third}
                                     />

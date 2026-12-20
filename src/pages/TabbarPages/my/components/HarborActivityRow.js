@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -48,7 +48,8 @@ const HarborActivityLeading = ({
                 styles.iconWrap,
                 { backgroundColor: theme.tonal.primary15 },
             ]}>
-            <Ionicons
+            <PhosphorFeatureIcon
+                weight="duotone"
                 name={fallbackIcon}
                 size={scale(20)}
                 color={theme.themeColor}
@@ -156,8 +157,9 @@ const HarborActivityRow = ({
                 ) : null}
                 {item.kind === 'bookmark' && item.reminderAt ? (
                     <View style={styles.reminderRow}>
-                        <Ionicons
-                            name="alarm-outline"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="alarm-clock"
                             size={scale(12)}
                             color={theme.themeColor}
                         />
@@ -176,8 +178,9 @@ const HarborActivityRow = ({
                     </View>
                 ) : null}
             </View>
-            <Ionicons
-                name="chevron-forward"
+            <PhosphorFeatureIcon
+                weight="regular"
+                name="caret-right"
                 size={scale(17)}
                 color={theme.black.third}
             />

@@ -7,7 +7,7 @@ import {ScrollView, StyleSheet, View} from 'react-native';
 import moment from 'moment-timezone';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
@@ -114,8 +114,9 @@ const TeamScheduleEventHeader = ({
                                 onSharePress();
                             }}
                             style={styles.shareButton}>
-                            <Ionicons
-                                name="share-outline"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="arrow-square-up"
                                 color={theme.themeColor}
                                 size={scale(18)}
                             />

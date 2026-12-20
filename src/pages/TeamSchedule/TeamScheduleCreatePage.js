@@ -15,7 +15,6 @@ import {useHeaderHeight} from '@react-navigation/elements';
 import {usePreventRemove} from '@react-navigation/native';
 import moment from 'moment-timezone';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import {
     KeyboardAwareScrollView,
     KeyboardToolbar,
@@ -545,8 +544,9 @@ const TeamScheduleCreatePage = ({navigation}) => {
                                     ]}>
                                     {deadlineDisplay}
                                 </Text>
-                                <Ionicons
-                                    name="chevron-forward"
+                                <PhosphorFeatureIcon
+                                    weight="regular"
+                                    name="caret-right"
                                     size={scale(15)}
                                     color={theme.black.third}
                                 />

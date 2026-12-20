@@ -16,7 +16,6 @@ import { MenuView } from '@react-native-menu/menu';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 import PagerView from 'react-native-pager-view';
 import Animated, {
@@ -744,7 +743,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                           ? t('正在儲存…')
                                           : t('儲存')
                                       : justSaved ? (
-                                          <Ionicons name="checkmark-circle" color={theme.themeColor} size={scale(17)} />
+                                          <PhosphorFeatureIcon weight="fill" name="check-circle" color={theme.themeColor} size={scale(17)} />
                                       ) : t('編輯')}
                               </Text>
                           </ScalePressable>
@@ -1166,8 +1165,9 @@ const HarborProfilePage = ({ navigation, route }) => {
                             styles.notice,
                             { backgroundColor: theme.tonal.unread15 },
                         ]}>
-                        <Ionicons
-                            name="information-circle-outline"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="info"
                             size={scale(18)}
                             color={theme.unread}
                         />
@@ -1245,7 +1245,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                                 style={styles.listRow}>
                                                                 {content}
                                                                 {adding ? (
-                                                                    <Ionicons name="chevron-forward" size={scale(15)} color={theme.black.third} />
+                                                                    <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(15)} color={theme.black.third} />
                                                                 ) : null}
                                                             </ScalePressable>
                                                         ) : (
@@ -1441,8 +1441,9 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                     theme.tonal.unread15,
                                             },
                                         ]}>
-                                        <Ionicons
-                                            name="information-circle-outline"
+                                        <PhosphorFeatureIcon
+                                            weight="regular"
+                                            name="info"
                                             size={scale(18)}
                                             color={theme.unread}
                                         />
@@ -1494,9 +1495,10 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                         setIsUsernameEditorVisible(true);
                                                     }}
                                                     style={styles.usernameEditButton}>
-                                                    <Ionicons
+                                                    <PhosphorFeatureIcon
+                                                        weight="regular"
                                                         color={theme.themeColor}
-                                                        name="pencil"
+                                                        name="pencil-simple"
                                                         size={scale(16)}
                                                     />
                                                 </ScalePressable>
@@ -1559,8 +1561,9 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                         {workStatus ||
                                                             t('請選擇工作狀態')}
                                                     </Text>
-                                                    <Ionicons
-                                                        name="chevron-down"
+                                                    <PhosphorFeatureIcon
+                                                        weight="regular"
+                                                        name="caret-down"
                                                         size={scale(17)}
                                                         color={theme.black.third}
                                                     />

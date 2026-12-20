@@ -12,8 +12,8 @@ import { trigger } from '../utils/trigger';
 import ModalBottom from '../components/ModalBottom';
 
 import { Header } from '@rneui/themed';
-import Ionicons from "@react-native-vector-icons/ionicons";
-import Feather from "@react-native-vector-icons/feather";
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
+import { DotsThree } from 'phosphor-react-native/src/icons/DotsThree';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scale } from 'react-native-size-matters';
 
@@ -107,8 +107,9 @@ class WebViewer extends Component {
                                 trigger();
                                 this.props.navigation.goBack();
                             }}>
-                            <Ionicons
-                                name="close"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="x"
                                 size={scale(25)}
                                 color={text_color}
                             />
@@ -129,8 +130,8 @@ class WebViewer extends Component {
                     }}
                     rightComponent={
                         <ScalePressable onPress={this.tiggerModalBottom}>
-                            <Feather
-                                name="more-horizontal"
+                            <DotsThree
+                                weight="bold"
                                 size={scale(25)}
                                 color={text_color}
                             />
@@ -167,8 +168,9 @@ class WebViewer extends Component {
                                             this.tiggerModalBottom();
                                             Linking.openURL(url);
                                         }}>
-                                        <Ionicons
-                                            name="navigate-outline"
+                                        <PhosphorFeatureIcon
+                                            weight="regular"
+                                            name="navigation-arrow"
                                             size={scale(30)}
                                             color={COLOR_DIY.black.second}
                                         />
@@ -193,8 +195,9 @@ class WebViewer extends Component {
                                 <ScalePressable
                                     style={{ ...s.iconContainer }}
                                     onPress={this.triggerRefresh}>
-                                    <Ionicons
-                                        name="refresh"
+                                    <PhosphorFeatureIcon
+                                        weight="regular"
+                                        name="arrow-clockwise"
                                         size={scale(30)}
                                         color={COLOR_DIY.black.second}
                                     />

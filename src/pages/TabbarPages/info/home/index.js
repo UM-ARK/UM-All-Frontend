@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import TopScrollEdgeBackdrop from '../../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './search/components/PhosphorFeatureIcon';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -200,7 +200,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                                 justifyContent: 'center',
                                 alignItems: 'center',
                             }}>
-                                <Ionicons name="sparkles" size={scale(19)} color={themeColor} />
+                                <PhosphorFeatureIcon weight="fill" name="sparkles" size={scale(19)} color={themeColor} />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(5) }}>
@@ -225,7 +225,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                                     {summaryLine}
                                 </Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={scale(16)} color={themeColor} />
+                            <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(16)} color={themeColor} />
                         </ScalePressable>
                     </View>
                 ) : null}

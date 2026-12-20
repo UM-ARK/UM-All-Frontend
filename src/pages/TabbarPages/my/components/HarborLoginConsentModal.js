@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -63,13 +63,13 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
         {
             key: 'guidelines',
             label: t('論壇守則'),
-            icon: 'document-text-outline',
+            icon: 'file-text',
             url: GUIDELINES_URL,
         },
         {
             key: 'agreement',
             label: t('用戶協議'),
-            icon: 'shield-checkmark-outline',
+            icon: 'shield',
             url: USER_AGREE,
         },
     ];
@@ -139,7 +139,8 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
                                                 theme.tonal.primary15,
                                         },
                                     ]}>
-                                    <Ionicons
+                                    <PhosphorFeatureIcon
+                                        weight="regular"
                                         name={link.icon}
                                         size={scale(18)}
                                         color={theme.themeColor}
@@ -152,8 +153,9 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
                                     ]}>
                                     {link.label}
                                 </Text>
-                                <Ionicons
-                                    name="open-outline"
+                                <PhosphorFeatureIcon
+                                    weight="regular"
+                                    name="arrow-square-out"
                                     size={scale(16)}
                                     color={theme.black.third}
                                 />
@@ -172,11 +174,12 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
                             trigger();
                             setAgreed(current => !current);
                         }}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="regular"
                             name={
                                 agreed
-                                    ? 'checkbox'
-                                    : 'square-outline'
+                                    ? 'check-square'
+                                    : 'square'
                             }
                             size={scale(22)}
                             color={

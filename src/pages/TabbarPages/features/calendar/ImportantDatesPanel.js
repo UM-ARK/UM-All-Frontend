@@ -4,7 +4,7 @@ import { FlashList } from '@shopify/flash-list';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import moment from 'moment';
 
 import Text from '../../../../components/AppText';
@@ -156,7 +156,7 @@ function DateCell({ event, term, isTc, wide, single, now, query, onJump }) {
                     <SearchMatch text={dateText(event, isTc, t, now)} query={query} />
                 </Text>
             </View>
-            {target && onJump ? <Ionicons name="chevron-forward" size={scale(13)} color={theme.black.third} /> : null}
+            {target && onJump ? <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(13)} color={theme.black.third} /> : null}
         </>
     );
     const style = [styles.cell, wide && styles.fill, single && styles.singleCell];
@@ -213,7 +213,7 @@ export function DateDetailSheet({ group, academicYear, onClose, onJump, onViewAl
                                 trigger('tap');
                                 sheet.current?.hide();
                             }}>
-                            <Ionicons name="close" size={scale(21)} color={theme.black.second} />
+                            <PhosphorFeatureIcon weight="regular" name="x" size={scale(21)} color={theme.black.second} />
                         </ScalePressable>
                     </View>
                     <Text style={[styles.title, { color: theme.black.second, marginVertical: verticalScale(10) }]}>
@@ -227,7 +227,7 @@ export function DateDetailSheet({ group, academicYear, onClose, onJump, onViewAl
                     {onViewAll ? (
                         <ScalePressable accessibilityRole="button" style={styles.link} onPress={() => sheet.current?.hide({ viewAll: true })}>
                             <Text style={[styles.title, styles.fill, { color: theme.accentForeground }]}>{t('查看全部重要日期')}</Text>
-                            <Ionicons name="chevron-forward" size={scale(15)} color={theme.accentForeground} />
+                            <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(15)} color={theme.accentForeground} />
                         </ScalePressable>
                     ) : null}
                 </ScrollView>
@@ -288,7 +288,7 @@ export default function ImportantDates({ listRef, bottomInset, data, groups, ter
                     openLink({ URL: isTc ? UM_IMPORTANT_DATE : UM_IMPORTANT_DATE.split('?')[0] });
                 }}>
                     <Text style={[styles.value, { color: accentForeground }]}>{t('註冊處原文')}</Text>
-                    <Ionicons name="open-outline" size={scale(14)} color={accentForeground} />
+                    <PhosphorFeatureIcon weight="regular" name="arrow-square-out" size={scale(14)} color={accentForeground} />
                 </ScalePressable>
             </View>
         </View>
@@ -331,7 +331,7 @@ export default function ImportantDates({ listRef, bottomInset, data, groups, ter
                                     <DateCell key={term.en} term={term} event={group.cells.get(term)} wide={wide} single={!!selected} now={now} isTc={isTc} query={query} />
                                 ))}
                             </View>
-                            <Ionicons name="chevron-forward" size={scale(13)} color={black.third} />
+                            <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(13)} color={black.third} />
                         </ScalePressable>
                     </View>
                 )}

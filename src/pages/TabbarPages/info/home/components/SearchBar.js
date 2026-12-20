@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../search/components/PhosphorFeatureIcon';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../../components/AppText';
@@ -87,7 +87,8 @@ const SearchBar = ({
                     { backgroundColor: white },
                     pressed && styles.pressed,
                 ]}>
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="regular"
                     name="search"
                     size={SEARCH_FIELD_ICON_SIZE}
                     color={black.third}

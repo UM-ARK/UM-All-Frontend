@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     ReduceMotion,
@@ -146,7 +146,7 @@ export function FeatureCornerBadge({ variant, onPress, accessibilityLabel }) {
             ? tonal.primary15
             : themeColor;
     const iconColor = isAdded ? themeColor : trueWhite;
-    const iconName = isRemove ? 'remove' : isAdded ? 'checkmark' : 'add';
+    const iconName = isRemove ? 'minus' : isAdded ? 'check' : 'plus';
 
     const badgeContent = (
         <View
@@ -157,7 +157,7 @@ export function FeatureCornerBadge({ variant, onPress, accessibilityLabel }) {
                     borderColor: featuresScreen.cardBg,
                 },
             ]}>
-            <Ionicons name={iconName} size={scale(11)} color={iconColor} />
+            <PhosphorFeatureIcon weight="bold" name={iconName} size={scale(11)} color={iconColor} />
         </View>
     );
 

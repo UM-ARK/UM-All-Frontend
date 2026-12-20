@@ -10,7 +10,7 @@ import {
     View,
 } from 'react-native';
 
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -219,9 +219,10 @@ const HarborUsernameEditorModal = ({
                             hitSlop={scale(8)}
                             onPress={handleClose}
                             style={styles.closeButton}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 color={theme.black.second}
-                                name="close"
+                                name="x"
                                 size={scale(22)}
                             />
                         </ScalePressable>
@@ -270,7 +271,8 @@ const HarborUsernameEditorModal = ({
                     </View>
                     {checkMessage ? (
                         <View style={styles.validationRow}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 color={
                                     checkStatus === 'available'
                                         ? theme.themeColor
@@ -278,8 +280,8 @@ const HarborUsernameEditorModal = ({
                                 }
                                 name={
                                     checkStatus === 'available'
-                                        ? 'checkmark-circle-outline'
-                                        : 'alert-circle-outline'
+                                        ? 'check-circle'
+                                        : 'warning-circle'
                                 }
                                 size={scale(15)}
                             />

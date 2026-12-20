@@ -5,7 +5,7 @@ import React, {memo, useRef} from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -48,8 +48,9 @@ const TeamScheduleIntroSheet = ({visible, onClose}) => {
                 </Text>
 
                 <View style={styles.section}>
-                    <Ionicons
-                        name="time-outline"
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="clock"
                         size={scale(20)}
                         color={theme.themeColor}
                     />
@@ -74,8 +75,9 @@ const TeamScheduleIntroSheet = ({visible, onClose}) => {
                 </View>
 
                 <View style={styles.section}>
-                    <Ionicons
-                        name="calendar-outline"
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="calendar"
                         size={scale(20)}
                         color={theme.themeColor}
                     />

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import moment from 'moment-timezone';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
@@ -217,14 +217,14 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     <Text numberOfLines={1} style={[styles.aside, styles.dateText, { color: theme.black.third }]}>
                         {[label && formatted, formatAgendaWeekday(date, language)].filter(Boolean).join(' ')}
                     </Text>
-                    {!inSearch && <Ionicons name="calendar-outline" color={theme.black.third} size={scale(14)} />}
+                    {!inSearch && <PhosphorFeatureIcon weight="regular" name="calendar" color={theme.black.third} size={scale(14)} />}
                 </ScalePressable>
                 {isToday && previousIndex >= 0 && (
                     <ScalePressable accessibilityRole="button" style={styles.tool} onPress={() => {
                         trigger();
                         jump(previousIndex, topHeaderHeight);
                     }}>
-                        <Ionicons name="arrow-up" size={scale(13)} color={theme.accentForeground} />
+                        <PhosphorFeatureIcon weight="regular" name="arrow-up" size={scale(13)} color={theme.accentForeground} />
                         <Text style={[styles.aside, { color: theme.accentForeground }]}>{t('查看較早資訊')}</Text>
                     </ScalePressable>
                 )}
@@ -232,7 +232,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     <ScalePressable accessibilityRole="button" accessibilityLabel={t('重新整理')}
                         style={styles.refresh} onPress={() => {trigger(); refresh();}} disabled={refreshing}>
                         {refreshing ? <ActivityIndicator size="small" color={theme.themeColor} /> :
-                            <Ionicons name="refresh" size={scale(17)} color={theme.accentForeground} />}
+                            <PhosphorFeatureIcon weight="regular" name="arrow-clockwise" size={scale(17)} color={theme.accentForeground} />}
                     </ScalePressable>
                 )}
             </View>

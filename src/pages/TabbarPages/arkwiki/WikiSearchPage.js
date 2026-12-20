@@ -6,8 +6,7 @@ import {
     View,
 } from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
-import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import { FlashList } from '@shopify/flash-list';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -227,7 +226,7 @@ const WikiSearchPage = ({route, navigation}) => {
                     </Text>
                 ) : null}
             </View>
-            <MaterialCommunityIcons name="chevron-right" size={scale(22)} color={theme.black.third} />
+            <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(22)} color={theme.black.third} />
         </ScalePressable>
     );
 
@@ -236,8 +235,8 @@ const WikiSearchPage = ({route, navigation}) => {
             {isLoading ? (
                 <ActivityIndicator color={theme.themeColor} />
             ) : (
-                <MaterialCommunityIcons
-                    name={error ? 'cloud-alert-outline' : 'book-search-outline'}
+                <PhosphorFeatureIcon
+                    name={error ? 'cloud-slash' : 'book-open'}
                     size={scale(44)}
                     color={theme.black.third}
                 />
@@ -275,7 +274,7 @@ const WikiSearchPage = ({route, navigation}) => {
     return (
         <View style={pageStyle}>
             <View style={[searchFieldStyles.field, styles.searchBar, {backgroundColor: theme.white, borderColor: theme.disabled}]}>
-                <MaterialCommunityIcons name="magnify" size={SEARCH_FIELD_ICON_SIZE} color={theme.black.third} />
+                <PhosphorFeatureIcon weight="regular" name="search" size={SEARCH_FIELD_ICON_SIZE} color={theme.black.third} />
                 <TextInput
                     ref={inputRef}
                     value={query}
@@ -297,8 +296,9 @@ const WikiSearchPage = ({route, navigation}) => {
                         hitSlop={scale(8)}
                         onPress={handleClearQuery}
                         style={searchFieldStyles.clearButton}>
-                        <Ionicons
-                            name="close-circle"
+                        <PhosphorFeatureIcon
+                            weight="fill"
+                            name="x-circle"
                             size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                             color={theme.black.third}
                         />

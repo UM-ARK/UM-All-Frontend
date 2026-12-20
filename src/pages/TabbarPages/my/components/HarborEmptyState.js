@@ -1,7 +1,7 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -10,7 +10,7 @@ import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {trigger} from '../../../../utils/trigger';
 
 const HarborEmptyState = ({
-    icon = 'file-tray-outline',
+    icon = 'tray',
     title,
     description,
     actionLabel,
@@ -25,7 +25,8 @@ const HarborEmptyState = ({
                     styles.iconWrap,
                     {backgroundColor: theme.tonal.primary15},
                 ]}>
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="duotone"
                     name={icon}
                     size={scale(28)}
                     color={theme.themeColor}

@@ -23,7 +23,6 @@ import moment from 'moment-timezone';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Ionicons from '@react-native-vector-icons/ionicons';
 
 import {useAppShare} from '../../contexts/AppShareContext';
 import {useHarborSession} from '../../contexts/HarborSessionContext';
@@ -1136,8 +1135,9 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                   hitSlop={scale(8)}
                                   onPress={() => trigger()}
                                   style={styles.headerMore}>
-                                  <Ionicons
-                                      name="ellipsis-horizontal"
+                                  <PhosphorFeatureIcon
+                                      weight="bold"
+                                      name="dots-three"
                                       size={scale(20)}
                                       color={theme.black.main}
                                   />
@@ -1411,36 +1411,36 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         ? {
               title: t('正在載入小組課表…'),
               hint: null,
-              icon: 'hourglass-outline',
+              icon: 'hourglass-medium',
           }
         : sharedTimetables.phase === 'error'
           ? {
                 title: t('暫時無法載入小組課表。'),
                 hint: null,
-                icon: 'alert-circle-outline',
+                icon: 'warning-circle',
             }
           : isSharedTimetableOutdated
             ? {
                   title: t('我的課表共享'),
                   hint: t('本機課表已有變更，點此更新'),
-                  icon: 'alert-circle-outline',
+                  icon: 'warning-circle',
               }
           : mySharingLevel === 'course_identity'
             ? {
                   title: t('我的課表共享'),
                   hint: t('共享 Course Code + Section'),
-                  icon: 'school-outline',
+                  icon: 'graduation-cap',
               }
             : mySharingLevel === 'time_only'
               ? {
                     title: t('我的課表共享'),
                     hint: t('只共享上課時間'),
-                    icon: 'time-outline',
+                    icon: 'clock',
                 }
               : {
                     title: t('我的課表共享'),
                     hint: t('尚未共享課表'),
-                    icon: 'calendar-outline',
+                    icon: 'calendar',
                 };
 
     return (
@@ -1708,7 +1708,8 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                 },
                             ]}>
                             <View style={styles.sharedTimetableStatusIcon}>
-                                <Ionicons
+                                <PhosphorFeatureIcon
+                                    weight="regular"
                                     name={mySharingStatus.icon}
                                     color={
                                         isSharedTimetableOutdated
@@ -1740,8 +1741,9 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                     </Text>
                                 ) : null}
                             </View>
-                            <Ionicons
-                                name="chevron-forward"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-right"
                                 color={
                                     isSharedTimetableOutdated
                                         ? theme.unread

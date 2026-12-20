@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import React, { useState } from 'react';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
@@ -50,7 +50,7 @@ export default function FeatureSearchBar({
                         ? undefined
                         : [styles.pillField, { backgroundColor: white }]
                 }>
-                <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={isFocused ? themeColor : hintColor} />
+                <PhosphorFeatureIcon weight="regular" name="search" size={SEARCH_FIELD_ICON_SIZE} color={isFocused ? themeColor : hintColor} />
                 <TextInput
                     ref={inputRef}
                     value={query}
@@ -85,7 +85,7 @@ export default function FeatureSearchBar({
                             onChangeQuery('');
                         }}
                         style={[styles.button, styles.clearButton]}>
-                        <Ionicons name="close-circle" size={SEARCH_FIELD_CLEAR_ICON_SIZE} color={black.third} />
+                        <PhosphorFeatureIcon weight="fill" name="x-circle" size={SEARCH_FIELD_CLEAR_ICON_SIZE} color={black.third} />
                     </ScalePressable>
                 ) : null}
             </SearchFieldContainer>
@@ -102,7 +102,7 @@ export default function FeatureSearchBar({
                         accessibilityRole="button"
                         onPress={onWebSearch}
                         style={[styles.button, styles.webSearch]}>
-                        <Ionicons name="globe-outline" size={scale(15)} color={themeColor} />
+                        <PhosphorFeatureIcon weight="regular" name="globe" size={scale(15)} color={themeColor} />
                         <Text style={[uiStyle.defaultText, styles.webSearchLabel, { color: themeColor }]}>
                             {t('網絡搜索')}
                         </Text>

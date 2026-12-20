@@ -32,15 +32,10 @@ add('asset', 'Twemoji', '', 'CC BY 4.0', [
     read(path.join(root, 'src/static/Twemoji/LICENSE-GRAPHICS')),
 ]);
 add('asset', 'Noto Sans TC', '', 'OFL-1.1', [read(path.join(root, 'src/static/fonts/NotoSansTC-OFL.txt'))]);
-add('asset', 'Ant Design Icons', '', 'MIT', [supplied('ant-design')]);
-add('asset', 'Evil Icons', '', 'MIT', [supplied('evil-icons')]);
-add('asset', 'Feather', '', 'MIT', [supplied('feather')]);
 // 字體與 React Native 封裝套件的版本不同。只顯示封裝套件明確指定的字體版本。
 const fontAwesome = JSON.parse(read(path.join(modules, '@react-native-vector-icons/fontawesome6/package.json')));
 const fontVersion = fontAwesome.devDependencies?.['@fortawesome/fontawesome-free'] || '';
 add('asset', 'Font Awesome Free', /^\d+\.\d+\.\d+$/.test(fontVersion) ? fontVersion : '', 'OFL-1.1 · CC BY 4.0 · MIT', [supplied('fontawesome')]);
-add('asset', 'Ionicons', '', 'MIT', [supplied('ionicons')]);
-add('asset', 'Material Design Icons', '', 'Pictogrammers Free License', [supplied('material-design-icons')]);
 add('asset', 'Material Symbols', '', 'Apache-2.0', [read(path.join(modules, '@expo/material-symbols/NOTICE')), apache]);
 
 // 以下發行包沒有附上專案根目錄的完整授權，來源見 THIRD_PARTY_NOTICES.md。

@@ -9,7 +9,7 @@ import {
 import {FlashList} from '@shopify/flash-list';
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -97,9 +97,10 @@ const SharedTimetableMemberPickerSheet = ({
                             sheetRef.current?.hide();
                         }}
                         style={styles.closeButton}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="regular"
                             color={theme.black.second}
-                            name="close"
+                            name="x"
                             size={scale(22)}
                         />
                     </ScalePressable>
@@ -113,7 +114,8 @@ const SharedTimetableMemberPickerSheet = ({
                             borderColor: theme.themeColorUltraLight,
                         },
                     ]}>
-                    <Ionicons
+                    <PhosphorFeatureIcon
+                        weight="regular"
                         color={theme.black.third}
                         name="search"
                         size={SEARCH_FIELD_ICON_SIZE}
@@ -144,9 +146,10 @@ const SharedTimetableMemberPickerSheet = ({
                                 setQuery('');
                             }}
                             style={searchFieldStyles.clearButton}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="fill"
                                 color={theme.black.third}
-                                name="close-circle"
+                                name="x-circle"
                                 size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                             />
                         </Pressable>
@@ -228,9 +231,10 @@ const SharedTimetableMemberPickerSheet = ({
                                     </Text>
                                 </View>
                                 {selected ? (
-                                    <Ionicons
+                                    <PhosphorFeatureIcon
+                                        weight="fill"
                                         color={theme.themeColor}
-                                        name="checkmark-circle"
+                                        name="check-circle"
                                         size={scale(21)}
                                     />
                                 ) : null}

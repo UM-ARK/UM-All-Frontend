@@ -11,7 +11,7 @@ import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import { useTheme } from './ThemeContext';
 import { scale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { openLink } from '../utils/browser';
 import { handleImageDownload } from '../utils/fileKits';
 import { getImageQrDisplayHost, getImageQrHttpUrl, normalizeImageQrResults } from '../utils/imageQrKits';
@@ -59,7 +59,8 @@ const ViewerChromeButton = ({
             {loading ? (
                 <ActivityIndicator color={trueBlack} size="small" />
             ) : (
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="regular"
                     name={iconName}
                     color={trueBlack}
                     size={iconSize}
@@ -208,8 +209,9 @@ const ImageQrResultSheet = ({
                                             backgroundColor: theme.tonal.primary15,
                                         },
                                     ]}>
-                                    <Ionicons
-                                        name="copy-outline"
+                                    <PhosphorFeatureIcon
+                                        weight="regular"
+                                        name="copy"
                                         color={theme.themeColor}
                                         size={scale(18)}
                                     />
@@ -228,8 +230,9 @@ const ImageQrResultSheet = ({
                                                 backgroundColor: theme.themeColor,
                                             },
                                         ]}>
-                                        <Ionicons
-                                            name="open-outline"
+                                        <PhosphorFeatureIcon
+                                            weight="regular"
+                                            name="arrow-square-out"
                                             color={theme.trueWhite}
                                             size={scale(18)}
                                         />
@@ -439,7 +442,7 @@ const ARKImageView = forwardRef((props, ref) => {
                     <View style={styles.headerRow} collapsable={false}>
                         <View style={styles.headerSpacer} />
                         <ViewerChromeButton
-                            iconName="close"
+                            iconName="x"
                             label="關閉"
                             onPress={onPressClose}
                             trueWhite={trueWhite}
@@ -469,7 +472,7 @@ const ARKImageView = forwardRef((props, ref) => {
                     )}
                     <View style={styles.footerActions}>
                         <ViewerChromeButton
-                            iconName="qr-code-outline"
+                            iconName="qr-code"
                             label={t('識別二維碼')}
                             size={scale(50)}
                             loading={qrScanning}
@@ -479,7 +482,7 @@ const ARKImageView = forwardRef((props, ref) => {
                             trueBlack={trueBlack}
                         />
                         <ViewerChromeButton
-                            iconName="download-outline"
+                            iconName="download-simple"
                             label={t('保存圖片')}
                             size={scale(50)}
                             onPress={() => handleSaveImage(currentImageIndex)}

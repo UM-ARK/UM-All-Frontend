@@ -16,7 +16,7 @@ import { Image } from 'expo-image';
 import useFeedImageRatio from './useFeedImageRatio';
 import { useRecyclingState } from '@shopify/flash-list';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const BORDER_RADIUS = scale(8);
 const DEFAULT_CARD_WIDTH = scale(160);
@@ -165,8 +165,9 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                                         theme.tonal.primary15,
                                 },
                             ]}>
-                            <Ionicons
-                                name="person-circle-outline"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="user-circle"
                                 size={scale(14)}
                                 color={theme.themeColor}
                             />
@@ -179,13 +180,13 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                     </Text>
                     {likeCount > 0 ? (
                         <View style={styles.metric}>
-                            <Ionicons name="heart-outline" size={scale(12)} color={black.third} />
+                            <PhosphorFeatureIcon weight="regular" name="heart" size={scale(12)} color={black.third} />
                             <Text style={[styles.metricText, { color: black.third }]}>{likeCount}</Text>
                         </View>
                     ) : null}
                     {replyCount > 0 ? (
                         <View style={styles.metric}>
-                            <Ionicons name="chatbubble-outline" size={scale(12)} color={black.third} />
+                            <PhosphorFeatureIcon weight="regular" name="chat-circle" size={scale(12)} color={black.third} />
                             <Text style={[styles.metricText, { color: black.third }]}>{replyCount}</Text>
                         </View>
                     ) : null}

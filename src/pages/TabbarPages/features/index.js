@@ -85,7 +85,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { FlatGrid } from 'react-native-super-grid';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import * as Clipboard from 'expo-clipboard';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
 import { Check } from 'phosphor-react-native/src/icons/Check';
@@ -986,8 +986,9 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                                     columnGap: scale(4),
                                     marginTop: verticalScale(4),
                                 }}>
-                                <Ionicons
-                                    name="link-outline"
+                                <PhosphorFeatureIcon
+                                    weight="regular"
+                                    name="link"
                                     size={scale(12)}
                                     color={black.third}
                                 />
@@ -1377,7 +1378,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                             backgroundColor: featuresScreen.cardBg,
                             marginTop: sectionBlocks.length > 0 ? verticalScale(10) : 0,
                         }]}>
-                        <Ionicons name="calendar-outline" size={scale(19)} color={accentForeground} />
+                        <PhosphorFeatureIcon weight="regular" name="calendar" size={scale(19)} color={accentForeground} />
                         <View style={{ flex: 1 }}>
                             <Text style={[uiStyle.defaultText, { color: black.main, fontSize: scale(14), fontWeight: '600' }]}>
                                 {dateGroups.length === 1 ? <SearchMatch text={dateGroups[0].title[isTc ? 'zh' : 'en']} query={searchQuery} title={dateGroups[0].title} />
@@ -1581,7 +1582,7 @@ export default function Index() {
             hitSlop={8}
             onPress={closeDates}>
             <View style={featuresNativeHeaderStyles.iconButton}>
-                <Ionicons name="chevron-back" size={scale(22)} color={black.main} />
+                <PhosphorFeatureIcon weight="regular" name="caret-left" size={scale(22)} color={black.main} />
             </View>
         </ScalePressable>
     ), [black.main, closeDates, t]);

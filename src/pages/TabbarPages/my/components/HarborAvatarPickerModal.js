@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 
 import {FlashList} from '@shopify/flash-list';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
@@ -90,9 +90,10 @@ const HarborAvatarPickerModal = ({
                             hitSlop={scale(8)}
                             onPress={handleClose}
                             style={styles.closeButton}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 color={theme.black.second}
-                                name="close"
+                                name="x"
                                 size={scale(22)}
                             />
                         </ScalePressable>
@@ -169,9 +170,10 @@ const HarborAvatarPickerModal = ({
                                                             theme.themeColor,
                                                     },
                                                 ]}>
-                                                <Ionicons
+                                                <PhosphorFeatureIcon
+                                                    weight="bold"
                                                     color={theme.trueWhite}
-                                                    name="checkmark"
+                                                    name="check"
                                                     size={scale(13)}
                                                 />
                                             </View>
@@ -220,9 +222,10 @@ const HarborAvatarPickerModal = ({
                                         style={styles.uploadPreview}
                                     />
                                 ) : (
-                                    <Ionicons
+                                    <PhosphorFeatureIcon
+                                        weight="regular"
                                         color={theme.themeColor}
-                                        name="image-outline"
+                                        name="image"
                                         size={scale(18)}
                                     />
                                 )}

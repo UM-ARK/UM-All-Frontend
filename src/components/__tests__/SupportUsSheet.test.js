@@ -75,13 +75,6 @@ jest.mock('../../pages/TabbarPages/info/home/search/components/PhosphorFeatureIc
     };
 });
 
-jest.mock('@react-native-vector-icons/ionicons', () => {
-    const ReactLib = require('react');
-    return function MockIonicons(props) {
-        return ReactLib.createElement('Ionicons', props);
-    };
-});
-
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({t: key => key}),
 }));

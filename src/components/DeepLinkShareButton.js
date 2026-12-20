@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
 import { scale } from 'react-native-size-matters';
 
 import { trigger } from '../utils/trigger';
@@ -16,8 +16,8 @@ const DeepLinkShareButton = ({ accessibilityLabel, onPress, themeColor }) => (
             onPress();
         }}
         style={styles.button}>
-        <MaterialCommunityIcons
-            name="share-variant-outline"
+        <ShareNetwork
+            weight="regular"
             size={scale(20)}
             color={themeColor}
         />

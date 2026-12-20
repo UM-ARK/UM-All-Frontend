@@ -4,7 +4,7 @@ import {
     ActivityIndicator,
     StyleSheet,
 } from 'react-native';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -96,7 +96,7 @@ function ClubSearchBar({
                         liquidGlass={liquidGlass}
                         containerStyle={styles.pill}
                         fieldStyle={{ backgroundColor: searchFieldBg }}>
-                        <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={black.third} />
+                        <PhosphorFeatureIcon weight="regular" name="search" size={SEARCH_FIELD_ICON_SIZE} color={black.third} />
                         <TextInput
                             ref={inputRef}
                             value={value}
@@ -129,8 +129,9 @@ function ClubSearchBar({
                                 accessibilityLabel={clearAccessibilityLabel ?? t('club:A11Y_CLEAR_SEARCH')}
                                 style={searchFieldStyles.clearButton}
                             >
-                                <Ionicons
-                                    name="close-circle"
+                                <PhosphorFeatureIcon
+                                    weight="fill"
+                                    name="x-circle"
                                     size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                                     color={black.third}
                                 />

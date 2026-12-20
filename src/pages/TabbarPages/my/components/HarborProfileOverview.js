@@ -2,7 +2,6 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -218,8 +217,9 @@ const HarborProfileOverview = ({
                             </View>
                         ) : null}
                         <View style={myCardStyles.iconColumn}>
-                            <Ionicons
-                                name="chevron-forward"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-right"
                                 size={scale(17)}
                                 color={theme.black.third}
                             />

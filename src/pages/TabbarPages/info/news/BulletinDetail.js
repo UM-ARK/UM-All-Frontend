@@ -12,7 +12,7 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
@@ -244,7 +244,7 @@ const BulletinDetail = ({ route, navigation }) => {
                 theme.viewShadow,
             ]}>
             <View style={[styles.stateIconWrap, { backgroundColor: theme.tonal.primary15 }]}>
-                <Ionicons name={icon} size={scale(26)} color={theme.themeColor} />
+                <PhosphorFeatureIcon weight="duotone" name={icon} size={scale(26)} color={theme.themeColor} />
             </View>
             <Text style={[styles.stateTitle, { color: theme.black.main }]}>
                 {title}
@@ -274,7 +274,8 @@ const BulletinDetail = ({ route, navigation }) => {
                                 },
                             ]}>
                             {action.icon ? (
-                                <Ionicons
+                                <PhosphorFeatureIcon
+                                    weight="regular"
                                     name={action.icon}
                                     size={scale(17)}
                                     color={theme.themeColor}
@@ -307,19 +308,19 @@ const BulletinDetail = ({ route, navigation }) => {
         );
     } else if (error) {
         body = renderStateCard({
-            icon: 'alert-circle-outline',
+            icon: 'warning-circle',
             title: t('公告載入失敗'),
             hint: t('請檢查網絡後再試'),
             actions: [
                 {
                     label: t('重試'),
-                    icon: 'refresh',
+                    icon: 'arrow-clockwise',
                     primary: true,
                     onPress: handleRetry,
                 },
                 {
                     label: t('查看原文'),
-                    icon: 'open-outline',
+                    icon: 'arrow-square-out',
                     onPress: handleOpenOriginal,
                     disabled: !bulletinUrl,
                 },
@@ -327,12 +328,12 @@ const BulletinDetail = ({ route, navigation }) => {
         });
     } else if (restricted) {
         body = renderStateCard({
-            icon: 'lock-closed-outline',
+            icon: 'lock',
             title: t('此公告需登入 UMPASS 查看完整內容'),
             actions: [
                 {
                     label: t('查看原文'),
-                    icon: 'open-outline',
+                    icon: 'arrow-square-out',
                     primary: true,
                     onPress: handleOpenOriginal,
                     disabled: !bulletinUrl,
@@ -341,12 +342,12 @@ const BulletinDetail = ({ route, navigation }) => {
         });
     } else if (displayedSections.length === 0 && attachments.length === 0) {
         body = renderStateCard({
-            icon: 'document-text-outline',
+            icon: 'file-text',
             title: t('此公告暫無內容'),
             actions: [
                 {
                     label: t('查看原文'),
-                    icon: 'open-outline',
+                    icon: 'arrow-square-out',
                     primary: true,
                     onPress: handleOpenOriginal,
                     disabled: !bulletinUrl,
@@ -418,8 +419,9 @@ const BulletinDetail = ({ route, navigation }) => {
                                                 styles.attachmentIconWrap,
                                                 { backgroundColor: theme.tonal.primary15 },
                                             ]}>
-                                            <Ionicons
-                                                name="document-text-outline"
+                                            <PhosphorFeatureIcon
+                                                weight="regular"
+                                                name="file-text"
                                                 size={scale(20)}
                                                 color={theme.themeColor}
                                             />
@@ -429,8 +431,9 @@ const BulletinDetail = ({ route, navigation }) => {
                                             numberOfLines={2}>
                                             {title}
                                         </Text>
-                                        <Ionicons
-                                            name="open-outline"
+                                        <PhosphorFeatureIcon
+                                            weight="regular"
+                                            name="arrow-square-out"
                                             size={scale(18)}
                                             color={theme.black.third}
                                         />

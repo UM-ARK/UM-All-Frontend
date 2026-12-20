@@ -10,7 +10,7 @@ import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {FlashList} from '@shopify/flash-list';
 import {useTranslation} from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -195,7 +195,8 @@ const HarborBadgesPage = ({navigation}) => {
                                         {item.name}
                                     </Text>
                                     {item.isFavorite ? (
-                                        <Ionicons
+                                        <PhosphorFeatureIcon
+                                            weight="fill"
                                             name="star"
                                             size={scale(14)}
                                             color={theme.secondThemeColor}
@@ -241,8 +242,8 @@ const HarborBadgesPage = ({navigation}) => {
                     <HarborEmptyState
                         icon={
                             loadError
-                                ? 'cloud-offline-outline'
-                                : 'ribbon-outline'
+                                ? 'cloud-slash'
+                                : 'award'
                         }
                         title={
                             loadError

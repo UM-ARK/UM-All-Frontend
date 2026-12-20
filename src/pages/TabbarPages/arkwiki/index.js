@@ -7,7 +7,6 @@ import {
     View,
 } from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
 import { FlashList } from '@shopify/flash-list';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -340,7 +339,7 @@ const WikiHome = ({navigation}) => {
                     searchFieldStyles.borderedField,
                     {backgroundColor: featuresScreen.searchBg, borderColor: featuresScreen.searchBg},
                 ]}>
-                <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={theme.black.third} />
+                <PhosphorFeatureIcon weight="regular" name="search" size={SEARCH_FIELD_ICON_SIZE} color={theme.black.third} />
                 <Text
                     numberOfLines={1}
                     maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}

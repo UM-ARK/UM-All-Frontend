@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Platform, StyleSheet, View, useWindowDimensions} from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import ActionSheet, {ScrollView, SheetGestureBlocker} from './ControlledActionSheet';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
@@ -111,7 +111,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
             <View style={[styles.sheet, compactHeight && styles.compactSheet]}>
                 <View style={styles.header}>
                     <View style={[styles.badge, {backgroundColor: theme.tonal.primary15}]}>
-                        <Ionicons name="sparkles" size={scale(22)} color={theme.themeColor} accessible={false} />
+                        <PhosphorFeatureIcon weight="fill" name="sparkles" size={scale(22)} color={theme.themeColor} accessible={false} />
                     </View>
                     <View style={styles.headerText}>
                         <Text accessibilityRole="header" style={[styles.title, {color: theme.black.main}]}>
@@ -129,7 +129,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                         hitSlop={6}
                         onPress={() => hideSheet(onDismissLater)}
                         style={[styles.closeButton, {backgroundColor: theme.tonal.primary08}]}>
-                        <Ionicons name="close" size={scale(22)} color={theme.black.second} accessible={false} />
+                        <PhosphorFeatureIcon weight="regular" name="x" size={scale(22)} color={theme.black.second} accessible={false} />
                     </ScalePressable>
                 </View>
 
@@ -166,7 +166,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                                     {section.items.map((item, itemIndex) => (
                                         <View key={`${sectionIndex}-${itemIndex}-${item.text}`} style={styles.highlightRow}>
                                             {item.isBullet ? (
-                                                <Ionicons name="checkmark-circle" size={scale(15)} color={theme.themeColor} accessible={false} style={styles.highlightIcon} />
+                                                <PhosphorFeatureIcon weight="fill" name="check-circle" size={scale(15)} color={theme.themeColor} accessible={false} style={styles.highlightIcon} />
                                             ) : null}
                                             <Text style={[styles.body, styles.highlightText, {color: theme.black.second}]}>
                                                 {item.heading ? (
@@ -195,7 +195,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                             haptic={false}
                             compact={compactHeight}
                             style={compactHeight && styles.compactUpdateButton}
-                            leadingIcon={isAndroid ? <Ionicons name={googlePlayAvailable ? 'logo-google-playstore' : 'globe-outline'} size={scale(18)} color={theme.trueWhite} accessible={false} /> : null}
+                            leadingIcon={isAndroid ? <PhosphorFeatureIcon weight="regular" name={googlePlayAvailable ? 'google-play-logo' : 'globe'} size={scale(18)} color={theme.trueWhite} accessible={false} /> : null}
                             trailingIcon={!isAndroid ? <AnimatedActionIcon name="open" size={scale(17)} color={theme.trueWhite} /> : null}
                             onPress={() => handlePressUpdate(primaryUrl)}
                         />
@@ -207,7 +207,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                                 haptic={false}
                                 compact={compactHeight}
                                 style={compactHeight && styles.compactUpdateButton}
-                                leadingIcon={<Ionicons name={secondaryChannel.icon} size={scale(18)} color={theme.accentForeground} accessible={false} />}
+                                leadingIcon={<PhosphorFeatureIcon weight="regular" name={secondaryChannel.icon} size={scale(18)} color={theme.accentForeground} accessible={false} />}
                                 onPress={() => handlePressUpdate(secondaryChannel.url)}
                             />
                         ) : null}
@@ -223,7 +223,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                                             accessibilityRole="link"
                                             onPress={() => handlePressUpdate(channel.url)}
                                             style={styles.channel}>
-                                            <Ionicons name={channel.icon} size={scale(15)} color={theme.themeColor} accessible={false} />
+                                            <PhosphorFeatureIcon weight="regular" name={channel.icon} size={scale(15)} color={theme.themeColor} accessible={false} />
                                             <Text style={[styles.detail, styles.channelLabel, {color: theme.themeColor}]}>{t(channel.label)}</Text>
                                         </ScalePressable>
                                     ))}

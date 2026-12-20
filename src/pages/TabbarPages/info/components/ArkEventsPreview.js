@@ -10,7 +10,7 @@ import ArkEventRow from './ArkEventRow';
 import { NavigationContext } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const staticStyles = StyleSheet.create({
     container: {
@@ -152,7 +152,7 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
                             }}>
                             {allLabel}
                         </Text>
-                        <Ionicons name="chevron-forward" size={scale(14)} color={themeColor} />
+                        <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(14)} color={themeColor} />
                     </ScalePressable>
                 )}
             </View>

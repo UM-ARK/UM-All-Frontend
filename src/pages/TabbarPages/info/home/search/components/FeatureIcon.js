@@ -3,8 +3,6 @@ import {View, StyleSheet} from 'react-native';
 
 import {Image} from 'expo-image';
 import {scale} from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 
 import {useTheme} from '../../../../../../components/ThemeContext';
 import PhosphorFeatureIcon, {phosphorFeatureIcons} from './PhosphorFeatureIcon';
@@ -49,26 +47,6 @@ const FeatureIcon = ({item, size = scale(20), muted = false, showBackground = tr
             );
         }
 
-        if (item.icon_type === 'ionicons') {
-            return (
-                <Ionicons
-                    name={item.icon_name}
-                    size={size}
-                    color={iconColor}
-                />
-            );
-        }
-
-        if (item.icon_type === 'MaterialCommunityIcons') {
-            return (
-                <MaterialCommunityIcons
-                    name={item.icon_name}
-                    size={size + scale(2)}
-                    color={iconColor}
-                />
-            );
-        }
-
         if (item.icon_type === 'img' && item.icon_name) {
             return (
                 <Image
@@ -80,7 +58,7 @@ const FeatureIcon = ({item, size = scale(20), muted = false, showBackground = tr
             );
         }
 
-        return <Ionicons name="apps-outline" size={size} color={iconColor} />;
+        return <PhosphorFeatureIcon weight="duotone" name="grid" size={size} color={iconColor} />;
     };
 
     if (!showBackground) {

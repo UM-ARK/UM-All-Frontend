@@ -5,8 +5,7 @@ import { WebView } from 'react-native-webview';
 import { Header } from '@rneui/themed';
 import { scale } from 'react-native-size-matters';
 import { Image } from 'expo-image';
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
 import Text from '../../../components/AppText';
@@ -148,8 +147,9 @@ const ARKWiki = (props) => {
                         }}
                         onPress={returnWikiHome}
                     >
-                        <MaterialCommunityIcons
-                            name="home-outline"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="home"
                             size={scale(28)}
                             color={themeColor}
                         />
@@ -168,8 +168,9 @@ const ARKWiki = (props) => {
                                 trigger();
                             }}
                         >
-                            <MaterialCommunityIcons
-                                name="arrow-left-circle-outline"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-left"
                                 size={scale(25)}
                                 color={themeColor}
                             />
@@ -189,8 +190,9 @@ const ARKWiki = (props) => {
                                 trigger();
                             }}
                         >
-                            <MaterialCommunityIcons
-                                name="arrow-right-circle-outline"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-right"
                                 size={scale(25)}
                                 color={themeColor}
                             />
@@ -229,7 +231,8 @@ const ARKWiki = (props) => {
                             // webviewRef.current?.reload();
                         }}
                     >
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="regular"
                             name="search"
                             size={scale(25)}
                             color={themeColor}
@@ -248,8 +251,9 @@ const ARKWiki = (props) => {
                             trigger();
                         }}
                     >
-                        <MaterialCommunityIcons
-                            name="refresh"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="arrow-clockwise"
                             size={scale(28)}
                             color={themeColor}
                         />
@@ -274,8 +278,9 @@ const ARKWiki = (props) => {
                             });
                         }}
                     >
-                        <MaterialCommunityIcons
-                            name="share-variant"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="share-network"
                             size={scale(23)}
                             color={themeColor}
                         />

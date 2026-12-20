@@ -144,6 +144,23 @@ import { Sunglasses } from 'phosphor-react-native/src/icons/Sunglasses';
 import { Translate } from 'phosphor-react-native/src/icons/Translate';
 import { Umbrella } from 'phosphor-react-native/src/icons/Umbrella';
 import { Coffee } from 'phosphor-react-native/src/icons/Coffee';
+import { ArrowRight } from 'phosphor-react-native/src/icons/ArrowRight';
+import { ArrowUp } from 'phosphor-react-native/src/icons/ArrowUp';
+import { ArrowSquareUp } from 'phosphor-react-native/src/icons/ArrowSquareUp';
+import { At } from 'phosphor-react-native/src/icons/At';
+import { Checks } from 'phosphor-react-native/src/icons/Checks';
+import { CheckSquare } from 'phosphor-react-native/src/icons/CheckSquare';
+import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
+import { EnvelopeSimpleOpen } from 'phosphor-react-native/src/icons/EnvelopeSimpleOpen';
+import { GooglePlayLogo } from 'phosphor-react-native/src/icons/GooglePlayLogo';
+import { Minus } from 'phosphor-react-native/src/icons/Minus';
+import { NavigationArrow } from 'phosphor-react-native/src/icons/NavigationArrow';
+import { QrCode } from 'phosphor-react-native/src/icons/QrCode';
+import { Rocket } from 'phosphor-react-native/src/icons/Rocket';
+import { Smiley } from 'phosphor-react-native/src/icons/Smiley';
+import { Square } from 'phosphor-react-native/src/icons/Square';
+import { Tray } from 'phosphor-react-native/src/icons/Tray';
+import { Warning } from 'phosphor-react-native/src/icons/Warning';
 
 // 靜態按需匯入 Phosphor Duotone 圖標（線性描邊＋輕量雙色填底），兼顧層次感與打包體積
 export const phosphorFeatureIcons = {
@@ -315,6 +332,25 @@ export const phosphorFeatureIcons = {
     translate: Translate,
     umbrella: Umbrella,
     coffee: Coffee,
+
+    // 共用操作及通知
+    'arrow-right': ArrowRight,
+    'arrow-up': ArrowUp,
+    'arrow-square-up': ArrowSquareUp,
+    at: At,
+    checks: Checks,
+    'check-square': CheckSquare,
+    'download-simple': DownloadSimple,
+    'envelope-open': EnvelopeSimpleOpen,
+    'google-play-logo': GooglePlayLogo,
+    minus: Minus,
+    'navigation-arrow': NavigationArrow,
+    'qr-code': QrCode,
+    rocket: Rocket,
+    smiley: Smiley,
+    square: Square,
+    tray: Tray,
+    warning: Warning,
 };
 
 export default function PhosphorFeatureIcon({
@@ -323,6 +359,7 @@ export default function PhosphorFeatureIcon({
     color,
     weight = 'duotone',
     style,
+    accessible,
 }) {
     const IconComponent = phosphorFeatureIcons[name] || SquaresFour;
     return (
@@ -331,6 +368,7 @@ export default function PhosphorFeatureIcon({
             color={color}
             weight={weight}
             style={style}
+            accessible={accessible}
         />
     );
 }

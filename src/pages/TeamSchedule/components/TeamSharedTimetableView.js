@@ -7,7 +7,7 @@ import {Pressable, StyleSheet, View} from 'react-native';
 import {useIsFocused} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
@@ -133,7 +133,7 @@ const TeamSharedTimetableView = ({
             ) : (
                 <>
                     <View style={[styles.sharingBadge, {backgroundColor: theme.tonal.primary08}]}>
-                        <Ionicons name={selectedResolved?.sharedTimetable?.sharingLevel === 'course_identity' ? 'school-outline' : 'time-outline'} color={theme.themeColor} size={scale(14)} />
+                        <PhosphorFeatureIcon weight="regular" name={selectedResolved?.sharedTimetable?.sharingLevel === 'course_identity' ? 'graduation-cap' : 'clock'} color={theme.themeColor} size={scale(14)} />
                         <Text style={[styles.sharingBadgeText, {color: theme.black.second}]}>{selectedResolved?.sharedTimetable?.sharingLevel === 'course_identity' ? t('共享 Course Code + Section') : t('只共享上課時間')}</Text>
                     </View>
                     <WeeklyOverview meetings={selectedResolved?.resolved.meetings || []} navigation={navigation} />

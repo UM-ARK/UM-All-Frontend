@@ -4,7 +4,11 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
-import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import {Calendar} from 'phosphor-react-native/src/icons/Calendar';
+import {CloudSlash} from 'phosphor-react-native/src/icons/CloudSlash';
+import {LinkBreak} from 'phosphor-react-native/src/icons/LinkBreak';
+import {LockKey} from 'phosphor-react-native/src/icons/LockKey';
+import {WarningCircle} from 'phosphor-react-native/src/icons/WarningCircle';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
@@ -73,6 +77,14 @@ export const TeamScheduleSkeletonList = ({rows = 3, style}) => {
     );
 };
 
+const stateIcons = {
+    'calendar-blank-outline': Calendar,
+    'cloud-off-outline': CloudSlash,
+    'link-off': LinkBreak,
+    'account-lock-outline': LockKey,
+    'alert-circle-outline': WarningCircle,
+};
+
 /**
  * 全頁／區塊空狀態或錯誤大狀態
  */
@@ -86,6 +98,8 @@ export const TeamScheduleFullState = ({
 }) => {
     const {theme} = useTheme();
 
+    const StateIcon = stateIcons[icon] || Calendar;
+
     return (
         <View style={styles.fullState}>
             <View
@@ -93,8 +107,8 @@ export const TeamScheduleFullState = ({
                     styles.stateIcon,
                     {backgroundColor: theme.tonal.primary15},
                 ]}>
-                <MaterialCommunityIcons
-                    name={icon}
+                <StateIcon
+                    weight="duotone"
                     size={scale(30)}
                     color={theme.themeColor}
                 />
@@ -165,8 +179,8 @@ export const TeamScheduleInlineError = ({
                     borderColor: theme.tonal.unread30,
                 },
             ]}>
-            <MaterialCommunityIcons
-                name="alert-circle-outline"
+            <WarningCircle
+                weight="regular"
                 size={scale(18)}
                 color={theme.unread}
             />

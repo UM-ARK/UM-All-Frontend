@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { HeaderBackButton } from '@react-navigation/elements';
 
 import ScalePressable from '../components/ScalePressable';
@@ -62,7 +62,7 @@ const ModalAndroidBackButton = ({ navigation, tintColor }) => (
             styles.androidBackButton,
             { backgroundColor: `${tintColor}14` },
         ]}>
-        <Ionicons name="chevron-back" size={22} color={tintColor} />
+        <PhosphorFeatureIcon weight="regular" name="caret-left" size={22} color={tintColor} />
     </ScalePressable>
 );
 

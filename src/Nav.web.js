@@ -3,7 +3,7 @@
 // 論壇、Wiki、推送、快捷操作等純手機能力不進 web 包
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { TouchableOpacity } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {
     NavigationContainer,
     useNavigationContainerRef,
@@ -130,8 +130,9 @@ const Nav = () => {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                             }}>
-                            <Ionicons
-                                name="chevron-back"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-left"
                                 size={22}
                                 color={black.main}
                             />

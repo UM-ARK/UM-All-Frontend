@@ -1,7 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -17,8 +17,9 @@ const HarborSectionHeader = ({
     const {theme} = useTheme();
     const hasAction = Boolean(onAction || showAction);
     const actionIcon = (
-        <Ionicons
-            name="chevron-forward"
+        <PhosphorFeatureIcon
+            weight="regular"
+            name="caret-right"
             size={scale(14)}
             color={theme.black.third}
         />

@@ -46,12 +46,6 @@ import {
     WHAT_2_REG,
 } from '../../../utils/pathMap';
 
-const iconTypes = {
-    ionicons: 'ionicons',
-    materialCommunityIcons: 'MaterialCommunityIcons',
-    img: 'img',
-};
-
 export const getFunctionArr = (t) => [
     {
         title: t('出行', { ns: 'features' }),
@@ -59,8 +53,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('校園資訊', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'bus-stop',
                 phosphorIcon: 'bus',
                 fn_name: t('校園巴士', { ns: 'features' }),
                 needLogin: false,
@@ -70,8 +62,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Bus, Shuttle, Transport, Loop, Campus, 巴士, 校巴, 接駁, 交通, 到站, 班次, 環校, 校園',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'map',
                 phosphorIcon: 'map',
                 iconTone: 'core',
                 fn_name: t('校園地圖', { ns: 'features' }),
@@ -95,8 +85,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Campus Map, Map, Navigation, Location, 地圖, 導航, 位置, 建築, 教學樓',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'car-brake-parking',
                 phosphorIcon: 'parking',
                 fn_name: t('車位', { ns: 'features' }),
                 needLogin: false,
@@ -106,8 +94,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Parking, Car Park, Parking Lot, Available Spaces, 車位, 停車, 泊車, 車場, 剩餘',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'car-multiple',
                 phosphorIcon: 'ticket',
                 iconTone: 'life',
                 searchCategoryAlias: t('預約服務', { ns: 'features' }),
@@ -137,8 +123,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('校園資訊', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'silverware-fork-knife',
                 phosphorIcon: 'utensils',
                 fn_name: t('飯堂排隊', { ns: 'features' }),
                 needLogin: false,
@@ -153,8 +137,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Canteen Queue, Dining Hall, LCWC, W22, 飯堂, 排隊, 人數, 食堂, 餐廳, 統計',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'food',
                 phosphorIcon: 'burger',
                 fn_name: t('書院餐單', { ns: 'features' }),
                 needLogin: false,
@@ -168,8 +150,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Residential College Menu, Dining, Food, Meal, 餐單, 菜單, 飲食, 食堂, 書院',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'clock-time-four-outline',
                 phosphorIcon: 'clock',
                 iconTone: 'core',
                 fn_name: t('幹飯時間', { ns: 'features' }),
@@ -187,8 +167,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('校園資訊', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'map-marker-multiple',
                 phosphorIcon: 'projector-screen',
                 fn_name: t('課室佔用', { ns: 'features' }),
                 needLogin: false,
@@ -209,8 +187,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Classroom, Occupancy, Availability, Room, 課室, 教室, 空房, 使用情況, 空閒',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'console-network',
                 phosphorIcon: 'desktop',
                 iconTone: 'core',
                 fn_name: t('E6電腦', { ns: 'features' }),
@@ -232,8 +208,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Computer, Computer Room, E6, Lab, 電腦, 電腦室, 機房, 實驗室',
             },
             {
-                icon_type: iconTypes.ionicons,
-                icon_name: 'library',
                 phosphorIcon: 'book-open',
                 iconTone: 'core',
                 fn_name: t('圖書館', { ns: 'features' }),
@@ -255,8 +229,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Library, Books, Resources, Search, 圖書館, 書, 藏書, 資源, 人數',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'clipboard-clock',
                 phosphorIcon: 'calendar-check',
                 searchCategoryAlias: t('預約服務', { ns: 'features' }),
                 fn_name: t('Lib房間', { ns: 'features' }),
@@ -278,8 +250,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('課業發展', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'alpha-m-circle-outline',
                 phosphorIcon: 'graduation-cap',
                 fn_name: 'Moodle',
                 needLogin: false,
@@ -300,8 +270,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Moodle, LMS, Learning, Course, Assignment, Deadline, 學習平台, 課程, 作業, 截止, DDL',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'ab-testing',
                 phosphorIcon: 'app-window',
                 fn_name: 'ISW',
                 needLogin: false,
@@ -315,8 +283,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'ISW, Student Information Web, Grades, Timetable, Payment, 學生系統, 成績, 課表, 繳費',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'ab-testing',
                 phosphorIcon: 'sparkles',
                 iconTone: 'live',
                 fn_name: 'New ISW',
@@ -331,8 +297,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'New ISW, Student Information Web, SIApp, 新版, 學生系統',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'database-search',
                 phosphorIcon: 'search-sparkle',
                 fn_name: t('選咩課', { ns: 'features' }),
                 needLogin: false,
@@ -353,8 +317,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'What2Reg, Course Review, Course Rating, UM Helper, 課程評論, 評分, 教授評價, 選課',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'table-clock',
                 phosphorIcon: 'kanban',
                 fn_name: t('課表模擬', { ns: 'features' }),
                 needLogin: false,
@@ -364,8 +326,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Timetable Simulation, Course Schedule, Planning, 課表, 時間表, 模擬, 選課, 規劃',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'eye-plus',
                 phosphorIcon: 'clipboard-check',
                 iconTone: 'live',
                 fn_name: t('預選課', { ns: 'features' }),
@@ -380,8 +340,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Pre-Enrolment, Course Registration, Pre-Registration, 預選, 選課, 課程註冊',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'file-table',
                 phosphorIcon: 'file-spreadsheet',
                 fn_name: t('預選表格', { ns: 'features' }),
                 needLogin: false,
@@ -395,8 +353,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Pre-Enrolment Excel, Course Table, Timetable, AddDrop, SharePoint, 預選課, 表格, 開課, 時間表, Excel',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'bank-plus',
                 phosphorIcon: 'arrow-left-right',
                 iconTone: 'alert',
                 fn_name: 'Add Drop',
@@ -411,8 +367,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Add Drop, Course Add Drop, Enrolment, 增補選, 加退選, 選課',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'calendar-today',
                 phosphorIcon: 'calendar',
                 searchCategoryAlias: t('校園資訊', { ns: 'features' }),
                 fn_name: t('校曆', { ns: 'features' }),
@@ -434,8 +388,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Calendar, Academic Calendar, Schedule, 校曆, 學年, 日程, 假期, 學期',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'timeline-alert',
                 phosphorIcon: 'alarm-clock',
                 iconTone: 'alert',
                 fn_name: t('重要日期', { ns: 'features' }),
@@ -450,8 +402,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Important Dates, Academic Calendar, Deadline, Add Drop, 日期, 考試, 選課, 截止, 學年, 學期開始, 復學, 學分增修, 預選科目, 增選, 退選, 退修, 豁免修讀語言, 免修, 轉修, 退修副修, 期末, 成績表, 補考, 暑期研究項目, 夏季學期',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'cow',
                 phosphorIcon: 'award',
                 iconTone: 'life',
                 fn_name: t('全人發展', { ns: 'features' }),
@@ -466,8 +416,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Whole Person Development, WP, Activities, 全人, 發展, 活動, 積分',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'dolphin',
                 phosphorIcon: 'globe',
                 iconTone: 'live',
                 fn_name: t('交流', { ns: 'features' }),
@@ -482,8 +430,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Exchange, Study Abroad, International, 交流, 留學, 出國, 國際',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'dice-multiple',
                 phosphorIcon: 'trophy',
                 iconTone: 'life',
                 fn_name: t('獎學金', { ns: 'features' }),
@@ -505,8 +451,7 @@ export const getFunctionArr = (t) => [
                 keywords: 'Scholarship, Awards, Financial Aid, 獎學金, 獎助學金, 資助, 獲獎',
             },
             // {
-            //     icon_type: iconTypes.materialCommunityIcons,
-            //     icon_name: 'typewriter',
+            //     phosphorIcon: 'note-pencil',
             //     fn_name: t('論文計劃', { ns: 'features' }),
             //     needLogin: false,
             //     go_where: 'Linking',
@@ -526,8 +471,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('預約服務', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'dumbbell',
                 phosphorIcon: 'dumbbell',
                 searchCategoryAlias: t('校園資訊', { ns: 'features' }),
                 fn_name: t('健身人數', { ns: 'features' }),
@@ -542,8 +485,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Fitness Room, Gym, Usage, Occupancy, 健身, 健身房, 人數, 使用情況, 佔用',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'basketball',
                 phosphorIcon: 'basketball',
                 iconTone: 'life',
                 fn_name: t('體育預訂', { ns: 'features' }),
@@ -565,8 +506,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Sports Booking, Sports Facilities, Gym, Court, 體育, 運動, 場館, 健身, 預約',
             },
             {
-                icon_type: iconTypes.ionicons,
-                icon_name: 'logo-dropbox',
                 phosphorIcon: 'building',
                 fn_name: t('場地預約', { ns: 'features' }),
                 needLogin: false,
@@ -587,8 +526,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Venue Booking, Room Booking, Facility Booking, RBS, 場地, 房間, 預約, 資源預約',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'cloud-print',
                 phosphorIcon: 'printer',
                 iconTone: 'core',
                 fn_name: t('打印', { ns: 'features' }),
@@ -603,8 +540,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Print, Printing, Web Print, Upload, 打印, 列印, 上傳, 列印機',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'printer-search',
                 phosphorIcon: 'wallet',
                 iconTone: 'life',
                 searchCategoryAlias: t('校園資訊', { ns: 'features' }),
@@ -620,8 +555,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Print Balance, Printing, Credit, 打印, 餘額, 列印, 額度',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'hammer-wrench',
                 phosphorIcon: 'wrench',
                 iconTone: 'alert',
                 fn_name: t('維修預約', { ns: 'features' }),
@@ -643,8 +576,7 @@ export const getFunctionArr = (t) => [
                 keywords: 'Maintenance Booking, CMMS, Repair, Facility, 維修, 報修, 修理, 設施, 預約',
             },
             // {
-            //     icon_type: iconTypes.ionicons,
-            //     icon_name: 'book',
+            //     phosphorIcon: 'book-open',
             //     fn_name: t('Lib佔用', { ns: 'features' }),
             //     needLogin: false,
             //     go_where: 'Linking',
@@ -658,8 +590,6 @@ export const getFunctionArr = (t) => [
             //     keywords: 'Library Occupancy, Library Resources, Computer, Room, 圖書館, 佔用, 電腦, 房間, 資源',
             // },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'door-closed-lock',
                 phosphorIcon: 'filing-cabinet',
                 iconTone: 'core',
                 fn_name: t('儲物箱', { ns: 'features' }),
@@ -688,8 +618,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('校園資訊', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'view-grid-plus',
                 phosphorIcon: 'grid',
                 fn_name: 'Portal',
                 needLogin: false,
@@ -710,8 +638,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'More Services, Portal, MyUM, All Services, 更多服務, 更多, 服務, 門戶, 全部功能',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'passport',
                 phosphorIcon: 'passport',
                 iconTone: 'live',
                 searchCategoryAlias: t('預約服務', { ns: 'features' }),
@@ -734,8 +660,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'UM Pass, Password, Account, Settings, 密碼, 帳號, 設置, 修改密碼',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'badge-account',
                 phosphorIcon: 'badge-verified',
                 searchCategoryAlias: t('預約服務', { ns: 'features' }),
                 fn_name: t('證明文件', { ns: 'features' }),
@@ -750,8 +674,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Documents, Certificate, Student Card, Application, 證明, 文件, 學生證, 申請',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-question',
                 phosphorIcon: 'message-circle',
                 iconTone: 'life',
                 searchCategoryAlias: t('預約服務', { ns: 'features' }),
@@ -774,8 +696,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Feedback, Suggestion, Comment, Opinion, 意見, 建議, 反饋, 投訴',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'text-box-check',
                 phosphorIcon: 'package',
                 iconTone: 'alert',
                 fn_name: t('失物認領', { ns: 'features' }),
@@ -804,8 +724,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('校園資訊', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'bullhorn',
                 phosphorIcon: 'megaphone',
                 iconTone: 'alert',
                 fn_name: t('電子公告', { ns: 'features' }),
@@ -823,8 +741,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'E-Bulletin, Announcement, Notice, News, 公告, 通知, 消息, 更新',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'school',
                 phosphorIcon: 'landmark',
                 fn_name: t('學生會', { ns: 'features' }),
                 needLogin: false,
@@ -839,8 +755,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Student Union, UMSU, Announcement, 學生會, 通告, 學生組織',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-multiple',
                 phosphorIcon: 'building-office',
                 searchCategoryAlias: t('新生推薦', { ns: 'features' }),
                 fn_name: t('澳大部門', { ns: 'features' }),
@@ -851,8 +765,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'UM Departments, Organization, Office, 部門, 組織, 辦公室, 機構',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-supervisor-circle',
                 phosphorIcon: 'home',
                 iconTone: 'life',
                 searchCategoryAlias: t('新生推薦', { ns: 'features' }),
@@ -870,8 +782,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Residential College, RC, Dormitory, 書院, 宿舍, 住宿',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'message-text-outline',
                 phosphorIcon: 'messages-square',
                 iconTone: 'live',
                 fn_name: t('私信', { ns: 'features' }),
@@ -883,8 +793,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Harbor, Direct Message, Private Message, DM, Chat, Inbox, Conversation, 私信, 私訊, 消息, 聊天, 對話, 收件箱, 未讀',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-group',
                 phosphorIcon: 'users',
                 iconTone: 'live',
                 searchCategoryAlias: t('預約服務', { ns: 'features' }),
@@ -896,8 +804,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Team Schedule, Shared Timetable, Collaboration, Group, Invite, Availability, Meeting, 組隊, 協作, 共享, 課表, 邀請, 空閒時間, 約時間, 小組',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'book-search',
                 phosphorIcon: 'search',
                 searchCategoryAlias: t('課業發展', { ns: 'features' }),
                 fn_name: t('圖書資源', { ns: 'features' }),
@@ -912,8 +818,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Resource Search, Library Search, Library Resources, Books, Papers, 圖書資源, 圖書, 搜索, 文獻, 書籍, 資料',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-multiple',
                 phosphorIcon: 'contact-book',
                 iconTone: 'life',
                 searchCategoryAlias: t('新生推薦', { ns: 'features' }),
@@ -938,8 +842,6 @@ export const getFunctionArr = (t) => [
         searchCategoryAlias: t('新生推薦', { ns: 'features' }),
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-box',
                 phosphorIcon: 'user-check',
                 iconTone: 'live',
                 fn_name: t('新生註冊', { ns: 'features' }),
@@ -956,8 +858,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'New Student Registration, Freshman Registration, 註冊, 報到, 新生, 入學',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-heart',
                 phosphorIcon: 'images',
                 iconTone: 'core',
                 fn_name: t('圖文包', { ns: 'features' }),
@@ -974,8 +874,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Infographic, Guide, EELC, Freshman, 圖文, 指南, 新生, 課程要求',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'ghost',
                 phosphorIcon: 'compass',
                 fn_name: t('生存指南', { ns: 'features' }),
                 needLogin: false,
@@ -991,8 +889,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Survival Guide, Tips, Freshman, New Student, 指南, 攻略, 新生, 資訊',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'bag-suitcase',
                 phosphorIcon: 'luggage',
                 fn_name: t('內地生', { ns: 'features' }),
                 needLogin: false,
@@ -1008,8 +904,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Mainland Student, China, Freshman Guide, 內地, 中國, 新生, 入學',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'account-cash',
                 phosphorIcon: 'shield',
                 iconTone: 'alert',
                 fn_name: t('防詐騙', { ns: 'features' }),
@@ -1032,8 +926,6 @@ export const getFunctionArr = (t) => [
         iconTone: 'core',
         fn: [
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'human-dolly',
                 phosphorIcon: 'briefcase',
                 searchCategoryAlias: t('校園資訊', { ns: 'features' }),
                 fn_name: t('職位空缺', { ns: 'features' }),
@@ -1055,8 +947,6 @@ export const getFunctionArr = (t) => [
                 keywords: 'Job Vacancy, Job Openings, Recruitment, Career, 職位, 招聘, 工作, 空缺, 求職',
             },
             {
-                icon_type: iconTypes.materialCommunityIcons,
-                icon_name: 'forum',
                 phosphorIcon: 'anchor',
                 iconTone: 'life',
                 searchCategoryAlias: t('新生推薦', { ns: 'features' }),

@@ -17,7 +17,7 @@ import {
 import PagerView from 'react-native-pager-view';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -446,7 +446,8 @@ export default function NewsScreen() {
                                     accessibilityRole="button"
                                     accessibilityLabel={t('搜索', { ns: 'common' })}
                                     style={styles.customSearchSide}>
-                                    <Ionicons
+                                    <PhosphorFeatureIcon
+                                        weight="regular"
                                         name="search"
                                         size={scale(20)}
                                         color={themeColor}

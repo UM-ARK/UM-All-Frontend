@@ -13,7 +13,6 @@ import {StyleSheet, View} from 'react-native';
 
 import {useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
@@ -162,8 +161,9 @@ const TeamSchedulePreviewSection = forwardRef(
                         accessibilityLabel={t('了解組隊約時間')}
                         onPress={openIntro}
                         style={styles.infoButton}>
-                        <Ionicons
-                            name="information-circle-outline"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="info"
                             size={scale(16)}
                             color={theme.black.third}
                         />

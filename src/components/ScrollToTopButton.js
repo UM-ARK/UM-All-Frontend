@@ -9,7 +9,7 @@ import Animated, {
 
 import { ThemeContext } from './ThemeContext';
 import { trigger } from '../utils/trigger';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -191,7 +191,7 @@ const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, onScrollToT
                             ...(isLiquidGlassSupported ? {} : theme.floatingShadow),
                         }}
                     >
-                        <Ionicons name="arrow-up" size={scale(24)} color={theme.themeColor} />
+                        <PhosphorFeatureIcon weight="regular" name="arrow-up" size={scale(24)} color={theme.themeColor} />
                     </GlassView>
                 </Pressable>
             </Animated.View>

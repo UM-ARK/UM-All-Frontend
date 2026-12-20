@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { scale, verticalScale } from 'react-native-size-matters';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -163,7 +163,7 @@ export function ProfileLevel({ level, own = true, inline = false }) {
                     </Text>
                     {next ? (
                         <View style={[styles.next, { backgroundColor: theme.tonal.primary15 }]}>
-                            <Ionicons name="compass-outline" size={scale(20)} color={theme.accentForeground} />
+                            <PhosphorFeatureIcon weight="regular" name="compass" size={scale(20)} color={theme.accentForeground} />
                             <Text style={[styles.nextLabel, { color: theme.accentForeground }]}>{t('下一站')}</Text>
                             <Text style={[styles.nextRank, { color: theme.accentForeground }]}>
                                 LV {rank + 1} · {t(next)}
@@ -211,7 +211,7 @@ function ChatAction({ busy, restricted, onPress }) {
                         animationDuration: 220,
                         animationFillMode: 'forwards',
                     }}>
-                        <Ionicons name={restricted ? 'information-circle-outline' : 'paper-plane'} size={scale(16)} color={color} />
+                        <PhosphorFeatureIcon weight="regular" name={restricted ? 'info' : 'paper-plane-tilt'} size={scale(16)} color={color} />
                     </Animated.View>
                 )}
             </View>
@@ -255,7 +255,7 @@ export default function HarborProfileHeader({
             <Text numberOfLines={1} style={[styles.handle, { color: theme.black.third }]}>@{username}</Text>
             {umer || showRole ? (
                 <View style={styles.identity}>
-                    {umer ? <Ionicons name="school" size={scale(16)} color={accent} /> : null}
+                    {umer ? <PhosphorFeatureIcon weight="fill" name="graduation-cap" size={scale(16)} color={accent} /> : null}
                     <Text style={[styles.role, { color: accent }]}>
                         {[umer && 'UMer', showRole && t(role)].filter(Boolean).join('  ·  ')}
                     </Text>

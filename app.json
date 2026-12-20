@@ -179,12 +179,7 @@
       "expo-quick-actions",
       "expo-sharing",
       "@react-native-firebase/analytics",
-      "@react-native-vector-icons/ant-design",
-      "@react-native-vector-icons/evil-icons",
-      "@react-native-vector-icons/feather",
       "@react-native-vector-icons/fontawesome6",
-      "@react-native-vector-icons/ionicons",
-      "@react-native-vector-icons/material-design-icons",
       "react-native-localize"
     ],
     "extra": {

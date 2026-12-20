@@ -8,7 +8,7 @@ import { UM_API_TOKEN, UM_ORG } from '../../utils/pathMap';
 import { openLink } from '../../utils/browser';
 import { trigger } from '../../utils/trigger';
 
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
 import axios from 'axios';
 import { t } from 'i18next';
@@ -118,7 +118,7 @@ const OrgInfo = (props) => {
                         {orgData.chinUnitName}
                         <Text style={{ color: isExpanded ? black.third : themeColor, fontSize: verticalScale(12) }}>{orgData.unitCode}</Text>
                         {orgData.subUnit && orgData.subUnit.length > 1 && (
-                            <Ionicons name={isExpanded ? 'chevron-down-outline' : 'chevron-up-outline'}
+                            <PhosphorFeatureIcon weight="regular" name={isExpanded ? 'caret-down' : 'caret-up'}
                                 size={scale(14)}
                                 color={isExpanded ? black.second : themeColor} />
                         )}
@@ -135,9 +135,10 @@ const OrgInfo = (props) => {
                         alignSelf: 'flex-start',
                     }}
                     onPress={() => openGoogleSearch(orgData.unitName)}>
-                    <Ionicons
-                        name="search-outline"
-                        style={{ color: black.second }}
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="search"
+                        color={black.second}
                         size={scale(18)} />
                 </TouchableOpacity>
             </View>

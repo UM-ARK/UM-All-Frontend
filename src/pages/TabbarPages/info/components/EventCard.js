@@ -18,7 +18,6 @@ import { Image } from 'expo-image';
 import useFeedImageRatio from './useFeedImageRatio';
 import moment from 'moment-timezone';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
 import TouchableScale from '../../../../components/TouchableScale';
 import ScalePressable from '../../../../components/ScalePressable';
 import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
@@ -262,7 +261,8 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                             staticStyles.websiteBadge,
                             { backgroundColor: `${black.main}8C` },
                         ]}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 name={'link'}
                                 size={verticalScale(16)}
                                 color={white}
@@ -359,7 +359,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                                     </Text>
                                 </View>
                                 {inFeed && type === 'WEBSITE' ? (
-                                    <Ionicons name="link" size={scale(12)} color={black.third} />
+                                    <PhosphorFeatureIcon weight="regular" name="link" size={scale(12)} color={black.third} />
                                 ) : null}
                                 {/* 有同學回覆時顯示輕量討論數，不喧賓奪主 */}
                                 {discussionReplyCount > 0 ? (

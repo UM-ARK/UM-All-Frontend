@@ -4,7 +4,7 @@
 import React, {useCallback, useMemo, useState} from 'react';
 import {Alert, Pressable, StyleSheet, View} from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {MenuView} from '@react-native-menu/menu';
 import {useTranslation} from 'react-i18next';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
@@ -133,8 +133,9 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
                     <Text style={[styles.valueText, {color: theme.black.main}]}>
                         {getWeekdayShortLabel(weekday, t)}
                     </Text>
-                    <Ionicons
-                        name="chevron-down"
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="caret-down"
                         size={scale(13)}
                         color={theme.black.third}
                     />

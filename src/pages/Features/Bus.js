@@ -21,7 +21,8 @@ import {DOMParser} from 'react-native-html-parser';
 import {scale} from 'react-native-size-matters';
 import axios from 'axios';
 import Toast from 'react-native-simple-toast';
-import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import { Globe } from 'phosphor-react-native/src/icons/Globe';
+import { Info } from 'phosphor-react-native/src/icons/Info';
 import BusArrivalPanel from './bus/BusArrivalPanel';
 import BusEtaStatsSheet from './bus/BusEtaStatsSheet';
 import BusRouteMap from './bus/BusRouteMap';
@@ -240,8 +241,8 @@ const BusScreen = ({navigation}) => {
                                 }}
                                 onPress={openBusOfficialPage}
                                 style={staticStyles.headerButton}>
-                                <MaterialCommunityIcons
-                                    name="earth"
+                                <Globe
+                                    weight="regular"
                                     size={scale(20)}
                                     color={black.main}
                                 />
@@ -254,8 +255,8 @@ const BusScreen = ({navigation}) => {
                                 }}
                                 onPress={openBusServiceInfo}
                                 style={staticStyles.headerButton}>
-                                <MaterialCommunityIcons
-                                    name="information-outline"
+                                <Info
+                                    weight="regular"
                                     size={scale(20)}
                                     color={black.main}
                                 />

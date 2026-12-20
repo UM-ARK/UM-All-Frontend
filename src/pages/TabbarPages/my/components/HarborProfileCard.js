@@ -2,8 +2,8 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import { Chats } from 'phosphor-react-native/src/icons/Chats';
 import Animated, {Easing, useAnimatedStyle, useSharedValue, withTiming} from 'react-native-reanimated';
 import {scale, verticalScale} from 'react-native-size-matters';
 
@@ -70,8 +70,9 @@ const HarborProfileCard = ({
                             {user.displayName || user.username}
                         </Text>
                         {onProfilePress ? (
-                            <Ionicons
-                                name="chevron-forward"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-right"
                                 size={scale(13)}
                                 color={theme.themeColor}
                             />
@@ -82,8 +83,8 @@ const HarborProfileCard = ({
                     </Text>
                 </ScalePressable>
                 <View style={styles.metaRow}>
-                    <MaterialCommunityIcons
-                        name="forum-outline"
+                    <Chats
+                        weight="duotone"
                         size={scale(13)}
                         color={theme.themeColor}
                     />
@@ -123,8 +124,9 @@ const HarborProfileCard = ({
                         onSettingsPress();
                     }}>
                     <Animated.View style={gearStyle}>
-                        <Ionicons
-                            name="settings-outline"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="gear"
                             size={scale(18)}
                             color={theme.black.second}
                         />

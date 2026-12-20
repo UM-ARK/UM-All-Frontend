@@ -16,12 +16,7 @@
 | --- | --- | --- |
 | Twemoji | Twitter, Inc. 及其他貢獻者。[原專案](https://github.com/jdecked/twemoji)及[七張未修改的 Harbor 回應圖片來源](./src/static/Twemoji/README.md) | [CC BY 4.0](./src/static/Twemoji/LICENSE-GRAPHICS) |
 | Noto Sans TC Regular / Bold | Adobe，保留字體名稱 Source。隨附字體檔的聲明見右欄 | [SIL OFL 1.1](./src/static/fonts/NotoSansTC-OFL.txt) |
-| Ant Design Icons | [Ant UED](https://github.com/ant-design/ant-design-icons) | [MIT](./scripts/third-party/ant-design.txt) |
-| Evil Icons | [Alexander Madyankin、Roman Shamin](https://github.com/evil-icons/evil-icons) | [MIT](./scripts/third-party/evil-icons.txt) |
-| Feather | [Feather contributors](https://github.com/feathericons/feather) | [MIT](./scripts/third-party/feather.txt) |
 | Font Awesome Free | [Fonticons, Inc.](https://github.com/FortAwesome/Font-Awesome) | [字體 OFL 1.1、圖示 CC BY 4.0、程式碼 MIT](./scripts/third-party/fontawesome.txt) |
-| Ionicons | [Ionic](https://github.com/ionic-team/ionicons) | [MIT](./scripts/third-party/ionicons.txt) |
-| Material Design Icons | [Pictogrammers](https://github.com/Templarian/MaterialDesign-Webfont) | [Pictogrammers Free License](./scripts/third-party/material-design-icons.txt) |
 | Material Symbols | [Google](https://github.com/google/material-design-icons)，經 Expo 套件提供 | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)，另附套件 NOTICE |
 
 同一套件中的程式碼、圖案及字體可能採用不同授權。例如，Font Awesome Free 的程式碼採 MIT，字體採 OFL 1.1，圖示採 CC BY 4.0。使用品牌圖案時，還須另行考慮商標權。
@@ -48,12 +43,7 @@
 | [@react-native-firebase/analytics](https://www.npmjs.com/package/@react-native-firebase/analytics) | Apache-2.0 |
 | [@react-native-firebase/app](https://www.npmjs.com/package/@react-native-firebase/app) | Apache-2.0 |
 | [@react-native-menu/menu](https://www.npmjs.com/package/@react-native-menu/menu) | MIT |
-| [@react-native-vector-icons/ant-design](https://www.npmjs.com/package/@react-native-vector-icons/ant-design) | MIT |
-| [@react-native-vector-icons/evil-icons](https://www.npmjs.com/package/@react-native-vector-icons/evil-icons) | MIT |
-| [@react-native-vector-icons/feather](https://www.npmjs.com/package/@react-native-vector-icons/feather) | MIT |
 | [@react-native-vector-icons/fontawesome6](https://www.npmjs.com/package/@react-native-vector-icons/fontawesome6) | MIT |
-| [@react-native-vector-icons/ionicons](https://www.npmjs.com/package/@react-native-vector-icons/ionicons) | MIT |
-| [@react-native-vector-icons/material-design-icons](https://www.npmjs.com/package/@react-native-vector-icons/material-design-icons) | MIT |
 | [@react-navigation/bottom-tabs](https://www.npmjs.com/package/@react-navigation/bottom-tabs) | MIT |
 | [@react-navigation/drawer](https://www.npmjs.com/package/@react-navigation/drawer) | MIT |
 | [@react-navigation/elements](https://www.npmjs.com/package/@react-navigation/elements) | MIT |

@@ -1,7 +1,6 @@
 import React, {useCallback, useRef} from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
 import ActionSheet from './ControlledActionSheet';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
@@ -133,10 +132,11 @@ const SupportUsSheet = ({visible, source, onClose}) => {
                             styles.closeButton,
                             {backgroundColor: theme.tonal.primary08},
                         ]}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="regular"
                             accessible={false}
                             color={theme.black.second}
-                            name="close"
+                            name="x"
                             size={scale(20)}
                         />
                     </ScalePressable>

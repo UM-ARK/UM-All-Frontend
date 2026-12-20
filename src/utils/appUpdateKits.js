@@ -279,7 +279,7 @@ export function getAppUpdateChannels(options = {}) {
             {
                 label: 'App Store',
                 detail: '官方商店更新',
-                icon: 'logo-apple',
+                icon: 'apple-logo',
                 url: APPSTORE_URL,
             },
         ];
@@ -288,19 +288,19 @@ export function getAppUpdateChannels(options = {}) {
     const official = {
         label: '官網 APK',
         detail: '從 ARK ALL 官網下載安裝，適用華為等無 Google 服務裝置',
-        icon: 'globe-outline',
+        icon: 'globe',
         url: BASE_HOST,
     };
     const github = {
         label: 'GitHub Release APK',
         detail: '從 GitHub 下載最新版 APK',
-        icon: 'logo-github',
+        icon: 'github-logo',
         url: GITHUB_RELEASE_URL,
     };
     const play = {
         label: 'Google Play Store',
         detail: '推薦，自動接收後續更新',
-        icon: 'logo-google-playstore',
+        icon: 'google-play-logo',
         url: PLAYSTORE_URL,
     };
 

@@ -10,7 +10,8 @@ import {
 
 import { WebView } from 'react-native-webview';
 import SimpleProgressBar from './SimpleProgressBar';
-import Icon from "@react-native-vector-icons/ant-design";
+import { CaretCircleLeft } from 'phosphor-react-native/src/icons/CaretCircleLeft';
+import { CaretCircleRight } from 'phosphor-react-native/src/icons/CaretCircleRight';
 import { NavigationContext } from '@react-navigation/native';
 import { scale } from 'react-native-size-matters';
 import Text from './AppText';
@@ -185,8 +186,8 @@ const NavigationView = ({
                 style={styles.button}
                 onPress={onBackPress}
                 disabled={canGoBack ? false : true}>
-                <Icon
-                    name={'leftcircle'}
+                <CaretCircleLeft
+                    weight="regular"
                     size={22}
                     color={canGoBack ? 'black' : 'grey'}
                 />
@@ -196,8 +197,8 @@ const NavigationView = ({
                 style={styles.button}
                 onPress={onForwardPress}
                 disabled={canGoForward ? false : true}>
-                <Icon
-                    name={'rightcircle'}
+                <CaretCircleRight
+                    weight="regular"
                     size={22}
                     color={canGoForward ? 'black' : 'grey'}
                 />

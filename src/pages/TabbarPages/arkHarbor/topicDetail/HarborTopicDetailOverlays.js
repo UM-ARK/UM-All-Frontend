@@ -212,8 +212,8 @@ const HarborTopicDetailOverlays = ({
                                                 : tonal.primary15,
                                     },
                                 ]}>
-                                <MaterialCommunityIcons
-                                    name="calendar-clock-outline"
+                                <PhosphorFeatureIcon
+                                    name="calendar"
                                     size={scale(15)}
                                     color={themeColor}
                                 />
