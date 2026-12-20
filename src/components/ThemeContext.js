@@ -275,6 +275,21 @@ const getColorDiy = (isLight) => {
             bottomRight: isLight ? '#DAE6FB' : '#3B4981',
             ink: rgba(isLight ? '#2A6397' : '#C2DCFF', 0.21),
         },
+        harborChat: {
+            accent: isLight ? '#AA4B2C' : '#FFAC90',
+            action: '#D46646',
+            outgoing: isLight ? '#B95132' : '#A6472D',
+            outgoingTime: rgba(trueWhite, 0.86),
+            surface: isLight ? '#FFEFE7' : '#492F2B',
+            date: rgba(isLight ? '#80412F' : '#441D17', 0.72),
+            wallpaper: {
+                topLeft: isLight ? '#FFF3E4' : '#482C2C',
+                right: isLight ? '#FFD8CC' : '#372228',
+                bottomLeft: isLight ? '#F8C7BC' : '#241D27',
+                bottomRight: isLight ? '#FFE6C8' : '#57352F',
+                ink: rgba(isLight ? '#B66550' : '#FFC4AB', 0.18),
+            },
+        },
 
         // expo-image 通用圖片佔位（可直接傳給 placeholder prop）
         // 亮：淺灰；暗：深灰，避免深色模式下出現突兀亮塊

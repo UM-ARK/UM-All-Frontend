@@ -1,12 +1,9 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Modal,
-    Pressable,
     RefreshControl,
     StyleSheet,
-    Switch,
     View,
 } from 'react-native';
 
@@ -14,20 +11,17 @@ import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {useFocusEffect} from '@react-navigation/native';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {FlashList} from '@shopify/flash-list';
-import {Image} from 'expo-image';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
-import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
-import {
-    fetchHarborDirectMessagePreference,
-    updateHarborDirectMessagePreference,
-} from '../../../utils/harbor/harborApi';
+import {splitArkAppLinkContent} from '../../../utils/appLinks';
+import {getLocalHarborChatDraft} from '../../../utils/harbor/harborChatDrafts';
+import {getHarborDraftAccountId} from '../../../utils/harbor/harborDrafts';
 import {
     formatHarborChatListTime,
     getHarborChatAccessReason,
@@ -36,49 +30,43 @@ import {
 } from '../../../utils/harbor/harborChat';
 import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import HarborHeaderAction from './components/HarborHeaderAction';
+import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
+import {ChatAvatar, getArkAppLinkCardContent} from './components/HarborChatContent';
 import {HarborFullState} from './components/HarborListStates';
 
-const ChatAvatar = ({channel}) => {
-    const {theme} = useTheme();
-    const [failed, setFailed] = useState(false);
-
-    useEffect(() => {
-        setFailed(false);
-    }, [channel.avatarUrl]);
-
-    if (channel.avatarUrl && !failed) {
-        return (
-            <Image
-                contentFit="cover"
-                onError={() => setFailed(true)}
-                placeholder={theme.imagePlaceholder}
-                placeholderContentFit="cover"
-                source={{uri: channel.avatarUrl}}
-                style={styles.avatar}
-                transition={160}
-            />
-        );
-    }
-
-    return (
-        <View
-            style={[
-                styles.avatar,
-                styles.avatarFallback,
-                {backgroundColor: theme.tonal.primary15},
-            ]}>
-            <PhosphorFeatureIcon
-                color={theme.themeColor}
-                name={channel.isGroup ? 'users' : 'user'}
-                size={scale(25)}
-            />
-        </View>
-    );
-};
-
-const HarborChatRow = ({channel, onPress}) => {
+const HarborChatRow = ({channel, onPress, accountId, username}) => {
     const {theme} = useTheme();
     const {t, i18n} = useTranslation('harbor');
+    const [savedDraft, setSavedDraft] = useState(null);
+    useFocusEffect(
+        useCallback(() => {
+            let active = true;
+            getLocalHarborChatDraft(accountId, channel.id).then(value => {
+                if (active) {
+                    setSavedDraft({accountId, channelId: channel.id, value: value.trim()});
+                }
+            }).catch(() => {
+                if (active) {
+                    setSavedDraft(null);
+                }
+            });
+            return () => {
+                active = false;
+            };
+        }, [accountId, channel.id]),
+    );
+    // FlashList 會重用列，草稿只可顯示在原帳號及原對話。
+    const draft = savedDraft?.accountId === accountId && savedDraft?.channelId === channel.id
+        ? savedDraft.value : '';
+    const parts = splitArkAppLinkContent(channel.lastMessage);
+    const link = parts.find(part => part.type === 'appLink');
+    const card = link && getArkAppLinkCardContent(link.appLink, t);
+    const preview = card
+        ? link.title || parts.find(part => part.type === 'text')?.content || card.title
+        : channel.lastMessage;
+    const own = username && channel.lastMessageUsername === username;
+    const unread = channel.unreadCount > 0;
     const unreadLabel = channel.unreadCount > 99 ? '99+' : String(channel.unreadCount);
 
     return (
@@ -89,13 +77,8 @@ const HarborChatRow = ({channel, onPress}) => {
                 trigger();
                 onPress(channel);
             }}
-            style={[
-                styles.row,
-                {
-                    backgroundColor: theme.white,
-                },
-            ]}>
-            <ChatAvatar channel={channel} />
+            style={styles.row}>
+            <ChatAvatar avatarUrl={channel.avatarUrl} isGroup={channel.isGroup} size={scale(50)} />
             <View
                 style={[
                     styles.rowBody,
@@ -109,7 +92,7 @@ const HarborChatRow = ({channel, onPress}) => {
                     </Text>
                     <Text
                         numberOfLines={1}
-                        style={[styles.time, {color: theme.black.third}]}>
+                        style={[styles.time, {color: unread ? theme.harborChat.accent : theme.black.third}]}>
                         {formatHarborChatListTime(
                             channel.lastMessageAt,
                             i18n.language,
@@ -117,16 +100,27 @@ const HarborChatRow = ({channel, onPress}) => {
                     </Text>
                 </View>
                 <View style={styles.rowMain}>
+                    {card && !draft ? (
+                        <PhosphorFeatureIcon
+                            color={theme.harborChat.accent}
+                            name={card.icon}
+                            size={scale(15)}
+                            weight="regular"
+                        />
+                    ) : null}
                     <Text
-                        numberOfLines={1}
-                        style={[styles.preview, {color: theme.black.third}]}>
-                        {channel.lastMessage || t('尚未有訊息')}
+                        numberOfLines={2}
+                        style={[styles.preview, {color: unread ? theme.black.second : theme.black.third}]}>
+                        {draft ? (
+                            <Text style={{color: theme.harborChat.accent}}>{t('草稿：')}</Text>
+                        ) : own ? t('你：') : null}
+                        {draft || preview || t('尚未有訊息')}
                     </Text>
-                    {channel.unreadCount > 0 ? (
+                    {unread ? (
                         <View
                             style={[
                                 styles.unreadBadge,
-                                {backgroundColor: theme.unread},
+                                {backgroundColor: theme.harborChat.action},
                             ]}>
                             <Text
                                 style={[
@@ -143,280 +137,12 @@ const HarborChatRow = ({channel, onPress}) => {
     );
 };
 
-const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
-    const {theme} = useTheme();
-    const {t} = useTranslation('harbor');
-    const {patchChatPreference} = useHarborSession();
-    const requestGeneration = React.useRef(0);
-    const [savedPreference, setSavedPreference] = useState(null);
-    const [pendingPreference, setPendingPreference] = useState(null);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
-    const [loadError, setLoadError] = useState(false);
-    const [saveError, setSaveError] = useState(false);
-
-    const loadPreference = useCallback(async () => {
-        const generation = requestGeneration.current + 1;
-        requestGeneration.current = generation;
-        setIsLoading(true);
-        setLoadError(false);
-        setSaveError(false);
-        setSavedPreference(null);
-        setPendingPreference(null);
-        try {
-            const result = await fetchHarborDirectMessagePreference(username);
-            if (requestGeneration.current !== generation) {
-                return;
-            }
-            setSavedPreference(result);
-            patchChatPreference(username, result);
-            setPendingPreference(result);
-        } catch {
-            if (requestGeneration.current === generation) {
-                setLoadError(true);
-            }
-        } finally {
-            if (requestGeneration.current === generation) {
-                setIsLoading(false);
-            }
-        }
-    }, [patchChatPreference, username]);
-
-    useEffect(() => {
-        if (visible) {
-            loadPreference();
-        } else {
-            requestGeneration.current += 1;
-        }
-    }, [loadPreference, visible]);
-
-    const handleClose = () => {
-        if (isSaving) {
-            return;
-        }
-        trigger();
-        requestGeneration.current += 1;
-        onClose();
-    };
-
-    const handleSave = async () => {
-        if (
-            isLoading ||
-            isSaving ||
-            pendingPreference == null ||
-            pendingPreference === savedPreference
-        ) {
-            return;
-        }
-        setIsSaving(true);
-        setSaveError(false);
-        try {
-            await updateHarborDirectMessagePreference(
-                username,
-                pendingPreference,
-            );
-            setSavedPreference(pendingPreference);
-            patchChatPreference(username, pendingPreference);
-            onClose();
-        } catch {
-            setSaveError(true);
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    const canSave =
-        !isLoading &&
-        !isSaving &&
-        !loadError &&
-        pendingPreference != null &&
-        pendingPreference !== savedPreference;
-
-    return (
-        <Modal
-            animationType="fade"
-            onRequestClose={handleClose}
-            transparent
-            visible={visible}>
-            <View style={styles.modalPage}>
-                <Pressable
-                    accessibilityLabel={t('取消')}
-                    accessibilityRole="button"
-                    disabled={isSaving}
-                    onPress={handleClose}
-                    style={[
-                        StyleSheet.absoluteFill,
-                        styles.modalBackdrop,
-                        {backgroundColor: theme.black.main},
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.settingsSheet,
-                        {
-                            backgroundColor: theme.white,
-                            borderColor: theme.themeColorUltraLight,
-                        },
-                    ]}>
-                    <View style={styles.settingsHeader}>
-                        <View
-                            style={[
-                                styles.settingsIcon,
-                                {backgroundColor: theme.tonal.primary15},
-                            ]}>
-                            <PhosphorFeatureIcon
-                                color={theme.themeColor}
-                                name="message-circle"
-                                size={scale(22)}
-                            />
-                        </View>
-                        <Text
-                            style={[
-                                styles.settingsTitle,
-                                {color: theme.black.main},
-                            ]}>
-                            {t('私訊設定')}
-                        </Text>
-                    </View>
-
-                    {isLoading || (!loadError && pendingPreference == null) ? (
-                        <View style={styles.settingsState}>
-                            <ActivityIndicator
-                                color={theme.themeColor}
-                                size="small"
-                            />
-                            <Text
-                                style={[
-                                    styles.settingsStateText,
-                                    {color: theme.black.third},
-                                ]}>
-                                {t('正在載入私訊設定…')}
-                            </Text>
-                        </View>
-                    ) : loadError ? (
-                        <View style={styles.settingsState}>
-                            <PhosphorFeatureIcon
-                                color={theme.unread}
-                                name="warning-circle"
-                                size={scale(25)}
-                            />
-                            <Text
-                                style={[
-                                    styles.settingsStateText,
-                                    {color: theme.black.third},
-                                ]}>
-                                {t('無法載入私訊設定，請檢查網絡後再試。')}
-                            </Text>
-                            <ScalePressable
-                                accessibilityRole="button"
-                                onPress={() => {
-                                    trigger();
-                                    loadPreference();
-                                }}
-                                style={[
-                                    styles.retryButton,
-                                    {backgroundColor: theme.tonal.primary15},
-                                ]}>
-                                <Text
-                                    style={[
-                                        styles.retryText,
-                                        {color: theme.themeColor},
-                                    ]}>
-                                    {t('重試')}
-                                </Text>
-                            </ScalePressable>
-                        </View>
-                    ) : (
-                        <View style={styles.preferenceContent}>
-                            <View style={styles.preferenceRow}>
-                                <View style={styles.preferenceText}>
-                                    <Text
-                                        style={[
-                                            styles.preferenceTitle,
-                                            {color: theme.black.main},
-                                        ]}>
-                                        {t('允許其他使用者向我發送私人訊息')}
-                                    </Text>
-                                    <Text
-                                        style={[
-                                            styles.preferenceDescription,
-                                            {color: theme.black.third},
-                                        ]}>
-                                        {t(
-                                            '關閉後，你和其他一般使用者將無法互相發起新對話。此開關不會改變你的 Chat 使用資格。',
-                                        )}
-                                    </Text>
-                                </View>
-                                <Switch
-                                    accessibilityLabel={t(
-                                        '允許其他使用者向我發送私人訊息',
-                                    )}
-                                    disabled={isSaving}
-                                    ios_backgroundColor={theme.disabled}
-                                    onValueChange={value => {
-                                        trigger(value ? 'toggleOn' : 'toggleOff');
-                                        setPendingPreference(value);
-                                        setSaveError(false);
-                                    }}
-                                    thumbColor={
-                                        pendingPreference
-                                            ? theme.themeColor
-                                            : theme.black.third
-                                    }
-                                    trackColor={{
-                                        false: theme.disabled,
-                                        true: theme.themeColorUltraLight,
-                                    }}
-                                    value={Boolean(pendingPreference)}
-                                />
-                            </View>
-                            <Text style={[styles.preferenceDescription, {color: theme.black.third}]}>
-                                {t('Chat 只支援文字訊息。UMer 或 LV 1 以上的會員可發起對話。')}
-                            </Text>
-                            {saveError ? (
-                                <Text
-                                    style={[
-                                        styles.saveError,
-                                        {color: theme.unread},
-                                    ]}>
-                                    {t('無法儲存私訊設定，請稍後再試。')}
-                                </Text>
-                            ) : null}
-                        </View>
-                    )}
-
-                    <View
-                        style={[
-                            styles.settingsActions,
-                            {borderTopColor: theme.themeColorUltraLight},
-                        ]}>
-                        <SheetActionButton
-                            style={{flex: 1}}
-                            variant="secondary"
-                            label={t('取消')}
-                            disabled={isSaving}
-                            haptic={false}
-                            onPress={handleClose}
-                        />
-                        <SheetActionButton
-                            style={{flex: 1}}
-                            label={t('儲存')}
-                            disabled={!canSave}
-                            busy={isSaving}
-                            onPress={handleSave}
-                        />
-                    </View>
-                </View>
-            </View>
-        </Modal>
-    );
-};
-
 const HarborChatListPage = ({navigation}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
     const {chatChannels, refreshChatChannels, refresh, user} = useHarborSession();
     const username = user?.username || '';
+    const accountId = getHarborDraftAccountId(user);
     const accessReason = getHarborChatAccessReason(user);
     const startReason = getHarborChatAccessReason(user, true);
     const headerHeight = useHeaderHeight();
@@ -438,49 +164,34 @@ const HarborChatListPage = ({navigation}) => {
         navigation.navigate('HarborSearch', {resultTab: 'users'});
     }, [navigation, startReason, t]);
 
-    useEffect(() => {
+    const renderHeaderRight = useCallback(() => (
+        <View style={styles.headerActions}>
+            <HarborHeaderAction
+                label={t('私訊設定')}
+                icon="gear"
+                onPress={() => setIsSettingsVisible(true)}
+            />
+            <HarborHeaderAction
+                label={startReason ? t('Chat 使用規則') : t('找人聊天')}
+                icon={startReason ? 'warning-circle' : 'plus'}
+                primary
+                tintColor={theme.harborChat.action}
+                onPress={findSomeone}
+            />
+        </View>
+    ), [findSomeone, startReason, t, theme.harborChat.action]);
+
+    useLayoutEffect(() => {
         navigation.setOptions({
-            headerTitle: t('Chat'),
-            // React Navigation 的標題操作需要由函式提供
-            // eslint-disable-next-line react/no-unstable-nested-components
-            headerRight: () => (
-                <View style={styles.headerActions}>
-                    <ScalePressable
-                        accessibilityLabel={t('私訊設定')}
-                        accessibilityRole="button"
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            setIsSettingsVisible(true);
-                        }}
-                        style={styles.headerButton}>
-                        <PhosphorFeatureIcon
-                            color={theme.black.second}
-                            name="gear"
-                            size={scale(22)}
-                            weight="regular"
-                        />
-                    </ScalePressable>
-                    <ScalePressable
-                        accessibilityLabel={startReason ? t('Chat 使用規則') : t('找人聊天')}
-                        accessibilityRole="button"
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            findSomeone();
-                        }}
-                        style={styles.headerButton}>
-                        <PhosphorFeatureIcon
-                            color={theme.black.second}
-                            name={startReason ? 'warning-circle' : 'plus-circle'}
-                            size={scale(23)}
-                            weight="regular"
-                        />
-                    </ScalePressable>
-                </View>
-            ),
+            headerTitle: t('私聊'),
+            headerShadowVisible: false,
+            headerRight: renderHeaderRight,
+            headerRightBackgroundVisible: false,
+            headerStyle: {
+                backgroundColor: isLiquidGlassSupported ? 'transparent' : theme.harbor_bg_color,
+            },
         });
-    }, [findSomeone, navigation, startReason, t, theme.black.second]);
+    }, [navigation, renderHeaderRight, t, theme.harbor_bg_color]);
 
     const loadChannels = useCallback(async ({force = false, refresh = false} = {}) => {
         if (refresh) {
@@ -570,7 +281,7 @@ const HarborChatListPage = ({navigation}) => {
             <View
                 style={[
                     styles.page,
-                    {backgroundColor: theme.white},
+                    {backgroundColor: theme.harbor_bg_color},
                     isLiquidGlassSupported && {paddingTop: headerHeight},
                 ]}>
                 <HarborFullState
@@ -591,10 +302,10 @@ const HarborChatListPage = ({navigation}) => {
             <View
                 style={[
                     styles.center,
-                    {backgroundColor: theme.white},
+                    {backgroundColor: theme.harbor_bg_color},
                     isLiquidGlassSupported && {paddingTop: headerHeight},
                 ]}>
-                <ActivityIndicator color={theme.themeColor} size="small" />
+                <ActivityIndicator color={theme.harborChat.accent} size="small" />
                 {settingsModal}
             </View>
         );
@@ -605,7 +316,7 @@ const HarborChatListPage = ({navigation}) => {
             <View
                 style={[
                     styles.page,
-                    {backgroundColor: theme.white},
+                    {backgroundColor: theme.harbor_bg_color},
                     isLiquidGlassSupported && {paddingTop: headerHeight},
                 ]}>
                 <HarborFullState
@@ -621,7 +332,7 @@ const HarborChatListPage = ({navigation}) => {
     }
 
     return (
-        <View style={[styles.page, {backgroundColor: theme.white}]}>
+        <View style={[styles.page, {backgroundColor: theme.harbor_bg_color}]}>
             <FlashList
                 contentContainerStyle={contentContainerStyle}
                 data={chatChannels}
@@ -637,17 +348,22 @@ const HarborChatListPage = ({navigation}) => {
                 }
                 refreshControl={
                     <RefreshControl
-                        colors={[theme.themeColor]}
+                        colors={[theme.harborChat.accent]}
                         onRefresh={() => loadChannels({refresh: true})}
                         progressViewOffset={
                             isLiquidGlassSupported ? headerHeight : undefined
                         }
                         refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
+                        tintColor={theme.harborChat.accent}
                     />
                 }
                 renderItem={({item}) => (
-                    <HarborChatRow channel={item} onPress={openChannel} />
+                    <HarborChatRow
+                        channel={item}
+                        accountId={accountId}
+                        username={username}
+                        onPress={openChannel}
+                    />
                 )}
             />
             {settingsModal}
@@ -656,84 +372,35 @@ const HarborChatListPage = ({navigation}) => {
 };
 
 const styles = StyleSheet.create({
-    avatar: {
-        width: scale(48),
-        height: scale(48),
-        borderRadius: scale(12),
-        marginLeft: scale(14),
-    },
-    avatarFallback: {
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     center: {
         flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerButton: {
-        width: scale(34),
-        height: scale(34),
-        borderRadius: scale(12),
         alignItems: 'center',
         justifyContent: 'center',
     },
     headerActions: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: scale(4),
-    },
-    modalBackdrop: {
-        opacity: 0.55,
-    },
-    modalPage: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: scale(20),
+        gap: scale(5),
     },
     page: {
         flex: 1,
     },
-    preferenceContent: {
-        paddingHorizontal: scale(16),
-        paddingBottom: verticalScale(18),
-    },
-    preferenceDescription: {
-        ...uiStyle.defaultText,
-        fontSize: scale(10),
-        lineHeight: verticalScale(15),
-        marginTop: verticalScale(5),
-    },
-    preferenceRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: scale(14),
-    },
-    preferenceText: {
-        flex: 1,
-    },
-    preferenceTitle: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '650',
-        lineHeight: verticalScale(19),
-    },
     preview: {
         ...uiStyle.defaultText,
         flex: 1,
-        fontSize: scale(11),
-        lineHeight: verticalScale(16),
+        fontSize: scale(13),
+        lineHeight: scale(18),
         marginRight: scale(8),
     },
     row: {
-        minHeight: verticalScale(64),
+        paddingLeft: scale(13),
         flexDirection: 'row',
         alignItems: 'center',
     },
     rowBody: {
         flex: 1,
-        minHeight: verticalScale(64),
+        minHeight: scale(78),
+        gap: scale(4),
         borderBottomWidth: StyleSheet.hairlineWidth,
         justifyContent: 'center',
         marginLeft: scale(12),
@@ -741,87 +408,22 @@ const styles = StyleSheet.create({
         paddingVertical: verticalScale(6),
     },
     rowMain: {
+        gap: scale(4),
         flexDirection: 'row',
         alignItems: 'center',
-    },
-    retryButton: {
-        minHeight: verticalScale(36),
-        borderRadius: scale(12),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(18),
-    },
-    retryText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        fontWeight: '650',
-    },
-    saveError: {
-        ...uiStyle.defaultText,
-        fontSize: scale(10),
-        lineHeight: verticalScale(15),
-        marginTop: verticalScale(12),
-    },
-    settingsActions: {
-        flexDirection: 'row',
-        gap: scale(10),
-        borderTopWidth: StyleSheet.hairlineWidth,
-        paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(12),
-    },
-    settingsHeader: {
-        minHeight: verticalScale(64),
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: scale(10),
-        paddingHorizontal: scale(16),
-    },
-    settingsIcon: {
-        width: scale(40),
-        height: scale(40),
-        borderRadius: scale(13),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    settingsSheet: {
-        width: '100%',
-        maxWidth: scale(420),
-        borderRadius: scale(18),
-        borderWidth: StyleSheet.hairlineWidth,
-        overflow: 'hidden',
-    },
-    settingsState: {
-        minHeight: verticalScale(132),
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: verticalScale(10),
-        paddingHorizontal: scale(24),
-        paddingBottom: verticalScale(16),
-    },
-    settingsStateText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        lineHeight: verticalScale(16),
-        textAlign: 'center',
-    },
-    settingsTitle: {
-        ...uiStyle.defaultText,
-        flex: 1,
-        fontSize: scale(16),
-        fontWeight: '730',
     },
     time: {
         ...uiStyle.defaultText,
         flexShrink: 0,
-        fontSize: scale(9),
+        fontSize: scale(11),
         marginLeft: scale(8),
     },
     title: {
         ...uiStyle.defaultText,
         flex: 1,
-        fontSize: scale(14),
+        fontSize: scale(15),
         fontWeight: '620',
-        lineHeight: verticalScale(20),
+        lineHeight: scale(20),
     },
     unreadBadge: {
         minWidth: scale(18),
@@ -833,7 +435,7 @@ const styles = StyleSheet.create({
     },
     unreadText: {
         ...uiStyle.defaultText,
-        fontSize: scale(8),
+        fontSize: scale(10),
         fontWeight: '700',
     },
 });

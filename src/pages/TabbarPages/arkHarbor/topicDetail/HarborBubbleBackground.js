@@ -13,9 +13,9 @@ const highlights = [
     { key: 'topLeft', cx: '3%', cy: '4%', rx: '88%', ry: '87%' },
 ];
 
-const HarborBubbleBackground = memo(() => {
+const HarborBubbleBackground = memo(({ wallpaper }) => {
     const { theme } = useTheme();
-    const palette = theme.harborWallpaper;
+    const palette = wallpaper ?? theme.harborWallpaper;
 
     return (
         <View

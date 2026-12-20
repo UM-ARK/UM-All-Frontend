@@ -24,15 +24,14 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import Text from '../../../components/AppText';
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
 import ScalePressable from '../../../components/ScalePressable';
 import InfoSharedSearchBar from '../info/components/InfoSharedSearchBar';
 import TopScrollEdgeBackdrop, {
     SCROLL_EDGE_FADE_HEIGHT,
 } from '../../../components/TopScrollEdgeBackdrop';
-import { uiStyle, useTheme } from '../../../components/ThemeContext';
-import { GlassView, isLiquidGlassSupported } from '../../../utils/glassEffect';
+import { useTheme } from '../../../components/ThemeContext';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
@@ -44,6 +43,7 @@ import { trigger } from '../../../utils/trigger';
 import HarborLoginConsentModal from '../my/components/HarborLoginConsentModal';
 import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import HarborHeaderAction, { HEADER_ACTION_SIZE, HEADER_ICON_SIZE } from './components/HarborHeaderAction';
 import HarborDrawerContent from './components/HarborDrawerContent';
 import { harborTopicRowInsets } from './components/HarborTopicCard';
 import HarborTopicList from './components/HarborTopicList';
@@ -66,67 +66,6 @@ const STICKY_TOOLBAR_HEIGHT = verticalScale(38);
 const SEARCH_BAR_ROW_HEIGHT = SEARCH_FIELD_MIN_HEIGHT + TOP_SEGMENT_SEARCH_GAP;
 const Drawer = createDrawerNavigator();
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
-
-const HEADER_ACTION_SIZE = Math.min(scale(38), 44);
-const HEADER_ICON_SIZE = Math.min(scale(20), 24);
-
-const HarborHeaderAction = ({ label, icon, onPress, disabled, badge, primary = false }) => {
-    const { theme } = useTheme();
-    const Surface = isLiquidGlassSupported ? GlassView : View;
-    const surfaceProps = isLiquidGlassSupported
-        ? { isInteractive: true, tintColor: primary ? theme.sheetAction : undefined }
-        : {};
-    return (
-        <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityValue={badge ? { text: String(badge) } : undefined}
-            hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
-            disabled={disabled}
-            onPress={() => {
-                trigger();
-                onPress();
-            }}>
-            <Surface
-                {...surfaceProps}
-                style={[
-                    styles.headerAction,
-                    !isLiquidGlassSupported && theme.viewShadow,
-                    !isLiquidGlassSupported && { backgroundColor: primary ? theme.sheetAction : theme.white },
-                ]}>
-                {icon ? (
-                    <PhosphorFeatureIcon
-                        name={icon}
-                        size={HEADER_ICON_SIZE}
-                        color={primary ? theme.trueWhite : theme.black.second}
-                        weight={primary ? 'bold' : 'duotone'}
-                    />
-                ) : (
-                    <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        style={[styles.sessionText, { color: theme.black.second }]}>
-                        {label}
-                    </Text>
-                )}
-            </Surface>
-            {badge != null ? (
-                <View
-                    pointerEvents="none"
-                    style={[
-                        badge ? styles.chatUnreadBadge : styles.loginPromptBadge,
-                        { backgroundColor: theme.unread },
-                    ]}>
-                    {badge ? (
-                        <Text style={[styles.chatUnreadText, { color: theme.trueWhite }]}>
-                            {badge}
-                        </Text>
-                    ) : null}
-                </View>
-            ) : null}
-        </ScalePressable>
-    );
-};
 
 const HarborStickyToolbar = ({
     segmentOptions,
@@ -926,45 +865,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: scale(5),
     },
-    headerAction: {
-        width: HEADER_ACTION_SIZE,
-        height: HEADER_ACTION_SIZE,
-        borderRadius: HEADER_ACTION_SIZE / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     searchField: {
         paddingVertical: 0,
-    },
-    chatUnreadBadge: {
-        position: 'absolute',
-        top: scale(1),
-        right: scale(0),
-        minWidth: scale(13),
-        height: scale(13),
-        borderRadius: scale(7),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(3),
-    },
-    chatUnreadText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(8),
-        fontWeight: '700',
-    },
-    sessionText: {
-        ...uiStyle.defaultText,
-        maxWidth: '90%',
-        fontSize: scale(10),
-        fontWeight: '700',
-    },
-    loginPromptBadge: {
-        position: 'absolute',
-        top: scale(2),
-        right: scale(1),
-        width: scale(6),
-        height: scale(6),
-        borderRadius: scale(3),
     },
     searchBarRow: {
         // 避免 Scroll Edge 遮罩蓋住搜尋列

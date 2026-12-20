@@ -245,6 +245,9 @@ export const normalizeHarborChatChannel = (channel, tracking = {}) => {
     const users = (channel?.chatable?.users || []).map(normalizeChatUser);
     const channelTracking = getTrackingForChannel(tracking, id);
     const lastMessage = channel?.last_message || {};
+    // 分享卡片需要完整連結及換行，普通訊息仍優先用伺服器提供的摘要。
+    const fullText = lastMessage.cooked || lastMessage.message || '';
+    const hasAppLink = /https:\/\/umall\.one\/app\/|one\.umall:\/\/app\//.test(fullText);
     const unreadCount = Math.max(
         0,
         Number(
@@ -264,9 +267,10 @@ export const normalizeHarborChatChannel = (channel, tracking = {}) => {
         isGroup: Boolean(channel?.chatable?.group || users.length > 1),
         users,
         avatarUrl: users.length === 1 ? users[0].avatarUrl : '',
+        lastMessageUsername: lastMessage.user?.username || '',
         lastMessage: lastMessage.id
             ? getHarborChatPlainText(
-                lastMessage.excerpt || lastMessage.cooked || lastMessage.message,
+                hasAppLink ? fullText : lastMessage.excerpt || fullText,
             )
             : '',
         lastMessageAt: lastMessage.id ? lastMessage.created_at || '' : '',

@@ -213,10 +213,10 @@ const ThreadToggle = ({ root, more, pending, onToggle }) => {
     );
 };
 
-export const HarborBubbleLabel = ({ children }) => {
+export const HarborBubbleLabel = ({ children, backgroundColor }) => {
     const { theme } = useTheme();
     return (
-        <View style={[s.label, { backgroundColor: theme.isLight ? theme.accentForeground + '80' : theme.trueBlack + '99' }]}>
+        <View style={[s.label, { backgroundColor: backgroundColor ?? (theme.isLight ? theme.accentForeground + '80' : theme.trueBlack + '99') }]}>
             <Text style={[s.labelText, { color: theme.trueWhite }]}>{children}</Text>
         </View>
     );
