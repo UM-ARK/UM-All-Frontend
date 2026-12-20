@@ -1793,10 +1793,15 @@ export async function fetchHarborUploadUrls(shortUrls, { signal } = {}) {
     if (!Array.isArray(response.data)) {
         throw new Error('Invalid Harbor upload lookup response');
     }
-    return response.data.map((upload, index) => ({
-        shortUrl: normalizedShortUrls[index],
-        url: ARK_HARBOR_UPLOAD_URL(upload?.url),
-    }));
+    // Harbor 會略過已刪除或無權查看的圖片，不能讓後面的圖片補到前面。
+    const complete = response.data.length === normalizedShortUrls.length;
+    return response.data.flatMap((upload, index) => {
+        const shortUrl = upload?.short_url || (complete && normalizedShortUrls[index]);
+        const url = ARK_HARBOR_UPLOAD_URL(upload?.url);
+        return normalizedShortUrls.includes(shortUrl) && /^https?:\/\//i.test(url)
+            ? [{shortUrl, url}]
+            : [];
+    });
 }
 
 export async function fetchHarborSearch({

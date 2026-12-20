@@ -51,7 +51,7 @@ import {
     HarborListBubble,
 } from '../components/HarborBubbleList';
 import HarborPostContent from '../topicDetail/HarborPostContent';
-import {extractPostImages} from '../topicDetail/harborTopicModels';
+import {useReviewPostPreview} from './useReviewPostPreview';
 
 const PAGE_SIZE = 10;
 const SAFE_CLIENT_ACTIONS = new Set([
@@ -145,14 +145,6 @@ const getReviewableBody = reviewable =>
             reviewable?.excerpt ||
             '',
     );
-
-const getReviewableCooked = reviewable => {
-    const cooked =
-        reviewable?.target?.cooked ||
-        reviewable?.cooked ||
-        reviewable?.payload?.cooked;
-    return typeof cooked === 'string' ? cooked.trim() : '';
-};
 
 const getReviewableAuthor = reviewable => {
     const author =
@@ -331,11 +323,11 @@ const ReviewDetailHeader = ({
     activeActionId,
     approve,
     contentWidth,
-    imageUrls,
     isLoading,
     onAction,
     onOpenImage,
     onPressLink,
+    preview,
     reject,
     reviewable,
 }) => {
@@ -343,7 +335,7 @@ const ReviewDetailHeader = ({
     const {t} = useTranslation('harbor');
     const title = getReviewableTitle(reviewable);
     const body = getReviewableBody(reviewable);
-    const cooked = getReviewableCooked(reviewable);
+    const {cooked, imageUrls} = preview;
     const author = getReviewableAuthor(reviewable);
     const type = getReviewableType(reviewable);
     const typeLabel = getReviewableTypeLabel(type, t);
@@ -410,7 +402,9 @@ const ReviewDetailHeader = ({
                     ) : null}
                 </View>
             ) : null}
-            {cooked ? (
+            {preview.loading ? (
+                <HarborFullState inline loading description={t('正在載入貼文圖片…')} />
+            ) : cooked ? (
                 <View
                     style={[
                         styles.detailContent,
@@ -419,10 +413,19 @@ const ReviewDetailHeader = ({
                             borderColor: theme.themeColorUltraLight,
                         },
                     ]}>
+                    {preview.failed ? (
+                        <HarborInlineRetry
+                            actionLabel={t('重試')}
+                            message={t('有圖片未能載入，請在審核前重試。')}
+                            onAction={preview.retry}
+                        />
+                    ) : null}
                     <HarborPostContent
+                        key={preview.attempt}
                         contentWidth={contentWidth}
                         cooked={cooked}
                         imageUrls={imageUrls}
+                        onImageError={preview.onImageError}
                         onOpenImage={onOpenImage}
                         onPressLink={onPressLink}
                     />
@@ -989,10 +992,8 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     );
     const hasDecision = Boolean(approve || reject);
     const canExpand = hasDecision && remaining.length > 0;
-    const detailCooked = getReviewableCooked(selectedReviewable);
-    const detailImageUrls = useMemo(
-        () => extractPostImages(detailCooked),
-        [detailCooked],
+    const preview = useReviewPostPreview(
+        isDetailPage && !isDetailLoading && status === 'signedIn' ? selectedReviewable : null,
     );
     const detailContentWidth = Math.max(width - scale(54), 0);
     const handleOpenImage = useCallback(index => {
@@ -1117,11 +1118,11 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                                 activeActionId={activeActionId}
                                 approve={approve}
                                 contentWidth={detailContentWidth}
-                                imageUrls={detailImageUrls}
                                 isLoading={isDetailLoading}
                                 onAction={handleActionPress}
                                 onOpenImage={handleOpenImage}
                                 onPressLink={handlePressLink}
+                                preview={preview}
                                 reject={reject}
                                 reviewable={selectedReviewable}
                             />
@@ -1165,7 +1166,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 />
                 <ARKImageView
                     ref={imageViewerRef}
-                    imageUrls={detailImageUrls}
+                    imageUrls={preview.imageUrls}
                 />
             </View>
         );

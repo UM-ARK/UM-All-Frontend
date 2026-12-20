@@ -509,6 +509,8 @@
         "目前沒有待審核內容": "No items awaiting review",
         "Harbor 審核": "Harbor Review",
         "正在載入審核內容…": "Loading review details…",
+        "正在載入貼文圖片…": "Loading post images…",
+        "有圖片未能載入，請在審核前重試。": "Some images failed to load. Retry before reviewing this post.",
         "正在載入待審案件…": "Loading pending reviews…",
         "待審案件": "Pending review",
         "被舉報貼文": "Flagged post",

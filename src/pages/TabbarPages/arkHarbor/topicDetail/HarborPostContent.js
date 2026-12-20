@@ -248,6 +248,12 @@ const HarborImageRenderer = props => {
         }
         : imageProps;
     const state = useIMGElementState(resolvedImageProps);
+    const onImageError = rendererProps.onImageError;
+    useEffect(() => {
+        if (state.type === 'error') {
+            onImageError?.();
+        }
+    }, [onImageError, state.type]);
 
     if (state.type === 'error') {
         return (
@@ -267,6 +273,7 @@ const HarborImageRenderer = props => {
             onPress={() => rendererProps.onPress?.({ parentUrl, sourceUrl })}>
             <Image
                 source={{ uri: state.source?.uri }}
+                onError={onImageError}
                 style={[
                     state.dimensions,
                     state.type === 'success' ? state.imageStyle : null,
@@ -344,6 +351,7 @@ const HarborImageGridRenderer = ({ tnode }) => {
                     ]}>
                     <Image
                         source={{ uri: image.src }}
+                        onError={rendererProps?.onImageError}
                         style={styles.imageGridImage}
                         contentFit="cover"
                         placeholder={theme.imagePlaceholder}
@@ -550,6 +558,7 @@ const HarborPostContent = memo(
         onHighlightLayout,
         contentWidth,
         imageUrls,
+        onImageError,
         onOpenImage,
         onPressLink,
         postUrl,
@@ -770,6 +779,7 @@ const HarborPostContent = memo(
                 },
                 img: {
                     enableExperimentalPercentWidth: true,
+                    onImageError,
                     initialDimensions: {
                         width: Math.min(contentWidth, scale(240)),
                         height: verticalScale(160),
@@ -791,6 +801,7 @@ const HarborPostContent = memo(
                 },
                 'harbor-image-grid': {
                     contentWidth,
+                    onImageError,
                     onPressImage: ({ href, src }) => {
                         const action = getHarborImagePressAction({
                             parentUrl: href,
@@ -811,7 +822,7 @@ const HarborPostContent = memo(
                     onPressLink,
                 },
             }),
-            [compact, contentWidth, highlight, imageUrls, onHighlightLayout, onOpenImage, onPressLink],
+            [compact, contentWidth, highlight, imageUrls, onHighlightLayout, onImageError, onOpenImage, onPressLink],
         );
 
         return (
