@@ -27,7 +27,7 @@ import ARKImageView from '../../../../components/ARKImageView';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
-import {useTheme} from '../../../../components/ThemeContext';
+import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {openLink} from '../../../../utils/browser';
 import {stripHtml} from '../../../../utils/harbor/harborApi';
@@ -41,7 +41,13 @@ import {
 } from '../../../../utils/harbor/harborReview';
 import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import {HarborFullState, HarborInlineRetry} from '../components/HarborListStates';
+import {HarborInlineRetry} from '../components/HarborListStates';
+import {
+    HarborBubbleListState,
+    HarborListAvatar,
+    HarborListBackground,
+    HarborListBubble,
+} from '../components/HarborBubbleList';
 import HarborPostContent from '../topicDetail/HarborPostContent';
 import {extractPostImages} from '../topicDetail/harborTopicModels';
 
@@ -227,7 +233,7 @@ const getActionIcon = action => {
     return 'shield-warning';
 };
 
-const ReviewQueueRow = ({item, onPress}) => {
+const ReviewQueueRow = ({item, previous, onPress}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
     const title = getReviewableTitle(item);
@@ -236,77 +242,60 @@ const ReviewQueueRow = ({item, onPress}) => {
     const type = getReviewableType(item);
     const typeLabel = getReviewableTypeLabel(type, t);
 
+    const flagged = type === 'ReviewableFlaggedPost';
+    const accent = flagged ? theme.featureIconTones.pink.foreground : theme.themeColor;
     return (
-        <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel={title || typeLabel}
+        <HarborListBubble
+            item={item}
+            previous={previous}
+            accessibilityLabel={[title, typeLabel, author].filter(Boolean).join(' · ')}
             onPress={() => {
                 trigger();
                 onPress(item);
             }}
-            style={[
-                styles.queueRow,
-                {
-                    backgroundColor: theme.white,
-                    borderColor: theme.themeColorUltraLight,
-                },
-            ]}>
-            <View
-                style={[
-                    styles.queueTypeIcon,
-                    {backgroundColor: theme.tonal.unread15},
-                ]}>
-                <PhosphorFeatureIcon
-                    color={theme.unread}
-                    name="shield-warning"
-                    size={scale(21)}
+            leading={
+                <HarborListAvatar
+                    username={author}
+                    icon={flagged ? 'shield-warning' : 'shield'}
+                    color={accent}
                 />
-            </View>
-            <View style={styles.queueBody}>
-                <View style={styles.queueTitleRow}>
-                    <Text
-                        numberOfLines={1}
-                        style={[styles.queueTitle, {color: theme.black.main}]}>
-                        {title || typeLabel}
-                    </Text>
-                    {Number.isFinite(Number(item?.score)) ? (
-                        <Text
-                            style={[styles.queueScore, {color: theme.unread}]}>
-                            {item.score}
-                        </Text>
-                    ) : null}
-                </View>
-                {body ? (
-                    <Text
-                        numberOfLines={2}
-                        style={[styles.queuePreview, {color: theme.black.third}]}>
-                        {body}
+            }>
+            <View style={styles.queueTitleRow}>
+                <Text
+                    numberOfLines={2}
+                    style={[styles.queueTitle, {color: theme.black.main}]}>
+                    {title || typeLabel}
+                </Text>
+                {item?.score != null && Number.isFinite(Number(item.score)) ? (
+                    <Text style={[styles.queueScore, {color: theme.unread}]}>
+                        {item.score}
                     </Text>
                 ) : null}
-                <View style={styles.queueFooter}>
-                    {typeLabel ? (
-                        <Text
-                            numberOfLines={1}
-                            style={[styles.queueMeta, {color: theme.themeColor}]}>
-                            {typeLabel}
-                        </Text>
-                    ) : null}
-                    {author ? (
-                        <Text
-                            numberOfLines={1}
-                            style={[styles.queueMeta, {color: theme.black.third}]}>
-                            @{author}
-                        </Text>
-                    ) : null}
-                </View>
             </View>
-            <PhosphorFeatureIcon
-                color={theme.black.third}
-                name="caret-right"
-                size={scale(21)}
-                weight="regular"
-            />
-        </ScalePressable>
+            {body ? (
+                <Text
+                    numberOfLines={2}
+                    style={[styles.queuePreview, {color: theme.black.third}]}>
+                    {body}
+                </Text>
+            ) : null}
+            <View style={styles.queueFooter}>
+                {title && typeLabel ? (
+                    <Text
+                        numberOfLines={1}
+                        style={[styles.queueMeta, {color: flagged ? accent : theme.accentForeground}]}>
+                        {typeLabel}
+                    </Text>
+                ) : null}
+                {author ? (
+                    <Text
+                        numberOfLines={1}
+                        style={[styles.queueMeta, {color: theme.black.third}]}>
+                        @{author}
+                    </Text>
+                ) : null}
+            </View>
+        </HarborListBubble>
     );
 };
 
@@ -975,15 +964,6 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     const handlePressLink = useCallback(url => {
         openLink({URL: url, mode: 'fullScreen'});
     }, []);
-    const contentContainerStyle = useMemo(
-        () => ({
-            paddingTop:
-                (isLiquidGlassSupported ? headerHeight : 0) +
-                verticalScale(10),
-            paddingBottom: verticalScale(30),
-        }),
-        [headerHeight],
-    );
     const detailListContentStyle = useMemo(
         () => ({
             padding: scale(14),
@@ -996,7 +976,9 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     );
 
     const renderQueueItem = useCallback(
-        ({item}) => <ReviewQueueRow item={item} onPress={handleReviewablePress} />,
+        ({item, index, extraData}) => (
+            <ReviewQueueRow item={item} previous={extraData[index - 1]} onPress={handleReviewablePress} />
+        ),
         [handleReviewablePress],
     );
     const renderAction = useCallback(
@@ -1119,9 +1101,12 @@ const HarborReviewQueuePage = ({navigation, route}) => {
         );
     }
 
+    const queueStyle = [styles.page, {paddingTop: headerHeight}];
+    const background = <HarborListBackground headerHeight={headerHeight} />;
     if (isLoading && reviewables.length === 0) {
         return (
-            <View style={[styles.page, {backgroundColor: theme.bg_color}]}>
+            <View style={queueStyle}>
+                {background}
                 <View style={styles.loadingState}>
                     <ActivityIndicator color={theme.themeColor} size="small" />
                     <Text style={[styles.loadingText, {color: theme.black.third}]}>
@@ -1134,8 +1119,9 @@ const HarborReviewQueuePage = ({navigation, route}) => {
 
     if (isForbidden) {
         return (
-            <View style={[styles.page, {backgroundColor: theme.bg_color}]}>
-                <HarborFullState
+            <View style={queueStyle}>
+                {background}
+                <HarborBubbleListState
                     icon="lock"
                     title={t('沒有審核權限')}
                     description={t('只有 Harbor 版主與管理員可以查看待審案件。')}
@@ -1147,13 +1133,13 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     }
 
     return (
-        <View style={[styles.page, {backgroundColor: theme.bg_color}]}>
+        <View style={queueStyle}>
+            {background}
             <FlashList
-                contentContainerStyle={contentContainerStyle}
-                contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
-                }
+                contentContainerStyle={styles.queueContent}
+                contentInsetAdjustmentBehavior="never"
                 data={reviewables}
+                extraData={reviewables}
                 keyExtractor={keyExtractor}
                 ListHeaderComponent={
                     loadError && reviewables.length > 0 ? (
@@ -1166,7 +1152,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 }
                 ListEmptyComponent={
                     loadError ? (
-                        <HarborFullState
+                        <HarborBubbleListState
                             icon="warning-circle"
                             title={t('待審案件載入失敗')}
                             description={t('請檢查網絡後再試。')}
@@ -1174,7 +1160,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                             onAction={() => loadQueue()}
                         />
                     ) : (
-                        <HarborFullState
+                        <HarborBubbleListState
                             icon="shield"
                             title={t('暫時沒有待審案件')}
                             description={t('新的案件會顯示在這裡。')}
@@ -1195,9 +1181,6 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                     />
                 }
                 renderItem={renderQueueItem}
-                scrollIndicatorInsets={
-                    isLiquidGlassSupported ? {top: headerHeight} : undefined
-                }
                 showsVerticalScrollIndicator={false}
                 ListFooterComponent={
                     isLoadingMore ? (
@@ -1226,42 +1209,29 @@ const styles = StyleSheet.create({
         marginTop: verticalScale(10),
         fontSize: scale(14),
     },
-    queueRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(15),
-        marginHorizontal: scale(14),
-        marginBottom: verticalScale(9),
-        padding: scale(13),
-    },
-    queueTypeIcon: {
-        alignItems: 'center',
-        borderRadius: scale(18),
-        height: scale(36),
-        justifyContent: 'center',
-        marginRight: scale(10),
-        width: scale(36),
-    },
-    queueBody: {
-        flex: 1,
-        minWidth: 0,
+    queueContent: {
+        paddingTop: verticalScale(6),
+        paddingBottom: verticalScale(30),
     },
     queueTitleRow: {
         alignItems: 'center',
         flexDirection: 'row',
     },
     queueTitle: {
+        ...uiStyle.defaultText,
         flex: 1,
-        fontSize: scale(15),
+        fontSize: scale(14),
+        lineHeight: scale(18),
         fontWeight: '600',
     },
     queueScore: {
+        ...uiStyle.defaultText,
         fontSize: scale(12),
         fontWeight: '700',
         marginLeft: scale(7),
     },
     queuePreview: {
+        ...uiStyle.defaultText,
         fontSize: scale(13),
         lineHeight: scale(19),
         marginTop: verticalScale(4),
@@ -1273,8 +1243,9 @@ const styles = StyleSheet.create({
         marginTop: verticalScale(7),
     },
     queueMeta: {
+        ...uiStyle.defaultText,
         fontSize: scale(11),
-        maxWidth: '58%',
+        flexShrink: 1,
     },
     loadMore: {
         marginVertical: verticalScale(14),

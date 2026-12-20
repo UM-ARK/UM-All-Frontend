@@ -20,12 +20,15 @@ import {
 } from '../../../../utils/harbor/harborPageQueries';
 import {trigger} from '../../../../utils/trigger';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
+import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
 import HarborTopicCard from '../../arkHarbor/components/HarborTopicCard';
 import { showBubbleSkeleton } from '../../arkHarbor/topicDetail/harborBubbleLayout';
 import HarborActivityRow from '../components/HarborActivityRow';
 import HarborEmptyState from '../components/HarborEmptyState';
 
 const ListSeparator = () => <View style={styles.separator} />;
+
+export const isBubbleActivity = kind => kind === 'bookmarks' || kind === 'likes';
 
 const HarborActivityPage = ({
     route,
@@ -44,6 +47,7 @@ const HarborActivityPage = ({
     const headerHeight = React.useContext(HeaderHeightContext) || 0;
     const kind = embeddedKind || route?.params?.kind || 'all';
     const isTopicsKind = kind === 'topics';
+    const showBubbles = !embedded && isBubbleActivity(kind);
     const title = embeddedTitle || route?.params?.title || t('所有活動');
     // 可從 route 指定用戶名（個人資料頁查看他人活動）；否則用當前登入用戶
     const username =
@@ -277,7 +281,17 @@ const HarborActivityPage = ({
     }, [loadFirstPage, onProfileRefresh]);
 
     const renderItem = React.useCallback(
-        ({item}) => {
+        ({item, index, extraData}) => {
+            if (showBubbles) {
+                return (
+                    <HarborActivityRow
+                        item={item}
+                        previous={extraData[index - 1]}
+                        onPress={handleItemPress}
+                        bubble
+                    />
+                );
+            }
             if (isTopicsKind) {
                 return (
                     <HarborTopicCard
@@ -308,6 +322,7 @@ const HarborActivityPage = ({
             handleAuthorPress,
             handleItemPress,
             handleTopicPress,
+            showBubbles,
             isTopicsKind,
             theme.viewShadow,
             theme.white,
@@ -325,29 +340,35 @@ const HarborActivityPage = ({
                             : theme.bg_color,
                     },
                 ]}>
+                {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
                 <ActivityIndicator size="large" color={theme.themeColor} />
             </View>
         );
     }
 
+    const EmptyState = showBubbles ? HarborBubbleListState : HarborEmptyState;
+    const emptyIcon = kind === 'likes' ? 'heart' : 'bookmark';
     return (
         <View
             style={[
                 styles.container,
+                showBubbles && {paddingTop: headerHeight},
                 {
                     backgroundColor: embedded
                         ? theme.white
                         : theme.bg_color,
                 },
             ]}>
+            {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
             <FlashList
                 data={items}
+                extraData={showBubbles ? items : undefined}
                 keyExtractor={item => String(item.id)}
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? {top: headerHeight} : undefined
+                    isLiquidGlassSupported && !showBubbles ? {top: headerHeight} : undefined
                 }
                 contentInsetAdjustmentBehavior={
-                    embedded || isLiquidGlassSupported ? 'never' : 'automatic'
+                    embedded || showBubbles || isLiquidGlassSupported ? 'never' : 'automatic'
                 }
                 contentContainerStyle={[
                     styles.content,
@@ -359,13 +380,14 @@ const HarborActivityPage = ({
                     !embedded && isLiquidGlassSupported && {
                         paddingTop: headerHeight + verticalScale(12),
                     },
+                    showBubbles && styles.bubbleContent,
                 ]}
                 showsVerticalScrollIndicator={false}
                 onScroll={onScroll}
                 scrollEventThrottle={16}
                 renderItem={renderItem}
                 ItemSeparatorComponent={
-                    isTopicsKind ? undefined : ListSeparator
+                    isTopicsKind || showBubbles ? undefined : ListSeparator
                 }
                 ListHeaderComponent={
                     loadError && items.length > 0 ? (
@@ -379,11 +401,11 @@ const HarborActivityPage = ({
                     ) : null
                 }
                 ListEmptyComponent={
-                    <HarborEmptyState
+                    <EmptyState
                         icon={
                             loadError
                                 ? 'cloud-slash'
-                                : 'sparkles'
+                                : showBubbles ? emptyIcon : 'sparkles'
                         }
                         title={
                             loadError
@@ -396,7 +418,11 @@ const HarborActivityPage = ({
                                     '無法取得 Harbor 活動，請檢查網絡後再試。',
                                 )
                                 : t(
-                                    isTopicsKind
+                                    kind === 'likes'
+                                        ? '你讚好的帖子會顯示在這裡。'
+                                        : kind === 'bookmarks'
+                                        ? '你收藏的帖子會顯示在這裡。'
+                                        : isTopicsKind
                                         ? '你建立的話題會顯示在這裡。'
                                         : kind === 'likesReceived'
                                           ? '別人給你的讚會顯示在這裡。'
@@ -455,6 +481,10 @@ const styles = StyleSheet.create({
     },
     topicsContent: {
         paddingHorizontal: scale(6),
+    },
+    bubbleContent: {
+        paddingHorizontal: 0,
+        paddingTop: verticalScale(6),
     },
     rowCard: {
         borderRadius: scale(18),

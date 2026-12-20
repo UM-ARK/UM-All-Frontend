@@ -33,7 +33,7 @@ import HarborReviewQueuePage from '../pages/TabbarPages/arkHarbor/review/HarborR
 import HarborAccountSettingsPage from '../pages/TabbarPages/my/pages/HarborAccountSettingsPage';
 import HarborProfilePage from '../pages/TabbarPages/my/pages/HarborProfilePage';
 import { PROFILE_FADE_DURATION } from '../pages/TabbarPages/my/components/HarborAvatarTransition';
-import HarborActivityPage from '../pages/TabbarPages/my/pages/HarborActivityPage';
+import HarborActivityPage, { isBubbleActivity } from '../pages/TabbarPages/my/pages/HarborActivityPage';
 import HarborBadgesPage from '../pages/TabbarPages/my/pages/HarborBadgesPage';
 import HarborInboxPage from '../pages/TabbarPages/my/pages/HarborInboxPage';
 import TeamScheduleListPage from '../pages/TeamSchedule/TeamScheduleListPage';
@@ -50,6 +50,13 @@ import NotificationSettingsPage from '../pages/Features/NotificationSettingsPage
 import ContentPreferencesPage from '../pages/Features/ContentPreferencesPage';
 import UMOrg from '../pages/Features/UMOrg';
 import SettingPage from '../pages/Features/SettingPage';
+
+const harborBubbleListOptions = {
+    headerTransparent: true,
+    headerShadowVisible: false,
+    headerBlurEffect: null,
+    headerStyle: { backgroundColor: 'transparent' },
+};
 
 const ModalAndroidBackButton = ({ navigation, tintColor }) => (
     <ScalePressable
@@ -276,12 +283,13 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen
                 name="HarborActivity"
                 component={HarborActivityPage}
+                options={({ route }) => isBubbleActivity(route.params?.kind) ? harborBubbleListOptions : {}}
             />
             <Stack.Screen
                 name="HarborRecentReads"
                 component={HarborTopicListPage}
             />
-            <Stack.Screen name="HarborInbox" component={HarborInboxPage} />
+            <Stack.Screen name="HarborInbox" component={HarborInboxPage} options={harborBubbleListOptions} />
             <Stack.Screen
                 name="HarborChatList"
                 component={HarborChatListPage}
@@ -293,6 +301,7 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
             <Stack.Screen
                 name="HarborReviewQueue"
                 component={HarborReviewQueuePage}
+                options={harborBubbleListOptions}
             />
             <Stack.Screen
                 name="HarborReviewDetail"

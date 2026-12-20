@@ -61,6 +61,7 @@ import { PlusSquare } from 'phosphor-react-native/src/icons/PlusSquare';
 import { Printer } from 'phosphor-react-native/src/icons/Printer';
 import { ProjectorScreen } from 'phosphor-react-native/src/icons/ProjectorScreen';
 import { Question } from 'phosphor-react-native/src/icons/Question';
+import { Sailboat } from 'phosphor-react-native/src/icons/Sailboat';
 import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
 import { ShieldCheck } from 'phosphor-react-native/src/icons/ShieldCheck';
 import { Shuffle } from 'phosphor-react-native/src/icons/Shuffle';
@@ -235,6 +236,7 @@ export const phosphorFeatureIcons = {
     compass: Compass,
     luggage: SuitcaseRolling,
     shield: ShieldCheck,
+    sailboat: Sailboat,
     anchor: Anchor,
     'contact-book': AddressBook,
 
