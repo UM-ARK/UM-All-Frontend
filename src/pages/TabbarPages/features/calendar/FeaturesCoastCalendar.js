@@ -123,7 +123,7 @@ function settlePagerIndex(startIndex, translationX, velocityX, width, count) {
     return Math.max(0, Math.min(count - 1, startIndex + shift));
 }
 
-const TidalShoreline = ({ phase, shallow, beach, wetSand, foam }) => {
+const TidalShoreline = ({ phase, shallow, wetSand, foam }) => {
     const water = useAnimatedStyle(() => {
         const reach = (1 - Math.cos(phase.get() * Math.PI * 2)) / 2;
         return { transform: [{ translateY: reach * TIDE_REACH }] };
@@ -137,7 +137,7 @@ const TidalShoreline = ({ phase, shallow, beach, wetSand, foam }) => {
     });
 
     return (
-        <View style={[styles.tidalShoreline, { backgroundColor: beach }]}>
+        <View style={styles.tidalShoreline}>
             <Animated.View pointerEvents="none" style={[styles.tideStrip, wet]}>
                 <Svg width="100%" height="100%" viewBox={COAST_WAVE_VIEW_BOX} preserveAspectRatio="none">
                     <Path d={WATER_FILL} fill={wetSand} />
@@ -941,8 +941,9 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
                     </View>
                 </Animated.View>
             </Animated.View>
+            {/* 海面和沙灘各自共用底色，避免裁切邊緣露出頁面底色。 */}
             <GestureDetector gesture={handleTapGesture}>
-                <View>
+                <View style={{ backgroundColor: coast.shallow }}>
                     <View style={[styles.waveCrest, { backgroundColor: coast.sky }]}>
                         <CoastSky coast={coast} progress={progress} width={containerWidth} waveHeight={WATER_HEIGHT} />
                         <Animated.View style={[styles.swell, waterStyle]}>
@@ -976,7 +977,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
                             </Animated.View>
                         </Animated.View>
                     </View>
-                    <View style={[styles.summaryBand, { backgroundColor: coast.shallow }]}>
+                    <View style={styles.summaryBand}>
                         <View style={styles.summaryRow}>
                             {primaryEvent && primaryEvent.mark === 'beacon' ? (
                                 <LighthouseBeaconIcon size={scale(16)} color={coastCalendar.beacon} coreColor={trueWhite} />
@@ -1013,19 +1014,20 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
                             </View>
                         ))}
                     </View>
-                    <TidalShoreline
-                        phase={phase}
-                        shallow={coast.shallow}
-                        beach={coast.beach}
-                        wetSand={coast.wetSand}
-                        foam={theme.isLight ? trueWhite : themeColorLight}
-                    />
-                    <View style={[styles.grabberWrap, { backgroundColor: coast.beach }]}>
-                        <View style={[styles.grabber, {
-                            backgroundColor: coastCalendar.grabber,
-                            borderTopColor: coastCalendar.grabberShade,
-                            borderBottomColor: coastCalendar.grabberRim,
-                        }]} />
+                    <View style={{ backgroundColor: coast.beach }}>
+                        <TidalShoreline
+                            phase={phase}
+                            shallow={coast.shallow}
+                            wetSand={coast.wetSand}
+                            foam={theme.isLight ? trueWhite : themeColorLight}
+                        />
+                        <View style={styles.grabberWrap}>
+                            <View style={[styles.grabber, {
+                                backgroundColor: coastCalendar.grabber,
+                                borderTopColor: coastCalendar.grabberShade,
+                                borderBottomColor: coastCalendar.grabberRim,
+                            }]} />
+                        </View>
                     </View>
                 </View>
             </GestureDetector>
