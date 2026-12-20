@@ -2,7 +2,6 @@ import React, {
     useCallback,
     useContext,
     useEffect,
-    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -11,15 +10,13 @@ import {
     Alert,
     Animated,
     AppState,
-    BackHandler,
     Platform,
     StyleSheet,
     View,
 } from 'react-native';
 
-import { createDrawerNavigator, useDrawerStatus } from '@react-navigation/drawer';
+import { createDrawerNavigator } from '@react-navigation/drawer';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { HeaderHeightContext } from '@react-navigation/elements';
 import { useIsFocused } from '@react-navigation/native';
 import PagerView from 'react-native-pager-view';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -27,8 +24,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
-import ScalePressable from '../../../components/ScalePressable';
-import InfoSharedSearchBar from '../info/components/InfoSharedSearchBar';
 import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
@@ -39,31 +34,22 @@ import {
     getHarborTopicViews,
 } from '../../../utils/harbor/harborApi';
 import HarborLoginConsentModal from '../my/components/HarborLoginConsentModal';
-import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
-import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
-import HarborHeaderAction, { HEADER_ACTION_SIZE, HEADER_ICON_SIZE, nativeHarborHeaderItem } from './components/HarborHeaderAction';
+import HarborHeaderAction from './components/HarborHeaderAction';
 import HarborDrawerContent from './components/HarborDrawerContent';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
 import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
-import { harborTopicRowInsets } from './components/HarborTopicCard';
 import HarborTopicList from './components/HarborTopicList';
 import { createHarborNativeStack } from './HarborNativeStack';
 import HarborTopicDetail from './HarborTopicDetail';
 import { showBubbleSkeleton } from './topicDetail/harborBubbleLayout';
-import HarborSearchPage from './HarborSearchPage';
-import useHarborSearchBar from './search/useHarborSearchBar';
-import {
-    SEARCH_FIELD_MIN_HEIGHT,
-    TOP_SEGMENT_SEARCH_GAP,
-} from '../../../components/searchFieldStyles';
+import HarborFeedSearch, { HarborSearchEntry } from './search/HarborFeedSearch';
+import { SEARCH_FIELD_MIN_HEIGHT } from '../../../components/searchFieldStyles';
 
 const VIEW_CONFIG = {
     latest: { label: '最新', analytics: 'latest' },
     top: { label: '熱門', analytics: 'top' },
 };
-const STICKY_TOOLBAR_HEIGHT = verticalScale(38);
-// 非原生頂欄只在搜尋時預留輸入列高度。
-const SEARCH_BAR_ROW_HEIGHT = SEARCH_FIELD_MIN_HEIGHT + TOP_SEGMENT_SEARCH_GAP;
+const STICKY_TOOLBAR_HEIGHT = Math.max(SEARCH_FIELD_MIN_HEIGHT, verticalScale(38));
 const Drawer = createDrawerNavigator();
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
@@ -74,8 +60,6 @@ const HarborStickyToolbar = ({
     onChange,
     renderHeaderLeft,
     renderHeaderRight,
-    searching,
-    searchBar,
     onToolbarLayout,
     headerHeight,
     topInset,
@@ -83,52 +67,17 @@ const HarborStickyToolbar = ({
     blurTarget,
     backgroundColor,
     isCompact,
-    useNativeHeader = false,
 }) => {
     const insets = useSafeAreaInsets();
-    const backdrop = (
-        <HarborScrollEdgeBackdrop
-            headerHeight={headerHeight}
-            scrollY={scrollY}
-            blurTarget={blurTarget}
-            backgroundColor={backgroundColor}
-        />
-    );
-    if (useNativeHeader) {
-        return backdrop;
-    }
-
-    const searchBarHorizontalPadding = isCompact
-        ? harborTopicRowInsets.paddingHorizontal
-        : scale(6);
-    const searchBarContent = searching ? (
-        <View
-            style={[
-                styles.searchBarRow,
-                isCompact && styles.compactSearchBarRow,
-                {
-                    paddingLeft: Math.max(
-                        insets.left,
-                        searchBarHorizontalPadding,
-                    ),
-                    paddingRight: isCompact
-                        ? Math.max(insets.right, searchBarHorizontalPadding)
-                        : searchBarHorizontalPadding,
-                },
-            ]}>
-            <InfoSharedSearchBar
-                ref={searchBar.fallbackRef}
-                autoFocusSearch
-                {...searchBar.fallbackProps}
-                containerStyle={styles.searchField}
-                liquidGlass={isLiquidGlassSupported}
-            />
-        </View>
-    ) : null;
 
     return (
         <View pointerEvents="box-none" style={styles.stickyHeader}>
-            {backdrop}
+            <HarborScrollEdgeBackdrop
+                headerHeight={headerHeight}
+                scrollY={scrollY}
+                blurTarget={blurTarget}
+                backgroundColor={backgroundColor}
+            />
             <View
                 pointerEvents="box-none"
                 onLayout={onToolbarLayout}
@@ -161,7 +110,6 @@ const HarborStickyToolbar = ({
                     {renderHeaderRight()}
                 </View>
             </View>
-            {searchBarContent}
         </View>
     );
 };
@@ -177,8 +125,13 @@ const HarborFeedPane = ({
     onTopicPress,
     isActive,
     onScrollOffset,
+    onSearchPress,
+    searching,
 }) => {
     const source = useMemo(() => ({view}), [view]);
+    const searchEntry = useMemo(() => (
+        <HarborSearchEntry onPress={onSearchPress} hidden={searching} />
+    ), [onSearchPress, searching]);
     const { indicator, updateIndicator } = useAndroidScrollIndicator(scrollIndicatorInsets.top);
     const handleScroll = useCallback(
         event => {
@@ -198,6 +151,7 @@ const HarborFeedPane = ({
                 isTopicPressAllowed={isTopicPressAllowed}
                 topicPressDelay={80}
                 highlightRow
+                ListHeaderComponent={searchEntry}
                 contentContainerStyle={contentContainerStyle}
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 scrollIndicatorInsets={scrollIndicatorInsets}
@@ -217,11 +171,8 @@ const HarborFeedPane = ({
  */
 const ForumPage = ({ navigation: drawerNavigation }) => {
     const navigation = drawerNavigation.getParent();
-    const drawerOpen = useDrawerStatus() === 'open';
     const { theme } = useTheme();
     const { isCompact, isExpanded } = useWindowSizeClass();
-    const useNativeHeader = isLiquidGlassSupported && !isExpanded;
-    const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
     const insets = useSafeAreaInsets();
     const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     const backgroundColor = isCompact ? theme.harbor_bg_color : theme.bg_color;
@@ -245,15 +196,9 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
     const capabilitiesControllerRef = useRef(null);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [selectedTopic, setSelectedTopic] = useState(null);
-    const [searching, setSearching] = useState(false);
-    const handleSearchCancel = useCallback(() => setSearching(false), []);
-    const searchBar = useHarborSearchBar({
-        navigation,
-        native: useNativeHeader,
-        inlineActive: searching,
-        onCancel: handleSearchCancel,
-    });
-    const closeSearch = searchBar.close;
+    const [searchOrigin, setSearchOrigin] = useState(null);
+    const searching = searchOrigin !== null;
+    const closeSearch = useCallback(() => setSearchOrigin(null), []);
     const [detailPaneWidth, setDetailPaneWidth] = useState(0);
     const [toolbarHeight, setToolbarHeight] = useState(
         insets.top + STICKY_TOOLBAR_HEIGHT,
@@ -392,7 +337,6 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
             if (!view) {
                 return;
             }
-            closeSearch();
             ensureMounted(view);
             currentViewRef.current = view;
             syncSearchScroll(view);
@@ -402,7 +346,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                 view: VIEW_CONFIG[view].analytics,
             });
         },
-        [closeSearch, enabledViews, ensureMounted, syncSearchScroll],
+        [enabledViews, ensureMounted, syncSearchScroll],
     );
 
     const handlePageSelected = useCallback(
@@ -480,18 +424,13 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                 ? t('登入中…')
                 : t('登入');
 
-    const effectiveToolbarHeight = useNativeHeader
-        ? nativeHeaderHeight || insets.top + STICKY_TOOLBAR_HEIGHT
-        : toolbarHeight;
-    const stickyHeaderHeight = effectiveToolbarHeight +
-        (searching && !useNativeHeader ? SEARCH_BAR_ROW_HEIGHT : 0);
     const contentContainerStyle = useMemo(
         () => ({
-            paddingTop: stickyHeaderHeight + verticalScale(4),
+            paddingTop: toolbarHeight + verticalScale(4),
         }),
-        [stickyHeaderHeight],
+        [toolbarHeight],
     );
-    // 兩種頂欄高度都已包含狀態欄，只有浮動底欄會覆蓋列表。
+    // 搜尋入口隨列表捲動，指示器只需避開固定工具列和浮動底欄。
     const scrollIndicatorInsets = useMemo(
         () => ({
             top: contentContainerStyle.paddingTop,
@@ -500,7 +439,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         }),
         [contentContainerStyle, tabBarHeight],
     );
-    const refreshProgressViewOffset = stickyHeaderHeight + verticalScale(8);
+    const refreshProgressViewOffset = toolbarHeight + verticalScale(8);
 
     const handleToolbarLayout = useCallback(event => {
         const nextHeight = Math.ceil(event.nativeEvent.layout.height);
@@ -512,13 +451,10 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
     const handleMenuPress = useCallback(() => {
         drawerNavigation.openDrawer();
     }, [drawerNavigation]);
-    const handleSearchPress = useCallback(() => {
-        if (searching) {
-            closeSearch();
-        } else {
-            setSearching(true);
-        }
-    }, [closeSearch, searching]);
+    const handleSearchPress = useCallback(labelX => {
+        const offset = scrollOffsetsRef.current[currentViewRef.current] ?? 0;
+        setSearchOrigin({ labelX, top: contentContainerStyle.paddingTop - offset });
+    }, [contentContainerStyle]);
     const handleChatPress = useCallback(() => {
         navigation.navigate('HarborChatList');
     }, [navigation]);
@@ -527,54 +463,10 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
             mode: 'newTopic',
         });
     }, [navigation]);
-    useEffect(() => {
-        if (!isFocused || !searching) {
-            return;
-        }
-        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-            closeSearch();
-            return true;
-        });
-        return () => subscription.remove();
-    }, [closeSearch, isFocused, searching]);
 
     const renderHeaderLeft = useCallback(() => (
-        <View style={[
-            styles.headerLeft,
-            { backgroundColor: theme.white },
-            theme.viewShadow,
-        ]}>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={t('開啟選單')}
-                onPress={() => {
-                    handleMenuPress();
-                }}
-                style={styles.headerIconButton}>
-                <PhosphorFeatureIcon
-                    name="list"
-                    size={HEADER_ICON_SIZE}
-                    color={theme.black.second}
-                    weight="regular"
-                />
-            </ScalePressable>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={searching ? t('關閉') : t('搜尋 Harbor')}
-                accessibilityState={{ expanded: searching }}
-                onPress={() => {
-                    handleSearchPress();
-                }}
-                style={styles.headerIconButton}>
-                <PhosphorFeatureIcon
-                    name={searching ? 'x' : 'search'}
-                    size={HEADER_ICON_SIZE}
-                    color={theme.black.second}
-                    weight="regular"
-                />
-            </ScalePressable>
-        </View>
-    ), [handleMenuPress, handleSearchPress, searching, t, theme]);
+        <HarborHeaderAction label={t('開啟選單')} icon="list" onPress={handleMenuPress} />
+    ), [handleMenuPress, t]);
 
     const rightActions = useMemo(() => {
         const actions = [];
@@ -617,57 +509,6 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
             ))}
         </View>
     ), [rightActions]);
-
-    useLayoutEffect(() => {
-        if (!useNativeHeader) {
-            navigation.setOptions({ headerShown: false });
-            return;
-        }
-        navigation.setOptions({
-            headerShown: !drawerOpen,
-            scrollEdgeEffects: { top: 'soft' },
-            contentStyle: { backgroundColor },
-            unstable_headerLeftItems: () => [
-                nativeHarborHeaderItem({
-                    label: t('開啟選單'),
-                    icon: 'list',
-                    onPress: handleMenuPress,
-                }, theme),
-                nativeHarborHeaderItem({
-                    label: searching ? t('關閉') : t('搜尋 Harbor'),
-                    icon: searching ? 'x' : 'search',
-                    onPress: handleSearchPress,
-                }, theme),
-            ],
-            unstable_headerRightItems: () => rightActions.map(action => nativeHarborHeaderItem(action, theme)),
-            headerTitle: () => (
-                <NativeHeaderSegmentControl
-                    compact
-                    options={segmentOptions}
-                    selectedIndex={currentIndex}
-                    position={tabPosition}
-                    onChange={index => {
-                        selectView(index);
-                    }}
-                />
-            ),
-        });
-    }, [
-        backgroundColor,
-        currentIndex,
-        drawerOpen,
-        navigation,
-        handleMenuPress,
-        handleSearchPress,
-        rightActions,
-        searching,
-        segmentOptions,
-        selectView,
-        t,
-        tabPosition,
-        theme,
-        useNativeHeader,
-    ]);
 
     // Drawer 側滑開合時攔截貼文點擊，避免誤進詳情後返回造成主頁刷新感
     useEffect(() => {
@@ -761,6 +602,8 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                                         !searching && enabledViews[currentIndex] === view
                                     }
                                     onScrollOffset={handleScrollOffset}
+                                    onSearchPress={handleSearchPress}
+                                    searching={searching}
                                 />
                             ) : null}
                         </View>
@@ -768,7 +611,9 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                 </AnimatedPagerView>
                 </HarborBlurTarget>
                 <View
-                    pointerEvents="box-none"
+                    pointerEvents={searching ? 'none' : 'box-none'}
+                    accessibilityElementsHidden={searching}
+                    importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     style={[
                         styles.sharedHeader,
                         isExpanded ? styles.splitSharedHeader : null,
@@ -780,33 +625,24 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                         onChange={selectView}
                         renderHeaderLeft={renderHeaderLeft}
                         renderHeaderRight={renderHeaderRight}
-                        searching={searching}
-                        searchBar={searchBar}
                         onToolbarLayout={handleToolbarLayout}
-                        headerHeight={stickyHeaderHeight}
+                        headerHeight={toolbarHeight}
                         topInset={insets.top}
                         scrollY={scrollY}
                         blurTarget={blurTarget}
                         backgroundColor={backgroundColor}
                         isCompact={isCompact}
-                        useNativeHeader={useNativeHeader}
                     />
                 </View>
                 {searching ? (
-                    <View style={[
-                        StyleSheet.absoluteFill,
-                        styles.searchOverlay,
-                        isExpanded && styles.splitSharedHeader,
-                        { top: stickyHeaderHeight },
-                    ]}>
-                        <InfoSearchOverlay topHeaderHeight={0}>
-                            <HarborSearchPage
-                                navigation={navigation}
-                                searchBar={searchBar}
-                                onTopicPress={isExpanded ? handleSplitTopicPress : undefined}
-                            />
-                        </InfoSearchOverlay>
-                    </View>
+                    <HarborFeedSearch
+                        navigation={navigation}
+                        origin={searchOrigin}
+                        toolbarHeight={toolbarHeight}
+                        onClose={closeSearch}
+                        onTopicPress={isExpanded ? handleSplitTopicPress : undefined}
+                        style={isExpanded && styles.splitSharedHeader}
+                    />
                 ) : null}
                 {isExpanded ? (
                     <View
@@ -881,35 +717,10 @@ const styles = StyleSheet.create({
     toolbarRight: {
         alignItems: 'flex-end',
     },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderRadius: HEADER_ACTION_SIZE / 2,
-    },
-    headerIconButton: {
-        width: Math.min(scale(34), 40),
-        height: HEADER_ACTION_SIZE,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     headerRight: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: scale(5),
-    },
-    searchField: {
-        paddingVertical: 0,
-    },
-    searchBarRow: {
-        // 避免 Scroll Edge 遮罩蓋住搜尋列
-        zIndex: 2,
-        height: SEARCH_BAR_ROW_HEIGHT,
-        paddingTop: TOP_SEGMENT_SEARCH_GAP,
-        justifyContent: 'center',
-        paddingHorizontal: scale(6),
-    },
-    compactSearchBarRow: {
-        paddingHorizontal: harborTopicRowInsets.paddingHorizontal,
     },
     sharedHeader: {
         position: 'absolute',
@@ -917,9 +728,6 @@ const styles = StyleSheet.create({
         right: 0,
         left: 0,
         zIndex: 10,
-    },
-    searchOverlay: {
-        zIndex: 11,
     },
     splitSharedHeader: {
         right: '60%',

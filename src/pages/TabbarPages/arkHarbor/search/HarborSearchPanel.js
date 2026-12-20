@@ -1,18 +1,22 @@
 import React, {
     memo,
+    useRef,
     useState,
 } from 'react';
 import {
     ActivityIndicator,
+    Keyboard,
     StyleSheet,
     View,
 } from 'react-native';
 
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
+import { ScrollView as SheetScrollView } from '../../../../components/ControlledActionSheet';
 import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import searchFieldStyles, {
@@ -22,15 +26,22 @@ import searchFieldStyles, {
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import SearchFilterChip from './SearchFilterChip';
+import HarborHeaderAction, { HEADER_ACTION_SIZE } from '../components/HarborHeaderAction';
+import { useSearchMargins } from './useHarborSearchBar';
+import SearchFilterRow from './SearchFilterRow';
 import SearchOptionModal from './SearchOptionModal';
 
+const resizeSegment = LinearTransition.duration(180).easing(Easing.bezier(0.23, 1, 0.32, 1));
+const showFilter = FadeIn.duration(150);
+const hideFilter = FadeOut.duration(120);
+
 const TIME_OPTIONS = [
-    { key: 'all', label: '不限時間' },
-    { key: 'week', label: '最近一週' },
-    { key: 'month', label: '最近一個月' },
-    { key: 'year', label: '最近一年' },
+    { key: 'all', label: '不限時間', short: '不限' },
+    { key: 'week', label: '最近一週', short: '一週' },
+    { key: 'month', label: '最近一個月', short: '一個月' },
+    { key: 'year', label: '最近一年', short: '一年' },
 ];
 
 const RESULT_TABS = [
@@ -45,6 +56,9 @@ const HarborSearchPanel = memo(
     ({ criteria, options, results, actions, categoryOptions, tagOptions, onCollapseSearch }) => {
         const { theme } = useTheme();
         const { t } = useTranslation('harbor');
+        const reducedMotion = useAppReducedMotion();
+        const margins = useSearchMargins();
+        const sheetRef = useRef(null);
         const [modal, setModal] = useState(null);
         const [draft, setDraft] = useState(EMPTY_FILTERS);
         const { category, tag, author, timeRange } = draft;
@@ -75,53 +89,55 @@ const HarborSearchPanel = memo(
             setModal('filters');
         };
 
+        const chooseOption = key => {
+            Keyboard.dismiss();
+            setModal(key);
+        };
+
         const submitFilters = () => {
-            setModal(null);
-            applyFilters(draft);
+            sheetRef.current?.hide({ filters: draft });
         };
 
         return (
             <View
                 style={[
                     styles.searchPanel,
+                    margins,
                     {
                         backgroundColor: theme.bg_color,
-                        borderBottomColor: theme.themeColorUltraLight,
                     },
                 ]}>
                 <View style={styles.resultTabRow}>
-                    <View style={styles.segment}>
+                    <Animated.View layout={reducedMotion ? undefined : resizeSegment} style={styles.segment}>
                         <SegmentedTabControl
-                            small
                             fullWidth
-                            options={RESULT_TABS.map(({ key, label }) => ({ key, label: t(label) }))}
+                            options={RESULT_TABS.map(({ key, label }) => ({
+                                key,
+                                label: t(label),
+                                badge: results.isLoading && resultTab === key
+                                    ? <ActivityIndicator size="small" color={theme.themeColor} />
+                                    : null,
+                            }))}
                             selectedIndex={RESULT_TABS.findIndex(item => item.key === resultTab)}
                             onChange={index => {
                                 onCollapseSearch();
                                 selectResultTab(RESULT_TABS[index].key);
                             }}
                         />
-                    </View>
-                    {results.isLoading ? (
-                        <ActivityIndicator size="small" color={theme.themeColor} />
-                    ) : null}
+                    </Animated.View>
                     {isTopicsTab ? (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={activeFilterCount
-                                ? t('篩選（{{count}}）', { count: activeFilterCount })
-                                : t('篩選')}
-                            accessibilityState={{ expanded: !!modal }}
-                            hitSlop={scale(5)}
-                            onPress={openFilters}
-                            style={styles.topicFilterButton}>
-                            <PhosphorFeatureIcon
-                                name="sliders-horizontal"
-                                size={scale(20)}
-                                color={activeFilterCount ? theme.accentForeground : theme.black.second}
-                                weight="regular"
+                        <Animated.View
+                            entering={reducedMotion ? undefined : showFilter}
+                            exiting={reducedMotion ? undefined : hideFilter}>
+                            <HarborHeaderAction
+                                label={t('篩選')}
+                                icon="sliders-horizontal"
+                                iconWeight="regular"
+                                badge={activeFilterCount || null}
+                                tintColor={activeFilterCount ? theme.sheetAction : undefined}
+                                onPress={openFilters}
                             />
-                        </ScalePressable>
+                        </Animated.View>
                     ) : null}
                 </View>
                 {isTopicsTab && activeFilterCount > 0 ? (
@@ -144,6 +160,7 @@ const HarborSearchPanel = memo(
                     </View>
                 ) : null}
                 <SearchOptionModal
+                    sheetRef={sheetRef}
                     visible={!!modal}
                     title={t(isCategory ? '選擇分類' : isChoosing ? '選擇標籤' : '篩選')}
                     options={isCategory ? categoryOptions : tagOptions}
@@ -156,37 +173,35 @@ const HarborSearchPanel = memo(
                         setDraft({ ...draft, [modal]: value });
                         setModal('filters');
                     }}
-                    onClose={() => setModal(isChoosing ? 'filters' : null)}>
+                    onBack={() => setModal('filters')}
+                    onReset={() => setDraft(EMPTY_FILTERS)}
+                    canReset={Boolean(category || tag || author || timeRange !== 'all')}
+                    onClose={data => {
+                        setModal(null);
+                        if (data?.filters) {
+                            applyFilters(data.filters);
+                        }
+                    }}>
                     {!isChoosing &&
                     <KeyboardAwareScrollView
+                        ScrollViewComponent={SheetScrollView}
+                        keyboardDismissMode="on-drag"
                         keyboardShouldPersistTaps="handled"
                         contentContainerStyle={styles.filters}>
-                        <View style={styles.filterSection}>
-                            <Text
-                                style={[
-                                    styles.filterLabel,
-                                    { color: theme.black.second },
-                                ]}>
-                                {t('分類與標籤')}
-                            </Text>
-                            <View style={styles.filterChipRow}>
-                                <SearchFilterChip
-                                    label={
-                                        category?.name || t('所有分類')
-                                    }
-                                    selected={Boolean(category)}
-                                    onPress={() => setModal('category')}
-                                />
-                                <SearchFilterChip
-                                    label={
-                                        tag?.name
-                                            ? `#${tag.name}`
-                                            : t('所有標籤')
-                                    }
-                                    selected={Boolean(tag)}
-                                    onPress={() => setModal('tag')}
-                                />
-                            </View>
+                        <View style={[styles.group, { backgroundColor: theme.bg_color }]}>
+                            <SearchFilterRow
+                                label={t('分類')}
+                                value={category?.name || t('所有分類')}
+                                selected={Boolean(category)}
+                                onPress={() => chooseOption('category')}
+                            />
+                            <View style={[styles.divider, { backgroundColor: theme.featuresScreen.divider }]} />
+                            <SearchFilterRow
+                                label={t('標籤')}
+                                value={tag?.name ? `#${tag.name}` : t('所有標籤')}
+                                selected={Boolean(tag)}
+                                onPress={() => chooseOption('tag')}
+                            />
                         </View>
                         <View style={styles.filterSection}>
                             <Text
@@ -199,13 +214,7 @@ const HarborSearchPanel = memo(
                             <View
                                 style={[
                                     searchFieldStyles.field,
-                                    styles.authorInputContainer,
-                                    {
-                                        backgroundColor:
-                                            theme.tonal.primary08,
-                                        borderColor:
-                                            theme.themeColorUltraLight,
-                                    },
+                                    { backgroundColor: theme.bg_color },
                                 ]}>
                                 <Text
                                     maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
@@ -241,16 +250,13 @@ const HarborSearchPanel = memo(
                                 ]}>
                                 {t('時間')}
                             </Text>
-                            <View style={styles.filterChipRow}>
-                                {TIME_OPTIONS.map(option => (
-                                    <SearchFilterChip
-                                        key={option.key}
-                                        label={t(option.label)}
-                                        selected={timeRange === option.key}
-                                        onPress={() => setDraft({ ...draft, timeRange: option.key })}
-                                    />
-                                ))}
-                            </View>
+                            <SegmentedTabControl
+                                inset
+                                fullWidth
+                                options={TIME_OPTIONS.map(({ key, short }) => ({ key, label: t(short) }))}
+                                selectedIndex={TIME_OPTIONS.findIndex(option => option.key === timeRange)}
+                                onChange={index => setDraft({ ...draft, timeRange: TIME_OPTIONS[index].key })}
+                            />
                         </View>
                         {filterOptionsError ? (
                             <Text
@@ -261,19 +267,11 @@ const HarborSearchPanel = memo(
                                 {t('部分分類或標籤暫時無法載入。')}
                             </Text>
                         ) : null}
-                        <View style={styles.filterActions}>
-                            <SheetActionButton
-                                label={t('重設篩選')}
-                                variant="secondary"
-                                style={styles.filterAction}
-                                onPress={() => setDraft(EMPTY_FILTERS)}
-                            />
-                            <SheetActionButton
-                                label={t('套用篩選')}
-                                style={styles.filterAction}
-                                onPress={submitFilters}
-                            />
-                        </View>
+                        <SheetActionButton
+                            label={t('套用篩選')}
+                            style={styles.applyButton}
+                            onPress={submitFilters}
+                        />
                     </KeyboardAwareScrollView>}
                 </SearchOptionModal>
             </View>
@@ -283,25 +281,17 @@ const HarborSearchPanel = memo(
 
 const styles = StyleSheet.create({
     searchPanel: {
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        paddingHorizontal: scale(12),
-        paddingTop: verticalScale(8),
-        paddingBottom: verticalScale(7),
+        paddingVertical: scale(6),
         zIndex: 2,
     },
     resultTabRow: {
+        minHeight: HEADER_ACTION_SIZE,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: scale(8),
+        gap: scale(6),
     },
     segment: {
         flex: 1,
-    },
-    topicFilterButton: {
-        width: scale(32),
-        height: scale(32),
-        alignItems: 'center',
-        justifyContent: 'center',
     },
     activeFilters: {
         flexDirection: 'row',
@@ -324,24 +314,26 @@ const styles = StyleSheet.create({
         fontSize: scale(12),
     },
     filters: {
-        paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(8),
+        flexGrow: 1,
+        paddingHorizontal: scale(18),
+        paddingTop: scale(6),
+        paddingBottom: scale(14),
+        gap: scale(16),
+    },
+    group: {
+        borderRadius: scale(14),
+    },
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginHorizontal: scale(14),
     },
     filterSection: {
-        marginBottom: verticalScale(7),
+        gap: scale(7),
     },
     filterLabel: {
         ...uiStyle.defaultText,
-        fontSize: scale(10),
-        fontWeight: '700',
-        marginBottom: verticalScale(4),
-    },
-    filterChipRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-    },
-    authorInputContainer: {
-        borderWidth: StyleSheet.hairlineWidth,
+        fontSize: scale(13),
+        fontWeight: '600',
     },
     authorPrefix: {
         ...uiStyle.defaultText,
@@ -350,16 +342,10 @@ const styles = StyleSheet.create({
     },
     filterOptionError: {
         ...uiStyle.defaultText,
-        fontSize: scale(10),
-        marginBottom: verticalScale(4),
+        fontSize: scale(12),
     },
-    filterActions: {
-        flexDirection: 'row',
-        gap: scale(10),
-        marginTop: verticalScale(6),
-    },
-    filterAction: {
-        flex: 1,
+    applyButton: {
+        marginTop: 'auto',
     },
 });
 

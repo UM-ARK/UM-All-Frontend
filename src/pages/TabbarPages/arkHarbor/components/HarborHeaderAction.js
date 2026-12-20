@@ -11,7 +11,6 @@ import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatu
 
 export const HEADER_ACTION_SIZE = Math.min(scale(38), 44);
 export const HEADER_ICON_SIZE = Math.min(scale(20), 24);
-// 首頁的建立話題與詳情的更多共用最右側位置，讓 UIKit 配對轉場。
 const HARBOR_TOPIC_ACTION_ID = 'harbor-topic-action';
 
 export const harborTopicMoreItems = (label, items) => ({ tintColor }) => [
@@ -27,33 +26,7 @@ export const harborTopicMoreItems = (label, items) => ({ tintColor }) => [
     },
 ];
 
-const symbols = {
-    list: 'line.3.horizontal',
-    search: 'magnifyingglass',
-    x: 'xmark',
-    'message-circle': 'message',
-    plus: 'plus',
-};
-
-export const nativeHarborHeaderItem = ({ label, icon, disabled, badge, primary, onPress }, theme) => ({
-    type: 'button',
-    label,
-    accessibilityLabel: label,
-    ...(icon ? { icon: { type: 'sfSymbol', name: symbols[icon] } } : {}),
-    disabled: Boolean(disabled),
-    tintColor: primary ? theme.sheetAction : theme.black.second,
-    ...(primary ? {
-        identifier: HARBOR_TOPIC_ACTION_ID,
-        variant: 'prominent',
-        sharesBackground: false,
-    } : {}),
-    ...(badge != null ? { badge: { value: badge, style: { backgroundColor: theme.unread } } } : {}),
-    onPress: () => {
-        onPress();
-    },
-});
-
-const HarborHeaderAction = ({ label, icon, onPress, disabled, badge, primary = false, tintColor }) => {
+const HarborHeaderAction = ({ label, icon, onPress, disabled, badge, primary = false, tintColor, iconWeight }) => {
     const { theme } = useTheme();
     const Surface = isLiquidGlassSupported ? GlassView : View;
     const surfaceProps = isLiquidGlassSupported
@@ -80,8 +53,8 @@ const HarborHeaderAction = ({ label, icon, onPress, disabled, badge, primary = f
                     <PhosphorFeatureIcon
                         name={icon}
                         size={HEADER_ICON_SIZE}
-                        color={primary ? theme.trueWhite : theme.black.second}
-                        weight={primary ? 'bold' : 'duotone'}
+                        color={primary ? theme.trueWhite : tintColor ?? theme.black.second}
+                        weight={iconWeight ?? (primary ? 'bold' : 'duotone')}
                     />
                 ) : (
                     <Text
@@ -97,7 +70,7 @@ const HarborHeaderAction = ({ label, icon, onPress, disabled, badge, primary = f
                     pointerEvents="none"
                     style={[
                         badge ? styles.chatUnreadBadge : styles.loginPromptBadge,
-                        { backgroundColor: theme.unread },
+                        { backgroundColor: tintColor ?? theme.unread },
                     ]}>
                     {badge ? (
                         <Text style={[styles.chatUnreadText, { color: theme.trueWhite }]}>

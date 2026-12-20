@@ -7,7 +7,8 @@ export const createHarborNativeStack = HomeComponent =>
     createTabNativeStack({
         tab: 'ForumTabbar',
         HomeComponent,
-        getHomeOptions: ({ isExpanded }) => ({
-            headerShown: !isExpanded,
+        getHomeOptions: () => ({
+            // 首頁工具列與列表搜尋共用同一個轉場區域。
+            headerShown: false,
         }),
     });

@@ -1,12 +1,26 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scale } from 'react-native-size-matters';
 
 import { nativeSearchBarOptions } from '../../../../components/nativeSearchBarOptions';
 import { useTheme } from '../../../../components/ThemeContext';
+import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
+import { harborTopicRowInsets } from '../components/HarborTopicCard';
 
-// 論壇由左上角按鈕展開搜尋列，獨立搜尋頁則一直顯示。
-export default function useHarborSearchBar({ navigation, native, inlineActive, onCancel, initialQuery = '' }) {
+export function useSearchMargins() {
+    const insets = useSafeAreaInsets();
+    const { isCompact, isExpanded } = useWindowSizeClass();
+    const margin = isCompact ? harborTopicRowInsets.paddingHorizontal : scale(6);
+    return {
+        marginLeft: Math.max(insets.left, margin),
+        marginRight: isExpanded ? margin : Math.max(insets.right, margin),
+    };
+}
+
+// 只有獨立搜尋頁會使用 Native Stack 搜尋列，論壇首頁自行處理轉場。
+export default function useHarborSearchBar({ navigation, native, onCancel, initialQuery = '' }) {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
     const nativeRef = useRef(null);
@@ -47,28 +61,11 @@ export default function useHarborSearchBar({ navigation, native, inlineActive, o
 
     useLayoutEffect(() => {
         if (!native) {
-            // iPad 展開分欄時，沿用原生搜尋框內的關鍵字。
-            setFallbackText(text.current);
             return;
         }
-        if (inlineActive === false) {
-            return;
-        }
-        // 原生搜尋列由 Native Stack 掛載，等控制器接上後才聚焦一次。
-        let focusFrame = null;
-        const attachSearchBar = handle => {
-            nativeRef.current = handle;
-            if (!handle || focusFrame !== null) {
-                return;
-            }
-            focusFrame = requestAnimationFrame(() => {
-                nativeRef.current?.setText(text.current);
-                nativeRef.current?.focus();
-            });
-        };
         navigation.setOptions({
             headerSearchBarOptions: nativeSearchBarOptions(theme, {
-                ref: inlineActive ? attachSearchBar : nativeRef,
+                ref: nativeRef,
                 placeholder,
                 placement: 'stacked',
                 onFocus: focus,
@@ -79,12 +76,9 @@ export default function useHarborSearchBar({ navigation, native, inlineActive, o
             }),
         });
         return () => {
-            if (focusFrame !== null) {
-                cancelAnimationFrame(focusFrame);
-            }
             navigation.setOptions({ headerSearchBarOptions: undefined });
         };
-    }, [cancel, change, focus, inlineActive, native, navigation, placeholder, submit, theme]);
+    }, [cancel, change, focus, native, navigation, placeholder, submit, theme]);
 
     const dismiss = useCallback(() => {
         Keyboard.dismiss();
