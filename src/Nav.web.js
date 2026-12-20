@@ -21,7 +21,7 @@ import ArkEvents from './pages/TabbarPages/info/ArkEvents';
 import LocalCourse from './pages/TabbarPages/course/pages/what2Reg/pages/LocalCourse';
 import UMOrg from './pages/Features/UMOrg';
 import { useTheme } from './components/ThemeContext';
-import { APP_LINKING } from './utils/appLinks';
+import { APP_LINKING, APP_LINK_PATHS } from './utils/appLinks';
 import { createNavigationScreenTracker } from './utils/navigationAnalytics';
 import { useWindowSizeClass } from './utils/windowSizeClass';
 
@@ -47,7 +47,7 @@ const WEB_LINKING = {
                     SettingPage: 'settings',
                 },
             },
-            LocalCourse: withBasePath(APP_LINKING.config.screens.LocalCourse),
+            LocalCourse: withBasePath(APP_LINK_PATHS.LocalCourse),
             ClubDetail: withBasePath(APP_LINKING.config.screens.ClubDetail),
             EventDetail: withBasePath(APP_LINKING.config.screens.EventDetail),
             AllEvents: withBasePath('events'),

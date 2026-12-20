@@ -1,10 +1,20 @@
+import { getStateFromPath } from '@react-navigation/native';
+
+// 對外分享的網址由手機及 Web 共用，兩者各自決定頁面層級。
+export const APP_LINK_PATHS = {
+    LocalCourse: 'course/:courseCode',
+};
+
 export const APP_LINKING = {
     prefixes: ['https://umall.one/app', 'one.umall://app'],
     config: {
         initialRouteName: 'Tabbar',
         screens: {
             Tabbar: '',
-            LocalCourse: 'course/:courseCode',
+            LocalCourseSheet: {
+                path: APP_LINK_PATHS.LocalCourse,
+                parse: { courseCode: value => value.trim().toUpperCase() },
+            },
             ClubDetail: 'club/:clubNum',
             EventDetail: 'event/:eventId',
             HarborTopicDetail: {
@@ -22,6 +32,21 @@ export const APP_LINKING = {
                 },
             },
         },
+    },
+    getStateFromPath(path, config) {
+        const state = getStateFromPath(path, config);
+        const sheet = state?.routes.at(-1);
+        if (sheet?.name !== 'LocalCourseSheet') {
+            return state;
+        }
+        // 冷啟動時讓面板下方顯示選課首頁。App 已開啟時只會導航至面板，保留原頁。
+        return {
+            ...state,
+            routes: [
+                { name: 'Tabbar', state: { routes: [{ name: 'CourseTab' }] } },
+                sheet,
+            ],
+        };
     },
 };
 
@@ -68,10 +93,14 @@ export const parseArkAppLink = value => {
     }
 
     if (segments[0] === 'course' && segments.length === 2) {
+        const focusSection = url.searchParams.get('focusSection');
         return {
             type: 'course',
-            routeName: 'LocalCourse',
-            params: {courseCode: segments[1]},
+            routeName: 'LocalCourseSheet',
+            params: {
+                courseCode: segments[1],
+                ...(focusSection ? {focusSection} : {}),
+            },
             url: link,
         };
     }

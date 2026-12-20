@@ -8,7 +8,7 @@ import {getOfficialCourseSearchUrl, WHAT_2_REG} from '../../../../utils/pathMap'
 import {PROGRAMME_LEVELS} from '../../../../utils/courseProgramme';
 import {normalizeLocalCourseParams} from '../context/LocalCourseInspectorContext';
 
-/** App 內共用課程面板，網頁沿用懸浮窗，外部課程連結保留 LocalCourse 路由。 */
+/** 手機與外部課程連結共用課程面板，網頁優先使用懸浮窗。 */
 export function openLocalCourse({navigation, params, inspector}) {
     const nextParams = normalizeLocalCourseParams(params);
     if (Platform.OS === 'web' && typeof inspector?.open === 'function') {

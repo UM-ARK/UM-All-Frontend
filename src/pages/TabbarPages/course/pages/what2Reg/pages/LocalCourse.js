@@ -760,10 +760,11 @@ const LocalCourse = (props) => {
         const offering = [courseInfo['Offering Unit'], courseInfo['Offering Department'], courseInfo['Course Type']]
             .filter(Boolean).join(' · ');
         const sections = Object.keys(relateSectionObj || {});
-        // 點到的班別排在最前，保留頂部操作列，亦不套用貼文提及的標記。
+        // 課表或連結指定的班別排在最前，面板展開時仍看得到頂部操作列。
+        const firstSection = timetable?.slot.Section || focusSection;
         const groups = byTeacher
             ? Object.entries(relateTeacherObj || {})
-            : [['', timetable ? lodash.sortBy(sections, section => section !== timetable.slot.Section) : sections]];
+            : [['', firstSection ? lodash.sortBy(sections, section => section !== firstSection) : sections]];
         const rows = groups.flatMap(([teacherName, sections]) => sections.map((section, index) => ({
             teacherName,
             section,
@@ -773,20 +774,12 @@ const LocalCourse = (props) => {
 
         return (
             <FlashList
-                ref={scrollViewRef}
                 data={rows}
                 extraData={groupChoice}
                 onLoad={() => {
-                    if (!focusSection || byTeacher || hasScrolledToFocusRef.current) return;
-                    const index = rows.findIndex(item => item.section === focusSection);
-                    if (index < 0) return;
+                    if (!focusSection || byTeacher || hasScrolledToFocusRef.current || rows[0]?.section !== focusSection) return;
                     hasScrolledToFocusRef.current = true;
                     logSectionView(focusSection, 'focused_section');
-                    scrollViewRef.current?.scrollToIndex({
-                        index,
-                        viewOffset: verticalScale(12),
-                        animated: !reducedMotion,
-                    });
                 }}
                 renderScrollComponent={afterClose ? SheetScrollView : undefined}
                 keyExtractor={item => `${item.teacherName}:${item.section}`}
@@ -856,7 +849,7 @@ const LocalCourse = (props) => {
                                 stayInPlace
                                 afterClose={afterClose}
                                 onMenuOpen={() => logSectionView(item.section, byTeacher ? 'teacher_menu' : 'section_menu')}
-                                highlightStatus={sectionStatuses[item.section] || (focusSection === item.section ? 'mentioned' : undefined)}
+                                highlightStatus={sectionStatuses[item.section]}
                                 isSelected={selectedSections.includes(item.section)}
                             />
                             {item.last ? null : (

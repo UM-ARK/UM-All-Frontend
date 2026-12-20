@@ -1,3 +1,4 @@
+import { getActionFromState } from '@react-navigation/native';
 import {
     APP_LINKING,
     parseArkAppLink,
@@ -19,7 +20,7 @@ describe('ARK ALL 深度連結', () => {
                 initialRouteName: 'Tabbar',
                 screens: expect.objectContaining({
                     Tabbar: '',
-                    LocalCourse: 'course/:courseCode',
+                    LocalCourseSheet: expect.objectContaining({ path: 'course/:courseCode' }),
                     ClubDetail: 'club/:clubNum',
                     EventDetail: 'event/:eventId',
                     HarborTopicDetail: expect.objectContaining({
@@ -28,6 +29,19 @@ describe('ARK ALL 深度連結', () => {
                 }),
             }),
         );
+    });
+
+    it('冷啟動在選課首頁上開啟課程面板，已開啟時只導航至面板', () => {
+        const state = APP_LINKING.getStateFromPath('course/eelc1012?focusSection=003', APP_LINKING.config);
+        const params = { courseCode: 'EELC1012', focusSection: '003' };
+        expect(state.routes).toEqual([
+            { name: 'Tabbar', state: { routes: [{ name: 'CourseTab' }] } },
+            expect.objectContaining({ name: 'LocalCourseSheet', params }),
+        ]);
+        expect(getActionFromState(state, APP_LINKING.config)).toMatchObject({
+            type: 'NAVIGATE',
+            payload: { name: 'LocalCourseSheet', params },
+        });
     });
 
     it('建立可分享的 HTTPS 連結', () => {
@@ -50,9 +64,15 @@ describe('ARK ALL 深度連結', () => {
             'https://umall.one/app/course/COMP%201000',
         )).toEqual(expect.objectContaining({
             type: 'course',
-            routeName: 'LocalCourse',
+            routeName: 'LocalCourseSheet',
             params: {courseCode: 'COMP 1000'},
         }));
+        expect(parseArkAppLink(
+            'one.umall://app/course/EELC1012?focusSection=003',
+        )).toMatchObject({
+            routeName: 'LocalCourseSheet',
+            params: {courseCode: 'EELC1012', focusSection: '003'},
+        });
         expect(parseArkAppLink(
             'https://umall.one/app/club/12',
         )).toEqual(expect.objectContaining({

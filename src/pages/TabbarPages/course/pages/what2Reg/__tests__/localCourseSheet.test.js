@@ -20,7 +20,6 @@ const { createRoot } = require(require.resolve('test-renderer', {
 }));
 
 const mockHide = jest.fn();
-const mockScrollToIndex = jest.fn();
 const mockCourse = {
     'Course Code': 'GEGA1000', 'Course Title': 'Macao and Chinese Civilization',
     'Teacher Information': 'LEE', Section: '002', Day: 'MON', 'Time From': '11:30', 'Time To': '12:45',
@@ -56,13 +55,9 @@ jest.mock('react-native-reanimated', () => ({
 }));
 jest.mock('@react-native-menu/menu', () => ({ MenuView: 'Menu' }));
 jest.mock('@shopify/flash-list', () => ({
-    FlashList: ({ ref, data, renderItem, keyExtractor, ListHeaderComponent, onLoad }) => {
+    FlashList: ({ data, renderItem, keyExtractor, ListHeaderComponent, onLoad }) => {
         const React = jest.requireActual('react');
-        React.useImperativeHandle(ref, () => ({
-            scrollToIndex: mockScrollToIndex, getAbsoluteLastScrollOffset: () => 0,
-            getFirstItemOffset: () => 0, getLayout: () => null,
-        }));
-        return React.createElement('ListHost', { onLoad }, ListHeaderComponent,
+        return React.createElement('ListHost', { onLoad, data }, ListHeaderComponent,
             data.map((item, index) => React.cloneElement(renderItem({ item, index }), { key: keyExtractor(item) })));
     },
 }));
@@ -267,6 +262,9 @@ test('面板沿用原有 LocalCourse 瀏覽，重複開啟回呼不多算', asyn
 });
 
 test('App 內課程連結保留指定班別，面板由導覽器記錄瀏覽及返回', async () => {
+    getCourseCatalogs.mockResolvedValueOnce({
+        adddropCatalog: { Courses: [{ ...mockCourse, Section: '001' }, mockCourse, { ...mockCourse, Section: '003' }] },
+    });
     const stack = { ...navigation, goBack: jest.fn() };
     openLocalCourse({ navigation: stack, params: { courseCode: 'gega1000', focusSection: '2' } });
     expect(stack.navigate).toHaveBeenCalledWith('LocalCourseSheet', { courseCode: 'GEGA1000', focusSection: '2' });
@@ -276,8 +274,8 @@ test('App 內課程連結保留指定班別，面板由導覽器記錄瀏覽及�
     find('SheetHost').onOpen();
     find('ListHost').onLoad();
     find('ListHost').onLoad();
-    expect(mockScrollToIndex).toHaveBeenCalledTimes(1);
-    expect(mockScrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 0, animated: false }));
+    expect(find('ListHost').data.map(row => row.section)).toEqual(['002', '001', '003']);
+    expect(logToFirebase.mock.calls.filter(([event]) => event === 'course_section_view')).toHaveLength(1);
     expect(logToFirebase).toHaveBeenCalledWith('course_section_view', expect.objectContaining({
         source: 'focused_section', section_code: 'Section 002',
     }));

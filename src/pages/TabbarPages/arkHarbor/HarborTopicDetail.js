@@ -576,7 +576,10 @@ const HarborTopicDetail = ({
                         ? { catalogSource: 'preenroll' }
                         : {}),
                     ...(course.matchedSection
-                        ? { focusSection: course.matchedSection }
+                        ? {
+                            focusSection: course.matchedSection,
+                            sectionStatuses: { [course.matchedSection]: 'mentioned' },
+                        }
                         : {}),
                 },
             });
