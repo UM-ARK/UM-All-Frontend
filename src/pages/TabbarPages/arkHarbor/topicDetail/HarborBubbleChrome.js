@@ -13,7 +13,8 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborLikeFeedback, { useHarborLikeFeedback } from './HarborLikeFeedback';
-import HarborInlineReply, { ReplyInputRow } from './HarborInlineReply';
+import HarborInlineReply from './HarborInlineReply';
+import { ReplyInputRow } from '../composer/HarborReplyFields';
 import HarborBubbleGlass from './HarborBubbleGlass';
 
 export const HarborReadingBanner = memo(({ title, progress, onResume }) => {

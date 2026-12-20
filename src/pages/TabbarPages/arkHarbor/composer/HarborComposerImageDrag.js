@@ -93,7 +93,7 @@ export function HarborComposerDraggableImage({
             }
             const grid = measure(gridRef);
             const tile = measure(tileRef);
-            const overlay = measure(dragOverlayRef);
+            const overlay = dragOverlayRef ? measure(dragOverlayRef) : grid;
             if (grid == null || tile == null || overlay == null) {
                 return;
             }
@@ -107,7 +107,7 @@ export function HarborComposerDraggableImage({
                 targetIndex: index,
                 grid,
                 overlay,
-                deleteTarget: measure(deleteTargetRef),
+                deleteTarget: deleteTargetRef ? measure(deleteTargetRef) : null,
                 tileX: tile.pageX,
                 tileY: tile.pageY,
                 startX: event.absoluteX,
@@ -156,12 +156,14 @@ export function HarborComposerDraggableImage({
         } else if (drag != null && index < drag.index && index >= drag.targetIndex) {
             slot += 1;
         }
+        const x = (slot % columns) * stride;
+        const y = Math.floor(slot / columns) * stride;
         return {
             zIndex: 1,
             opacity: 1,
             transform: [
-                {translateX: withSpring((slot % columns) * stride, SNAP_SPRING)},
-                {translateY: withSpring(Math.floor(slot / columns) * stride, SNAP_SPRING)},
+                {translateX: reduceMotion ? x : withSpring(x, SNAP_SPRING)},
+                {translateY: reduceMotion ? y : withSpring(y, SNAP_SPRING)},
                 {scale: 1},
             ],
         };

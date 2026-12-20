@@ -28,7 +28,7 @@ import {
 } from './harborComposerModels';
 import {prepareHarborEditBody} from './harborProEditorUtils';
 
-export function useHarborComposer({route, t}) {
+export function useHarborComposer({route, t, inline = false}) {
     const {
         login,
         status: sessionStatus,
@@ -161,7 +161,7 @@ export function useHarborComposer({route, t}) {
                     fetchCachedHarborComposerSettings({
                         forceRefresh,
                     }),
-                    route.params?.fromDraftBox && route.params?.topicId
+                    !inline && route.params?.fromDraftBox && route.params?.topicId
                         ? fetchHarborTopic(
                             route.params?.topicId,
                             {signal: controller.signal},
@@ -321,6 +321,7 @@ export function useHarborComposer({route, t}) {
     }, [
         cachedComposerSettings,
         hasCachedNewTopicMetadata,
+        inline,
         isEdit,
         isNewTopic,
         isReply,

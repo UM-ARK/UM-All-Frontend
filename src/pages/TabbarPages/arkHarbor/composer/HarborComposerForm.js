@@ -514,10 +514,16 @@ const HarborComposerForm = ({
                                     ) : null}
                                 </View>
                                 <HarborComposerImageGrid
+                                    dragState={dragState}
                                     handleMoveImage={handleMoveImage}
                                     handleRemoveImage={handleRemoveImage}
                                     handleRetryImage={handleRetryImage}
                                     images={images}
+                                    isDraggingImage={isDraggingImage}
+                                    isPreparingImages={isPreparingImages}
+                                    isSubmitting={isSubmitting}
+                                    isUploadingImages={isUploadingImages}
+                                    onDraggedImageChange={setDraggedImage}
                                 />
                                 <ScalePressable
                                     accessibilityRole="button"

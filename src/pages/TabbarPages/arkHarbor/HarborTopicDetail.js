@@ -65,8 +65,8 @@ import { sectionPath } from './topicDetail/wikiSections';
 import useWikiSections from './topicDetail/useWikiSections';
 import HarborPostCard from './topicDetail/HarborPostCard';
 import { HarborBubbleLabel } from './topicDetail/HarborReplyBubble';
-import {
 import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
+import {
     HarborBubbleActionBar,
     HarborReadingBanner,
 } from './topicDetail/HarborBubbleChrome';
@@ -210,14 +210,14 @@ const HarborTopicDetail = ({
         setInlineResult(null);
         inlineBusy.current = false;
     }, [inlineKey]);
-    const pendingReplyDraft = route.params?.pendingReplyDraft;
+    const [loginReply, setLoginReply] = useState(null);
+    const pendingReply = route.params?.pendingReply || loginReply;
     const requestedWikiSection =
         typeof route.params?.focusWikiSection === 'string'
             ? route.params.focusWikiSection
             : null;
     const listRef = useRef(null);
     const imageViewerRef = useRef(null);
-    const pendingReplyDraftFrameRef = useRef(null);
     const readingBridgeRef = useRef({});
     const sessionStatusRef = useRef(sessionStatus);
     const lastSplitPaneTopicIdRef = useRef(null);
@@ -729,20 +729,6 @@ const HarborTopicDetail = ({
         [openShare, topic?.title, topicId],
     );
 
-    const openTopicReplyComposer = useCallback(() => {
-        openHarborComposer(navigation, {
-            mode: 'reply',
-            topicId,
-            topicTitle: topic?.title || initialTopicTitle,
-            categoryId: topic?.category_id,
-        });
-    }, [
-        initialTopicTitle,
-        navigation,
-        topic?.category_id,
-        topic?.title,
-        topicId,
-    ]);
 
     const jumpToComments = useCallback(() => {
         if (highestPostNumber < 2) {
@@ -790,29 +776,46 @@ const HarborTopicDetail = ({
     const setReplyBusy = useCallback(busy => {
         inlineBusy.current = busy;
     }, []);
-    const activateInlineReply = useCallback((pickImages = false, target = null) => {
-        if (!canReplyToTopic || inlineBusy.current) {
+    // 主帖、樓層、登入後返回與草稿續寫共用同一個回覆入口。
+    const activateReply = useCallback((pickImages = false, target = null, resume = null) => {
+        if ((!canReplyToTopic && !resume?.fromDraftBox) || inlineBusy.current) {
             return;
         }
         const params = {
+            ...resume,
             mode: 'reply',
             topicId,
-            topicTitle: topic?.title || initialTopicTitle,
-            categoryId: topic?.category_id,
+            topicTitle: topic?.title || resume?.topicTitle || initialTopicTitle,
+            categoryId: topic?.category_id ?? resume?.categoryId,
             ...(target ? {
                 replyToPostNumber: target.postNumber,
                 replyToUsername: target.username,
             } : {}),
         };
-        if (sessionStatus !== 'signedIn') {
+        if (!useBubbles) {
             openHarborComposer(navigation, { ...params, replyPreview: target?.preview });
+            return;
+        }
+        if (sessionStatus !== 'signedIn') {
+            if (sessionStatus === 'authorizing' || sessionStatus === 'restoring') {
+                return;
+            }
+            const reply = { mode: 'reply', topicId, replyToPostNumber: target?.postNumber, pickImages };
+            login({
+                routeName: 'HarborTopicDetail',
+                params: { topicId, postNumber: target?.postNumber, pendingReply: reply },
+            }).then(signedIn => {
+                if (signedIn) {
+                    setLoginReply(reply);
+                }
+            }).catch(() => Toast.show(t('Harbor 登入失敗，請稍後再試。')));
             return;
         }
         setInlineEditing(!pickImages);
         setInlineRequest({ key: inlineKey, params, target, pickImages });
     }, [
         canReplyToTopic, topicId, topic?.title, topic?.category_id, initialTopicTitle,
-        sessionStatus, navigation, inlineKey,
+        useBubbles, sessionStatus, navigation, inlineKey, login, t,
     ]);
     const finishInlineReply = useCallback((resultTopicId, postNumber) => {
         Keyboard.dismiss();
@@ -820,35 +823,18 @@ const HarborTopicDetail = ({
         setInlineEditing(false);
         if (Number(resultTopicId) === topicId && postNumber > 0) {
             setInlineResult({ key: inlineKey, number: postNumber, refreshAt: Date.now() });
+        } else if (resultTopicId > 0 && postNumber > 0) {
+            // 活動原討論被刪除後，送出時可能重新建立話題。
+            navigation.replace('HarborTopicDetail', {
+                topicId: resultTopicId, postNumber, fromUmEvent: true,
+                arkEventId: inlineRequest?.params.arkEventId,
+            });
         }
-    }, [topicId, inlineKey]);
+    }, [topicId, inlineKey, navigation, inlineRequest]);
 
     const openPostReplyComposer = useCallback(
-        post => {
-            const target = bubbleReplyParams(post);
-            if (useBubbles) {
-                activateInlineReply(false, target);
-                return;
-            }
-            openHarborComposer(navigation, {
-                mode: 'reply',
-                topicId,
-                topicTitle: topic?.title || initialTopicTitle,
-                categoryId: topic?.category_id,
-                replyToPostNumber: target.postNumber,
-                replyToUsername: target.username,
-                replyPreview: target.preview,
-            });
-        },
-        [
-            initialTopicTitle,
-            navigation,
-            topic?.category_id,
-            topic?.title,
-            topicId,
-            useBubbles,
-            activateInlineReply,
-        ],
+        post => activateReply(false, bubbleReplyParams(post)),
+        [activateReply],
     );
 
     const replyToFirstPost = useCallback(() => {
@@ -859,92 +845,32 @@ const HarborTopicDetail = ({
 
     useEffect(() => {
         if (
-            !pendingReplyDraft ||
-            pendingReplyDraft.mode !== 'reply' ||
-            !topic?.id ||
-            isLoading
+            pendingReply?.mode !== 'reply' ||
+            Number(pendingReply.topicId) !== topicId ||
+            Number(topic?.id) !== topicId ||
+            isLoading ||
+            sessionStatus !== 'signedIn'
         ) {
-            return undefined;
+            return;
         }
-        const replyToPostNumber = Number(
-            pendingReplyDraft.replyToPostNumber,
-        );
-        const hasReplyTarget =
-            Number.isInteger(replyToPostNumber) &&
-            replyToPostNumber > 0;
-        const targetPostNumber = hasReplyTarget
-            ? replyToPostNumber
-            : requestedPostNumber;
-        const targetPost = Number.isInteger(targetPostNumber)
-            ? posts.find(
-                post =>
-                    Number(post.post_number) === targetPostNumber,
-            )
+        // 閱讀流程會按路由定位；未載入或已收起的樓層也要保留回覆對象。
+        const number = Number(pendingReply.replyToPostNumber);
+        const post = posts.find(item => Number(item.post_number) === number);
+        const target = Number.isInteger(number) && number > 0
+            ? post ? bubbleReplyParams(post) : { postNumber: number, username: '' }
             : null;
-        if (
-            Number.isInteger(targetPostNumber) &&
-            targetPostNumber > 0 &&
-            !targetPost
-        ) {
-            return undefined;
+        if (route.params?.pendingReply) {
+            navigation.setParams({ pendingReply: undefined });
         }
-
-        const idleCallback = requestIdleCallback(() => {
-            if (targetPostNumber > 0) {
-                scrollToPost(targetPostNumber, {
-                    allowFetch: false,
-                    animated: false,
-                });
-            }
-            pendingReplyDraftFrameRef.current = requestAnimationFrame(() => {
-                pendingReplyDraftFrameRef.current =
-                    requestAnimationFrame(() => {
-                        openHarborComposer(navigation, {
-                            ...pendingReplyDraft,
-                            topicId,
-                            topicTitle:
-                                topic.title ||
-                                pendingReplyDraft.topicTitle ||
-                                initialTopicTitle,
-                            categoryId:
-                                topic.category_id ??
-                                pendingReplyDraft.categoryId,
-                            ...(hasReplyTarget
-                                ? {
-                                    replyPreview: targetPost ? bubbleReplyParams(targetPost).preview : undefined,
-                                    replyToUsername:
-                                        targetPost?.username ||
-                                        targetPost?.display_username ||
-                                        targetPost?.name,
-                                }
-                                : {}),
-                        });
-                        navigation.setParams({
-                            pendingReplyDraft: undefined,
-                        });
-                    });
-            });
-        });
-
-        return () => {
-            cancelIdleCallback(idleCallback);
-            if (pendingReplyDraftFrameRef.current != null) {
-                cancelAnimationFrame(
-                    pendingReplyDraftFrameRef.current,
-                );
-                pendingReplyDraftFrameRef.current = null;
-            }
-        };
+        setLoginReply(null);
+        if (!canReplyToTopic && !pendingReply.fromDraftBox) {
+            Toast.show(t('你目前沒有權限回覆這個話題。'));
+            return;
+        }
+        activateReply(Boolean(pendingReply.pickImages), target, pendingReply);
     }, [
-        initialTopicTitle,
-        isLoading,
-        navigation,
-        pendingReplyDraft,
-        posts,
-        requestedPostNumber,
-        scrollToPost,
-        topic,
-        topicId,
+        activateReply, canReplyToTopic, isLoading, navigation, pendingReply, posts,
+        route.params?.pendingReply, sessionStatus, t, topic?.id, topicId,
     ]);
 
     const openPostEditComposer = useCallback(
@@ -1189,7 +1115,6 @@ const HarborTopicDetail = ({
         likeCount: bubbleLikeCount(firstPost),
         onJumpToComments: jumpToComments,
         onPressBookmark: handleFirstPostBookmark,
-        onPressCompose: openTopicReplyComposer,
         onPressDisabledReaction: handleFirstPostDisabledReaction,
         onPressLike: handleFirstPostLike,
         onReplyToPost: replyToFirstPost,
@@ -1200,7 +1125,7 @@ const HarborTopicDetail = ({
         useBubbles, topic?.archived, topic?.closed, pendingMutations,
         firstPost, firstPostBookmarked, firstPostLiked, firstPostReactionDisabled,
         canReplyToTopic, commentCount, jumpToComments, handleFirstPostBookmark,
-        openTopicReplyComposer, handleFirstPostDisabledReaction, handleFirstPostLike,
+        handleFirstPostDisabledReaction, handleFirstPostLike,
         replyToFirstPost,
     ]);
 
@@ -1720,7 +1645,7 @@ const HarborTopicDetail = ({
                     request={activeReply}
                     posts={posts}
                     navigation={navigation}
-                    onActivate={activateInlineReply}
+                    onActivate={activateReply}
                     onEditing={setInlineEditing}
                     onBusy={setReplyBusy}
                     onFinish={finishInlineReply}
@@ -1743,7 +1668,7 @@ const HarborTopicDetail = ({
                 onJumpToComments={jumpToComments}
                 onLayoutHeight={setTopicActionBarHeight}
                 onPressBookmark={handleFirstPostBookmark}
-                onPressCompose={openTopicReplyComposer}
+                onPressCompose={activateReply}
                 onPressDisabledReaction={handleFirstPostDisabledReaction}
                 onPressLike={handleFirstPostLike}
                 onSelectReaction={handleFirstPostReaction}

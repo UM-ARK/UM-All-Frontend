@@ -9,7 +9,6 @@ import React, {
 import {
     ActivityIndicator,
     Alert,
-    Pressable,
     StyleSheet,
     View,
 } from 'react-native';
@@ -18,15 +17,18 @@ import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
 import {FlashList} from '@shopify/flash-list';
 import {useFocusEffect} from '@react-navigation/native';
+import {Image} from 'expo-image';
 import {scale, verticalScale} from 'react-native-size-matters';
 import Toast from 'react-native-simple-toast';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
+import {formatHarborChatListTime} from '../../../utils/harbor/harborChat';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {
     deleteHarborComposerDraft,
@@ -35,6 +37,7 @@ import {
 } from '../../../utils/harbor/harborDrafts';
 import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 
 const DRAFT_ICONS = {
     edit: 'pencil-simple',
@@ -55,7 +58,11 @@ const getDraftLabel = (mode, t) => {
 const getDraftContext = draft => {
     const data = draft.data || {};
     const appContext = data.appContext || {};
+    const images = Array.isArray(data.appImages) ? data.appImages.filter(Boolean) : [];
+    const cover = images.find(image => image.localUri || image.remoteUrl);
     return {
+        coverUri: cover?.localUri || cover?.remoteUrl,
+        imageCount: images.length,
         title:
             draft.mode === 'newTopic'
                 ? data.title
@@ -87,7 +94,7 @@ const HarborDraftsPage = ({
     onScroll,
 }) => {
     const {theme} = useTheme();
-    const {t} = useTranslation('harbor');
+    const {t, i18n} = useTranslation('harbor');
     const headerHeight = useContext(HeaderHeightContext) || 0;
     const {
         login,
@@ -115,8 +122,7 @@ const HarborDraftsPage = ({
                 backgroundColor: embedded
                     ? theme.white
                     : theme.bg_color,
-                paddingTop:
-                    !embedded && isLiquidGlassSupported ? headerHeight : 0,
+                paddingTop: !embedded && isLiquidGlassSupported ? headerHeight : 0,
             },
         ],
         [embedded, headerHeight, theme.bg_color, theme.white],
@@ -191,11 +197,13 @@ const HarborDraftsPage = ({
                 navigation.navigate('HarborTopicDetail', {
                     topicId: context.topicId,
                     topicTitle: context.topicTitle,
+                    arkEventId: context.arkEventId,
+                    fromUmEvent: Boolean(context.arkEventId),
                     postNumber:
                         context.replyToPostNumber ||
                         context.postNumber ||
                         1,
-                    pendingReplyDraft: composerParams,
+                    pendingReply: composerParams,
                 });
                 return;
             }
@@ -239,6 +247,7 @@ const HarborDraftsPage = ({
                                     );
                                 }
                                 logToFirebase('harbor_draft', {action: 'discard', mode: draft.mode});
+                                trigger('success');
                                 Toast.show(t('草稿已放棄。'));
                             } catch (error) {
                                 logHarborOperation('draft_discard', 'failure', {mode: draft.mode, error, stage: 'local_storage'});
@@ -266,90 +275,79 @@ const HarborDraftsPage = ({
     const renderDraft = useCallback(
         ({item}) => {
             const context = getDraftContext(item);
-            const updatedAt = new Date(item.updatedAt);
-            const timeLabel = Number.isNaN(updatedAt.getTime())
-                ? ''
-                : updatedAt.toLocaleString();
+            const timeLabel = formatHarborChatListTime(item.updatedAt, i18n.language);
+            const imageLabel = context.imageCount === 1
+                ? t('1 張圖片')
+                : t('{{count}} 張圖片', {count: context.imageCount});
+            const label = item.mode === 'reply' && context.replyToPostNumber
+                ? t('回覆樓層', {postNumber: context.replyToPostNumber})
+                : getDraftLabel(item.mode, t);
             return (
-                <ScalePressable
-                    accessibilityRole="button"
-                    onPress={() => openDraft(item)}
-                    style={[
-                        styles.draftCard,
-                        {
-                            backgroundColor: theme.white,
-                            borderColor: theme.themeColorUltraLight,
-                        },
-                    ]}>
-                    <View
-                        style={[
-                            styles.draftIcon,
-                            {backgroundColor: theme.tonal.primary15},
-                        ]}>
-                        <PhosphorFeatureIcon
-                            name={DRAFT_ICONS[item.mode]}
-                            size={scale(22)}
-                            color={theme.themeColor}
-                        />
-                    </View>
-                    <View style={styles.draftContent}>
-                        <Text
-                            style={[
-                                styles.draftType,
-                                {color: theme.themeColor},
-                            ]}>
-                            {getDraftLabel(item.mode, t)}
-                        </Text>
-                        <Text
-                            numberOfLines={1}
-                            style={[
-                                styles.draftTitle,
-                                {color: theme.black.main},
-                            ]}>
-                            {context.title || t('未命名草稿')}
-                        </Text>
-                        <Text
-                            numberOfLines={2}
-                            style={[
-                                styles.draftExcerpt,
-                                {color: theme.black.third},
-                            ]}>
-                            {context.excerpt || t('只有圖片或設定內容')}
-                        </Text>
-                        {timeLabel ? (
-                            <Text
-                                style={[
-                                    styles.draftTime,
-                                    {color: theme.black.third},
-                                ]}>
+                <View style={styles.draftRow}>
+                    <ScalePressable
+                        accessibilityRole="button"
+                        onPress={() => openDraft(item)}
+                        style={[styles.draftCard, theme.viewShadow, {backgroundColor: theme.white}]}>
+                        <View style={styles.draftMeta}>
+                            <PhosphorFeatureIcon
+                                name={DRAFT_ICONS[item.mode]}
+                                size={scale(15)}
+                                color={theme.accentForeground}
+                            />
+                            <Text numberOfLines={1} style={[styles.draftType, {color: theme.accentForeground}]}>
+                                {label}
+                            </Text>
+                            <Text numberOfLines={1} style={[styles.draftTime, {color: theme.black.third}]}>
                                 {timeLabel}
                             </Text>
-                        ) : null}
-                    </View>
-                    <Pressable
+                        </View>
+                        <View style={styles.draftBody}>
+                            <View style={styles.draftContent}>
+                                <Text numberOfLines={2} style={[styles.draftTitle, {color: theme.black.main}]}>
+                                    {context.title || t('未命名草稿')}
+                                </Text>
+                                {context.excerpt || context.imageCount > 0 ? (
+                                    <Text numberOfLines={2} style={[styles.draftExcerpt, {color: theme.black.third}]}>
+                                        {context.excerpt || imageLabel}
+                                    </Text>
+                                ) : null}
+                            </View>
+                            {context.coverUri ? (
+                                <View style={[styles.cover, {backgroundColor: theme.tonal.primary15}]}>
+                                    <Image
+                                        recyclingKey={context.coverUri}
+                                        source={{uri: context.coverUri}}
+                                        contentFit="cover"
+                                        placeholder={theme.imagePlaceholder}
+                                        style={StyleSheet.absoluteFill}
+                                    />
+                                    {context.excerpt && context.imageCount > 1 ? (
+                                        <Text style={[styles.imageCount, {
+                                            backgroundColor: theme.trueBlack + 'AC',
+                                            color: theme.trueWhite,
+                                        }]}>
+                                            {context.imageCount}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                            ) : null}
+                        </View>
+                    </ScalePressable>
+                    <ScalePressable
                         accessibilityLabel={t('放棄草稿')}
                         accessibilityRole="button"
-                        hitSlop={scale(8)}
-                        onPress={event => {
-                            event.stopPropagation();
-                            confirmDeleteDraft(item);
-                        }}
-                        style={({pressed}) => [
-                            styles.deleteButton,
-                            pressed && {
-                                backgroundColor: theme.tonal.unread15,
-                            },
-                        ]}>
+                        onPress={() => confirmDeleteDraft(item)}
+                        style={styles.deleteButton}>
                         <PhosphorFeatureIcon
                             name="trash"
-                            size={scale(21)}
-                            color={theme.unread}
+                            size={scale(16)}
+                            color={theme.black.third}
                         />
-                    </Pressable>
-                </ScalePressable>
+                    </ScalePressable>
+                </View>
             );
         },
-        [confirmDeleteDraft, openDraft, t, theme],
+        [confirmDeleteDraft, i18n.language, openDraft, t, theme],
     );
 
     if (
@@ -401,10 +399,9 @@ const HarborDraftsPage = ({
                     ]}>
                     {t('登入後查看草稿箱')}
                 </Text>
-                <ScalePressable
-                    accessibilityRole="button"
+                <SheetActionButton
+                    label={t('登入 Harbor')}
                     onPress={() => {
-                        trigger();
                         login({
                             routeName: 'HarborDrafts',
                         }).catch(() => {
@@ -413,20 +410,8 @@ const HarborDraftsPage = ({
                             );
                         });
                     }}
-                    style={[
-                        styles.loginButton,
-                        {
-                            backgroundColor: theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.loginButtonText,
-                            {color: theme.trueWhite},
-                        ]}>
-                        {t('登入 Harbor')}
-                    </Text>
-                </ScalePressable>
+                    style={styles.loginButton}
+                />
             </View>
         );
     }
@@ -456,6 +441,7 @@ const HarborDraftsPage = ({
 
     return (
         <View style={pageStyle}>
+            {!embedded ? <HarborBubbleBackground /> : null}
             {loadError ? (
                 <View
                     style={[
@@ -474,29 +460,6 @@ const HarborDraftsPage = ({
                     </Text>
                 </View>
             ) : null}
-            <View
-                style={[
-                    styles.storageNotice,
-                    {
-                        backgroundColor: theme.tonal.primary08,
-                        borderColor: theme.themeColorUltraLight,
-                    },
-                ]}>
-                <PhosphorFeatureIcon
-                    name="device-mobile"
-                    size={scale(18)}
-                    color={theme.themeColor}
-                />
-                <Text
-                    style={[
-                        styles.storageNoticeText,
-                        {color: theme.black.second},
-                    ]}>
-                    {t(
-                        '草稿只保存在此裝置，不會同步到 Harbor；清除 App 資料或重新安裝會失去草稿。',
-                    )}
-                </Text>
-            </View>
             <FlashList
                 data={drafts}
                 keyExtractor={item => item.draftKey}
@@ -506,7 +469,7 @@ const HarborDraftsPage = ({
                     {
                         paddingBottom: contentBottomInset,
                         paddingTop:
-                            contentTopInset + verticalScale(12),
+                            contentTopInset + verticalScale(10),
                     },
                 ]}
                 contentInsetAdjustmentBehavior={
@@ -522,12 +485,24 @@ const HarborDraftsPage = ({
                 showsVerticalScrollIndicator={false}
                 onScroll={onScroll}
                 scrollEventThrottle={16}
+                ListFooterComponent={
+                    <View style={[styles.storageNotice, {backgroundColor: theme.bg_color + 'CC'}]}>
+                        <PhosphorFeatureIcon
+                            name="device-mobile"
+                            size={scale(16)}
+                            color={theme.black.third}
+                        />
+                        <Text style={[styles.storageNoticeText, {color: theme.black.second}]}>
+                            {t('草稿只存於這部裝置，不會同步到 Harbor。清除 App 資料或重新安裝會移除草稿。')}
+                        </Text>
+                    </View>
+                }
                 ListEmptyComponent={
-                    <View style={styles.emptyState}>
+                    <View style={[styles.emptyState, {backgroundColor: theme.white}]}>
                         <PhosphorFeatureIcon
                             name="file-text"
                             size={scale(42)}
-                            color={theme.black.third}
+                            color={theme.themeColor}
                         />
                         <Text
                             style={[
@@ -562,19 +537,34 @@ const styles = StyleSheet.create({
     },
     deleteButton: {
         alignItems: 'center',
-        borderRadius: scale(17),
-        height: scale(34),
+        height: scale(40),
         justifyContent: 'center',
-        width: scale(34),
+        position: 'absolute',
+        right: 0,
+        top: 0,
+        width: scale(40),
+    },
+    draftRow: {
+        marginBottom: verticalScale(10),
     },
     draftCard: {
-        alignItems: 'flex-start',
-        borderRadius: scale(16),
-        borderWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        gap: scale(11),
-        marginBottom: verticalScale(10),
+        borderRadius: scale(15),
+        borderBottomRightRadius: scale(5),
         padding: scale(13),
+        paddingTop: scale(10),
+    },
+    draftMeta: {
+        alignItems: 'center',
+        flexDirection: 'row',
+        gap: scale(5),
+        minHeight: scale(20),
+        paddingRight: scale(27),
+    },
+    draftBody: {
+        alignItems: 'center',
+        flexDirection: 'row',
+        gap: scale(12),
+        marginTop: scale(5),
     },
     draftContent: {
         flex: 1,
@@ -582,53 +572,58 @@ const styles = StyleSheet.create({
     },
     draftExcerpt: {
         ...uiStyle.defaultText,
-        fontSize: scale(12),
-        lineHeight: scale(17),
-        marginTop: verticalScale(5),
+        fontSize: scale(13),
+        lineHeight: scale(18),
+        marginTop: scale(3),
     },
-    draftIcon: {
-        alignItems: 'center',
-        borderRadius: scale(13),
-        height: scale(42),
-        justifyContent: 'center',
-        width: scale(42),
+    cover: {
+        borderRadius: scale(9),
+        height: scale(48),
+        overflow: 'hidden',
+        width: scale(48),
+    },
+    imageCount: {
+        ...uiStyle.defaultText,
+        borderRadius: scale(5),
+        bottom: scale(3),
+        fontSize: scale(10),
+        fontWeight: '600',
+        overflow: 'hidden',
+        paddingHorizontal: scale(4),
+        position: 'absolute',
+        right: scale(3),
     },
     draftTime: {
         ...uiStyle.defaultText,
-        fontSize: scale(10),
-        marginTop: verticalScale(7),
+        fontSize: scale(11),
+        fontVariant: ['tabular-nums'],
     },
     draftTitle: {
         ...uiStyle.defaultText,
         fontSize: scale(15),
         fontWeight: '700',
-        marginTop: verticalScale(2),
+        lineHeight: scale(20),
     },
     draftType: {
         ...uiStyle.defaultText,
-        fontSize: scale(10),
-        fontWeight: '700',
+        flex: 1,
+        fontSize: scale(12),
+        fontWeight: '600',
     },
     emptyState: {
         alignItems: 'center',
-        minHeight: verticalScale(360),
+        borderRadius: scale(15),
+        marginBottom: verticalScale(10),
+        minHeight: verticalScale(200),
         justifyContent: 'center',
         paddingHorizontal: scale(28),
     },
     listContent: {
-        padding: scale(14),
-        paddingBottom: verticalScale(40),
+        paddingHorizontal: scale(12),
     },
     loginButton: {
-        borderRadius: scale(12),
         marginTop: verticalScale(20),
         paddingHorizontal: scale(26),
-        paddingVertical: verticalScale(12),
-    },
-    loginButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
     stateText: {
         ...uiStyle.defaultText,
@@ -646,12 +641,9 @@ const styles = StyleSheet.create({
     },
     storageNotice: {
         alignItems: 'center',
-        borderRadius: scale(11),
-        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: scale(12),
         flexDirection: 'row',
         gap: scale(8),
-        marginHorizontal: scale(14),
-        marginTop: verticalScale(10),
         paddingHorizontal: scale(12),
         paddingVertical: verticalScale(9),
     },

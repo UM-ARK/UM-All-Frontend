@@ -940,28 +940,15 @@ const HarborComposerPage = ({route, navigation}) => {
         );
     }
 
-    if (isReply && isSubmitting) {
-        return (
-            <HarborReplyComposerState
-                description={
-                    route.params?.arkEventId
-                        ? t('正在發布，即將前往討論…')
-                        : t('正在提交…')
-                }
-                isLoading
-            />
-        );
-    }
-
     if (isReply) {
         return (
             <HarborReplyComposerForm
                 composer={{
-                    composerSettings,
                     maximumPostLength,
+                    minimumPostLength,
+                    publishRestriction,
                     raw,
                     setRaw,
-                    visibleTextLength,
                 }}
                 imagesState={{
                     handleAddImages,
@@ -982,7 +969,6 @@ const HarborComposerPage = ({route, navigation}) => {
                     isPostLengthValid,
                     isSubmitDisabled,
                     isSubmitting,
-                    submitError,
                 }}
             />
         );

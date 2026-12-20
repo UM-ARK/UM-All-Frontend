@@ -1,6 +1,7 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -117,6 +118,7 @@ export function useHarborDraft({
         });
     const loadControllerRef = useRef(null);
     const draftRef = useRef(null);
+    const pendingWritesRef = useRef(0);
     const savedSignatureRef = useRef('');
     const restoredDraftLoggedRef = useRef(null);
     const draftSaveFailedRef = useRef(false);
@@ -305,11 +307,13 @@ export function useHarborDraft({
         const record = buildDraftRecord();
         const signature = JSON.stringify(record.data);
         if (
+            pendingWritesRef.current === 0 &&
             signature === savedSignatureRef.current &&
             draftRef.current
         ) {
             return draftRef.current;
         }
+        pendingWritesRef.current += 1;
         try {
             const localDraft = await saveLocalHarborDraft(accountId, record, () => {
                 logToFirebase('harbor_draft', {action: 'first_save', mode});
@@ -325,6 +329,8 @@ export function useHarborDraft({
                 logHarborOperation('draft_save', 'failure', {mode, error, stage: 'local_storage'});
             }
             throw error;
+        } finally {
+            pendingWritesRef.current -= 1;
         }
     }, [
         accountId,
@@ -336,7 +342,12 @@ export function useHarborDraft({
 
     const discardCurrentDraft = useCallback(async () => {
         if (accountId && draftKey) {
-            await deleteHarborComposerDraft(accountId, draftKey);
+            pendingWritesRef.current += 1;
+            try {
+                await deleteHarborComposerDraft(accountId, draftKey);
+            } finally {
+                pendingWritesRef.current -= 1;
+            }
         }
         draftGenerationRef.current += 1;
         savedSignatureRef.current = '';
@@ -605,7 +616,7 @@ export function useHarborDraft({
             return;
         }
         if (!hasDraftContent) {
-            if (draftRef.current?.data) {
+            if (draftRef.current?.data || pendingWritesRef.current > 0) {
                 autosaveTimerRef.current = setTimeout(() => {
                     discardCurrentDraft().catch(() => null);
                 }, AUTOSAVE_DELAY);
@@ -650,24 +661,39 @@ export function useHarborDraft({
         return () => subscription.remove();
     }, [hasDraftContent, saveCurrentDraft]);
 
-    // 分欄換帖不會移除路由，離開底欄前補存尚未到自動保存時間的輸入。
-    const inlineSaveRef = useRef(null);
-    useEffect(() => {
-        inlineSaveRef.current = inlineReplyParams && hasDraftContent
-            ? saveCurrentDraft
-            : null;
-    }, [hasDraftContent, inlineReplyParams, saveCurrentDraft]);
-    useEffect(() => () => {
-        if (inlineSaveRef.current && !completedRef.current && !leavingRef.current) {
-            inlineSaveRef.current().catch(() => {
-                Toast.show(t('草稿保存失敗，請稍後再試。'));
-            });
+    // 詳情頁返回和分欄換帖都會卸載回覆欄。先將最後一次變更排入本機儲存，
+    // 讓草稿箱重新取得焦點時讀到最新內容，毋須中斷原生返回動畫。
+    const flushInlineDraftRef = useRef(null);
+    useLayoutEffect(() => {
+        if (!inlineReplyParams || !isReady) {
+            flushInlineDraftRef.current = null;
+            return;
         }
-    }, [t]);
+        flushInlineDraftRef.current = async () => {
+            try {
+                if (hasDraftContent) {
+                    const saved = await saveCurrentDraft();
+                    if (saved?.data && !navigation.isFocused()) {
+                        Toast.show(t('草稿已自動保存。'));
+                    }
+                } else if (draftRef.current?.data || pendingWritesRef.current > 0) {
+                    await discardCurrentDraft();
+                }
+            } catch {
+                Toast.show(t('草稿保存失敗，請稍後再試。'));
+            }
+        };
+    }, [discardCurrentDraft, hasDraftContent, inlineReplyParams, isReady, navigation, saveCurrentDraft, t]);
+    useLayoutEffect(() => () => {
+        if (flushInlineDraftRef.current && !completedRef.current) {
+            clearTimeout(autosaveTimerRef.current);
+            flushInlineDraftRef.current();
+        }
+    }, []);
 
-    // 原生返回按鈕及側滑都要在頁面移除前攔截。
+    // 只有獨立編輯頁需要攔截返回，等候保存或確認修改。
     usePreventRemove(
-        isReady && (hasDraftContent || Boolean(draftRef.current?.data)),
+        !inlineReplyParams && isReady && (hasDraftContent || Boolean(draftRef.current?.data)),
         ({data}) => {
             const unchangedRestoredEdit = editSignature != null &&
                 editSignature === restoredSignature &&
