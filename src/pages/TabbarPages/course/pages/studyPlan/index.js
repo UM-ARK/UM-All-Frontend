@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, View } from '
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scale } from 'react-native-size-matters';
+import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import { Info } from 'phosphor-react-native/src/icons/Info';
@@ -18,6 +18,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage, setLocalStorageSilently } from '../../../../../utils/storageKits';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { getCourseCodeCandidates, getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
+import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { trigger } from '../../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../../utils/windowSizeClass';
 import { useCourseChrome } from '../../context/CourseChromeContext';
@@ -320,15 +321,19 @@ export default function StudyPlan() {
             <Text style={[styles.text, { color }]}>{t(label)}</Text>
         </ScalePressable>
     );
+    const empty = !loading && !loadFailed && !plan;
     return (
-        <View style={[styles.page, { paddingTop: topChromeHeight + scale(10), paddingBottom: bottom }]}>
-            {!!error && (
+        <View style={[styles.page, {
+            paddingTop: empty ? topChromeHeight : topChromeHeight + scale(10),
+            paddingBottom: empty ? overlayTabBarOffset(bottom) + verticalScale(10) : bottom,
+        }]}>
+            {!!error && !editing && (
                 <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
                     style={[styles.text, styles.error, { backgroundColor: theme.tonal.unread15, color: theme.black.main }]}>
                     {t(error)}
                 </Text>
             )}
-            {!loading && plan && !editing && (
+            {!loading && plan && (
                 <View style={styles.fixedSummary}>
                     <StudyPlanCredits plan={progress} timetableReady={timetableReady} />
                     <View style={styles.filters}>
@@ -356,12 +361,7 @@ export default function StudyPlan() {
                     setLoading(true);
                     setLoadAttempt(value => value + 1);
                 })
-            ) : !plan || editing ? (
-                <StudyPlanImport busy={busy} onImport={importPlan} onCancel={plan ? () => {
-                    setEditing(false);
-                    setError('');
-                } : undefined} />
-            ) : (
+            ) : plan ? (
                 <StudyPlanTree
                     key={filter}
                     initialView={view.current[filter]}
@@ -435,6 +435,20 @@ export default function StudyPlan() {
                             </View>
                         </View>
                     )}
+                />
+            ) : null}
+            {!loading && !loadFailed && (
+                <StudyPlanImport
+                    initialImport={!plan}
+                    visible={editing}
+                    busy={busy}
+                    error={error}
+                    onOpen={() => setEditing(true)}
+                    onImport={importPlan}
+                    onClose={() => {
+                        setEditing(false);
+                        setError('');
+                    }}
                 />
             )}
         </View>

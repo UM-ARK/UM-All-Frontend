@@ -6,5 +6,5 @@ import { trigger } from '../../../../../utils/trigger';
 export default function openStudyPlan(mode) {
     trigger();
     logToFirebase('funcUse', { funcName: 'studyPlan_isw', mode });
-    openLink(`${UM_ISW_NEW}/faces/external_link/studyplan`);
+    return openLink(`${UM_ISW_NEW}/faces/external_link/studyplan`);
 }

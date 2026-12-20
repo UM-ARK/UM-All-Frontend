@@ -3,7 +3,6 @@ import { Alert, Keyboard, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import * as Clipboard from 'expo-clipboard';
 import moment from 'moment';
-import { X } from 'phosphor-react-native/src/icons/X';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -25,26 +24,7 @@ import { useCoursePlan } from '../context/CoursePlanContext';
 import { importTimetable, showPlanError } from '../pages/courseSim/utils/importTimetable';
 import { normalizeImportText, parseTimetableImport } from '../utils/parseImportData';
 import { resolveCoursePlan } from '../utils/resolveCoursePlan';
-
-function Header({ title, onClose }) {
-    const { theme } = useTheme();
-    const { t } = useTranslation('timetable');
-    return (
-        <View style={styles.header}>
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.black.main }]}>{title}</Text>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel={t('關閉')}
-                hitSlop={scale(10)}
-                onPress={() => {
-                    trigger();
-                    onClose();
-                }}>
-                <X size={scale(20)} color={theme.black.second} weight="regular" />
-            </ScalePressable>
-        </View>
-    );
-}
+import { Header, Step, styles as importStyles } from './CourseImportGuide';
 
 function MeetingValues({ meetings, counterparts, byDay }) {
     const { theme } = useTheme();
@@ -129,18 +109,6 @@ export function TimetableDifferences({ onClose, children }) {
 }
 
 const sectionLabel = item => `${item['Course Code']} (${item.Section})`;
-
-function Step({ number, children }) {
-    const { theme } = useTheme();
-    return (
-        <View style={styles.step}>
-            <View style={[styles.number, { backgroundColor: theme.tonal.primary15 }]}>
-                <Text style={[styles.heading, { color: theme.themeColor }]}>{number}</Text>
-            </View>
-            <View style={styles.stepCopy}>{children}</View>
-        </View>
-    );
-}
 
 export function TimetableReimport({ onClose, onOpenISW, initialImport = false, initialText = '', useSIWeb = true, setUseSIWeb }) {
     const { t } = useTranslation('timetable');
@@ -334,32 +302,13 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
 }
 
 const styles = StyleSheet.create({
-    content: { paddingHorizontal: scale(14), paddingBottom: verticalScale(10) },
-    header: {
-        flexDirection: 'row', alignItems: 'center', columnGap: scale(12),
-        paddingVertical: verticalScale(10), paddingHorizontal: scale(4),
-    },
-    title: { ...uiStyle.defaultText, flex: 1, fontSize: scale(18), fontWeight: '700' },
-    body: { ...uiStyle.defaultText, fontSize: scale(13), lineHeight: scale(19) },
-    caption: { ...uiStyle.defaultText, fontSize: scale(12) },
-    summary: { rowGap: verticalScale(8), paddingBottom: verticalScale(12) },
+    ...importStyles,
     card: {
         borderRadius: scale(14), padding: scale(14),
         marginBottom: verticalScale(10), rowGap: verticalScale(4),
     },
-    heading: { ...uiStyle.defaultText, fontSize: scale(15), fontWeight: '600' },
     row: { flexDirection: 'row', columnGap: scale(8), marginTop: verticalScale(4) },
     source: { ...uiStyle.defaultText, width: scale(50), fontSize: scale(13), lineHeight: scale(19), fontWeight: '600' },
     value: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
     highlight: { fontWeight: '700' },
-    instructions: { padding: scale(14), borderRadius: scale(16), rowGap: verticalScale(10) },
-    step: { flexDirection: 'row', alignItems: 'flex-start', columnGap: scale(9) },
-    stepCopy: { flex: 1, minHeight: scale(22), justifyContent: 'center' },
-    number: { width: scale(22), height: scale(22), borderRadius: scale(11), alignItems: 'center', justifyContent: 'center' },
-    login: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', columnGap: scale(5) },
-    input: {
-        ...uiStyle.defaultText, borderRadius: scale(14), padding: scale(12), textAlignVertical: 'top',
-        fontSize: scale(13), height: verticalScale(102),
-    },
-    credits: { ...uiStyle.defaultText, fontSize: scale(11), textAlign: 'center', marginTop: verticalScale(6) },
 });

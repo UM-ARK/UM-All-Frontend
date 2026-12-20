@@ -1792,7 +1792,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     flexGrow: visiblePlanSlots.length ? undefined : 1,
                     paddingTop: courseSimTopInset,
                     // 預留底部分段切換器；iOS 原生 Tab 疊層已計入 floatingBottom
-                    paddingBottom: floatingBottom + (visiblePlanSlots.length ? verticalScale(50) : scale(96)),
+                    paddingBottom: visiblePlanSlots.length ? floatingBottom + verticalScale(50) : floatingBottom,
                 }}>
                 {/* 渲染課表或首次使用提示 */}
                 <View style={visiblePlanSlots.length ? { flex: 1 } : { flexGrow: 1 }}>
