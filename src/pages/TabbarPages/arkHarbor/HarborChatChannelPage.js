@@ -67,7 +67,8 @@ import {ChatAvatar, getArkAppLinkCardContent} from './components/HarborChatConte
 import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
 import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 import HarborBubbleGlass from './topicDetail/HarborBubbleGlass';
-import {HarborBubbleLabel} from './topicDetail/HarborReplyBubble';
+import HarborBubbleFrame, {HarborBubbleLabel} from './components/HarborBubbleFrame';
+import {bubbleAvatar, bubbleAvatarGap, bubbleGutter, bubbleOppositeGap} from './topicDetail/harborBubbleLayout';
 import {HarborFullState} from './components/HarborListStates';
 
 const CHAT_POLL_INTERVAL_MS = 8000;
@@ -240,6 +241,7 @@ const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}
     const parts = message.deleted
         ? [{type: 'text', content: t('此訊息已刪除')}]
         : splitArkAppLinkContent(message.content);
+    const inlineTime = parts.length === 1 && parts[0].type === 'text';
 
     return (
         <>
@@ -255,14 +257,14 @@ const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}
             ]}>
                 {!isOwn ? (
                     <View style={styles.messageAvatar}>
-                        {!joinsNext ? <ChatAvatar avatarUrl={message.user.avatarUrl} size={scale(29)} /> : null}
+                        {!joinsNext ? <ChatAvatar avatarUrl={message.user.avatarUrl} size={bubbleAvatar} /> : null}
                     </View>
                 ) : null}
-                <View style={[
-                    styles.bubble,
-                    !joinsNext && (isOwn ? styles.ownCorner : styles.peerCorner),
-                    {backgroundColor: isOwn ? theme.harborChat.outgoing : theme.white},
-                ]}>
+                <HarborBubbleFrame
+                    backgroundColor={isOwn ? theme.harborChat.outgoing : theme.white}
+                    own={isOwn}
+                    showTail={!joinsNext}
+                    style={styles.bubble}>
                     {!isOwn && isGroup ? (
                         <Text
                             numberOfLines={1}
@@ -270,43 +272,45 @@ const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}
                             {message.user.displayName || message.user.username}
                         </Text>
                     ) : null}
-                    {parts.map((part, index) => part.type === 'appLink' ? (
-                        <ArkAppLinkCard
-                            appLink={part.appLink}
-                            key={`${part.type}-${index}`}
-                            navigation={navigation}
-                            title={part.title}
-                        />
-                    ) : (
-                        <HyperlinkText
-                            key={`${part.type}-${index}`}
-                            linkStyle={[
-                                styles.messageLink,
-                                {color: isOwn ? theme.trueWhite : theme.harborChat.accent},
-                            ]}
-                            navigation={navigation}>
-                            <Text
-                                selectable
-                                style={[
-                                    styles.messageText,
-                                    {
-                                        color: isOwn
-                                            ? theme.trueWhite
-                                            : message.deleted ? theme.black.third : theme.black.main,
-                                    },
-                                ]}>
-                                {part.content}
-                            </Text>
-                        </HyperlinkText>
-                    ))}
-                    <Text style={[
-                        styles.messageTime,
-                        {color: isOwn ? theme.harborChat.outgoingTime : theme.black.third},
-                    ]}>
-                        {date.isValid() ? date.format('HH:mm') : ''}
-                        {message.edited ? ` · ${t('已編輯')}` : ''}
-                    </Text>
-                </View>
+                    <View style={inlineTime ? styles.messageLine : styles.messageStack}>
+                        {parts.map((part, index) => part.type === 'appLink' ? (
+                            <ArkAppLinkCard
+                                appLink={part.appLink}
+                                key={`${part.type}-${index}`}
+                                navigation={navigation}
+                                title={part.title}
+                            />
+                        ) : (
+                            <HyperlinkText
+                                key={`${part.type}-${index}`}
+                                linkStyle={[
+                                    styles.messageLink,
+                                    {color: isOwn ? theme.trueWhite : theme.harborChat.accent},
+                                ]}
+                                navigation={navigation}>
+                                <Text
+                                    selectable
+                                    style={[
+                                        styles.messageText,
+                                        {
+                                            color: isOwn
+                                                ? theme.trueWhite
+                                                : message.deleted ? theme.black.third : theme.black.main,
+                                        },
+                                    ]}>
+                                    {part.content}
+                                </Text>
+                            </HyperlinkText>
+                        ))}
+                        <Text style={[
+                            styles.messageTime,
+                            {color: isOwn ? theme.harborChat.outgoingTime : theme.black.third},
+                        ]}>
+                            {date.isValid() ? date.format('HH:mm') : ''}
+                            {message.edited ? ` · ${t('已編輯')}` : ''}
+                        </Text>
+                    </View>
+                </HarborBubbleFrame>
             </View>
         </>
     );
@@ -923,13 +927,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                                     onAction={loadLatest}
                                     title={t('無法載入對話')}
                                 />
-                            ) : (
-                                <HarborFullState
-                                    description={t('傳送第一則訊息，開始這段 Chat。')}
-                                    icon="message-circle"
-                                    title={t('開始聊聊吧')}
-                                />
-                            )
+                            ) : null
                         }
                         ListHeaderComponent={
                             canLoadMorePast ? (
@@ -978,6 +976,25 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         scrollEventThrottle={16}
                     />
                     </HarborBlurTarget>
+                    {!messages.length && !error && !canLoadMorePast ? (
+                        <View
+                            pointerEvents="none"
+                            style={[styles.emptyChat, {top: headerHeight, bottom: composerHeight}]}>
+                            <HarborBubbleFrame
+                                backgroundColor={theme.white}
+                                showTail={false}
+                                style={styles.emptyBubble}>
+                                <PhosphorFeatureIcon
+                                    color={theme.harborChat.accent}
+                                    name="message-circle"
+                                    size={scale(21)}
+                                />
+                                <Text style={[styles.emptyTitle, {color: theme.harborChat.accent}]}>
+                                    {t('開始聊聊吧')}
+                                </Text>
+                            </HarborBubbleFrame>
+                        </View>
+                    ) : null}
                     {indicator}
                     <View
                         pointerEvents="box-none"
@@ -1056,7 +1073,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
 const styles = StyleSheet.create({
     appLinkCard: {
         alignItems: 'center',
-        borderRadius: scale(15),
+        borderRadius: scale(9),
         flexDirection: 'row',
         gap: scale(9),
         maxWidth: '100%',
@@ -1092,23 +1109,32 @@ const styles = StyleSheet.create({
         marginTop: verticalScale(1),
     },
     bubble: {
-        maxWidth: '80%',
-        borderRadius: scale(17),
-        paddingHorizontal: scale(11),
-        paddingTop: scale(8),
-        paddingBottom: scale(5),
-        gap: scale(3),
-    },
-    ownCorner: {
-        borderBottomRightRadius: scale(5),
-    },
-    peerCorner: {
-        borderBottomLeftRadius: scale(5),
+        flexShrink: 1,
+        gap: scale(1),
     },
     center: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    emptyChat: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyBubble: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(6),
+        paddingHorizontal: scale(14),
+        paddingVertical: scale(9),
+    },
+    emptyTitle: {
+        ...uiStyle.defaultText,
+        fontSize: scale(14),
+        fontWeight: '600',
     },
     headerMenu: {
         width: Math.min(scale(38), 44),
@@ -1195,8 +1221,17 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     messageAvatar: {
-        width: scale(29),
-        marginRight: scale(6),
+        width: bubbleAvatar,
+        marginRight: bubbleAvatarGap,
+    },
+    messageLine: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'flex-end',
+        columnGap: scale(5),
+    },
+    messageStack: {
+        gap: scale(3),
     },
     messageLink: {
         textDecorationLine: 'underline',
@@ -1204,23 +1239,28 @@ const styles = StyleSheet.create({
     messageRow: {
         flexDirection: 'row',
         alignItems: 'flex-end',
-        paddingHorizontal: scale(10),
+        marginLeft: bubbleGutter,
+        marginRight: bubbleOppositeGap,
         paddingBottom: scale(9),
     },
     messageJoined: {
         paddingBottom: scale(3),
     },
     messageRowOwn: {
+        marginLeft: bubbleOppositeGap,
+        marginRight: bubbleGutter,
         justifyContent: 'flex-end',
     },
     messageText: {
         ...uiStyle.defaultText,
+        maxWidth: '100%',
         fontSize: scale(14),
         lineHeight: scale(20),
     },
     messageTime: {
         ...uiStyle.defaultText,
         alignSelf: 'flex-end',
+        marginLeft: 'auto',
         fontSize: scale(10),
     },
     page: {

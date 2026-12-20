@@ -72,6 +72,8 @@ const HarborChatRow = ({channel, onPress, accountId, username}) => {
         <ScalePressable
             accessibilityLabel={channel.title}
             accessibilityRole="button"
+            pressOverlay={theme.pressOverlay}
+            unstable_pressDelay={0}
             onPress={() => {
                 onPress(channel);
             }}
