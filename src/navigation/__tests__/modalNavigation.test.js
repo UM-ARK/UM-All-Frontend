@@ -203,6 +203,43 @@ describe('Modal 導航處理', () => {
         });
     });
 
+    it('外部連結只關閉當前分頁的回覆彈窗，不彈出其他分頁或主頁', () => {
+        setPlatform({ os: 'ios', isPad: false });
+        const navigation = {
+            getRootState: () => ({
+                type: 'stack',
+                key: 'root',
+                routes: [{
+                    name: 'Tabbar',
+                    state: {
+                        type: 'tab',
+                        index: 1,
+                        routes: [
+                            { name: 'NewsTabbar', state: {
+                                type: 'stack', key: 'news',
+                                routes: [{ name: 'NewsHome' }, { name: 'AllEvents' }],
+                            } },
+                            { name: 'ForumTabbar', state: {
+                                type: 'stack', key: 'forum',
+                                routes: [
+                                    { name: 'HarborFeedHome' },
+                                    { name: 'HarborTopicDetail' },
+                                    { name: 'HarborComposer', params: { mode: 'reply' } },
+                                ],
+                            } },
+                        ],
+                    },
+                }],
+            }),
+            dispatch: jest.fn(),
+        };
+        const callback = jest.fn();
+        dismissModalsAndRun(navigation, callback, { delayMs: 0 });
+        expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+        expect(navigation.dispatch).toHaveBeenCalledWith({ ...StackActions.pop(1), target: 'forum' });
+        expect(callback).toHaveBeenCalledTimes(1);
+    });
+
     describe('dismissModalsAndRun 與 navigateAfterDismissingModals', () => {
         const createNavigation = state => ({
             getRootState: jest.fn(() => state),
