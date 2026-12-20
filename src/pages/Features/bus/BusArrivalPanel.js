@@ -16,6 +16,7 @@ import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/P
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle} from '../../../components/ThemeContext';
+import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {trigger} from '../../../utils/trigger';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {
@@ -29,7 +30,6 @@ import {
 } from './busModel';
 
 // 面板高度（不含底部安全區；收合態依實際顯示行數貼合底部）
-const BUS_PANEL_COLLAPSED_EMPTY = 114;
 const BUS_PANEL_COLLAPSED = 116;
 const BUS_PANEL_DESTINATION_HEIGHT = 20;
 const BUS_PANEL_SECONDARY_ETA_HEIGHT = 22;
@@ -52,18 +52,10 @@ const getBusPanelBottomInset = (safeBottom = 0) => (
     )
 );
 
-const getBusPanelCollapsedHeight = (
-    hasVehicles,
-    hasDestination,
-    hasSecondaryEta = false,
-) => {
-    if (!hasDestination) {
-        return BUS_PANEL_COLLAPSED;
-    }
-    return (
-        (hasVehicles ? BUS_PANEL_COLLAPSED_EMPTY + BUS_PANEL_DESTINATION_HEIGHT : BUS_PANEL_COLLAPSED_EMPTY)
-        + (hasSecondaryEta ? BUS_PANEL_SECONDARY_ETA_HEIGHT : 0)
-    );
+// 載入、未選站和已選站但未有車時共用同一高度。
+export const getBusPanelBaseHeight = (safeBottom, maxHeight) => {
+    const bottomInset = getBusPanelBottomInset(safeBottom);
+    return Math.min(BUS_PANEL_COLLAPSED + bottomInset, maxHeight * 0.8);
 };
 
 const PANEL_SPRING = {
@@ -106,10 +98,11 @@ const departureText = (display, translate) => {
 };
 
 const BusArrivalPanel = ({
+    active,
     expanded,
+    extraPanelHeight,
+    getStatusPresentation,
     maxHeight,
-    now,
-    onCollapsedHeightChange,
     onOpenMap,
     onOpenStats,
     onRefresh,
@@ -121,11 +114,11 @@ const BusArrivalPanel = ({
     selectedStop,
     selectedVehiclePlate,
     snapshot,
-    statusPresentation,
     theme,
     translate,
 }) => {
     const insets = useSafeAreaInsets();
+    const reducedMotion = useAppReducedMotion();
     const [headerHeight, setHeaderHeight] = useState(BUS_PANEL_HANDLE_HEIGHT);
     const [summaryHeight, setSummaryHeight] = useState(0);
     const [hintHeight, setHintHeight] = useState(0);
@@ -142,6 +135,16 @@ const BusArrivalPanel = ({
         floatingShadow,
     } = theme;
     const hasVehicles = (snapshot?.vehicles || []).length > 0;
+    const [, tick] = useState(0);
+    useEffect(() => {
+        if (!active || !hasVehicles) {
+            return undefined;
+        }
+        const timer = setInterval(() => tick(value => value + 1), 1000);
+        return () => clearInterval(timer);
+    }, [active, hasVehicles]);
+    const now = Date.now();
+    const statusPresentation = getStatusPresentation(now);
     const selectedStopInfo = getBusStop(selectedStop);
     const vehicles = useMemo(
         () => sortVehiclesByDestinationEta(snapshot?.vehicles || [], selectedStop),
@@ -515,11 +518,9 @@ const BusArrivalPanel = ({
     const summaryEtaPresentation = selectedStop && headingVehicle
         ? renderVehicleEta(headingVehicle)
         : null;
-    const defaultCollapsedHeight = getBusPanelCollapsedHeight(
-        hasVehicles,
-        Boolean(selectedStopInfo),
-        Boolean(summaryEtaPresentation?.secondary),
-    );
+    const defaultCollapsedHeight = BUS_PANEL_COLLAPSED
+        + (hasVehicles && selectedStopInfo ? BUS_PANEL_DESTINATION_HEIGHT : 0)
+        + (summaryEtaPresentation?.secondary ? BUS_PANEL_SECONDARY_ETA_HEIGHT : 0);
     const collapsedContentHeight = headerHeight + summaryHeight + (selectedStopInfo ? 0 : hintHeight);
     const collapsedHeight = Math.min(
         Math.max(defaultCollapsedHeight, collapsedContentHeight) + bottomInset,
@@ -527,17 +528,16 @@ const BusArrivalPanel = ({
     );
     const panelHeight = useSharedValue(expanded ? expandedHeight : collapsedHeight);
     const dragStartHeight = useSharedValue(0);
+    const extraHeight = collapsedHeight - getBusPanelBaseHeight(insets.bottom, maxHeight);
 
     useLayoutEffect(() => {
-        onCollapsedHeightChange(collapsedHeight);
-    }, [collapsedHeight, onCollapsedHeightChange]);
+        extraPanelHeight.value = reducedMotion ? extraHeight : withSpring(extraHeight, PANEL_SPRING);
+    }, [extraHeight, extraPanelHeight, reducedMotion]);
 
-    useEffect(() => {
-        panelHeight.value = withSpring(
-            expanded ? expandedHeight : collapsedHeight,
-            PANEL_SPRING,
-        );
-    }, [collapsedHeight, expanded, expandedHeight, panelHeight]);
+    useLayoutEffect(() => {
+        const target = expanded ? expandedHeight : collapsedHeight;
+        panelHeight.value = reducedMotion ? target : withSpring(target, PANEL_SPRING);
+    }, [collapsedHeight, expanded, expandedHeight, panelHeight, reducedMotion]);
 
     useEffect(() => {
         if (!expanded) {
@@ -547,15 +547,13 @@ const BusArrivalPanel = ({
 
     const commitExpanded = useCallback(nextExpanded => {
         if (nextExpanded === expanded) {
-            panelHeight.value = withSpring(
-                nextExpanded ? expandedHeight : collapsedHeight,
-                PANEL_SPRING,
-            );
+            const target = nextExpanded ? expandedHeight : collapsedHeight;
+            panelHeight.value = reducedMotion ? target : withSpring(target, PANEL_SPRING);
             return;
         }
         trigger();
         onToggleExpanded();
-    }, [collapsedHeight, expanded, expandedHeight, onToggleExpanded, panelHeight]);
+    }, [collapsedHeight, expanded, expandedHeight, onToggleExpanded, panelHeight, reducedMotion]);
 
     const toggleFromHeader = useCallback(() => {
         trigger();
@@ -742,7 +740,9 @@ const BusArrivalPanel = ({
                 contentInsetAdjustmentBehavior="never"
                 bounces={false}
                 showsVerticalScrollIndicator={false}>
-                <View onLayout={event => setSummaryHeight(event.nativeEvent.layout.height)}>
+                <View
+                    onLayout={event => setSummaryHeight(event.nativeEvent.layout.height)}
+                    style={selectedStop === undefined && {opacity: 0}}>
                     {selectedStopInfo ? (
                         <View style={styles.departureRow}>
                             <PhosphorFeatureIcon name="map-pin" color={successForeground} size={14} />
@@ -788,7 +788,7 @@ const BusArrivalPanel = ({
                         </Text>
                     </View>
                 </View>
-                {!selectedStopInfo ? (
+                {selectedStop !== undefined && !selectedStopInfo ? (
                     <Animated.View
                         pointerEvents="none"
                         accessibilityElementsHidden={expanded}

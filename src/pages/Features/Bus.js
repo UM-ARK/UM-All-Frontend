@@ -1,5 +1,6 @@
 import React, {useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect} from 'react';
-import {Image, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
+import {Image, Platform, RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
+import Animated, {useAnimatedStyle, useSharedValue} from 'react-native-reanimated';
 import {isLiquidGlassSupported} from '../../utils/glassEffect';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {useIsFocused} from '@react-navigation/native';
@@ -23,7 +24,7 @@ import axios from 'axios';
 import Toast from 'react-native-simple-toast';
 import { Globe } from 'phosphor-react-native/src/icons/Globe';
 import { Info } from 'phosphor-react-native/src/icons/Info';
-import BusArrivalPanel from './bus/BusArrivalPanel';
+import BusArrivalPanel, {getBusPanelBaseHeight} from './bus/BusArrivalPanel';
 import BusEtaStatsSheet from './bus/BusEtaStatsSheet';
 import BusRouteMap from './bus/BusRouteMap';
 import {
@@ -111,6 +112,7 @@ function getBusData(busInfoHtml) {
 const BUS_LIVE_SNAPSHOT_KEY = 'busLiveSnapshot';
 const BUS_SELECTED_STOP_KEY = 'busSelectedStop';
 const BUS_REFRESH_INTERVAL_MS = 10000;
+const GLASS_PHONE_BAR_HEIGHT = 54;
 const ROUTE_PADDING_TOP = 4;
 const ROUTE_PADDING_BOTTOM = 8;
 const BUS_PANEL_MAX_HEIGHT_RATIO = 0.65;
@@ -137,6 +139,7 @@ const BusScreen = ({navigation}) => {
     const insets = useSafeAreaInsets();
     const {width, height, isCompact, isExpanded} = useWindowSizeClass();
     const sideBySide = isExpanded || (!isCompact && width > height);
+    const glassPhonePortrait = isLiquidGlassSupported && !Platform.isPad && height > width;
     const {theme} = useTheme();
     const {
         black,
@@ -165,6 +168,10 @@ const BusScreen = ({navigation}) => {
             paddingTop: ROUTE_PADDING_TOP,
             paddingBottom: ROUTE_PADDING_BOTTOM,
         },
+        routeCanvas: {
+            justifyContent: 'center',
+            transformOrigin: 'center top',
+        },
         panelSide: {
             width: '52%',
             maxWidth: 420,
@@ -178,34 +185,39 @@ const BusScreen = ({navigation}) => {
 
     const [snapshot, setSnapshot] = useState(null);
     const [statsDocument, setStatsDocument] = useState(null);
-    const [selectedStop, setSelectedStop] = useState(null);
+    const [selectedStop, setSelectedStop] = useState(undefined);
     const [selectedVehiclePlate, setSelectedVehiclePlate] = useState(null);
     const [panelExpanded, setPanelExpanded] = useState(false);
     const [statsVisible, setStatsVisible] = useState(false);
-    const [bodyHeight, setBodyHeight] = useState(0);
-    const [routeWidth, setRouteWidth] = useState(0);
-    const [collapsedPanelHeight, setCollapsedPanelHeight] = useState(null);
+    // 直向 iPhone 的透明頂欄頁佔滿視窗，首幀就能畫圖，其後仍跟隨實際佈局。
+    const [screenHeight, setScreenHeight] = useState(glassPhonePortrait ? height : 0);
+    const [routeWidth, setRouteWidth] = useState(glassPhonePortrait ? width - insets.left - insets.right : 0);
+    const extraPanelHeight = useSharedValue(0);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const isAppActive = useForeground(isFocused);
-    const [now, setNow] = useState(Date.now());
     const imageViewerRef = useRef(null);
     const controllerRef = useRef(null);
     const requestInFlightRef = useRef(false);
     const snapshotRef = useRef(null);
-    // 透明標題欄浮在頁面上，內容區從標題欄下方開始。
-    const contentTopStyle = useMemo(
-        () => (isLiquidGlassSupported && headerHeight > 0
-            ? {paddingTop: headerHeight}
-            : null),
-        [headerHeight],
-    );
+    // iPhone 直向推入時，原生頂欄回報前的預設值偏矮。留白與地圖高度同一幀更新。
+    const topInset = isLiquidGlassSupported
+        ? Math.max(headerHeight, glassPhonePortrait ? insets.top + GLASS_PHONE_BAR_HEIGHT : 0)
+        : 0;
+    const bodyHeight = screenHeight - topInset;
     const panelMaxHeight = bodyHeight > 0
         ? bodyHeight * (sideBySide ? 1 : BUS_PANEL_MAX_HEIGHT_RATIO)
         : Infinity;
-    // 地圖只預留面板收合時的空間，拖動面板時維持同一取景。
-    const routeBottomInset = sideBySide ? insets.bottom : collapsedPanelHeight;
-    const routeMapHeight = bodyHeight - (routeBottomInset ?? 0) - ROUTE_PADDING_TOP - ROUTE_PADDING_BOTTOM;
+    // 固定底圖座標，額外到站行只縮放整張圖，拖動面板不改變取景。
+    const routeBottomInset = sideBySide ? insets.bottom : getBusPanelBaseHeight(insets.bottom, panelMaxHeight);
+    const routeMapHeight = bodyHeight - routeBottomInset - ROUTE_PADDING_TOP - ROUTE_PADDING_BOTTOM;
+    const routeScaleStyle = useAnimatedStyle(() => ({
+        transform: [{
+            scale: sideBySide || routeMapHeight <= 0
+                ? 1
+                : Math.max(0, 1 - extraPanelHeight.value / routeMapHeight),
+        }],
+    }));
 
     const busUrl = i18n.resolvedLanguage === 'en' ? UM_BUS_LOOP_EN : UM_BUS_LOOP_ZH;
 
@@ -314,11 +326,10 @@ const BusScreen = ({navigation}) => {
         snapshotRef.current = snapshot;
     }, [snapshot]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         getLocalStorage(BUS_SELECTED_STOP_KEY).then(value => {
-            if (typeof value === 'string') {
-                setSelectedStop(value);
-            }
+            const savedStop = typeof value === 'string' ? value : null;
+            setSelectedStop(current => current === undefined ? savedStop : current);
         });
     }, []);
 
@@ -467,14 +478,6 @@ const BusScreen = ({navigation}) => {
         };
     }, [fetchBusInfo, isAppActive, isFocused]);
 
-    useEffect(() => {
-        if (!isFocused || !isAppActive) {
-            return undefined;
-        }
-        const timer = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(timer);
-    }, [isAppActive, isFocused]);
-
     // 控制彈出層打開 or 關閉
     const toggleModal = useCallback(index => {
         // 使用 ARKImageView 打開圖片
@@ -506,7 +509,9 @@ const BusScreen = ({navigation}) => {
         setPanelExpanded(true);
     }, []);
 
-    const statusPresentation = useMemo(() => {
+    const togglePanel = useCallback(() => setPanelExpanded(value => !value), []);
+
+    const getStatusPresentation = useCallback(now => {
         if (!snapshot) {
             return {
                 color: black.third,
@@ -564,15 +569,18 @@ const BusScreen = ({navigation}) => {
                 ? t('服務中 · 剛剛更新')
                 : t('服務中 · 約 {{minutes}} 分鐘前更新', {minutes: elapsedMinutes}),
         };
-    }, [black.third, isLoading, now, snapshot, successForeground, t, warning]);
+    }, [black.third, isLoading, snapshot, successForeground, t, warning]);
+
+    const vehicles = snapshot?.vehicles?.length ? snapshot.vehicles : EMPTY_VEHICLES;
 
     return (
-        <View style={[s.container, contentTopStyle]}>
+        <View
+            onLayout={event => setScreenHeight(event.nativeEvent.layout.height)}
+            style={[s.container, {paddingTop: topInset}]}>
             <View
-                onLayout={event => setBodyHeight(event.nativeEvent.layout.height)}
                 style={[s.body, sideBySide && s.bodySideBySide, {paddingLeft: insets.left, paddingRight: insets.right}]}>
                 <ScrollView
-                    style={[s.routeScroll, {marginBottom: routeBottomInset ?? 0}]}
+                    style={[s.routeScroll, {marginBottom: routeBottomInset}]}
                     onLayout={event => setRouteWidth(event.nativeEvent.layout.width)}
                     contentContainerStyle={s.routeContent}
                     automaticallyAdjustContentInsets={false}
@@ -589,29 +597,31 @@ const BusScreen = ({navigation}) => {
                             colors={[black.second]}
                         />
                     }>
-                    {routeBottomInset !== null && routeWidth > 0 && routeMapHeight > 0 ? (
-                        <BusRouteMap
-                            countdownEnabled={Boolean(
-                                isFocused
-                                && isAppActive
-                                && snapshot
-                                && !snapshot.stale
-                                && snapshot.deliverySource !== 'fallback'
-                                && snapshot.deliverySource !== 'stale'
-                            )}
-                            maxHeight={routeMapHeight}
-                            maxWidth={routeWidth}
-                            motionEnabled={isFocused && isAppActive && !snapshot?.stale}
-                            observedAt={snapshot?.observedAt}
-                            onSelectStop={handleSelectStop}
-                            onSelectVehicle={handleSelectVehicleFromMap}
-                            selectedStop={selectedStop}
-                            selectedVehiclePlate={selectedVehiclePlate}
-                            statsDocument={statsDocument}
-                            theme={theme}
-                            translate={t}
-                            vehicles={snapshot?.vehicles || EMPTY_VEHICLES}
-                        />
+                    {routeWidth > 0 && routeMapHeight > 0 ? (
+                        <Animated.View style={[s.routeCanvas, {height: routeMapHeight}, routeScaleStyle]}>
+                            <BusRouteMap
+                                countdownEnabled={Boolean(
+                                    isFocused
+                                    && isAppActive
+                                    && vehicles.length
+                                    && !snapshot.stale
+                                    && snapshot.deliverySource !== 'fallback'
+                                    && snapshot.deliverySource !== 'stale'
+                                )}
+                                maxHeight={routeMapHeight}
+                                maxWidth={routeWidth}
+                                motionEnabled={isFocused && isAppActive && !snapshot?.stale}
+                                observedAt={vehicles.length ? snapshot.observedAt : undefined}
+                                onSelectStop={handleSelectStop}
+                                onSelectVehicle={handleSelectVehicleFromMap}
+                                selectedStop={selectedStop ?? null}
+                                selectedVehiclePlate={selectedVehiclePlate}
+                                statsDocument={vehicles.length ? statsDocument : null}
+                                theme={theme}
+                                translate={t}
+                                vehicles={vehicles}
+                            />
+                        </Animated.View>
                     ) : null}
                 </ScrollView>
 
@@ -619,10 +629,11 @@ const BusScreen = ({navigation}) => {
                     pointerEvents="box-none"
                     style={sideBySide ? s.panelSide : [s.panelOverlay, {left: insets.left, right: insets.right}]}>
                     <BusArrivalPanel
+                        active={isFocused && isAppActive}
                         expanded={panelExpanded}
+                        extraPanelHeight={extraPanelHeight}
+                        getStatusPresentation={getStatusPresentation}
                         maxHeight={panelMaxHeight}
-                        now={now}
-                        onCollapsedHeightChange={setCollapsedPanelHeight}
                         onOpenMap={() => {
                             logToFirebase('funcUse', {
                                 funcName: 'bus_campus_map',
@@ -634,26 +645,27 @@ const BusScreen = ({navigation}) => {
                         onRefresh={handlePanelRefresh}
                         onSelectStop={handleSelectStop}
                         onSelectVehicle={setSelectedVehiclePlate}
-                        onToggleExpanded={() => setPanelExpanded(value => !value)}
+                        onToggleExpanded={togglePanel}
                         onViewStop={openSelectedStopImage}
                         refreshing={isRefreshing}
                         selectedStop={selectedStop}
                         selectedVehiclePlate={selectedVehiclePlate}
                         snapshot={snapshot}
-                        statusPresentation={statusPresentation}
                         theme={theme}
                         translate={t}
                     />
                 </View>
             </View>
 
-            <BusEtaStatsSheet
-                visible={statsVisible}
-                onClose={() => setStatsVisible(false)}
-                selectedStop={selectedStop}
-                selectedVehiclePlate={selectedVehiclePlate}
-                snapshot={snapshot}
-            />
+            {statsVisible ? (
+                <BusEtaStatsSheet
+                    visible
+                    onClose={() => setStatsVisible(false)}
+                    selectedStop={selectedStop}
+                    selectedVehiclePlate={selectedVehiclePlate}
+                    snapshot={snapshot}
+                />
+            ) : null}
 
             {/* ARKImageView 圖片查看器 */}
             <ARKImageView

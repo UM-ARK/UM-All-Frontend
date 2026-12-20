@@ -1,4 +1,4 @@
-import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Image, StyleSheet, View} from 'react-native';
 import Animated, {
     cancelAnimation,
@@ -445,7 +445,7 @@ const BusRouteMap = ({
     const sideInset = (viewBoxWidth - MAP_WIDTH) / 2;
     // 按兩側多出的寬度展開路線，並用同一套座標放置站點和車標。
     const horizontalScale = 1 + Math.min(sideInset / 165, 0.36);
-    const routeX = value => 132 + (value - 132) * horizontalScale;
+    const routeX = useCallback(value => 132 + (value - 132) * horizontalScale, [horizontalScale]);
     const mapX = value => (routeX(value) + sideInset) * svgScale;
     const westBlockLeft = 9 - sideInset;
     const westBlockWidth = Math.min(104, routeX(77.5) - westBlockLeft - 16);
@@ -663,21 +663,10 @@ const BusRouteMap = ({
             : null;
     }, [countdownEnabled, observedAt, selectedStop, vehicles]);
 
-    return (
-        <View
-            style={[
-                styles.container,
-                {
-                    width: mapDisplayWidth,
-                    height: svgScale * MAP_HEIGHT,
-                },
-            ]}>
-            <Svg
-                pointerEvents="none"
-                preserveAspectRatio="xMidYMid meet"
-                style={styles.route}
-                viewBox={`${-sideInset} 0 ${viewBoxWidth} ${MAP_HEIGHT}`}>
-                {/* 校園地標與水岸以示意方式疊在同一組路線座標上 */}
+    // 切換車站或更新車況時沿用校園底圖，只更新路線及標記。
+    const campusLayer = useMemo(() => {
+        return (
+            <>
                 <G transform={`translate(${sideInset} 0)`}>
                     <Path
                         d="M304 142 C309 136 317 143 317 155 C316 171 309 187 308 203 C307 216 298 216 296 204 C293 188 298 161 304 142 Z M307 285 C311 277 320 284 319 295 C317 312 319 327 315 340 C312 350 303 350 302 338 C301 325 302 299 307 285 Z M308 436 C313 426 321 434 320 446 C318 466 323 484 318 500 C313 511 305 505 305 492 C306 472 301 452 308 436 Z"
@@ -899,6 +888,30 @@ const BusRouteMap = ({
                         S9 SPC
                     </SvgText>
                 </G>
+            </>
+        );
+    }, [
+        black.main, black.third, buildingFill, buildingShadowOpacity, buildingStroke,
+        buildingStrokeOpacity, homeCoast.beach, horizontalScale, isLight, routeX,
+        sideInset, southCollegeX, stadiumX, tonal, translate, westBlockLeft,
+        westBlockWidth, westBuildingFill, westLabelSize,
+    ]);
+
+    return (
+        <View
+            style={[
+                styles.container,
+                {
+                    width: mapDisplayWidth,
+                    height: svgScale * MAP_HEIGHT,
+                },
+            ]}>
+            <Svg
+                pointerEvents="none"
+                preserveAspectRatio="xMidYMid meet"
+                style={styles.route}
+                viewBox={`${-sideInset} 0 ${viewBoxWidth} ${MAP_HEIGHT}`}>
+                {campusLayer}
                 <G fill="none" strokeLinecap="round" strokeLinejoin="round">
                     {isLight ? (
                         <>
