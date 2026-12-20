@@ -25,7 +25,6 @@ const LEGACY_TOUCHABLE_ALLOWLIST = new Set([
     'src/components/ModalBottom.js',
     'src/components/TouchableScale.js',
     'src/pages/Features/UMOrg.js',
-    'src/pages/TabbarPages/arkwiki/index_bak.js',
     'src/pages/TabbarPages/course/pages/courseSim/index.js',
     'src/pages/TabbarPages/info/AboutPage.js',
     'src/pages/TabbarPages/info/ClubPage.js',
