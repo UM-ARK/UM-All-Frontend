@@ -1,5 +1,5 @@
-import React, { memo, useContext, useMemo, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { memo, useContext, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -14,36 +14,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Svg, { Defs, FeGaussianBlur, Filter, Image as SvgImage, LinearGradient as SvgGradient, Mask, Rect, Stop } from 'react-native-svg';
 
 const HERO_BODY_HEIGHT = verticalScale(118);
-const HERO_FADE_HEIGHT = verticalScale(38);
+const HERO_FADE_HEIGHT = verticalScale(20);
 const needsFullImage = ratio => ratio > 0 && (ratio < 1.2 || ratio > 2.25);
-
-// 只在原圖上疊加漸變模糊，快取未就緒時仍可看到清晰照片。
-const PhotoBlur = memo(({ uri, color }) => (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-        <Defs>
-            <Filter id="campusBlur">
-                <FeGaussianBlur stdDeviation={12} />
-            </Filter>
-            <SvgGradient id="campusFade" x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="42%" stopColor={color} stopOpacity={0} />
-                <Stop offset="65%" stopColor={color} stopOpacity={1} />
-            </SvgGradient>
-            <Mask id="campusMask" maskType="alpha">
-                <Rect width="100%" height="100%" fill="url(#campusFade)" />
-            </Mask>
-        </Defs>
-        <SvgImage
-            href={{ uri }}
-            x="-5%" y="-5%" width="110%" height="110%"
-            preserveAspectRatio="xMidYMid slice"
-            filter="url(#campusBlur)"
-            mask="url(#campusMask)"
-        />
-    </Svg>
-));
 
 const CampusHero = ({ news }) => {
     const navigation = useContext(NavigationContext);
@@ -67,17 +41,6 @@ const CampusHero = ({ news }) => {
 
     const { originalRatio, onLoad } = useFeedImageRatio(heroImage);
     const showFullImage = needsFullImage(originalRatio);
-    const [blurSource, setBlurSource] = useState(null);
-    const handleLoad = async event => {
-        onLoad?.(event);
-        const { width, height } = event.source;
-        const ratio = width / height;
-        if (!heroImage || needsFullImage(ratio)) {return;}
-        const path = Platform.OS === 'web' ? heroImage : await Image.getCachePathAsync(heroImage).catch(() => null);
-        if (path) {
-            setBlurSource({ image: heroImage, uri: path.startsWith('/') ? `file://${path}` : path });
-        }
-    };
 
     const dateLabel = useMemo(() => {
         const publishDate = news?.common?.publishDate;
@@ -174,15 +137,12 @@ const CampusHero = ({ news }) => {
                         placeholder={imagePlaceholder}
                         placeholderContentFit="cover"
                         transition={reducedMotion ? 0 : 200}
-                        onLoad={handleLoad}
+                        onLoad={onLoad}
                         priority="high"
                     />
-                    {!showFullImage && blurSource?.image === heroImage ? (
-                        <PhotoBlur uri={blurSource.uri} color={trueWhite} />
-                    ) : null}
                     <LinearGradient
-                        colors={[`${trueBlack}00`, `${trueBlack}32`, `${trueBlack}A3`, `${trueBlack}A3`]}
-                        locations={[0, 0.16, 0.4, 1]}
+                        colors={[`${trueBlack}00`, `${trueBlack}28`, `${trueBlack}91`, `${trueBlack}A3`]}
+                        locations={[0, 0.1, 0.25, 1]}
                         style={styles.fade}
                     />
                 </View>
