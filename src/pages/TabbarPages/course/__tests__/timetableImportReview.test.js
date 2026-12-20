@@ -7,6 +7,7 @@ import { CourseChromeProvider } from '../context/CourseChromeContext';
 import { TimetableDifferences, TimetableReimport } from '../components/TimetableImportReview';
 import { getTimetableDifferences } from '../utils/importedTimetable';
 import { parseTimetableImport } from '../utils/parseImportData';
+import { trigger } from '../../../../utils/trigger';
 
 const { createRoot } = require(require.resolve('test-renderer', {
     paths: [dirname(require.resolve('jest-expo/package.json'))],
@@ -157,12 +158,23 @@ test('重新導入阻止無效課表，確認前預告移除項目，寫入失�
     expect(labels()).toContain('將移除：CSCI3000 (002)');
     expect(submit().disabled).toBe(false);
     expect(mockPlan.importFromISW).not.toHaveBeenCalled();
+    expect(trigger).not.toHaveBeenCalled();
     mockPlan.importFromISW.mockResolvedValueOnce('failed').mockResolvedValueOnce('saved');
     await act(async () => submit().onPress());
     expect(field().value).toBe(input);
     expect(Alert.alert).toHaveBeenCalledWith('', '未能儲存課表，請再試一次。');
+    expect(trigger.mock.calls).toEqual([['error']]);
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => submit().onPress());
     expect(mockPlan.importFromISW).toHaveBeenCalledWith(input);
+    expect(trigger.mock.calls).toEqual([['error'], ['success']]);
     expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test.each(['partial', 'wrongPeriod', 'unmatched', 'unavailable'])('匯入結果為 %s 時只顯示提示，不震動', async status => {
+    await act(async () => root.render(<TimetableReimport onClose={onClose} initialText={input} />));
+    mockPlan.importFromISW.mockResolvedValueOnce(status);
+    await act(async () => submit().onPress());
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(trigger).not.toHaveBeenCalled();
 });

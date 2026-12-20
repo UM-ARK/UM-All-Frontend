@@ -164,9 +164,14 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
         Keyboard.dismiss();
         setReplacing(willReplace);
         setSaveState('saving');
+        const save = async value => {
+            const status = await importFromISW(value).catch(() => 'failed');
+            if (mounted.current && status === 'failed') trigger('error');
+            return status;
+        };
         let imported;
         try {
-            imported = await importTimetable(text, setText, importFromISW, async () => {
+            imported = await importTimetable(text, setText, save, async () => {
                 if (!mounted.current) return;
                 trigger('success');
                 setSaveState('saved');
@@ -214,7 +219,6 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
                         selectedIndex={useSIWeb ? 1 : 0}
                         onChange={index => {
                             if ((index === 1) === useSIWeb) return;
-                            trigger('selection');
                             logAction(index === 1 ? 'siweb' : 'siapp');
                             setUseSIWeb(index === 1);
                         }}
