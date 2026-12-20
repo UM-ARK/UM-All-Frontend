@@ -266,7 +266,7 @@ const HarborTopicCard = ({
                 )
             }
             style={styles.categoryChip}>
-            {!isRowLayout || (hideAuthor && !isWikiEntry) ? (
+            {!isRowLayout ? (
                 <HarborCategoryIcon
                     category={category}
                     color={theme.themeColor}
@@ -467,14 +467,22 @@ const HarborTopicCard = ({
             ]}>
             {isRowLayout ? (
                 <>
-                    {isWikiRow ? (
-                        <View style={[styles.avatarFallback, avatarStyle, styles.wikiAvatar]}>
-                            <PhosphorFeatureIcon
-                                name="book-open"
-                                size={scale(22)}
-                                color={theme.themeColor}
-                                weight="duotone"
-                            />
+                    {hideAuthor ? (
+                        <View style={[styles.avatarFallback, avatarStyle, styles.topicIcon]}>
+                            {isWikiRow ? (
+                                <PhosphorFeatureIcon
+                                    name="book-open"
+                                    size={scale(22)}
+                                    color={theme.themeColor}
+                                    weight="duotone"
+                                />
+                            ) : (
+                                <HarborCategoryIcon
+                                    category={category}
+                                    size={scale(22)}
+                                    color={theme.themeColor}
+                                />
+                            )}
                         </View>
                     ) : avatar}
                     <View style={styles.rowBody}>
@@ -568,7 +576,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    wikiAvatar: {
+    topicIcon: {
         borderRadius: scale(10),
     },
     wikiHeading: {
