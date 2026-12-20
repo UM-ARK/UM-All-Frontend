@@ -66,6 +66,7 @@ import {
     isHarborEncyclopediaFirstPost,
 } from '../../../utils/harbor/harborWiki';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
+import { harborTopicMoreItems } from './components/HarborHeaderAction';
 import HarborWikiNavigation, { WikiTitle } from './topicDetail/HarborWikiNavigation';
 import { sectionPath } from './topicDetail/wikiSections';
 import useWikiSections from './topicDetail/useWikiSections';
@@ -281,6 +282,9 @@ const HarborTopicDetail = ({
         topicId,
     });
 
+    const fromUmEvent = route.params?.fromUmEvent === true;
+    const showBubbleSkeleton = isLoading && !topic && !requestedWikiSection &&
+        Boolean(route.params?.bubbleSkeleton || fromUmEvent);
     // 氣泡列表從導覽列下方開始，跳樓及閱讀位置不再重複扣除導覽列高度。
     const useBubbles = usesHarborBubbles(topic);
     const listHeaderHeight = useBubbles ? 0 : headerHeight;
@@ -346,7 +350,6 @@ const HarborTopicDetail = ({
     );
     const [postBodyHeights, setPostBodyHeights] = useState({});
     // 從活動頁進入時預設收起 1 樓系統快照，直接顯示同學回覆。
-    const fromUmEvent = route.params?.fromUmEvent === true;
     const [collapsedPostNumbers, setCollapsedPostNumbers] = useState(() => (
         fromUmEvent ? { 1: true } : {}
     ));
@@ -1103,23 +1106,27 @@ const HarborTopicDetail = ({
     ]);
     openFirstPostMoreRef.current = openFirstPostMore;
 
+    // 轉場開始時先沿用列表的標題及回覆數，首帖載入後才開放更多操作。
+    const showBubbleTitle = useBubbles ||
+        (isLiquidGlassSupported && showBubbleSkeleton && Boolean(initialTopicTitle));
+    const headerReplyCount = topic ? commentCount : route.params?.initialReplyCount;
     const bubbleTitle = useCallback(() => (
         <HarborBubbleTitle
             title={topic?.title || initialTopicTitle}
-            count={commentCount}
+            count={headerReplyCount}
             reading={readingArticle}
             meter={meter}
             onTop={goToTop}
             maxWidth={columnWidth * 0.65}
         />
-    ), [topic?.title, initialTopicTitle, commentCount, readingArticle, meter, goToTop, columnWidth]);
+    ), [topic?.title, initialTopicTitle, headerReplyCount, readingArticle, meter, goToTop, columnWidth]);
 
     useLayoutEffect(() => {
         if (isSplitPane) {
             return;
         }
         navigation.setOptions({
-            headerTitle: useBubbles ? bubbleTitle : wikiTitle == null ? '' : () => (
+            headerTitle: showBubbleTitle ? bubbleTitle : wikiTitle == null ? '' : () => (
                 <WikiTitle title={wikiTitle} open={wiki.open} />
             ),
             // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
@@ -1132,22 +1139,11 @@ const HarborTopicDetail = ({
                     })
                     : undefined,
             unstable_headerRightItems:
-                hasFirstPost && isLiquidGlassSupported
-                    ? () => [
-                        {
-                            type: 'button',
-                            label: t('更多'),
-                            accessibilityLabel: t('更多'),
-                            icon: {
-                                type: 'sfSymbol',
-                                name: 'ellipsis',
-                            },
-                            tintColor: black.main,
-                            onPress: () => {
-                                openFirstPostMoreRef.current?.();
-                            },
-                        },
-                    ]
+                (hasFirstPost || showBubbleTitle) && isLiquidGlassSupported
+                    ? harborTopicMoreItems(
+                        t('更多'),
+                        hasFirstPost ? () => openFirstPostMoreRef.current?.() : undefined,
+                    )
                     : undefined,
         });
     }, [
@@ -1158,7 +1154,7 @@ const HarborTopicDetail = ({
         t,
         wikiTitle,
         wiki.open,
-        useBubbles,
+        showBubbleTitle,
         bubbleTitle,
     ]);
 
@@ -1456,7 +1452,7 @@ const HarborTopicDetail = ({
     );
 
     if (isLoading && !topic) {
-        if (!requestedWikiSection && (route.params?.bubbleSkeleton || fromUmEvent)) {
+        if (showBubbleSkeleton) {
             return (
                 <HarborBubbleSkeleton
                     topInset={topInset}

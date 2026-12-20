@@ -43,7 +43,7 @@ import { trigger } from '../../../utils/trigger';
 import HarborLoginConsentModal from '../my/components/HarborLoginConsentModal';
 import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
-import HarborHeaderAction, { HEADER_ACTION_SIZE, HEADER_ICON_SIZE } from './components/HarborHeaderAction';
+import HarborHeaderAction, { HEADER_ACTION_SIZE, HEADER_ICON_SIZE, nativeHarborHeaderItem } from './components/HarborHeaderAction';
 import HarborDrawerContent from './components/HarborDrawerContent';
 import { harborTopicRowInsets } from './components/HarborTopicCard';
 import HarborTopicList from './components/HarborTopicList';
@@ -503,6 +503,13 @@ const ForumPage = ({ navigation }) => {
     const handleMenuPress = useCallback(() => {
         (drawerNavigation?.openDrawer ?? navigation.openDrawer)?.();
     }, [drawerNavigation, navigation]);
+    const handleSearchPress = useCallback(() => {
+        if (searching) {
+            closeSearch();
+        } else {
+            setSearching(true);
+        }
+    }, [closeSearch, searching]);
     const handleChatPress = useCallback(() => {
         navigation.navigate('HarborChatList');
     }, [navigation]);
@@ -525,8 +532,8 @@ const ForumPage = ({ navigation }) => {
     const renderHeaderLeft = useCallback(() => (
         <View style={[
             styles.headerLeft,
-            !useNativeHeader && { backgroundColor: theme.white },
-            !useNativeHeader && theme.viewShadow,
+            { backgroundColor: theme.white },
+            theme.viewShadow,
         ]}>
             <ScalePressable
                 accessibilityRole="button"
@@ -549,11 +556,7 @@ const ForumPage = ({ navigation }) => {
                 accessibilityState={{ expanded: searching }}
                 onPress={() => {
                     trigger();
-                    if (searching) {
-                        closeSearch();
-                    } else {
-                        setSearching(true);
-                    }
+                    handleSearchPress();
                 }}
                 style={styles.headerIconButton}>
                 <PhosphorFeatureIcon
@@ -564,33 +567,33 @@ const ForumPage = ({ navigation }) => {
                 />
             </ScalePressable>
         </View>
-    ), [closeSearch, handleMenuPress, searching, t, theme, useNativeHeader]);
+    ), [handleMenuPress, handleSearchPress, searching, t, theme]);
 
-    const renderHeaderRight = useCallback(() => (
-        <View style={styles.headerRight}>
-            {status !== 'signedIn' ? (
-                <HarborHeaderAction
-                    label={sessionLabel}
-                    disabled={status === 'restoring' || status === 'authorizing'}
-                    badge={status === 'signedOut' || status === 'expired' ? '' : null}
-                    onPress={handleSessionPress}
-                />
-            ) : capabilities?.chat !== false ? (
-                <HarborHeaderAction
-                    label={t('Chat')}
-                    icon="message-circle"
-                    badge={chatUnreadCount > 99 ? '99+' : chatUnreadCount > 0 ? chatUnreadCount : null}
-                    onPress={handleChatPress}
-                />
-            ) : null}
-            <HarborHeaderAction
-                label={t('建立話題')}
-                icon="plus"
-                primary
-                onPress={handleComposePress}
-            />
-        </View>
-    ), [
+    const rightActions = useMemo(() => {
+        const actions = [];
+        if (status !== 'signedIn') {
+            actions.push({
+                label: sessionLabel,
+                disabled: status === 'restoring' || status === 'authorizing',
+                badge: status === 'signedOut' || status === 'expired' ? '' : null,
+                onPress: handleSessionPress,
+            });
+        } else if (capabilities?.chat !== false) {
+            actions.push({
+                label: t('Chat'),
+                icon: 'message-circle',
+                badge: chatUnreadCount > 99 ? '99+' : chatUnreadCount > 0 ? chatUnreadCount : null,
+                onPress: handleChatPress,
+            });
+        }
+        actions.push({
+            label: t('建立話題'),
+            icon: 'plus',
+            primary: true,
+            onPress: handleComposePress,
+        });
+        return actions;
+    }, [
         capabilities?.chat,
         chatUnreadCount,
         handleChatPress,
@@ -600,6 +603,13 @@ const ForumPage = ({ navigation }) => {
         status,
         t,
     ]);
+    const renderHeaderRight = useCallback(() => (
+        <View style={styles.headerRight}>
+            {rightActions.map(action => (
+                <HarborHeaderAction key={action.icon || 'session'} {...action} />
+            ))}
+        </View>
+    ), [rightActions]);
 
     useLayoutEffect(() => {
         if (!useNativeHeader) {
@@ -608,9 +618,19 @@ const ForumPage = ({ navigation }) => {
         navigation.setOptions({
             headerShown: true,
             contentStyle: { backgroundColor },
-            headerLeft: renderHeaderLeft,
-            headerRight: renderHeaderRight,
-            headerRightBackgroundVisible: false,
+            unstable_headerLeftItems: () => [
+                nativeHarborHeaderItem({
+                    label: t('開啟選單'),
+                    icon: 'list',
+                    onPress: handleMenuPress,
+                }, theme),
+                nativeHarborHeaderItem({
+                    label: searching ? t('關閉') : t('搜尋 Harbor'),
+                    icon: searching ? 'x' : 'search',
+                    onPress: handleSearchPress,
+                }, theme),
+            ],
+            unstable_headerRightItems: () => rightActions.map(action => nativeHarborHeaderItem(action, theme)),
             headerTitle: () => (
                 <NativeHeaderSegmentControl
                     compact
@@ -628,11 +648,15 @@ const ForumPage = ({ navigation }) => {
         backgroundColor,
         currentIndex,
         navigation,
-        renderHeaderLeft,
-        renderHeaderRight,
+        handleMenuPress,
+        handleSearchPress,
+        rightActions,
+        searching,
         segmentOptions,
         selectView,
+        t,
         tabPosition,
+        theme,
         useNativeHeader,
     ]);
 

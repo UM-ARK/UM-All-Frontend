@@ -7,14 +7,15 @@ import { useWindowSizeClass } from '../utils/windowSizeClass';
 import { getNativeStackScreenOptions } from './nativeStackOptions';
 
 /**
- * 為單一 iOS 底部 Tab 建立單頁 Native Stack：
- * 僅為 1 級首頁提供原生 UINavigationBar（液態玻璃頂欄與 scrollEdgeEffects）；
- * 所有 2 級子頁統一留在外層 Root Stack（src/Nav.js），自然覆蓋 Tab Bar 且無需手動隱藏。
+ * 為 iOS 底部 Tab 建立 Native Stack。預設只承載首頁，
+ * 需要共用 UINavigationBar 轉場的分頁可一併註冊子頁並管理底欄。
  */
 export const createTabNativeStack = ({
     homeRouteName,
     HomeComponent,
     getHomeOptions,
+    renderScreens,
+    layout,
 }) => {
     const Stack = createNativeStackNavigator();
 
@@ -44,12 +45,14 @@ export const createTabNativeStack = ({
         return (
             <Stack.Navigator
                 initialRouteName={homeRouteName}
+                layout={layout}
                 screenOptions={screenOptions}>
                 <Stack.Screen
                     name={homeRouteName}
                     component={HomeComponent}
                     options={homeOptions}
                 />
+                {renderScreens?.(Stack)}
             </Stack.Navigator>
         );
     };

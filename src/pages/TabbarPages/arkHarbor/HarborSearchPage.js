@@ -152,6 +152,7 @@ const HarborSearchContent = ({route, navigation, searchBar, embedded = false, on
                 topicId: item.topicId,
                 postNumber: item.postNumber || 1,
                 topicTitle: item.title,
+                initialReplyCount: item.topic?.replyCount,
                 searchHighlight,
                 bubbleSkeleton: showBubbleSkeleton(item.topic),
             });

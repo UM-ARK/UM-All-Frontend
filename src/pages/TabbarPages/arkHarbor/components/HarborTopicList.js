@@ -691,6 +691,7 @@ const HarborTopicList = ({
             navigation.navigate('HarborTopicDetail', {
                 topicId: topic.id,
                 topicTitle: topic.title,
+                initialReplyCount: topic.replyCount,
                 bubbleSkeleton: showBubbleSkeleton(topic),
             });
         },

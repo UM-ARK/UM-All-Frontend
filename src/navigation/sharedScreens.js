@@ -16,14 +16,13 @@ import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
 import AllEvents from '../pages/TabbarPages/info/club/AllEvents';
 import ArkEvents from '../pages/TabbarPages/info/ArkEvents';
 import SearchScreen from '../pages/TabbarPages/info/home/search/SearchScreen';
-import HarborTopicDetail from '../pages/TabbarPages/arkHarbor/HarborTopicDetail';
+import { renderHarborTopicScreens } from './harborTopicScreens';
 import {
     HarborCategoryListPage,
     HarborTagListPage,
 } from '../pages/TabbarPages/arkHarbor/HarborDirectoryPage';
 import HarborSearchPage from '../pages/TabbarPages/arkHarbor/HarborSearchPage';
 import HarborTopicListPage from '../pages/TabbarPages/arkHarbor/HarborTopicListPage';
-import HarborComposerPage from '../pages/TabbarPages/arkHarbor/HarborComposerPage';
 import HarborDraftsPage from '../pages/TabbarPages/arkHarbor/HarborDraftsPage';
 import HarborPendingPostDetailPage from '../pages/TabbarPages/arkHarbor/HarborPendingPostDetailPage';
 import HarborPendingPostsPage from '../pages/TabbarPages/arkHarbor/HarborPendingPostsPage';
@@ -189,10 +188,7 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                     getImmersiveHeroRouteOptions(navigation, theme)
                 }
             />
-            <Stack.Screen
-                name="HarborTopicDetail"
-                component={HarborTopicDetail}
-            />
+            {renderHarborTopicScreens(Stack)}
             <Stack.Screen
                 name="HarborCategoryList"
                 component={HarborCategoryListPage}
@@ -207,26 +203,6 @@ export const renderSharedStackScreens = (Stack, { theme, t }) => (
                 component={HarborTopicListPage}
             />
             <Stack.Screen name="HarborSearch" component={HarborSearchPage} />
-            <Stack.Screen
-                name="HarborComposer"
-                component={HarborComposerPage}
-                options={({ route }) =>
-                    route.params?.mode === 'reply'
-                        ? {
-                            animation: 'fade',
-                            contentStyle: {
-                                backgroundColor: 'transparent',
-                            },
-                            gestureEnabled: false,
-                            headerShown: false,
-                            presentation: 'transparentModal',
-                        }
-                        : {
-                            // 發佈／編輯話題使用一般堆疊頁，避免 iOS Modal 半屏上推
-                            presentation: 'card',
-                        }
-                }
-            />
             <Stack.Screen
                 name="HarborUnseenTopics"
                 component={HarborTopicListPage}

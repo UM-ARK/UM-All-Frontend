@@ -64,8 +64,8 @@ const tabScreen = {
     MyTabbar: MyScreen,
 };
 
-// iOS 需要原生 UINavigationBar 的 1 級 Tab 各自包一層單頁 Native Stack（論壇在 Drawer 內建）；
-// 2 級頁統一由外層 Root Stack（src/Nav.js）承接，「我的」頁無原生頂欄直接掛載
+// iOS 各分頁的原生頂欄由 Native Stack 承載。論壇在 Drawer 內共用首頁與帖子頂欄，
+// 其餘二級頁由外層 Root Stack 承接，「我的」頁無原生頂欄直接掛載。
 const NewsNativeStack = createTabNativeStack({
     homeRouteName: 'NewsHome',
     HomeComponent: NewsScreen,

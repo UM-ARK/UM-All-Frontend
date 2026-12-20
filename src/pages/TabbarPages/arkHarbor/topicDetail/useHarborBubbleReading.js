@@ -10,6 +10,7 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { trigger } from '../../../../utils/trigger';
+import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 
 // 標題與進度線共用百分比，不因捲動而重繪整份帖子列表。
 const createReadingMeter = () => {
@@ -30,14 +31,18 @@ const createReadingMeter = () => {
     };
 };
 
-export const HarborBubbleTitle = ({ title, count, reading, meter, onTop, maxWidth }) => {
+const initialMeter = createReadingMeter();
+
+export const HarborBubbleTitle = ({ title, count, reading, meter = initialMeter, onTop, maxWidth }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
+    const { width } = useWindowSizeClass();
     const percent = useSyncExternalStore(meter.subscribe, meter.getPercent);
     return (
         <ScalePressable
             accessibilityRole="button"
             accessibilityHint={t('回到文首')}
+            disabled={!onTop}
             onPress={() => {
                 trigger();
                 Keyboard.dismiss();
@@ -45,7 +50,7 @@ export const HarborBubbleTitle = ({ title, count, reading, meter, onTop, maxWidt
             }}
             style={[
                 styles.header,
-                { maxWidth },
+                { maxWidth: maxWidth ?? width * 0.65 },
                 !isLiquidGlassSupported && theme.viewShadow,
             ]}>
             <View
@@ -60,7 +65,7 @@ export const HarborBubbleTitle = ({ title, count, reading, meter, onTop, maxWidt
                 {title}
             </Text>
             <Text numberOfLines={1} style={[styles.caption, { color: theme.black.third }]}>
-                {reading ? t('{{percent}}% · 正文', { percent }) : t('{{count}} 則回覆', { count })}
+                {reading ? t('{{percent}}% · 正文', { percent }) : count == null ? '' : t('{{count}} 則回覆', { count })}
             </Text>
         </ScalePressable>
     );
