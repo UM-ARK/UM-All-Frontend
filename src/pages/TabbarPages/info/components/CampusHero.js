@@ -115,14 +115,14 @@ const CampusHero = ({ news }) => {
             paddingTop: verticalScale(6),
             paddingHorizontal: scale(12),
             paddingBottom: verticalScale(10),
-            backgroundColor: `${trueBlack}A3`,
         },
+        // 同一層漸變延伸到卡片底部，避免與標題底色拼接時出現亮線。
         fade: {
             position: 'absolute',
             left: 0,
             right: 0,
             top: HERO_BODY_HEIGHT - HERO_FADE_HEIGHT,
-            height: HERO_FADE_HEIGHT,
+            bottom: 0,
         },
         title: {
             ...uiStyle.defaultText,
@@ -181,8 +181,8 @@ const CampusHero = ({ news }) => {
                         <PhotoBlur uri={blurSource.uri} color={trueWhite} />
                     ) : null}
                     <LinearGradient
-                        colors={[`${trueBlack}00`, `${trueBlack}32`, `${trueBlack}A3`]}
-                        locations={[0, 0.42, 1]}
+                        colors={[`${trueBlack}00`, `${trueBlack}32`, `${trueBlack}A3`, `${trueBlack}A3`]}
+                        locations={[0, 0.16, 0.4, 1]}
                         style={styles.fade}
                     />
                 </View>
