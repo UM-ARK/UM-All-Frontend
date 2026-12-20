@@ -53,7 +53,7 @@ const HarborBubbleQuote = memo(({ quote, own, onPress }) => {
             <Text numberOfLines={1} style={[styles.line, styles.author, { color }]}>
                 {author}
             </Text>
-            <Text numberOfLines={2} style={[styles.line, { color: theme.black.third }]}>
+            <Text numberOfLines={1} style={[styles.line, { color: theme.black.second }]}>
                 {body}
             </Text>
         </ScalePressable>
@@ -68,9 +68,10 @@ const styles = StyleSheet.create({
         borderRadius: scale(8),
         borderTopLeftRadius: scale(3),
         borderBottomLeftRadius: scale(3),
-        paddingHorizontal: scale(8),
-        paddingVertical: scale(4),
-        marginVertical: scale(4),
+        paddingHorizontal: scale(6),
+        paddingVertical: scale(3),
+        marginTop: scale(2),
+        marginBottom: scale(4),
     },
     line: {
         ...uiStyle.defaultText,

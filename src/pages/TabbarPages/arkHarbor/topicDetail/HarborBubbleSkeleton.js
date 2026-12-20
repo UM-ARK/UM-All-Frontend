@@ -11,6 +11,7 @@ import {
     bubbleAvatar,
     bubbleAvatarGap,
     bubbleGutter,
+    bubbleOppositeGap,
     bubblePadding,
 } from './harborBubbleLayout';
 import styles from './styles';
@@ -86,7 +87,14 @@ const s = StyleSheet.create({
     action: { width: scale(42), height: scale(20), borderRadius: scale(10) },
     bubble: { padding: bubblePadding, borderRadius: scale(15), borderBottomLeftRadius: scale(5) },
     first: { marginHorizontal: scale(9), marginVertical: scale(5), borderRadius: scale(17), borderBottomLeftRadius: scale(5) },
-    reply: { flexDirection: 'row', marginHorizontal: bubbleGutter, marginTop: scale(7), gap: bubbleAvatarGap },
+    reply: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        marginLeft: bubbleGutter,
+        marginRight: bubbleOppositeGap,
+        marginTop: scale(5),
+        gap: bubbleAvatarGap,
+    },
     wide: { flex: 1 },
     short: { width: '56%' },
     body: { flex: 1 },

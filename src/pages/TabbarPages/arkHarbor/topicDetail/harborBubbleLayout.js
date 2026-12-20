@@ -48,7 +48,7 @@ export const bubbleLikeDisabled = post => {
     return like?.acted ? !like.can_undo : !like?.can_act;
 };
 
-// 保留 FlashList 的逐樓量度和定位，僅將相連樓層的氣泡邊緣接起來。
+// 每樓獨立顯示，仍由首則留言控制整串回覆的展開與收起。
 export const buildBubbleRows = (posts, topicId, username) => {
     const byNumber = new Map(posts.map(post => [Number(post.post_number), post]));
     const rows = [];
@@ -57,17 +57,13 @@ export const buildBubbleRows = (posts, topicId, username) => {
     posts.forEach((post, index) => {
         const nested = Number(post.__harborNestedDepth) > 0;
         const continues = Number(posts[index + 1]?.__harborNestedDepth) > 0;
-        const own = isOwnHarborPost(post, username);
         const parent = byNumber.get(Number(getBubbleQuoteTarget(post, topicId)));
         const row = {
             nested,
             continues,
-            own,
+            own: isOwnHarborPost(post, username),
             parent,
             quotingSelf: isOwnHarborPost(parent || post.reply_to_user, username),
-            likeWidth: nested ? scale(22 + (String(bubbleLikeCount(post)).length - 1) * 6) : 0,
-            // 整串共用第一則留言的方向，子回覆只改內層底色。
-            outgoing: nested ? root?.outgoing : own,
         };
         const time = post.created_at ? moment.tz(post.created_at, 'Asia/Macau') : null;
         const day = time?.isValid() ? time.format('YYYY/MM/DD') : '';
@@ -94,21 +90,18 @@ export const buildBubbleRows = (posts, topicId, username) => {
     return rows;
 };
 
-export const bubbleGutter = scale(10);
-export const bubbleAvatar = scale(29);
+export const bubbleGutter = scale(7);
+export const bubbleAvatar = scale(28);
 export const bubbleAvatarGap = scale(6);
-export const bubblePadding = scale(10);
-export const bubbleChildAvatar = scale(20);
+export const bubblePadding = scale(9);
 export const bubbleIndent = bubbleGutter + bubbleAvatar + bubbleAvatarGap;
-export const bubbleThreadGutter = scale(29);
-export const bubbleOwnPadding = scale(5);
+export const bubbleOppositeGap = scale(38);
+export const bubbleChildAvatar = scale(22);
+export const bubbleChildIndent = bubbleIndent + bubbleChildAvatar + bubbleAvatarGap;
+export const bubbleChildGap = scale(22);
 
-export const bubbleBodyWidth = (width, bubble) => {
-    const { nested, own, outgoing, toggle, continues } = bubble;
-    const right = !outgoing && (nested || toggle || continues) ? bubbleThreadGutter : bubbleGutter;
-    const body = width - bubbleIndent - right - 2 * bubblePadding;
-    return nested
-        ? body - bubbleChildAvatar - bubbleAvatarGap - bubble.likeWidth - scale(4) -
-            (own ? 2 * bubbleOwnPadding : 0)
-        : body;
+export const bubbleBodyWidth = (width, { nested, own }) => {
+    const left = nested ? bubbleChildIndent : own ? bubbleOppositeGap : bubbleIndent;
+    const right = own ? bubbleGutter : nested ? bubbleChildGap : bubbleOppositeGap;
+    return width - left - right - 2 * bubblePadding;
 };

@@ -488,8 +488,8 @@ const HarborPostCard = memo(
             ) : null;
 
         // 右側操作圖示統一尺寸，搭配固定按鈕框對齊
-        const metaIconSize = scale(bubble ? (isNestedReply ? 12 : 14) : 16);
-        const showLikeCount = bubble && !isNestedReply && reactionCount > 0;
+        const metaIconSize = scale(bubble ? 13 : 16);
+        const showLikeCount = bubble && reactionCount > 0;
         const showCurrentReaction =
             reactionsEnabled &&
             currentReaction &&
@@ -524,6 +524,7 @@ const HarborPostCard = memo(
                     reactionCountLabel
                         ? styles.postMetaIconButtonWithCount
                         : null,
+                    bubble && !isFirstPost && !showLikeCount && bubbleStyles.emptyLike,
                     showLikeCount && [
                         bubbleStyles.like,
                         { backgroundColor: isLiked ? themeColor : theme.homeCoast.shallow },
@@ -555,7 +556,7 @@ const HarborPostCard = memo(
         const reactionControlStyle = [
             styles.postMetaIconMenu,
             reactionCountLabel || bubble ? styles.postMetaIconMenuWithCount : null,
-            bubble?.nested && { width: bubble.likeWidth },
+            bubble && !isFirstPost && !showLikeCount && bubbleStyles.emptyLike,
         ];
         const reactionControl = reactionsEnabled ? (
             <HarborReactionControl
@@ -815,7 +816,8 @@ const HarborPostCard = memo(
                     highlightText={highlightText}
                     onHighlightLayout={onHighlightLayout}
                     time={bubble.time + (wasEdited ? ' · ' + t('已編輯') : '')}
-                    likeButton={bubble.own && !isNestedReply && !reactionCountLabel ? null : reactionControl}
+                    likeButton={bubble.own && !reactionCountLabel ? null : reactionControl}
+                    hasLikes={showLikeCount}
                     onDoubleTap={() => {
                         if (pendingLike || isLiked) {
                             return;
@@ -1430,6 +1432,10 @@ const bubbleStyles = StyleSheet.create({
     article: {
         marginHorizontal: scale(5),
         paddingHorizontal: scale(14),
+    },
+    emptyLike: {
+        width: scale(17),
+        height: scale(17),
     },
     like: {
         width: 'auto',

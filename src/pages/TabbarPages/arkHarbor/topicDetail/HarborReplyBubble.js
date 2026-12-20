@@ -17,22 +17,25 @@ import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { ARK_HARBOR_AVATAR_TEMPLATE } from '../../../../utils/pathMap';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import HarborBubbleFrame, { HarborBubbleLabel } from '../components/HarborBubbleFrame';
 import HarborBubbleActionMenu, { useBubbleMenuHold } from './HarborBubbleActionMenu';
 import HarborBubbleQuote, { getBubbleAuthorColor } from './HarborBubbleQuote';
 import {
     bubbleAvatar,
     bubbleAvatarGap,
     bubbleChildAvatar,
+    bubbleChildGap,
+    bubbleChildIndent,
     bubbleGutter,
     bubbleIndent,
-    bubbleOwnPadding,
+    bubbleOppositeGap,
     bubblePadding,
-    bubbleThreadGutter,
 } from './harborBubbleLayout';
 import { getBubbleQuote } from './harborBubbleQuotes';
 import HarborPostContent from './HarborPostContent';
 import HarborPostEventCard from './HarborPostEventCard';
 import { isHarborPostDeleted, NESTED_REPLY_BATCH_SIZE } from './harborTopicModels';
+import styles from './styles';
 
 const SWIPE_DISTANCE = scale(48);
 
@@ -53,14 +56,15 @@ const BubbleMenuBackdrop = ({ visible, isLight }) => {
     );
 };
 
-const BubbleMenu = ({ children, itemKey, style, fullWidth, actions, onAction, onOpen, onClose }) => {
+const BubbleMenu = ({ children, itemKey, own, actions, onAction, onOpen, onClose }) => {
     const { theme } = useTheme();
+    const backgroundColor = own ? theme.harborOutgoingBubble : theme.white;
     const reducedMotion = useAppReducedMotion();
     const pendingAction = useRef(null);
     const { lift, slot, hold, pressScale, finger } = useBubbleMenuHold();
     return (
         <GestureDetector gesture={hold}>
-            <Animated.View ref={slot} collapsable={false} style={[s.bubbleSlot, fullWidth && s.fullWidth]}>
+            <Animated.View ref={slot} collapsable={false} style={s.bubbleSlot}>
                 <Liftable
                     ref={lift}
                     itemKey={itemKey}
@@ -93,7 +97,9 @@ const BubbleMenu = ({ children, itemKey, style, fullWidth, actions, onAction, on
                         pendingAction.current = null;
                         runAction?.();
                     }}>
-                    <View style={style}>{children}</View>
+                    <HarborBubbleFrame own={own} backgroundColor={backgroundColor}>
+                        {children}
+                    </HarborBubbleFrame>
                 </Liftable>
             </Animated.View>
         </GestureDetector>
@@ -171,7 +177,7 @@ const ThreadToggle = ({ root, more, pending, onToggle }) => {
             onPress={() => {
                 onToggle(root, collapse);
             }}
-            style={[s.toggle, { borderTopColor: theme.disabled }]}>
+            style={s.toggle}>
             {avatars.map((template, index) => (
                 <Image
                     key={template}
@@ -184,7 +190,7 @@ const ThreadToggle = ({ root, more, pending, onToggle }) => {
                     contentFit="cover"
                 />
             ))}
-            <Text style={[s.toggleText, { color: theme.themeColor }]}>
+            <Text numberOfLines={1} style={[s.toggleText, { color: theme.themeColor }]}>
                 {more
                     ? t('再展開 {{count}} 則回覆', {
                         count: Math.min(count - visible, NESTED_REPLY_BATCH_SIZE),
@@ -194,58 +200,72 @@ const ThreadToggle = ({ root, more, pending, onToggle }) => {
             {pending ? (
                 <ActivityIndicator size="small" color={theme.themeColor} />
             ) : (
-                <>
-                    {!more ? (
-                        <Text style={[s.fold, { color: theme.themeColor }]}>
-                            {collapse ? t('收起') : t('展開')}
-                        </Text>
-                    ) : null}
-                    <PhosphorFeatureIcon
-                        name={collapse ? 'caret-up' : 'caret-down'}
-                        size={scale(12)}
-                        color={theme.themeColor}
-                        weight="regular"
-                    />
-                </>
+                <PhosphorFeatureIcon
+                    name={collapse ? 'caret-up' : 'caret-down'}
+                    size={scale(11)}
+                    color={theme.themeColor}
+                    weight="regular"
+                />
             )}
         </ScalePressable>
     );
 };
 
-export const HarborBubbleLabel = ({ children, backgroundColor }) => {
+export { HarborBubbleLabel };
+
+// 每列只畫自己的一段。首則留言沒有左側頭像時，從氣泡左下方接入支線。
+const BubbleLine = ({ bubble, unavailable, children }) => {
     const { theme } = useTheme();
+    const { nested, continues } = bubble;
+    const own = !unavailable && bubble.own;
+    const start = !nested && continues && (own || unavailable);
+    const color = theme.accentForeground + '66';
     return (
-        <View style={[s.label, { backgroundColor: backgroundColor ?? (theme.isLight ? theme.accentForeground + '80' : theme.trueBlack + '99') }]}>
-            <Text style={[s.labelText, { color: theme.trueWhite }]}>{children}</Text>
+        <View style={[
+            s.line,
+            unavailable && s.unavailableLine,
+            nested && s.childLine,
+            own && s.outgoingLine,
+            (nested || start) && s.threadLine,
+        ]}>
+            {nested || start ? (
+                <View
+                    pointerEvents="none"
+                    style={[s.branch, own && s.ownBranch, own && nested && s.ownChildBranch]}>
+                    {nested && continues ? (
+                        <View style={[s.stem, { borderLeftColor: color }]}>
+                            <View style={[s.branchLine, { backgroundColor: color }]} />
+                        </View>
+                    ) : (
+                        <View style={[s.elbow, start ? s.start : s.end, { borderColor: color }]} />
+                    )}
+                </View>
+            ) : null}
+            {children}
         </View>
     );
 };
 
 export const HarborUnavailableBubble = ({ bubble, label, onToggle }) => {
     const { theme } = useTheme();
-    const { nested, continues, toggle, more } = bubble;
-    if (!nested && !toggle) {
+    const { toggle, more } = bubble;
+    if (!bubble.nested && !toggle && !more) {
         return <HarborBubbleLabel>{label}</HarborBubbleLabel>;
     }
     return (
-        <View style={[
-            s.unavailable,
-            bubble.outgoing && s.outgoingCorner,
-            nested && s.child,
-            continues && s.joined,
-            !bubble.outgoing && s.threadInset,
-            { backgroundColor: bubble.outgoing ? theme.harborOutgoingBubble : theme.white },
-        ]}>
-            <Text style={[s.labelText, { color: theme.black.third }]}>{label}</Text>
-            {toggle || more ? (
-                <ThreadToggle
-                    root={toggle || more}
-                    more={Boolean(more)}
-                    pending={bubble.loading}
-                    onToggle={onToggle}
-                />
-            ) : null}
-        </View>
+        <BubbleLine bubble={bubble} unavailable>
+            <View style={[s.unavailable, { backgroundColor: theme.white }]}>
+                <Text style={[s.labelText, { color: theme.black.third }]}>{label}</Text>
+                {toggle || more ? (
+                    <ThreadToggle
+                        root={toggle || more}
+                        more={Boolean(more)}
+                        pending={bubble.loading}
+                        onToggle={onToggle}
+                    />
+                ) : null}
+            </View>
+        </BubbleLine>
     );
 };
 
@@ -253,12 +273,12 @@ const HarborReplyBubble = ({
     post, bubble, avatarUrl, displayName, staffAvatarBadge, authorAccessibilityLabel,
     onPressAuthor, postUrl, postEvent, contentWidth, imageUrls, onOpenImage,
     onPressLink, onPostBodyLayout, onPressReply, onToggleNestedReplies,
-    isPostCollapsed, postContentToggle, likeButton, onDoubleTap, onReply, canReply,
+    isPostCollapsed, postContentToggle, likeButton, hasLikes, onDoubleTap, onReply, canReply,
     menuActions, onMenuAction, time, highlightText, onHighlightLayout,
 }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
-    const { nested, continues, toggle, more, parent, topicId, own, outgoing } = bubble;
+    const { nested, toggle, more, parent, topicId, own } = bubble;
     const quote = useMemo(
         () => getBubbleQuote(post, parent, topicId),
         [parent, post, topicId],
@@ -278,20 +298,20 @@ const HarborReplyBubble = ({
         }
         lastTap.current = { id: post.id, time: now };
     };
-    const author = !nested && own ? null : (
+    const author = own ? null : (
         <ScalePressable
             accessibilityRole="link"
             accessibilityLabel={authorAccessibilityLabel}
             disabled={!post.username}
+            style={s.avatarLink}
             onPress={() => {
                 onPressAuthor(post.username);
-            }}
-            style={s.avatarLink}>
+            }}>
             <Image
                 recyclingKey={String(post.id)}
                 source={{ uri: avatarUrl }}
                 style={[
-                    nested ? s.smallAvatar : s.avatar,
+                    nested ? s.childAvatar : s.avatar,
                     { backgroundColor: theme.tonal.primary15 },
                 ]}
                 contentFit="cover"
@@ -302,8 +322,7 @@ const HarborReplyBubble = ({
         </ScalePressable>
     );
     const color = own ? theme.themeColor : getBubbleAuthorColor(displayName, theme);
-    const ownBackground = theme.harborOutgoingBubble;
-    const replyButton = canReply ? (
+    const replyButton = nested && canReply ? (
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={t('回覆')}
@@ -319,211 +338,198 @@ const HarborReplyBubble = ({
         </ScalePressable>
     ) : null;
 
+    const separateFooter = Boolean(hasLikes || toggle || more || postContentToggle);
+    const footer = (
+        <View style={separateFooter ? s.footer : s.inlineMeta}>
+            {likeButton}
+            {toggle || more ? (
+                <ThreadToggle
+                    root={toggle || more}
+                    more={Boolean(more)}
+                    pending={bubble.loading}
+                    onToggle={onToggleNestedReplies}
+                />
+            ) : null}
+            <Text style={[s.meta, s.time, { color: theme.black.third }]}>{time}</Text>
+        </View>
+    );
+
     return (
         <ReplySwipe canReply={canReply} onReply={onReply}>
-            <View style={[
-                s.line,
-                nested && s.childLine,
-                !nested && outgoing && s.outgoingLine,
-                !outgoing && (nested || continues || toggle) && s.threadInset,
-            ]}>
-                {nested ? null : author}
+            <BubbleLine bubble={bubble}>
+                {author}
                 <BubbleMenu
                     itemKey={post.id}
                     actions={menuActions}
                     onAction={onMenuAction}
-                    fullWidth={nested || continues || toggle}
+                    own={own}
                     onOpen={() => {
                         menuOpen.current = true;
                         lastTap.current = null;
                         trigger('longPress');
                     }}
-                    onClose={() => { menuOpen.current = false; }}
-                    style={[
-                        s.bubble,
-                        outgoing && s.outgoingCorner,
-                        nested && s.child,
-                        continues && s.joined,
-                        { backgroundColor: outgoing ? ownBackground : theme.white },
-                    ]}>
-                    <View style={s.inner}>
-                        {nested ? (
-                            <View style={s.rail}>
-                                {author}
-                                {continues ? (
-                                    <View style={[s.connector, { backgroundColor: theme.tonal.primary50 }]} />
-                                ) : null}
-                            </View>
-                        ) : null}
-                        <View style={[
-                            s.main,
-                            nested && own && [s.ownReply, { backgroundColor: ownBackground }],
-                        ]}>
-                            <View style={s.header}>
-                                <ScalePressable
-                                    accessibilityRole="link"
-                                    accessibilityLabel={authorAccessibilityLabel}
-                                    disabled={!post.username}
-                                    onPress={() => {
-                                        onPressAuthor(post.username);
-                                    }}
-                                    style={s.nameLink}>
-                                    <Text style={[s.name, { color }]} numberOfLines={1}>
-                                        {own ? t('我') : displayName}
-                                    </Text>
-                                </ScalePressable>
-                                {bubble.op ? (
-                                    <Text style={[s.op, { backgroundColor: theme.tonal.primary15, color: theme.themeColor }]}>
-                                        {t('樓主')}
-                                    </Text>
-                                ) : null}
-                                <View style={s.spacer} />
-                                <Text style={[s.meta, { color: theme.black.third }]} numberOfLines={1}>
-                                    {nested ? time + ' · ' : ''}#{post.post_number}
+                    onClose={() => { menuOpen.current = false; }}>
+                    <View style={s.header}>
+                        <ScalePressable
+                            accessibilityRole="link"
+                            accessibilityLabel={post.user_title
+                                ? `${authorAccessibilityLabel}, ${post.user_title}`
+                                : authorAccessibilityLabel}
+                            disabled={!post.username}
+                            onPress={() => {
+                                onPressAuthor(post.username);
+                            }}
+                            style={[styles.authorNameRow, s.nameLink]}>
+                            <Text style={[s.name, { color }]} numberOfLines={1}>
+                                {own ? t('我') : displayName}
+                            </Text>
+                            {post.user_title ? (
+                                <Text style={[styles.userTitle, { color: theme.themeColor }]} numberOfLines={1}>
+                                    {post.user_title}
                                 </Text>
-                                {nested ? replyButton : null}
-                            </View>
-                            {quote ? (
-                                <HarborBubbleQuote
-                                    quote={quote}
-                                    own={bubble.quotingSelf}
-                                    onPress={onPressReply}
-                                />
                             ) : null}
-                            <View style={nested && s.childBody}>
-                                <Pressable
-                                    onPress={pressBody}
-                                    accessibilityActions={menuActions
-                                        .filter(action => !action.attributes?.hidden && !action.attributes?.disabled)
-                                        .map(action => ({ name: action.id, label: action.title }))}
-                                    onAccessibilityAction={event => onMenuAction(event.nativeEvent.actionName)}
-                                    style={[nested && s.spacer, isPostCollapsed && s.collapsed]}>
-                                    <View onLayout={onPostBodyLayout}>
-                                        <HarborPostContent
-                                            cooked={quote?.cooked ?? post.cooked}
-                                            contentWidth={contentWidth}
-                                            imageUrls={imageUrls}
-                                            onOpenImage={onOpenImage}
-                                            onPressLink={onPressLink}
-                                            postUrl={postUrl}
-                                            compact
-                                            highlightText={highlightText}
-                                            onHighlightLayout={onHighlightLayout}
-                                            forceInteractiveFallback={Boolean(postEvent)}>
-                                            {postEvent ? (
-                                                <HarborPostEventCard event={postEvent} postUrl={postUrl} />
-                                            ) : null}
-                                        </HarborPostContent>
-                                    </View>
-                                </Pressable>
-                                {nested ? likeButton : null}
-                            </View>
-                            {postContentToggle}
-                            {!nested ? (
-                                <View style={s.bottom}>
-                                    {likeButton}
-                                    <View style={s.spacer} />
-                                    <Text style={[s.meta, { color: theme.black.third }]}>{time}</Text>
-                                </View>
-                            ) : null}
-                        </View>
+                        </ScalePressable>
+                        {bubble.op ? (
+                            <Text style={[s.op, { backgroundColor: theme.tonal.primary15, color: theme.themeColor }]}>
+                                {t('樓主')}
+                            </Text>
+                        ) : null}
+                        <Text style={[s.meta, s.floor, { color: theme.black.third }]} numberOfLines={1}>
+                            #{post.post_number}
+                        </Text>
+                        {replyButton}
                     </View>
-                    {toggle || more ? (
-                        <ThreadToggle
-                            root={toggle || more}
-                            more={Boolean(more)}
-                            pending={bubble.loading}
-                            onToggle={onToggleNestedReplies}
+                    {quote ? (
+                        <HarborBubbleQuote
+                            quote={quote}
+                            own={bubble.quotingSelf}
+                            onPress={onPressReply}
                         />
                     ) : null}
+                    <View style={!separateFooter && s.bodyRow}>
+                        <Pressable
+                            onPress={pressBody}
+                            accessibilityActions={menuActions
+                                .filter(action => !action.attributes?.hidden && !action.attributes?.disabled)
+                                .map(action => ({ name: action.id, label: action.title }))}
+                            onAccessibilityAction={event => onMenuAction(event.nativeEvent.actionName)}
+                            style={[s.body, isPostCollapsed && s.collapsed]}>
+                            <View onLayout={onPostBodyLayout}>
+                                <HarborPostContent
+                                    cooked={quote?.cooked ?? post.cooked}
+                                    contentWidth={contentWidth}
+                                    imageUrls={imageUrls}
+                                    onOpenImage={onOpenImage}
+                                    onPressLink={onPressLink}
+                                    postUrl={postUrl}
+                                    compact
+                                    highlightText={highlightText}
+                                    onHighlightLayout={onHighlightLayout}
+                                    forceInteractiveFallback={Boolean(postEvent)}>
+                                    {postEvent ? (
+                                        <HarborPostEventCard event={postEvent} postUrl={postUrl} />
+                                    ) : null}
+                                </HarborPostContent>
+                            </View>
+                        </Pressable>
+                        {separateFooter ? null : footer}
+                    </View>
+                    {postContentToggle}
+                    {separateFooter ? footer : null}
                 </BubbleMenu>
-            </View>
+            </BubbleLine>
         </ReplySwipe>
     );
 };
 
+const stemLeft = bubbleGutter + bubbleAvatar / 2;
+const stemWidth = scale(1.5);
+const childSpacing = scale(5);
+
 const s = StyleSheet.create({
-    label: {
-        alignSelf: 'center',
-        marginVertical: scale(4),
-        paddingHorizontal: scale(10),
-        paddingVertical: scale(3),
-        borderRadius: scale(12),
-    },
     labelText: { ...uiStyle.defaultText, fontSize: scale(10), fontWeight: '500' },
     unavailable: {
-        marginLeft: bubbleIndent,
-        marginRight: bubbleGutter,
+        flexShrink: 1,
+        alignItems: 'flex-start',
         paddingHorizontal: bubblePadding,
-        paddingVertical: scale(6),
-        borderRadius: scale(15),
+        paddingVertical: scale(4),
+        borderRadius: scale(12),
     },
     line: {
         flexDirection: 'row',
-        marginHorizontal: bubbleGutter,
-        marginTop: scale(6),
-        columnGap: bubbleAvatarGap,
-        alignItems: 'flex-start',
+        marginLeft: bubbleGutter,
+        marginRight: bubbleOppositeGap,
+        marginTop: scale(9),
+        alignItems: 'flex-end',
     },
-    childLine: { marginLeft: bubbleIndent, marginTop: 0 },
-    outgoingLine: { marginLeft: bubbleIndent, justifyContent: 'flex-end' },
-    outgoingCorner: { borderBottomLeftRadius: scale(15), borderBottomRightRadius: scale(5) },
-    threadInset: { marginRight: bubbleThreadGutter },
-    ownReply: {
-        paddingHorizontal: bubbleOwnPadding,
-        paddingVertical: scale(3),
-        borderRadius: scale(6),
+    unavailableLine: { marginLeft: bubbleIndent },
+    childLine: {
+        marginTop: 0,
+        paddingTop: childSpacing,
+        marginRight: bubbleChildGap,
     },
-    bubbleSlot: {
-        minWidth: '50%',
-        flexShrink: 1,
+    outgoingLine: {
+        marginLeft: bubbleOppositeGap,
+        marginRight: bubbleGutter,
+        justifyContent: 'flex-end',
     },
-    bubble: {
-        paddingHorizontal: bubblePadding,
-        paddingVertical: scale(6),
-        borderRadius: scale(15),
-        borderBottomLeftRadius: scale(5),
+    threadLine: { marginLeft: stemLeft },
+    branch: {
+        alignSelf: 'stretch',
+        width: bubbleIndent - stemLeft,
+        paddingRight: scale(4),
     },
-    child: {
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-        paddingTop: scale(5),
+    ownBranch: { flexGrow: 1, width: bubbleOppositeGap - stemLeft },
+    ownChildBranch: { width: bubbleChildIndent - stemLeft },
+    stem: { flex: 1, marginTop: -childSpacing, borderLeftWidth: stemWidth },
+    branchLine: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: bubbleChildAvatar / 2,
+        height: stemWidth,
     },
-    joined: {
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
-        paddingBottom: scale(2),
+    elbow: { borderLeftWidth: stemWidth },
+    start: {
+        marginTop: 'auto',
+        height: bubbleAvatar / 2,
+        borderTopWidth: stemWidth,
+        borderTopLeftRadius: scale(9),
     },
-    fullWidth: { flex: 1, minWidth: 0 },
-    inner: { flexDirection: 'row', columnGap: bubbleAvatarGap },
-    main: { minWidth: 0, flexShrink: 1, flexGrow: 1 },
-    header: { flexDirection: 'row', alignItems: 'center', gap: scale(4), marginBottom: scale(2) },
+    end: {
+        flex: 1,
+        marginTop: -childSpacing,
+        marginBottom: bubbleChildAvatar / 2,
+        borderBottomWidth: stemWidth,
+        borderBottomLeftRadius: scale(9),
+    },
+    bubbleSlot: { flexShrink: 1 },
+    header: { flexDirection: 'row', alignItems: 'center', gap: scale(4), marginBottom: scale(1) },
     nameLink: { flexShrink: 1, minWidth: 0 },
-    name: { ...uiStyle.defaultText, fontSize: scale(12), fontWeight: '600' },
+    name: { ...uiStyle.defaultText, flexShrink: 1, fontSize: scale(12), fontWeight: '600' },
     meta: { ...uiStyle.defaultText, fontSize: scale(10) },
     op: { ...uiStyle.defaultText, fontSize: scale(9), paddingHorizontal: scale(4), borderRadius: scale(4) },
-    spacer: { flex: 1 },
+    floor: { marginLeft: 'auto' },
+    avatarLink: { marginRight: bubbleAvatarGap },
     avatar: { width: bubbleAvatar, height: bubbleAvatar, borderRadius: bubbleAvatar / 2 },
-    smallAvatar: { width: bubbleChildAvatar, height: bubbleChildAvatar, borderRadius: bubbleChildAvatar / 2 },
+    childAvatar: { width: bubbleChildAvatar, height: bubbleChildAvatar, borderRadius: bubbleChildAvatar / 2 },
     previewAvatar: { width: scale(18), height: scale(18), borderRadius: scale(9), borderWidth: scale(1) },
     overlap: { marginLeft: -scale(9) },
-    avatarLink: { marginTop: scale(2) },
-    rail: { alignItems: 'center' },
-    connector: { flex: 1, width: scale(1), marginTop: scale(4) },
-    icon: { minWidth: scale(18), minHeight: scale(19), alignItems: 'center', justifyContent: 'center' },
-    bottom: { flexDirection: 'row', alignItems: 'center', marginTop: scale(2), columnGap: scale(5) },
-    childBody: { flexDirection: 'row', alignItems: 'flex-end', columnGap: scale(4) },
+    icon: { minWidth: scale(18), minHeight: scale(16), alignItems: 'center', justifyContent: 'center' },
+    bodyRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: scale(5) },
+    body: { maxWidth: '100%' },
+    inlineMeta: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', gap: scale(3) },
+    footer: { flexDirection: 'row', alignItems: 'center', marginTop: scale(3), gap: scale(6) },
+    time: { marginLeft: 'auto', flexShrink: 1 },
     collapsed: { maxHeight: scale(132), overflow: 'hidden' },
     toggle: {
-        marginTop: scale(5),
-        borderTopWidth: StyleSheet.hairlineWidth,
+        flexShrink: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        minHeight: scale(28),
-        gap: scale(4),
+        minHeight: scale(22),
+        gap: scale(3),
     },
-    toggleText: { ...uiStyle.defaultText, fontWeight: '600', fontSize: scale(11), flex: 1 },
-    fold: { ...uiStyle.defaultText, fontSize: scale(11) },
+    toggleText: { ...uiStyle.defaultText, fontWeight: '600', fontSize: scale(11), flexShrink: 1 },
     swipeHint: {
         position: 'absolute',
         top: scale(10),
