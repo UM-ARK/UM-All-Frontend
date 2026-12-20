@@ -587,11 +587,11 @@ const EventDetailContent = ({ navigation, route }) => {
         : undefined;
 
     const enterAnimation = delay => (
-        reducedMotion ? undefined : FadeInUp.delay(delay).duration(350)
+        reducedMotion || !coverTransitionTag ? undefined : FadeInUp.delay(delay).duration(350)
     );
 
     if (isLoading && !eventData) {
-        return <EventDetailSkeleton />;
+        return <EventDetailSkeleton heroHeight={eventLayout.heroHeight} />;
     }
 
     if (loadError && !eventData) {

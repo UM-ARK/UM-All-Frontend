@@ -6,9 +6,10 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import { SkeletonBone } from '../../../../components/Skeleton';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import { harborTopicRowAvatarSize, harborTopicRowInsets } from './HarborTopicCard';
+import { harborTopicCardInsets, harborTopicRowAvatarSize, harborTopicRowInsets } from './HarborTopicCard';
 
 export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
     const { theme } = useTheme();
@@ -16,86 +17,32 @@ export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
     if (isRowLayout) {
         return (
             <View style={harborTopicRowInsets}>
-                <View
-                    style={[
-                        styles.skeletonRowAvatar,
-                        { backgroundColor: theme.tonal.primary15 },
-                    ]}
-                />
+                <SkeletonBone style={styles.skeletonRowAvatar} />
                 <View style={styles.skeletonRowBody}>
-                    <View
-                        style={[
-                            styles.skeletonLine,
-                            styles.skeletonRowTitle,
-                            { backgroundColor: theme.tonal.primary15 },
-                        ]}
-                    />
-                    <View
-                        style={[
-                            styles.skeletonLine,
-                            styles.skeletonBodyLine,
-                            { backgroundColor: theme.tonal.primary08 },
-                        ]}
-                    />
-                    <View
-                        style={[
-                            styles.skeletonLine,
-                            styles.skeletonFooterLine,
-                            { backgroundColor: theme.tonal.primary08 },
-                        ]}
-                    />
+                    <View style={styles.skeletonHeader}>
+                        <SkeletonBone width="68%" height={scale(13)} />
+                        <SkeletonBone muted width="16%" height={scale(9)} />
+                    </View>
+                    <SkeletonBone muted width="92%" height={scale(10)} style={{ marginTop: scale(9) }} />
+                    <SkeletonBone muted width="62%" height={scale(10)} style={{ marginTop: scale(7) }} />
+                    <View style={[styles.skeletonHeader, { marginTop: scale(10) }]}>
+                        <SkeletonBone muted width="36%" height={scale(9)} />
+                        <SkeletonBone muted width="28%" height={scale(9)} />
+                    </View>
                 </View>
             </View>
         );
     }
 
     return (
-        <View
-            style={[
-                styles.skeletonCard,
-                {
-                    backgroundColor: theme.white,
-                    borderColor: theme.themeColorUltraLight,
-                },
-            ]}>
-            <View style={styles.skeletonHeader}>
-                <View
-                    style={[
-                        styles.skeletonAvatar,
-                        { backgroundColor: theme.tonal.primary15 },
-                    ]}
-                />
-                <View style={styles.skeletonAuthor}>
-                    <View
-                        style={[
-                            styles.skeletonLine,
-                            styles.skeletonAuthorLine,
-                            { backgroundColor: theme.tonal.primary15 },
-                        ]}
-                    />
-                </View>
+        <View style={[harborTopicCardInsets, { backgroundColor: theme.white, borderColor: theme.pressOverlay }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(6) }}>
+                <SkeletonBone style={styles.skeletonAvatar} />
+                <SkeletonBone muted width="48%" height={scale(10)} />
             </View>
-            <View
-                style={[
-                    styles.skeletonLine,
-                    styles.skeletonTitleLine,
-                    { backgroundColor: theme.tonal.primary15 },
-                ]}
-            />
-            <View
-                style={[
-                    styles.skeletonLine,
-                    styles.skeletonBodyLine,
-                    { backgroundColor: theme.tonal.primary08 },
-                ]}
-            />
-            <View
-                style={[
-                    styles.skeletonLine,
-                    styles.skeletonFooterLine,
-                    { backgroundColor: theme.tonal.primary08 },
-                ]}
-            />
+            <SkeletonBone width="88%" height={scale(14)} style={{ marginTop: scale(12) }} />
+            <SkeletonBone muted width="72%" height={scale(11)} style={{ marginTop: scale(8) }} />
+            <SkeletonBone muted width="48%" height={scale(10)} style={{ marginVertical: verticalScale(12) }} />
         </View>
     );
 };
@@ -230,47 +177,15 @@ export const HarborInlineRetry = ({
 };
 
 const styles = StyleSheet.create({
-    skeletonCard: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(16),
-        marginHorizontal: scale(14),
-        marginBottom: verticalScale(10),
-        padding: scale(14),
-    },
     skeletonHeader: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
     },
     skeletonAvatar: {
         width: scale(20),
         height: scale(20),
         borderRadius: scale(10),
-    },
-    skeletonAuthor: {
-        flex: 1,
-        marginLeft: scale(9),
-    },
-    skeletonLine: {
-        borderRadius: scale(6),
-    },
-    skeletonAuthorLine: {
-        width: '48%',
-        height: verticalScale(8),
-    },
-    skeletonTitleLine: {
-        width: '88%',
-        height: verticalScale(13),
-        marginTop: verticalScale(14),
-    },
-    skeletonBodyLine: {
-        width: '68%',
-        height: verticalScale(8),
-        marginTop: verticalScale(8),
-    },
-    skeletonFooterLine: {
-        width: '48%',
-        height: verticalScale(7),
-        marginTop: verticalScale(14),
     },
     skeletonRowAvatar: {
         width: harborTopicRowAvatarSize,
@@ -280,10 +195,6 @@ const styles = StyleSheet.create({
     skeletonRowBody: {
         flex: 1,
         paddingVertical: scale(4),
-    },
-    skeletonRowTitle: {
-        width: '84%',
-        height: scale(11),
     },
     fullState: {
         minHeight: verticalScale(300),

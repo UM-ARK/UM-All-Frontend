@@ -18,6 +18,7 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
+import Skeleton from '../../../components/Skeleton';
 import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {openTeamInviteDetail} from '../../../utils/scheduling/teamInviteLink';
@@ -230,9 +231,9 @@ const TeamSchedulePreviewSection = forwardRef(
                         {borderTopColor: theme.disabled},
                     ]}>
                     {showSkeleton ? (
-                        <View style={styles.listInner}>
-                            <TeamScheduleEventSkeleton />
-                        </View>
+                        <Skeleton>
+                            <TeamScheduleEventSkeleton iconColumn={myCardStyles.iconColumn} />
+                        </Skeleton>
                     ) : null}
 
                     {showError || showSoftError ? (

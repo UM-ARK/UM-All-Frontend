@@ -4,6 +4,7 @@ import { View, TouchableOpacity, StyleSheet, Image, ImageBackground, ScrollView,
 // 引入本地工具
 import Text from '../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../components/ThemeContext';
+import Skeleton, { SkeletonBone } from '../../components/Skeleton';
 import { UM_API_TOKEN, UM_ORG } from '../../utils/pathMap';
 import { openLink } from '../../utils/browser';
 import { trigger } from '../../utils/trigger';
@@ -26,7 +27,7 @@ const SKELETON_CARDS = [
 
 const UMOrgSkeleton = () => {
     const { theme } = useTheme();
-    const { white, tonal } = theme;
+    const { white, featuresScreen } = theme;
 
     return (
         <ScrollView
@@ -40,32 +41,20 @@ const UMOrgSkeleton = () => {
                     style={[styles.skeletonCard, { backgroundColor: white }]}>
                     <View style={styles.skeletonHeader}>
                         <View style={styles.skeletonTitleContainer}>
-                            <View style={[
-                                styles.skeletonTitle,
-                                { width: card.titleWidth, backgroundColor: tonal.primary15 },
-                            ]} />
-                            <View style={[
-                                styles.skeletonSubtitle,
-                                { width: card.subtitleWidth, backgroundColor: tonal.primary08 },
-                            ]} />
+                            <SkeletonBone width={card.titleWidth} style={styles.skeletonTitle} />
+                            <SkeletonBone muted width={card.subtitleWidth} style={styles.skeletonSubtitle} />
                         </View>
-                        <View style={[styles.skeletonSearchButton, { backgroundColor: tonal.primary15 }]} />
+                        <SkeletonBone style={styles.skeletonSearchButton} />
                     </View>
                     {card.subUnitWidths.map((width, subUnitIndex) => (
                         <View
                             key={`org-skeleton-${cardIndex}-subunit-${subUnitIndex}`}
                             style={[
                                 styles.skeletonSubUnit,
-                                { width, backgroundColor: tonal.primary08 },
+                                { width, backgroundColor: featuresScreen.divider },
                             ]}>
-                            <View style={[
-                                styles.skeletonSubUnitTitle,
-                                { backgroundColor: tonal.primary15 },
-                            ]} />
-                            <View style={[
-                                styles.skeletonSubUnitSubtitle,
-                                { backgroundColor: tonal.primary15 },
-                            ]} />
+                            <SkeletonBone style={styles.skeletonSubUnitTitle} />
+                            <SkeletonBone style={styles.skeletonSubUnitSubtitle} />
                         </View>
                     ))}
                 </View>
@@ -194,9 +183,7 @@ const UMOrg = ({ navigation }) => {
             const data = res.data;
             setOrgData(data._embedded);
             setDisplayOrgData(data._embedded);
-            setTimeout(() => {
-                setLoading(false);
-            }, 100);
+            setLoading(false);
         } catch (error) {
             if (error.code == 'ERR_NETWORK' || error.code == 'ECONNABORTED') {
                 Toast.show('Network Error!');
@@ -270,7 +257,11 @@ const UMOrg = ({ navigation }) => {
                     })}
                 </ScrollView>
             ) : (<View style={{ alignItems: 'center' }}>
-                {loading ? (<UMOrgSkeleton />) : (
+                {loading ? (
+                    <Skeleton style={styles.skeletonList}>
+                        <UMOrgSkeleton />
+                    </Skeleton>
+                ) : (
                     <ScrollView refreshControl={
                         <RefreshControl
                             colors={[themeColor]}
@@ -304,7 +295,7 @@ const styles = StyleSheet.create({
     skeletonCard: {
         marginBottom: verticalScale(16),
         paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(10),
+        paddingTop: verticalScale(10),
         borderRadius: scale(8),
     },
     skeletonHeader: {

@@ -3,16 +3,12 @@ import {
     View,
 } from 'react-native';
 
-import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
+import Skeleton, { SkeletonBone } from '../../../../components/Skeleton';
 
 import styles from './styles';
 
-const HarborSkeletonBlock = ({ color, style }) => (
-    <View style={[styles.skeletonBlock, { backgroundColor: color }, style]} />
-);
-
 const HarborPostSkeleton = ({ theme, compact = false }) => {
-    const { disabled, tonal, white, viewShadow } = theme;
+    const { disabled, white, viewShadow } = theme;
 
     return (
         <View
@@ -22,56 +18,48 @@ const HarborPostSkeleton = ({ theme, compact = false }) => {
                 viewShadow,
             ]}>
             <View style={styles.postHeader}>
-                <HarborSkeletonBlock
-                    color={tonal.primary30}
+                <SkeletonBone
                     style={styles.skeletonAvatar}
                 />
                 <View style={styles.skeletonAuthorArea}>
-                    <HarborSkeletonBlock
-                        color={tonal.primary15}
+                    <SkeletonBone
                         style={styles.skeletonAuthorName}
                     />
                 </View>
-                <HarborSkeletonBlock
-                    color={tonal.primary15}
+                <SkeletonBone
                     style={styles.skeletonPostNumber}
                 />
             </View>
             <View style={styles.skeletonPostBody}>
-                <HarborSkeletonBlock
-                    color={tonal.primary15}
+                <SkeletonBone
                     style={styles.skeletonBodyLine}
                 />
-                <HarborSkeletonBlock
-                    color={tonal.primary15}
+                <SkeletonBone
                     style={styles.skeletonBodyLineMedium}
                 />
                 {!compact ? (
-                    <HarborSkeletonBlock
-                        color={tonal.primary08}
+                    <SkeletonBone
+                        muted
                         style={styles.skeletonBodyLineShort}
                     />
                 ) : null}
             </View>
             <View style={styles.postMetaRow}>
-                <HarborSkeletonBlock
-                    color={tonal.primary08}
+                <SkeletonBone
+                    muted
                     style={styles.skeletonPostTime}
                 />
                 <View style={styles.postMetaStats}>
-                    <HarborSkeletonBlock
-                        color={tonal.primary15}
+                    <SkeletonBone
                         style={styles.skeletonMetaItem}
                     />
-                    <HarborSkeletonBlock
-                        color={tonal.primary15}
+                    <SkeletonBone
                         style={styles.skeletonMetaItem}
                     />
                 </View>
             </View>
             <View style={styles.composerActionRow}>
-                <HarborSkeletonBlock
-                    color={tonal.primary15}
+                <SkeletonBone
                     style={[
                         styles.skeletonPostAction,
                         styles.reactionMenuButton,
@@ -79,15 +67,13 @@ const HarborPostSkeleton = ({ theme, compact = false }) => {
                 />
             </View>
             <View style={styles.postActionRow}>
-                <HarborSkeletonBlock
-                    color={tonal.primary15}
+                <SkeletonBone
                     style={[
                         styles.skeletonPostActionWide,
                         styles.reactionMenuView,
                     ]}
                 />
-                <HarborSkeletonBlock
-                    color={tonal.primary15}
+                <SkeletonBone
                     style={styles.skeletonPostAction}
                 />
             </View>
@@ -95,19 +81,12 @@ const HarborPostSkeleton = ({ theme, compact = false }) => {
     );
 };
 
-const HarborTopicDetailSkeleton = ({ headerHeight, theme }) => {
-    const {
-        disabled,
-        tonal,
-        white,
-        viewShadow,
-    } = theme;
-    const contentInsetStyle = {
-        paddingTop: isLiquidGlassSupported ? headerHeight : 0,
-    };
+const HarborTopicDetailSkeleton = ({ topInset, theme, replyCount }) => {
+    const { disabled, white, viewShadow } = theme;
+    const contentInsetStyle = { paddingTop: topInset };
 
     return (
-        <View style={[styles.page, { backgroundColor: white }]}>
+        <Skeleton fullPage style={[styles.page, { backgroundColor: white }]}>
             <View
                 style={[
                     styles.skeletonContent,
@@ -121,51 +100,41 @@ const HarborTopicDetailSkeleton = ({ headerHeight, theme }) => {
                         },
                         viewShadow,
                     ]}>
-                    <HarborSkeletonBlock
-                        color={tonal.primary15}
+                    <SkeletonBone
                         style={styles.skeletonTopicTitle}
                     />
-                    <HarborSkeletonBlock
-                        color={tonal.primary15}
+                    <SkeletonBone
                         style={styles.skeletonTopicTitleShort}
                     />
-                    <HarborSkeletonBlock
-                        color={tonal.primary15}
+                    <SkeletonBone
                         style={styles.skeletonCategory}
                     />
                     <View style={styles.skeletonTopicMeta}>
-                        <HarborSkeletonBlock
-                            color={tonal.primary15}
+                        <SkeletonBone
                             style={styles.skeletonTopicMetaItem}
                         />
-                        <HarborSkeletonBlock
-                            color={tonal.primary15}
+                        <SkeletonBone
                             style={styles.skeletonTopicMetaItem}
                         />
-                        <HarborSkeletonBlock
-                            color={tonal.primary15}
+                        <SkeletonBone
                             style={styles.skeletonTopicMetaItem}
                         />
                     </View>
-                    <HarborSkeletonBlock
-                        color={tonal.primary08}
+                    <SkeletonBone
+                        muted
                         style={styles.skeletonLastUpdated}
                     />
                     <View style={styles.skeletonWebActions}>
-                        <HarborSkeletonBlock
-                            color={tonal.primary15}
+                        <SkeletonBone
                             style={styles.skeletonWebActionWide}
                         />
-                        <HarborSkeletonBlock
-                            color={tonal.primary15}
+                        <SkeletonBone
                             style={styles.skeletonWebAction}
                         />
-                        <HarborSkeletonBlock
-                            color={tonal.primary15}
+                        <SkeletonBone
                             style={styles.skeletonWebAction}
                         />
-                        <HarborSkeletonBlock
-                            color={tonal.primary15}
+                        <SkeletonBone
                             style={styles.skeletonWebAction}
                         />
                     </View>
@@ -178,10 +147,10 @@ const HarborTopicDetailSkeleton = ({ headerHeight, theme }) => {
                 />
 
                 <HarborPostSkeleton theme={theme} />
-                <HarborPostSkeleton theme={theme} compact />
+                {replyCount !== 0 ? <HarborPostSkeleton theme={theme} compact /> : null}
             </View>
 
-        </View>
+        </Skeleton>
     );
 };
 

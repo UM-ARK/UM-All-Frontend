@@ -6,85 +6,72 @@ import { scale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import { useTheme } from '../../../../components/ThemeContext';
+import Skeleton, { SkeletonBone } from '../../../../components/Skeleton';
 import HarborBubbleBackground from './HarborBubbleBackground';
 import {
     bubbleAvatar,
     bubbleAvatarGap,
-    bubbleChildAvatar,
     bubbleGutter,
     bubblePadding,
 } from './harborBubbleLayout';
 import styles from './styles';
 
-const Block = ({ color, style }) => (
-    <View style={[s.block, { backgroundColor: color }, style]} />
+const Block = ({ style }) => (
+    <SkeletonBone style={[s.block, style]} />
 );
 
-const Reply = ({ theme, nested = false }) => {
-    const { tonal, white, disabled } = theme;
-    return (
-        <View style={s.reply}>
-            <Block color={white} style={s.avatar} />
-            <View style={[s.bubble, nested ? s.wide : s.short, { backgroundColor: white }]}>
-                <Block color={tonal.primary30} style={s.name} />
-                <Block color={tonal.primary15} style={s.line} />
-                <Block color={tonal.primary15} style={s.time} />
-                {nested ? (
-                    <View style={[s.child, { borderTopColor: disabled }]}>
-                        <Block color={tonal.primary30} style={s.smallAvatar} />
-                        <View style={s.body}>
-                            <Block color={tonal.primary30} style={s.name} />
-                            <Block color={tonal.primary15} style={s.quote} />
-                            <Block color={tonal.primary15} style={s.lastLine} />
-                        </View>
-                    </View>
-                ) : null}
-            </View>
+const Reply = ({ white, wide }) => (
+    <View style={s.reply}>
+        <SkeletonBone style={s.avatar} />
+        <View style={[s.bubble, wide ? s.wide : s.short, { backgroundColor: white }]}>
+            <Block style={s.name} />
+            <Block style={s.line} />
+            {wide ? <Block style={s.lastLine} /> : null}
+            <Block style={s.time} />
         </View>
-    );
-};
+    </View>
+);
 
-const HarborBubbleSkeleton = ({ topInset, title }) => {
+const HarborBubbleSkeleton = ({ topInset, title, replyCount }) => {
     const { theme } = useTheme();
     const { bottom } = useSafeAreaInsets();
-    const { white, tonal, black } = theme;
+    const { white, black } = theme;
+    const replies = replyCount ?? 1;
 
     return (
-        <View
-            pointerEvents="none"
-            accessibilityState={{ busy: true }}
+        <Skeleton fullPage
             style={[styles.page, { paddingTop: topInset }]}>
             <HarborBubbleBackground />
             <View style={styles.skeletonContent}>
                 <View style={[s.bubble, s.first, { backgroundColor: white }]}>
                     <View style={s.header}>
-                        <Block color={tonal.primary30} style={s.avatar} />
-                        <Block color={tonal.primary15} style={s.name} />
+                        <Block style={s.avatar} />
+                        <Block style={s.name} />
                     </View>
                     {title ? (
                         <Text numberOfLines={2} style={[styles.firstPostTitle, { color: black.main }]}>
                             {title}
                         </Text>
                     ) : (
-                        <Block color={tonal.primary30} style={s.title} />
+                        <Block style={s.title} />
                     )}
-                    <Block color={tonal.primary15} style={s.line} />
-                    <Block color={tonal.primary15} style={s.line} />
-                    <Block color={tonal.primary15} style={s.lastLine} />
+                    <Block style={s.line} />
+                    <Block style={s.line} />
+                    <Block style={s.lastLine} />
                     <View style={s.actions}>
-                        <Block color={tonal.primary15} style={s.action} />
-                        <Block color={tonal.primary15} style={s.action} />
+                        <Block style={s.action} />
+                        <Block style={s.action} />
                     </View>
                 </View>
-                <Reply theme={theme} nested />
-                <Reply theme={theme} />
+                {replies > 0 ? <Reply white={white} wide /> : null}
+                {replies > 1 ? <Reply white={white} /> : null}
             </View>
             <View style={[s.bar, { paddingBottom: Math.max(bottom, scale(9)) }]}>
-                <Block color={white} style={s.button} />
-                <Block color={white} style={[s.button, s.body]} />
-                <Block color={white} style={s.button} />
+                <Block style={s.button} />
+                <Block style={[s.button, s.body]} />
+                <Block style={s.button} />
             </View>
-        </View>
+        </Skeleton>
     );
 };
 
@@ -92,7 +79,6 @@ const s = StyleSheet.create({
     block: { height: scale(10), borderRadius: scale(5) },
     header: { flexDirection: 'row', alignItems: 'center', gap: scale(8) },
     avatar: { width: bubbleAvatar, height: bubbleAvatar, borderRadius: bubbleAvatar / 2 },
-    smallAvatar: { width: bubbleChildAvatar, height: bubbleChildAvatar, borderRadius: bubbleChildAvatar / 2 },
     name: { width: '34%' },
     title: { width: '82%', height: scale(16), marginTop: scale(9) },
     line: { width: '94%', marginTop: scale(9) },
@@ -105,15 +91,7 @@ const s = StyleSheet.create({
     reply: { flexDirection: 'row', marginHorizontal: bubbleGutter, marginTop: scale(7), gap: bubbleAvatarGap },
     wide: { flex: 1 },
     short: { width: '56%' },
-    child: {
-        flexDirection: 'row',
-        gap: bubbleAvatarGap,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        paddingTop: scale(12),
-        marginTop: scale(9),
-    },
     body: { flex: 1 },
-    quote: { height: scale(33), marginTop: scale(8) },
     bar: { flexDirection: 'row', paddingHorizontal: bubbleGutter, paddingTop: scale(7), gap: scale(8) },
     button: { width: scale(37), height: scale(37), borderRadius: scale(19) },
 });

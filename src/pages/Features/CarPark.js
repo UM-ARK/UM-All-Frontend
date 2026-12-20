@@ -18,6 +18,7 @@ import {
 import Text from '../../components/AppText';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
+import Skeleton, {SkeletonBone} from '../../components/Skeleton';
 import {trigger} from '../../utils/trigger';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
@@ -38,38 +39,38 @@ const getVehicleIcon = vehicleType =>
     vehicleType === 'Motorcycle' ? 'motorcycle' : 'car';
 
 const CarParkSkeleton = ({styles}) => (
-    <View style={styles.container}>
+    <Skeleton fullPage style={styles.container}>
         <ScrollView
             contentContainerStyle={styles.contentContainer}
             showsVerticalScrollIndicator={false}
             contentInsetAdjustmentBehavior="automatic"
             scrollEnabled={false}>
             <View style={styles.updateCard}>
-                <View style={styles.updateIcon} />
+                <SkeletonBone muted style={styles.updateIcon} />
                 <View style={styles.updateContent}>
-                    <View style={[styles.skeletonUpdateBlock, styles.skeletonUpdateTitle]} />
-                    <View style={[styles.skeletonUpdateBlock, styles.skeletonUpdateTime]} />
-                    <View style={[styles.skeletonUpdateBlock, styles.skeletonUpdateSource]} />
+                    <SkeletonBone style={styles.skeletonUpdateTitle} />
+                    <SkeletonBone style={styles.skeletonUpdateTime} />
+                    <SkeletonBone style={styles.skeletonUpdateSource} />
                 </View>
             </View>
 
             <View style={styles.filterCard}>
                 <View style={styles.filterHeading}>
-                    <View style={[styles.skeletonBlock, styles.skeletonFilterIcon]} />
-                    <View style={[styles.skeletonBlock, styles.skeletonFilterTitle]} />
+                    <SkeletonBone style={styles.skeletonFilterIcon} />
+                    <SkeletonBone style={styles.skeletonFilterTitle} />
                 </View>
-                <View style={[styles.skeletonBlock, styles.skeletonFilterLabel]} />
+                <SkeletonBone style={styles.skeletonFilterLabel} />
                 <View style={styles.skeletonSegmentControl}>
-                    <View style={styles.skeletonSegmentSelected} />
-                    <View style={styles.skeletonSegmentItem} />
-                    <View style={styles.skeletonSegmentItemWide} />
-                    <View style={styles.skeletonSegmentItem} />
+                    <SkeletonBone muted style={styles.skeletonSegmentSelected} />
+                    <SkeletonBone muted style={styles.skeletonSegmentItem} />
+                    <SkeletonBone muted style={styles.skeletonSegmentItemWide} />
+                    <SkeletonBone muted style={styles.skeletonSegmentItem} />
                 </View>
-                <View style={[styles.skeletonBlock, styles.skeletonFilterLabel]} />
+                <SkeletonBone style={styles.skeletonFilterLabel} />
                 <View style={styles.skeletonSegmentControl}>
-                    <View style={styles.skeletonSegmentSelectedSecondary} />
-                    <View style={styles.skeletonSegmentItemWide} />
-                    <View style={styles.skeletonSegmentItemWide} />
+                    <SkeletonBone muted style={styles.skeletonSegmentSelectedSecondary} />
+                    <SkeletonBone muted style={styles.skeletonSegmentItemWide} />
+                    <SkeletonBone muted style={styles.skeletonSegmentItemWide} />
                 </View>
             </View>
 
@@ -79,13 +80,13 @@ const CarParkSkeleton = ({styles}) => (
                     style={styles.carParkCard}>
                     <View style={styles.carParkHeader}>
                         <View style={styles.carParkCodeBadge}>
-                            <View style={[styles.skeletonUpdateBlock, styles.skeletonParkIcon]} />
-                            <View style={[styles.skeletonUpdateBlock, styles.skeletonParkCode]} />
+                            <SkeletonBone style={styles.skeletonParkIcon} />
+                            <SkeletonBone style={styles.skeletonParkCode} />
                         </View>
                         <View style={styles.locationContent}>
-                            <View style={[styles.skeletonBlock, styles.skeletonLocationLabel]} />
-                            <View style={[styles.skeletonBlock, styles.skeletonLocationTitle]} />
-                            <View style={[styles.skeletonBlock, styles.skeletonLocationTitleShort]} />
+                            <SkeletonBone style={styles.skeletonLocationLabel} />
+                            <SkeletonBone style={styles.skeletonLocationTitle} />
+                            <SkeletonBone style={styles.skeletonLocationTitleShort} />
                         </View>
                     </View>
                     <View style={styles.recordsContainer}>
@@ -98,15 +99,15 @@ const CarParkSkeleton = ({styles}) => (
                                         styles.recordDivider,
                                 ]}>
                                 <View style={styles.recordIdentity}>
-                                    <View style={styles.vehicleIcon} />
+                                    <SkeletonBone muted style={styles.vehicleIcon} />
                                     <View style={styles.recordLabels}>
-                                        <View style={[styles.skeletonBlock, styles.skeletonRecordTitle]} />
-                                        <View style={[styles.skeletonBlock, styles.skeletonRecordSubtitle]} />
+                                        <SkeletonBone style={styles.skeletonRecordTitle} />
+                                        <SkeletonBone style={styles.skeletonRecordSubtitle} />
                                     </View>
                                 </View>
                                 <View style={styles.availability}>
-                                    <View style={[styles.skeletonBlock, styles.skeletonAvailableCount]} />
-                                    <View style={[styles.skeletonBlock, styles.skeletonStatusBadge]} />
+                                    <SkeletonBone style={styles.skeletonAvailableCount} />
+                                    <SkeletonBone style={styles.skeletonStatusBadge} />
                                 </View>
                             </View>
                         ))}
@@ -114,7 +115,7 @@ const CarParkSkeleton = ({styles}) => (
                 </View>
             ))}
         </ScrollView>
-    </View>
+    </Skeleton>
 );
 
 const CarPark = () => {
@@ -654,14 +655,6 @@ const getStyles = theme =>
             textAlign: 'center',
             marginTop: verticalScale(5),
         },
-        skeletonBlock: {
-            backgroundColor: theme.featuresScreen.divider,
-            borderRadius: scale(4),
-        },
-        skeletonUpdateBlock: {
-            backgroundColor: theme.featuresScreen.divider,
-            borderRadius: scale(4),
-        },
         skeletonUpdateTitle: {
             width: '46%',
             height: verticalScale(13),
@@ -694,7 +687,7 @@ const getStyles = theme =>
         skeletonSegmentControl: {
             flexDirection: 'row',
             alignItems: 'center',
-            height: verticalScale(32),
+            height: moderateScale(28, 0.1) + scale(6),
             borderRadius: scale(999),
             backgroundColor: theme.white,
             paddingHorizontal: scale(4),
@@ -703,30 +696,26 @@ const getStyles = theme =>
         },
         skeletonSegmentSelected: {
             flex: 1,
-            height: verticalScale(24),
+            height: moderateScale(28, 0.1),
             borderRadius: scale(999),
-            backgroundColor: theme.featuresScreen.divider,
             marginHorizontal: scale(2),
         },
         skeletonSegmentSelectedSecondary: {
             flex: 1,
-            height: verticalScale(24),
+            height: moderateScale(28, 0.1),
             borderRadius: scale(999),
-            backgroundColor: theme.featuresScreen.divider,
             marginHorizontal: scale(2),
         },
         skeletonSegmentItem: {
             flex: 1,
             height: verticalScale(9),
             borderRadius: scale(4),
-            backgroundColor: theme.bg_color,
             marginHorizontal: scale(8),
         },
         skeletonSegmentItemWide: {
             flex: 1.5,
             height: verticalScale(9),
             borderRadius: scale(4),
-            backgroundColor: theme.bg_color,
             marginHorizontal: scale(8),
         },
         skeletonParkIcon: {

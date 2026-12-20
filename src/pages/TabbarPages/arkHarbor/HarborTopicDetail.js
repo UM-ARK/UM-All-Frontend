@@ -1482,12 +1482,14 @@ const HarborTopicDetail = ({
                 <HarborBubbleSkeleton
                     topInset={topInset}
                     title={initialTopicTitle}
+                    replyCount={headerReplyCount}
                 />
             );
         }
         return (
             <HarborTopicDetailSkeleton
-                headerHeight={headerHeight}
+                topInset={topInset}
+                replyCount={headerReplyCount}
                 theme={theme}
             />
         );

@@ -561,16 +561,18 @@ const HarborTopicCard = ({
     );
 };
 
+export const harborTopicCardInsets = {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: scale(12),
+    marginHorizontal: CARD_MARGIN_HORIZONTAL,
+    marginBottom: verticalScale(2),
+    paddingHorizontal: CARD_PADDING_HORIZONTAL,
+    paddingTop: verticalScale(11),
+    overflow: 'hidden',
+};
+
 const styles = StyleSheet.create({
-    card: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(12),
-        marginHorizontal: CARD_MARGIN_HORIZONTAL,
-        marginBottom: verticalScale(2),
-        paddingHorizontal: CARD_PADDING_HORIZONTAL,
-        paddingTop: verticalScale(11),
-        overflow: 'hidden',
-    },
+    card: harborTopicCardInsets,
     authorRow: {
         flexDirection: 'row',
         alignItems: 'center',

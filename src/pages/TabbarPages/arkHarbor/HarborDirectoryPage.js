@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
+import Skeleton, { SkeletonBone } from '../../../components/Skeleton';
 import {
     fetchHarborCategories,
     fetchHarborTags,
@@ -35,11 +36,27 @@ import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureI
 import {
     HarborFullState,
     HarborInlineRetry,
-    HarborTopicSkeleton,
 } from './components/HarborListStates';
 import HarborCategoryIcon from './components/HarborCategoryIcon';
 
 const SKELETON_ITEMS = ['one', 'two', 'three', 'four'];
+
+const DirectorySkeleton = ({ isCategory }) => {
+    const { theme } = useTheme();
+    return (
+        <View style={[styles.directoryRow, { backgroundColor: theme.white, borderColor: theme.pressOverlay }]}>
+            <SkeletonBone style={styles.directoryIcon} />
+            <View style={styles.directoryText}>
+                <SkeletonBone width={isCategory ? '54%' : '38%'} height={scale(14)} />
+                {isCategory ? (
+                    <SkeletonBone muted width="84%" height={scale(10)} style={{ marginTop: verticalScale(6) }} />
+                ) : null}
+                <SkeletonBone muted width="26%" height={scale(10)} style={{ marginTop: verticalScale(6) }} />
+            </View>
+            <SkeletonBone muted width={scale(12)} height={scale(12)} />
+        </View>
+    );
+};
 
 const CategoryHierarchy = ({ item, color }) => {
     if (item.depth <= 0) {
@@ -422,18 +439,18 @@ const HarborDirectoryPane = ({
 
     if (isLoading && items.length === 0) {
         return (
-            <View style={[styles.page, { backgroundColor: theme.bg_color }]}>
+            <Skeleton fullPage style={{ backgroundColor: theme.bg_color }}>
                 <FlashList
                     data={SKELETON_ITEMS}
                     keyExtractor={item => `harbor-directory-skeleton-${item}`}
-                    renderItem={() => <HarborTopicSkeleton />}
+                    renderItem={() => <DirectorySkeleton isCategory={isCategory} />}
                     contentContainerStyle={contentContainerStyle}
                     contentInsetAdjustmentBehavior={
                         contentInsetAdjustmentBehavior
                     }
                     scrollIndicatorInsets={scrollIndicatorInsets}
                 />
-            </View>
+            </Skeleton>
         );
     }
 

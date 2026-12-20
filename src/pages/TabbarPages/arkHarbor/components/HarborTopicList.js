@@ -16,6 +16,7 @@ import Toast from 'react-native-toast-message';
 
 import Text from '../../../../components/AppText';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
+import Skeleton from '../../../../components/Skeleton';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
 import { fetchHarborTopicList } from '../../../../utils/harbor/harborApi';
@@ -59,7 +60,6 @@ const SKELETON_ITEMS = ['one', 'two', 'three', 'four'];
 const TOPIC_LIST_CACHE_NAMESPACE = 'topic-list';
 const TOPIC_LIST_CACHE_FRESH_MS = 30 * 1000;
 const TOPIC_LIST_CACHE_STALE_MS = 5 * 60 * 1000;
-const RECOMMENDATION_WAIT_MS = 1200;
 let sharedRateLimit = null;
 
 setHarborQueryNamespaceLimit(TOPIC_LIST_CACHE_NAMESPACE, 20);
@@ -81,22 +81,6 @@ const fetchTopicListPage = async source => {
         ? {...result, items: result.items.filter(isHarborTopicUnseen)}
         : result;
 };
-
-const resolveRecommendationRequest = request =>
-    new Promise(resolve => {
-        let settled = false;
-        const finish = value => {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            clearTimeout(timer);
-            resolve(value);
-        };
-        // 推薦是可選內容，不能令 latest 首頁長時間停留在 skeleton。
-        const timer = setTimeout(() => finish(null), RECOMMENDATION_WAIT_MS);
-        request.then(finish, () => finish(null));
-    });
 
 const HarborTopicSeparator = ({ trailingItem }) => {
     const { theme } = useTheme();
@@ -257,13 +241,10 @@ const HarborTopicList = ({
             setFirstPageError(null);
 
             try {
-                const recommendationRequest = supportsRecommendations
-                    ? resolveRecommendationRequest(
-                        fetchHarborRecommendationCandidates(
-                            sessionGeneration,
-                        ),
-                    )
-                    : Promise.resolve(null);
+                // 同步開始取推薦，首批只採用已到達的快取，避免稍後插入話題令列表跳動。
+                if (supportsRecommendations) {
+                    void fetchHarborRecommendationCandidates(sessionGeneration).catch(() => {});
+                }
                 const result = await fetchHarborQueryCache(
                     activeCacheKeyRef.current,
                     ({signal}) => fetchTopicListPage({
@@ -278,7 +259,6 @@ const HarborTopicList = ({
                         staleMs: TOPIC_LIST_CACHE_STALE_MS,
                     },
                 );
-                const recommendationResult = await recommendationRequest;
                 if (
                     controller.signal.aborted ||
                     requestGeneration !== requestGenerationRef.current
@@ -299,7 +279,7 @@ const HarborTopicList = ({
                     supportsRecommendations
                         ? reconcileHarborTopicListItems(
                             selectHarborRecommendations(
-                                recommendationResult?.items ||
+                                readCachedHarborRecommendationCandidates(sessionGeneration)?.items ||
                                     recommendationItemsRef.current,
                                 nextItems,
                             ),
@@ -983,24 +963,26 @@ const HarborTopicList = ({
 
     if (isLoading && items.length === 0) {
         return (
-            <AnimatedFlashList
-                data={SKELETON_ITEMS}
-                numColumns={isTwoColumn ? 2 : 1}
-                masonry={isTwoColumn}
-                keyExtractor={item => `harbor-skeleton-${item}`}
-                renderItem={() => <HarborTopicSkeleton isRowLayout={isRowLayout} />}
-                ItemSeparatorComponent={isRowLayout ? HarborTopicSeparator : undefined}
-                ListHeaderComponent={ListHeaderComponent}
-                contentContainerStyle={contentContainerStyle}
-                contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
-                scrollIndicatorInsets={scrollIndicatorInsets}
-                showsVerticalScrollIndicator={true}
-                onScroll={onScroll}
-                onScrollBeginDrag={onScrollBeginDrag}
-                onScrollEndDrag={onScrollEndDrag}
-                onMomentumScrollEnd={onMomentumScrollEnd}
-                scrollEventThrottle={16}
-            />
+            <Skeleton fullPage>
+                <AnimatedFlashList
+                    data={SKELETON_ITEMS}
+                    numColumns={isTwoColumn ? 2 : 1}
+                    masonry={isTwoColumn}
+                    keyExtractor={item => `harbor-skeleton-${item}`}
+                    renderItem={() => <HarborTopicSkeleton isRowLayout={isRowLayout} />}
+                    ItemSeparatorComponent={isRowLayout ? HarborTopicSeparator : undefined}
+                    ListHeaderComponent={ListHeaderComponent}
+                    contentContainerStyle={contentContainerStyle}
+                    contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
+                    scrollIndicatorInsets={scrollIndicatorInsets}
+                    showsVerticalScrollIndicator={true}
+                    onScroll={onScroll}
+                    onScrollBeginDrag={onScrollBeginDrag}
+                    onScrollEndDrag={onScrollEndDrag}
+                    onMomentumScrollEnd={onMomentumScrollEnd}
+                    scrollEventThrottle={16}
+                />
+            </Skeleton>
         );
     }
 

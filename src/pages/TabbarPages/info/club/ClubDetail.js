@@ -17,7 +17,6 @@ import axios from 'axios';
 import Toast from 'react-native-simple-toast';
 import { useTranslation } from 'react-i18next';
 import Animated, {
-    FadeInUp,
     useAnimatedScrollHandler,
     useSharedValue,
 } from 'react-native-reanimated';
@@ -426,10 +425,6 @@ const ClubDetail = ({ navigation, route }) => {
         ? Math.floor((eventGridWidth - EVENT_CARD_MARGIN * EVENT_COLUMNS) / EVENT_COLUMNS)
         : undefined;
 
-    const enterAnimation = delay => (
-        reducedMotion ? undefined : FadeInUp.delay(delay).duration(350)
-    );
-
     if (isLoading && !clubData) {
         return <ClubDetailSkeleton />;
     }
@@ -505,7 +500,7 @@ const ClubDetail = ({ navigation, route }) => {
                 />
 
                 <View style={styles.contentWrapper}>
-                    <Animated.View entering={enterAnimation(80)}>
+                    <Animated.View>
                         <DetailSurfaceCard style={styles.profileCard}>
                             <View style={styles.profileRow}>
                                 <ScalePressable

@@ -7,6 +7,7 @@ import IconMotion from '../../../../../../components/IconMotion';
 import ScalePressable from '../../../../../../components/ScalePressable';
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
+import { SkeletonBone } from '../../../../../../components/Skeleton';
 import { trigger } from '../../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../../utils/browser';
@@ -24,7 +25,7 @@ const actions = [
     { id: 'coursesim', label: '模擬課表', icon: 'calendar' },
 ];
 
-export default function CourseQuickActions({ courseCode, programmeLevel, preenroll, navigation, afterClose, entrySource, referenceOnly, timetableSlot }) {
+export default function CourseQuickActions({ courseCode, programmeLevel, preenroll, navigation, afterClose, entrySource, referenceOnly, timetableSlot, skeleton = false }) {
     const { theme } = useTheme();
     const run = actionId => {
         if (actionId === 'official' && entrySource === 'course_search') {
@@ -47,6 +48,14 @@ export default function CourseQuickActions({ courseCode, programmeLevel, preenro
             {actions.map(({ id, icon, label }, index) => {
                 if (((preenroll || referenceOnly || timetableSlot) && id === 'coursesim') || (Platform.OS === 'web' && id === 'harbor-discuss')) {
                     return null;
+                }
+                if (skeleton) {
+                    return (
+                        <View key={id} style={{ flex: 1, alignItems: 'center', gap: scale(6), paddingVertical: scale(11), borderRadius: scale(14), backgroundColor: theme.white }}>
+                            <SkeletonBone width={scale(20)} height={scale(20)} />
+                            <SkeletonBone muted width="52%" height={scale(10)} />
+                        </View>
+                    );
                 }
                 return (
                     <ScalePressable

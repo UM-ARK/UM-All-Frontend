@@ -262,4 +262,5 @@ const styles = StyleSheet.create({
     },
 });
 
+export {styles as teamScheduleRowStyles};
 export default TeamScheduleEventRow;

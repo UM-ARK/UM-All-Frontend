@@ -14,50 +14,33 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
+import Skeleton, {SkeletonBone} from '../../../components/Skeleton';
 import {trigger} from '../../../utils/trigger';
+import {teamScheduleRowStyles as rowStyles} from './TeamScheduleEventRow';
 
-/** 單列 skeleton，對齊 EventRow 大致高度 */
-export const TeamScheduleEventSkeleton = () => {
+/** 預覽沿用「我的」兩側圖標欄，完整列表則保留建立時間。 */
+export const TeamScheduleEventSkeleton = ({iconColumn}) => {
     const {theme} = useTheme();
-
+    const compact = Boolean(iconColumn);
     return (
-        <View
-            style={[
-                styles.skeletonRow,
-                {
-                    backgroundColor: theme.white,
-                    borderColor: theme.themeColorUltraLight,
-                },
-            ]}>
-            <View style={styles.skeletonContent}>
-                <View
-                    style={[
-                        styles.skeletonLine,
-                        styles.skeletonMetaLine,
-                        {backgroundColor: theme.tonal.primary15},
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.skeletonLine,
-                        styles.skeletonTitleLine,
-                        {backgroundColor: theme.tonal.primary15},
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.skeletonLine,
-                        styles.skeletonSubLine,
-                        {backgroundColor: theme.tonal.primary08},
-                    ]}
-                />
+        <View style={[
+            rowStyles.container,
+            compact ? rowStyles.compactContainer : styles.skeletonRow,
+            !compact && {backgroundColor: theme.white},
+        ]}>
+            {compact ? (
+                <View style={iconColumn}>
+                    <SkeletonBone width={scale(20)} height={scale(20)} />
+                </View>
+            ) : null}
+            <View style={[rowStyles.content, compact && rowStyles.compactContent]}>
+                {!compact ? <SkeletonBone muted width="28%" height={scale(10)} style={styles.skeletonMeta} /> : null}
+                <SkeletonBone width={compact ? '70%' : '78%'} height={scale(13)} />
+                <SkeletonBone muted width="52%" height={scale(10)} style={styles.skeletonSub} />
             </View>
-            <View
-                style={[
-                    styles.skeletonChevron,
-                    {backgroundColor: theme.tonal.primary08},
-                ]}
-            />
+            <View style={iconColumn}>
+                <SkeletonBone muted width={scale(14)} height={scale(14)} />
+            </View>
         </View>
     );
 };
@@ -69,11 +52,11 @@ export const TeamScheduleEventSkeleton = () => {
 export const TeamScheduleSkeletonList = ({rows = 3, style}) => {
     const count = Math.min(3, Math.max(2, rows));
     return (
-        <View style={style}>
+        <Skeleton style={style}>
             {Array.from({length: count}, (_, index) => (
                 <TeamScheduleEventSkeleton key={`team-schedule-skel-${index}`} />
             ))}
-        </View>
+        </Skeleton>
     );
 };
 
@@ -269,41 +252,14 @@ const TeamScheduleStateView = ({
 
 const styles = StyleSheet.create({
     skeletonRow: {
-        minHeight: verticalScale(72),
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(14),
-        marginBottom: verticalScale(8),
-        paddingHorizontal: scale(14),
-        paddingVertical: verticalScale(12),
+        borderRadius: scale(16),
+        marginBottom: verticalScale(10),
     },
-    skeletonContent: {
-        flex: 1,
-        minWidth: 0,
+    skeletonMeta: {
+        marginBottom: verticalScale(6),
     },
-    skeletonLine: {
-        borderRadius: scale(6),
-    },
-    skeletonMetaLine: {
-        width: '28%',
-        height: verticalScale(8),
-    },
-    skeletonTitleLine: {
-        width: '78%',
-        height: verticalScale(12),
-        marginTop: verticalScale(8),
-    },
-    skeletonSubLine: {
-        width: '52%',
-        height: verticalScale(8),
-        marginTop: verticalScale(8),
-    },
-    skeletonChevron: {
-        width: scale(14),
-        height: scale(14),
-        borderRadius: scale(4),
-        marginLeft: scale(10),
+    skeletonSub: {
+        marginTop: verticalScale(6),
     },
     fullState: {
         minHeight: verticalScale(180),

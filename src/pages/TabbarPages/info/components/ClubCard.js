@@ -79,4 +79,5 @@ const styles = StyleSheet.create({
     },
 });
 
+export { styles as clubCardStyles };
 export default memo(ClubCard, (prev, next) => prev.data?._id === next.data?._id);

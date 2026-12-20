@@ -17,11 +17,11 @@ import {
     useWindowDimensions,
 } from 'react-native';
 import { AnimatedFlashList } from '@shopify/flash-list';
-import Animated, { FadeOut } from 'react-native-reanimated';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
+import Skeleton, { SkeletonBone, SKELETON_DELAY } from '../../../../components/Skeleton';
 import {
     BASE_URI,
     BASE_HOST,
@@ -64,8 +64,6 @@ const getItemType = item => {
 };
 const REQUEST_TIMEOUT = 8000;
 const RETRY_DELAY = 600;
-const SKELETON_DELAY = 150;
-const skeletonExit = FadeOut.duration(160);
 
 // 跟隨首批常見的活動、文字帖和公告，封面沿用各類卡片未取得原圖比例時的尺寸。
 const SKELETON_COLUMNS = [
@@ -76,34 +74,33 @@ const SKELETON_COLUMNS = [
 
 const SkeletonCard = ({ cardWidth, kind }) => {
     const { theme } = useTheme();
-    const fill = { backgroundColor: theme.pressOverlay };
     const topic = kind === 'topic';
     const harbor = topic || kind === 'photo';
-    const line = { ...fill, borderRadius: scale(4), height: verticalScale(9) };
+    const line = { height: verticalScale(9) };
 
     return (
         <View style={{ width: cardWidth, backgroundColor: theme.white, borderRadius: scale(8), overflow: 'hidden' }}>
             {kind === 'event' || kind === 'photo' ? (
-                <View style={[fill, { width: cardWidth, aspectRatio: harbor ? 4 / 3 : 1 }]} />
+                <SkeletonBone width={cardWidth} style={{ aspectRatio: harbor ? 4 / 3 : 1, borderRadius: 0 }} />
             ) : null}
             {topic ? (
                 <View style={{ paddingHorizontal: scale(14), paddingVertical: verticalScale(15), gap: scale(7) }}>
-                    <View style={[fill, { width: scale(18), height: scale(18), borderRadius: scale(5) }]} />
-                    <View style={[line, { width: '96%', height: scale(15) }]} />
-                    <View style={[line, { width: '64%', height: scale(15) }]} />
+                    <SkeletonBone style={{ width: scale(18), height: scale(18), borderRadius: scale(5) }} />
+                    <SkeletonBone style={[line, { width: '96%', height: scale(15) }]} />
+                    <SkeletonBone style={[line, { width: '64%', height: scale(15) }]} />
                 </View>
             ) : null}
             <View style={{ padding: scale(8) }}>
                 <View style={{ height: verticalScale(harbor ? 30 : 25), justifyContent: 'space-around' }}>
-                    <View style={[line, { width: '94%' }]} />
-                    <View style={[line, { width: harbor ? '76%' : '57%' }]} />
+                    <SkeletonBone style={[line, { width: '94%' }]} />
+                    <SkeletonBone style={[line, { width: harbor ? '76%' : '57%' }]} />
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: scale(5), gap: scale(harbor ? 5 : 3) }}>
-                    <View style={[fill, {
+                    <SkeletonBone style={{
                         width: scale(harbor ? 18 : 32), height: harbor ? scale(18) : verticalScale(12),
                         borderRadius: scale(10),
-                    }]} />
-                    <View style={[line, { width: harbor ? '36%' : '52%', height: verticalScale(7), opacity: 0.62 }]} />
+                    }} />
+                    <SkeletonBone muted width={harbor ? '36%' : '52%'} height={verticalScale(7)} />
                 </View>
             </View>
         </View>
@@ -902,9 +899,8 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                 />
                 {/* 骨架不佔列表高度，等第一張實卡排好才淡出。 */}
                 {showSkeleton && (isLoading || listData.length > 0) ? (
-                    <Animated.View
-                        pointerEvents="none"
-                        exiting={reducedMotion ? undefined : skeletonExit}
+                    <Skeleton
+                        delay={0}
                         style={[s.waterFlowContainer, { top: topPadding + FEED_GAP + headerHeight }]}>
                         {SKELETON_COLUMNS.slice(0, numColumns).map((column, index) => (
                             <View key={index} style={{ rowGap: FEED_GAP }}>
@@ -913,7 +909,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                                 ))}
                             </View>
                         ))}
-                    </Animated.View>
+                    </Skeleton>
                 ) : null}
                 {pendingTotal > 0 ? (
                     <View

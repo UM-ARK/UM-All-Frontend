@@ -824,9 +824,6 @@ const styles = StyleSheet.create({
         fontSize: scale(10),
         marginLeft: scale(3),
     },
-    skeletonBlock: {
-        borderRadius: scale(4),
-    },
     skeletonContent: {
         flex: 1,
         overflow: 'hidden',

@@ -5,12 +5,13 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { uiStyle, ThemeContext, } from '../../../components/ThemeContext';
+import Skeleton, { SkeletonBone } from '../../../components/Skeleton';
 import { BASE_HOST, USUAL_Q } from '../../../utils/pathMap';
 import { clubTagList, clubTagMap } from '../../../utils/clubMap';
 import { openLink } from '../../../utils/browser';
 import { trigger } from '../../../utils/trigger';
 import { overlayTabBarOffset } from '../../../utils/tabBarLayout';
-import ClubCard from './components/ClubCard';
+import ClubCard, { clubCardStyles } from './components/ClubCard';
 import ArkEventsPreview from './components/ArkEventsPreview';
 import { useArkEvents } from './useArkEvents';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
@@ -29,40 +30,17 @@ const CLUB_COLUMN_GAP = scale(6);
 const CLUB_CELL_MAX_WIDTH = scale(122);
 /** 非首個區段標題比首個區段多出的頂部內距 */
 const SECTION_HEADER_EXTRA_TOP_PADDING = scale(12);
-const CLUB_SKELETON_LOGO_SIZE = verticalScale(45);
 /** 各區段列數，模擬 ARK／學生會／學會等分組 */
 const SKELETON_SECTION_ROWS = [2, 2, 3];
 const SKELETON_TITLE_WIDTHS = ['22%', '34%', '28%'];
 
-const ClubSkeletonCard = ({ cellWidth, white, tonal }) => (
+const ClubSkeletonCard = ({ cellWidth, white }) => (
     <View style={{ width: cellWidth }}>
-        <View
-            style={{
-                borderRadius: scale(10),
-                backgroundColor: white,
-                justifyContent: 'space-around',
-                alignItems: 'center',
-                paddingVertical: scale(8),
-                margin: scale(3),
-                width: '100%',
-            }}>
-            <View
-                style={{
-                    width: CLUB_SKELETON_LOGO_SIZE,
-                    height: CLUB_SKELETON_LOGO_SIZE,
-                    borderRadius: scale(50),
-                    backgroundColor: tonal.primary15,
-                }}
-            />
-            <View
-                style={{
-                    marginTop: scale(5),
-                    height: verticalScale(10),
-                    width: '70%',
-                    borderRadius: scale(4),
-                    backgroundColor: tonal.primary08,
-                }}
-            />
+        <View style={[clubCardStyles.card, { backgroundColor: white }]}>
+            <SkeletonBone style={clubCardStyles.logo} />
+            <View style={clubCardStyles.titleWrapper}>
+                <SkeletonBone muted width="90%" height={verticalScale(10)} />
+            </View>
         </View>
     </View>
 );
@@ -358,9 +336,9 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
 
     // 組織列表骨架：區段標題 + 三欄圓形 Logo 卡
     const renderClubSkeleton = useCallback(() => {
-        const { white, tonal } = theme;
+        const { white } = theme;
         return (
-            <View style={{ paddingBottom: scale(40) }}>
+            <Skeleton style={{ paddingBottom: scale(40) }}>
                 {SKELETON_SECTION_ROWS.map((rowCount, sectionIndex) => (
                     <View key={`club-skeleton-section-${sectionIndex}`}>
                         <View
@@ -371,12 +349,11 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
                                 paddingTop: sectionIndex === 0 ? scale(8) : scale(20),
                                 paddingBottom: scale(8),
                             }}>
-                            <View
+                            <SkeletonBone
                                 style={{
                                     height: verticalScale(15),
                                     width: SKELETON_TITLE_WIDTHS[sectionIndex],
                                     borderRadius: scale(4),
-                                    backgroundColor: tonal.primary15,
                                 }}
                             />
                         </View>
@@ -394,14 +371,13 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
                                         key={`club-skeleton-card-${sectionIndex}-${rowIndex}-${itemIndex}`}
                                         cellWidth={cellWidth}
                                         white={white}
-                                        tonal={tonal}
                                     />
                                 ))}
                             </View>
                         ))}
                     </View>
                 ))}
-            </View>
+            </Skeleton>
         );
     }, [cellWidth, theme]);
 
