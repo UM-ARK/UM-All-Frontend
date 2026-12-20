@@ -20,7 +20,7 @@ import {
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
 import HarborTopicCard from '../../arkHarbor/components/HarborTopicCard';
-import { showBubbleSkeleton } from '../../arkHarbor/topicDetail/harborBubbleLayout';
+import { isHarborWikiTopic } from '../../../../utils/harbor/harborWiki';
 import HarborActivityRow from '../components/HarborActivityRow';
 
 const ListSeparator = () => <View style={styles.separator} />;
@@ -243,7 +243,7 @@ const HarborActivityPage = ({
             navigation.navigate('HarborTopicDetail', {
                 topicId: topic.id,
                 topicTitle: topic.title,
-                bubbleSkeleton: showBubbleSkeleton(topic),
+                isWiki: isHarborWikiTopic(topic),
             });
         },
         [navigation],

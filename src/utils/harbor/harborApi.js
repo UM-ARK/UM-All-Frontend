@@ -745,6 +745,7 @@ function normalizeTopicSummary(topic, context) {
         liked: Boolean(topic?.liked),
         createdAt: topic?.created_at || '',
         lastPostedAt: topic?.last_posted_at || '',
+        wiki: Boolean(topic?.wiki),
         arkWikiMeta: normalizeHarborWikiMeta(topic?.ark_wiki_meta),
         activityAt:
             topic?.bumped_at ||

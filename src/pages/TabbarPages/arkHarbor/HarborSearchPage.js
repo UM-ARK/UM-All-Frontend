@@ -25,7 +25,7 @@ import useHarborSearchBar from './search/useHarborSearchBar';
 import HarborSearchPanel from './search/HarborSearchPanel';
 import HarborSearchResults from './search/HarborSearchResults';
 import useHarborSearch from './search/useHarborSearch';
-import {showBubbleSkeleton} from './topicDetail/harborBubbleLayout';
+import {isHarborWikiTopic} from '../../../utils/harbor/harborWiki';
 
 const HarborSearchPage = props => props.searchBar
     ? <HarborSearchContent {...props} embedded />
@@ -153,7 +153,7 @@ const HarborSearchContent = ({route, navigation, searchBar, embedded = false, on
                 topicTitle: item.title,
                 initialReplyCount: item.topic?.replyCount,
                 searchHighlight,
-                bubbleSkeleton: showBubbleSkeleton(item.topic),
+                isWiki: isHarborWikiTopic(item.topic),
             });
         },
         [collapseSearchFocus, navigation, onTopicPress, trackResultOpen],

@@ -235,6 +235,15 @@ export function getHarborWikiIndexTopicId(category) {
     );
 }
 
+// 只有已知的 Wiki 文章及目錄才用百科載入畫面，分類資料不足時先顯示一般帖。
+export function isHarborWikiTopic(topic) {
+    const indexId = getHarborWikiIndexTopicId(topic?.category);
+    return Boolean(
+        topic?.wiki || isHarborEncyclopediaTopic(topic) ||
+        (indexId && indexId === Number(topic?.id ?? topic?.topic_id)),
+    );
+}
+
 // 只取正文修訂時間；列表缺欄時寧可留空，勿用最後回覆／bumped_at。
 export function getHarborWikiUpdatedAt(topic, post) {
     const meta = normalizeHarborWikiMeta(post?.ark_wiki_meta) ??

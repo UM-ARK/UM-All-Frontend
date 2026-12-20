@@ -37,7 +37,7 @@ const normalizeText = text =>
 
 const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const { theme } = useTheme();
-    const { status } = useHarborSession();
+    const { status, sessionGeneration } = useHarborSession();
     const sessionReady = status !== 'restoring' && status !== 'authorizing';
     const { black, imagePlaceholder } = theme;
     const reducedMotion = useAppReducedMotion();
@@ -83,7 +83,14 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                 styles.card,
                 { backgroundColor: theme.white, width },
             ]}
-            {...harborTopicPrefetch.handlers(sessionReady ? topicId : null, () => onPress?.(data))}>
+            {...harborTopicPrefetch.handlers(sessionReady ? topicId : null, () => onPress?.(data, {
+                topic_id: topicId,
+                post_number: 1,
+                username: author,
+                avatar_template: data.avatar_template,
+                excerpt: showExcerpt ? excerpt : '',
+                sessionGeneration,
+            }))}>
             <View style={styles.rounded}>
                 {hasCover ? (
                     <Image

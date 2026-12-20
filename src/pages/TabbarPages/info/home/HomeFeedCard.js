@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
-import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
+import { isHarborWikiTopic } from '../../../../utils/harbor/harborWiki';
 import useHomeCardTransition from './useHomeCardTransition';
 import { BulletinCard } from '../BulletinPage';
 import EventCard from '../components/EventCard';
@@ -15,17 +15,17 @@ export default function HomeFeedCard({ item, cardWidth, allowTransition = false 
     const isTopic = item.type === 'HARBOR_TOPIC';
     const { cardRef, openDetail } = useHomeCardTransition(navigation, item, allowTransition && !isTopic);
 
-    const openTopic = useCallback(topic => {
+    const openTopic = useCallback((topic, initialPost) => {
         if (!topic?.topic_id) {return;}
+        const isWiki = isHarborWikiTopic(topic);
         logToFirebase('funcUse', { funcName: 'home_harbor_topic' });
         logToFirebase('clickEvent', { content_type: 'harbor_topic', source: 'info_feed' });
         navigation.navigate('HarborTopicDetail', {
             topicId: topic.topic_id,
             topicTitle: topic.title,
-            ...(isLiquidGlassSupported || Platform.OS === 'android' ? {
-                bubbleSkeleton: true,
-                initialReplyCount: topic.reply_count,
-            } : {}),
+            isWiki,
+            initialPost: isWiki ? undefined : initialPost,
+            initialReplyCount: topic.reply_count,
         });
     }, [navigation]);
 

@@ -44,7 +44,7 @@ import {
     subscribeHarborTopicUpdates,
 } from '../../../../utils/harbor/harborTopicUpdates';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
-import { showBubbleSkeleton } from '../topicDetail/harborBubbleLayout';
+import { isHarborWikiTopic } from '../../../../utils/harbor/harborWiki';
 import {
     HarborFullState,
     HarborInlineRetry,
@@ -669,9 +669,9 @@ const HarborTopicList = ({
 
     const handleTopicPress = useCallback(
         topic => {
-            const bubbleSkeleton = showBubbleSkeleton(topic);
+            const isWiki = isHarborWikiTopic(topic);
             // 摘要只用來顯示首屏，不作為可操作的帖子或寫入詳情快取。
-            const initialPost = bubbleSkeleton ? {
+            const initialPost = !isWiki ? {
                 topic_id: topic.id,
                 post_number: 1,
                 username: topic.author?.username,
@@ -688,7 +688,7 @@ const HarborTopicList = ({
                 topicId: topic.id,
                 topicTitle: topic.title,
                 initialReplyCount: topic.replyCount,
-                bubbleSkeleton,
+                isWiki,
                 initialPost,
             });
         },

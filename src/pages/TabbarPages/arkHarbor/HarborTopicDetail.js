@@ -19,6 +19,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useLiftScrollLock } from 'react-native-lift';
+import Animated, { Easing, FadeIn } from 'react-native-reanimated';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
@@ -34,6 +35,7 @@ import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndi
 import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useProgrammeLevel } from '../../../contexts/ProgrammeLevelContext';
 import { parseArkAppLink } from '../../../utils/appLinks';
 import { getHarborCourseLinkParams } from '../../../utils/harbor/harborCourseMentions';
@@ -67,6 +69,7 @@ import {
     findHarborWikiIndexSection,
     getHarborWikiIndexTopicId,
     isHarborEncyclopediaFirstPost,
+    isHarborWikiTopic,
 } from '../../../utils/harbor/harborWiki';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import { harborTopicMoreItems } from './components/HarborHeaderAction';
@@ -98,7 +101,6 @@ import HarborRelatedTopics from './topicDetail/HarborRelatedTopics';
 import HarborTopicActionBar from './topicDetail/HarborTopicActionBar';
 import HarborTopicDetailOverlays from './topicDetail/HarborTopicDetailOverlays';
 import HarborTopicDetailSkeleton from './topicDetail/HarborTopicDetailSkeleton';
-import HarborBubbleSkeleton from './topicDetail/HarborBubbleSkeleton';
 import {
     buildHarborPostMoreActions,
     canShowFlagMenu,
@@ -116,6 +118,7 @@ import useHarborTopicData from './topicDetail/useHarborTopicData';
 
 // 列表即帖子序列（話題標題已併入 1 樓）
 const LIST_POST_INDEX_OFFSET = 0;
+const firstPostFade = FadeIn.duration(200).easing(Easing.out(Easing.quad));
 const getReplyTarget = (posts, postNumber) => {
     const number = Number(postNumber);
     if (!Number.isInteger(number) || number <= 0) {
@@ -213,9 +216,9 @@ const HarborTopicDetail = ({
     } = theme;
     const topicId = Number(route.params?.topicId);
     const initialTopicTitle = route.params?.topicTitle;
-    const initialPost = route.params?.initialPost?.sessionGeneration === sessionGeneration &&
-        Number(route.params?.initialPost?.topic_id) === topicId && route.params?.bubbleSkeleton &&
-        !route.params?.focusWikiSection ? route.params.initialPost : null;
+    const openingWiki = Boolean(route.params?.isWiki || route.params?.focusWikiSection);
+    const initialPost = !openingWiki && route.params?.initialPost?.sessionGeneration === sessionGeneration &&
+        Number(route.params?.initialPost?.topic_id) === topicId ? route.params.initialPost : null;
     const requestedPostNumber = Number(route.params?.postNumber);
     const composerRefreshAt = route.params?.composerRefreshAt;
     const [inlineRequest, setInlineRequest] = useState(null);
@@ -291,22 +294,13 @@ const HarborTopicDetail = ({
     });
 
     const fromUmEvent = route.params?.fromUmEvent === true;
-    const showingPreview = Boolean(isLoading && !topic && initialPost);
-    const displayPosts = useMemo(() => showingPreview ? [previewPost] : listData,
+    const showingPreview = isLoading && !topic && !openingWiki;
+    const reducedMotion = useAppReducedMotion();
+    const [awaitingFirstPost, setAwaitingFirstPost] = useState(showingPreview && !reducedMotion);
+    const displayPosts = useMemo(() => showingPreview && previewPost ? [previewPost] : listData,
         [listData, previewPost, showingPreview]);
-    const showBubbleSkeleton = isLoading && !topic && !showingPreview && !requestedWikiSection &&
-        Boolean(route.params?.bubbleSkeleton || fromUmEvent);
     const useBubbles = showingPreview || usesHarborBubbles(topic);
-    // 只保留已顯示的骨架，直至 FlashList 畫好首批帖子。命中快取時直接顯示列表。
-    const [waitingForBubbleList, setWaitingForBubbleList] = useState(showBubbleSkeleton);
-    useLayoutEffect(() => {
-        if (!useBubbles) {
-            setWaitingForBubbleList(showBubbleSkeleton);
-        }
-    }, [showBubbleSkeleton, useBubbles]);
-    const handleBubbleListLoad = useCallback(() => setWaitingForBubbleList(false), []);
-    const transparentHeader = isLiquidGlassSupported ||
-        (!isSplitPane && (useBubbles || showBubbleSkeleton));
+    const transparentHeader = isLiquidGlassSupported || (!isSplitPane && useBubbles);
     const topInset = transparentHeader ? headerHeight : 0;
     const floatingHeader = useBubbles && transparentHeader;
     const [readingBarHeight, setReadingBarHeight] = useState(0);
@@ -717,6 +711,7 @@ const HarborTopicDetail = ({
             });
             navigation.push('HarborTopicDetail', {
                 topicId: wikiIndexTopicId,
+                isWiki: true,
                 ...(sectionName ? { focusWikiSection: sectionName } : {}),
             });
             return;
@@ -1022,6 +1017,7 @@ const HarborTopicDetail = ({
             navigation.push('HarborTopicDetail', {
                 topicId: relatedTopic.id,
                 topicTitle: relatedTopic.title,
+                isWiki: isHarborWikiTopic(relatedTopic),
             });
         },
         [navigation],
@@ -1107,8 +1103,7 @@ const HarborTopicDetail = ({
     const runFirstPostAction = useCallback(actionId => firstPostActionRef.current?.(actionId), []);
 
     // 轉場開始時先沿用列表的標題及回覆數，首帖載入後才開放更多操作。
-    const showBubbleTitle = useBubbles ||
-        (isLiquidGlassSupported && showBubbleSkeleton && Boolean(initialTopicTitle));
+    const showBubbleTitle = useBubbles && Boolean(topic?.title || initialTopicTitle);
     const headerReplyCount = topic ? commentCount : route.params?.initialReplyCount;
     const bubbleTitle = useCallback(() => (
         <HarborBubbleTitle
@@ -1233,8 +1228,15 @@ const HarborTopicDetail = ({
                 Number(postBodyHeights[postNumber] || 0) > postLongThreshold ||
                 (isFirstPost && fromUmEvent);
 
+            // 只在首帖首次掛載時淡入，量度列不消耗動畫，摘要補全和回收重用亦不重播。
+            const firstCell = isFirstPost && bubble && target === 'Cell';
+            const Row = firstCell ? Animated.View : View;
+            const fadeIn = firstCell && awaitingFirstPost && !reducedMotion;
             return (
-                <View pointerEvents={showingPreview ? 'none' : 'auto'}>
+                <Row
+                    pointerEvents={showingPreview ? 'none' : 'auto'}
+                    entering={fadeIn ? firstPostFade : undefined}
+                    onLayout={fadeIn ? () => setAwaitingFirstPost(false) : undefined}>
                     {isFirstPost && isLoadingPrevious ? (
                         <ActivityIndicator
                             size="small"
@@ -1395,7 +1397,7 @@ const HarborTopicDetail = ({
                             isFirstPost ? mentionedCourses : undefined
                         }
                     />
-                </View>
+                </Row>
             );
         },
         [
@@ -1404,6 +1406,8 @@ const HarborTopicDetail = ({
             bubbleRows,
             bubbleActions,
             showingPreview,
+            awaitingFirstPost,
+            reducedMotion,
             initialTopicTitle,
             columnWidth,
             firstPost?.username,
@@ -1461,26 +1465,11 @@ const HarborTopicDetail = ({
         ],
     );
 
-    const bubbleSkeleton = (showBubbleSkeleton || (useBubbles && waitingForBubbleList)) ? (
-        <HarborBubbleSkeleton
-            topInset={topInset}
-            title={initialTopicTitle}
-            replyCount={route.params?.initialReplyCount}
-        />
-    ) : null;
     const pageStyle = [styles.page, {
-        backgroundColor: showBubbleSkeleton || useBubbles ? theme.harborWallpaper.right : white,
+        backgroundColor: useBubbles ? theme.harborWallpaper.right : white,
     }];
 
-    if (isLoading && !topic && !showingPreview) {
-        if (showBubbleSkeleton) {
-            return (
-                <View style={pageStyle}>
-                    <HarborBubbleBackground />
-                    {bubbleSkeleton}
-                </View>
-            );
-        }
+    if (isLoading && !topic && openingWiki) {
         return (
             <HarborTopicDetailSkeleton
                 topInset={topInset}
@@ -1518,7 +1507,7 @@ const HarborTopicDetail = ({
             pointerEvents="box-none"
             style={floatingHeader && [styles.floatingReadingBar, { top: topInset }]}
             onLayout={floatingHeader ? event => setReadingBarHeight(event.nativeEvent.layout.height) : undefined}>
-            {isSplitPane ? bubbleTitle() : null}
+            {isSplitPane && showBubbleTitle ? bubbleTitle() : null}
             {longArticle ? <HarborReadingProgress meter={meter} /> : null}
             {showReadingBanner ? (
                 <HarborReadingBanner
@@ -1538,7 +1527,6 @@ const HarborTopicDetail = ({
     return (
         <View style={pageStyle}>
             {useBubbles ? <HarborBubbleBackground /> : null}
-            {bubbleSkeleton}
             <Content {...(useBubbles ? { automaticOffset: true, behavior: 'padding', style: styles.page } : {})}>
             {!floatingHeader ? readingBar : null}
             <ListViewport {...(useBubbles ? {
@@ -1551,7 +1539,6 @@ const HarborTopicDetail = ({
                 style={{ marginRight: paneWidth }}
                 {...(useBubbles ? {
                     blurTarget: floatingHeader ? blurTarget : null,
-                    onLoad: handleBubbleListLoad,
                     onContentSizeChange,
                     onLayout: onListLayout,
                     keyboardDismissMode: 'interactive',
@@ -1681,8 +1668,7 @@ const HarborTopicDetail = ({
                 />
             ) : null}
 
-            {/* 玻璃底欄要在可見時才掛載，避免 UIKit 在透明的父層下略過玻璃效果。 */}
-            {useBubbles && waitingForBubbleList ? null : useBubbles ? (
+            {useBubbles ? (
                 <HarborBubbleActionBar
                     {...bubbleActions}
                     key={inlineKey}

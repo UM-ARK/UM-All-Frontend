@@ -18,16 +18,16 @@ export const harborBubbleListOptions = {
 // UIKit 開始轉場時已需要目的頁的按鈕，不能等首帖請求完成才建立。
 const getInitialTopicOptions = ({ route }) => {
     const params = route.params;
-    if (params?.focusWikiSection) {
+    if (params?.isWiki || params?.focusWikiSection) {
         return {};
     }
     if (!isLiquidGlassSupported) {
         // 氣泡帖已自行預留頂部空間，避免開頁後才切換透明導覽列，令壁紙高度改變。
-        return (Platform.OS === 'ios' || Platform.OS === 'android') && (params?.bubbleSkeleton || params?.fromUmEvent === true)
+        return Platform.OS === 'ios' || Platform.OS === 'android'
             ? harborBubbleListOptions
             : {};
     }
-    if (!params?.bubbleSkeleton || !params.topicTitle) {
+    if (!params?.topicTitle) {
         return {};
     }
     return {

@@ -9,15 +9,6 @@ import {
 import { getBubblePostText, getBubbleQuoteTarget } from './harborBubbleQuotes';
 import { getLikeAction, getNestedReplyCount, isOwnHarborPost } from './harborTopicModels';
 
-// 首帖尚未載入時，只為已知的一般分類顯示氣泡骨架。
-export const showBubbleSkeleton = topic => Boolean(
-    topic?.id &&
-    (topic.category?.slug || topic.category_slug) &&
-    !topic.wiki &&
-    !isHarborEncyclopediaTopic(topic) &&
-    Number(getHarborWikiIndexTopicId(topic.category)) !== Number(topic.id),
-);
-
 export const usesHarborBubbles = topic => {
     const first = topic?.post_stream?.posts?.find(post => Number(post?.post_number) === 1);
     return Boolean(

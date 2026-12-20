@@ -41,7 +41,7 @@ import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborS
 import HarborTopicList from './components/HarborTopicList';
 import { createHarborNativeStack } from './HarborNativeStack';
 import HarborTopicDetail from './HarborTopicDetail';
-import { showBubbleSkeleton } from './topicDetail/harborBubbleLayout';
+import { isHarborWikiTopic } from '../../../utils/harbor/harborWiki';
 import HarborFeedSearch, { HarborSearchEntry } from './search/HarborFeedSearch';
 import { SEARCH_FIELD_MIN_HEIGHT } from '../../../components/searchFieldStyles';
 
@@ -661,7 +661,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                                         initialReplyCount: selectedTopic.replyCount,
                                         postNumber: selectedTopic.postNumber,
                                         searchHighlight: selectedTopic.searchHighlight,
-                                        bubbleSkeleton: showBubbleSkeleton(selectedTopic),
+                                        isWiki: isHarborWikiTopic(selectedTopic),
                                     },
                                 }}
                                 navigation={navigation}
