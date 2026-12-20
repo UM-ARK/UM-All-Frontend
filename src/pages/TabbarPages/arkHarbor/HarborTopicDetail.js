@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme } from '../../../components/ThemeContext';
+import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
 import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
@@ -542,6 +543,8 @@ const HarborTopicDetail = ({
     }, [scrollToPost]);
 
     const listBottomInset = topicActionBarHeight + verticalScale(8);
+    const showIndicator = !showDirectory || Boolean(paneWidth);
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(listHeaderHeight, listBottomInset, paneWidth);
 
     const listContentContainerStyle = useMemo(
         () => ({
@@ -1646,17 +1649,9 @@ const HarborTopicDetail = ({
                 contentInsetAdjustmentBehavior={
                     transparentHeader ? 'never' : 'automatic'
                 }
-                scrollIndicatorInsets={
-                    transparentHeader
-                        ? {
-                            top: listHeaderHeight,
-                            bottom: listBottomInset,
-                        }
-                        : {
-                            bottom: listBottomInset,
-                        }
-                }
-                showsVerticalScrollIndicator={!showDirectory || Boolean(paneWidth)}
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                scrollIndicatorInsets={{ top: listHeaderHeight, bottom: listBottomInset, right: 1 }}
+                showsVerticalScrollIndicator={showIndicator && !indicator}
                 drawDistance={700}
                 ListFooterComponent={
                     <View>
@@ -1682,6 +1677,9 @@ const HarborTopicDetail = ({
                 onViewableItemsChanged={handleViewableItemsChanged}
                 viewabilityConfig={TOPIC_VIEWABILITY_CONFIG}
                 onScroll={event => {
+                    if (showIndicator) {
+                        updateIndicator(event.nativeEvent);
+                    }
                     handleScroll(event);
                     if (useBubbles) {
                         onBubbleScroll(event);
@@ -1690,7 +1688,7 @@ const HarborTopicDetail = ({
                         wiki.update(event.nativeEvent.contentOffset.y);
                     }
                 }}
-                scrollEventThrottle={floatingHeader ? 16 : 80}
+                scrollEventThrottle={floatingHeader || (showIndicator && indicator) ? 16 : 80}
                 onScrollBeginDrag={useBubbles ? () => {
                     beginDrag();
                     handleScrollBeginDrag();
@@ -1711,6 +1709,7 @@ const HarborTopicDetail = ({
                 }
             />
 
+            {showIndicator && indicator}
             {floatingHeader ? (
                 <>
                     <HarborScrollEdgeBackdrop

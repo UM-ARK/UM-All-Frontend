@@ -123,8 +123,9 @@ const HarborComposerForm = ({
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
                 scrollEnabled={!isDraggingImage}
+                automaticallyAdjustsScrollIndicatorInsets={!isLiquidGlassSupported}
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    isLiquidGlassSupported ? { top: headerHeight, right: 1 } : undefined
                 }>
                 {!isNewTopic ? (
                     <ScalePressable

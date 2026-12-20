@@ -448,6 +448,7 @@ const HarborDirectoryPane = ({
                     contentInsetAdjustmentBehavior={
                         contentInsetAdjustmentBehavior
                     }
+                    automaticallyAdjustsScrollIndicatorInsets={!scrollIndicatorInsets}
                     scrollIndicatorInsets={scrollIndicatorInsets}
                 />
             </Skeleton>
@@ -466,7 +467,6 @@ const HarborDirectoryPane = ({
                 contentInsetAdjustmentBehavior={
                     contentInsetAdjustmentBehavior
                 }
-                scrollIndicatorInsets={scrollIndicatorInsets}
                 showsVerticalScrollIndicator={false}
                 ListHeaderComponent={
                     loadError && items.length > 0 ? (
@@ -545,7 +545,7 @@ const HarborDirectoryPage = ({ type, navigation }) => {
                     isLiquidGlassSupported ? 'never' : 'automatic'
                 }
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    isLiquidGlassSupported ? { top: headerHeight, right: 1 } : undefined
                 }
             />
         </View>

@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Animated, StyleSheet, View } from 'react-nati
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import moment from 'moment-timezone';
@@ -11,6 +12,8 @@ import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import ScalePressable from '../../../components/ScalePressable';
 import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
@@ -49,6 +52,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const language = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
     const bottom = useContext(BottomTabBarHeightContext) || 0;
+    const insets = useSafeAreaInsets();
+    const indicatorBottom = isLiquidGlassSupported ? bottom || insets.bottom + 49 : 0;
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(topHeaderHeight);
     const reduced = useAppReducedMotion();
     const keyword = (inputQuery ?? '').trim();
     const deferredQuery = useDeferredValue(keyword);
@@ -180,6 +186,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const away = useRef(false);
 
     const handleScroll = ({ nativeEvent }) => {
+        updateIndicator(nativeEvent);
         // 封面前可能已有歷史項目，首次定位時亦要柔化捲入頂欄的內容。
         scrollY.setValue(nativeEvent.contentOffset.y);
         if (!active || searching || followFocus.current) {return;}
@@ -270,7 +277,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
 
     const listProps = {
         keyExtractor, getItemType: rowType, ItemSeparatorComponent: Separator,
-        contentInsetAdjustmentBehavior: 'never', automaticallyAdjustsScrollIndicatorInsets: false,
+        contentInsetAdjustmentBehavior: 'never',
         keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag',
         contentContainerStyle: { paddingBottom: bottom + verticalScale(48) },
     };
@@ -285,9 +292,12 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     contentContainerStyle={{ ...listProps.contentContainerStyle, paddingTop: topHeaderHeight }}
                     renderItem={({ item }) => renderRow(item, false)}
                     accessibilityElementsHidden={searching} importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
-                    scrollsToTop={!searching} scrollIndicatorInsets={{ top: topHeaderHeight, bottom }}
+                    scrollsToTop={!searching} showsVerticalScrollIndicator={!indicator}
+                    automaticallyAdjustsScrollIndicatorInsets={false}
+                    scrollIndicatorInsets={{ top: topHeaderHeight, bottom: indicatorBottom, right: 1 }}
                     refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight} />
             )}
+            {!loading && !searching && indicator}
             </ScrollEdgeContent>
             {searching && (
                 <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
@@ -324,6 +334,8 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                         </KeyboardAwareScrollView>
                     ) : searchQuery ? (
                         <FlashList {...listProps} ref={results} key={scope} data={matches}
+                            automaticallyAdjustsScrollIndicatorInsets={false}
+                            scrollIndicatorInsets={{ bottom: indicatorBottom, right: 1 }}
                             onScroll={event => onShowResultsReturn(event.nativeEvent.contentOffset.y > verticalScale(140))}
                             maintainVisibleContentPosition={{ disabled: true }}
                             renderItem={({ item }) => renderRow(item, true)}

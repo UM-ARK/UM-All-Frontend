@@ -32,6 +32,8 @@ import { useCourseChrome } from '../../context/CourseChromeContext';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import PlanCapsule from '../../components/PlanCapsule';
 import { ScrollEdgeContent } from '../../../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../../../components/AndroidScrollIndicator';
+import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
 
 import CourseCard from './components/CourseCard';
 import LocalCourseSheet from './components/LocalCourseSheet';
@@ -152,7 +154,7 @@ const What2Reg = ({ isSplitPane = false }) => {
     // iOS 原生 Tab 疊在場景上（含非液態玻璃）；Android JS Tab 已把內容推到 Tab 上方
     const tabBarOverlay = overlayTabBarOffset(tabBarHeight);
     const floatingBottom = tabBarOverlay + verticalScale(10);
-    const scrollIndicatorBottom = tabBarOverlay ? floatingBottom : 0;
+    const scrollIndicatorBottom = isLiquidGlassSupported ? tabBarHeight : 0;
     // 頂部安全區與切換欄浮於頁面之上，實際預留高度由 CourseChromeContext 的 topChromeHeight 提供
 
     // 課程資料、模擬課表與衝突狀態一律取自容器的 CoursePlanProvider，
@@ -346,6 +348,8 @@ const What2Reg = ({ isSplitPane = false }) => {
         gridReady ? groupCourseCardsByRow(visibleCourseList || [], courseGridColumnCount) : []
     ), [courseGridColumnCount, gridReady, visibleCourseList]);
     const headerInset = isExpanded ? topChromeHeight : totalSearchHeaderHeight;
+    const { indicator: gridIndicator, updateIndicator: updateGrid } = useAndroidScrollIndicator(headerInset);
+    const { indicator: filterIndicator, updateIndicator: updateFilter } = useAndroidScrollIndicator(totalSearchHeaderHeight);
 
     /**
      * 更新篩選選項並同步到本地緩存
@@ -481,11 +485,14 @@ const What2Reg = ({ isSplitPane = false }) => {
 
     const handleSearchChromeScroll = useCallback(event => {
         scrollY.setValue(event.nativeEvent.contentOffset.y);
-    }, [scrollY]);
+        updateFilter(event.nativeEvent);
+    }, [scrollY, updateFilter]);
 
-    const handleRightGridScroll = useCallback(event => {
-        rightScrollY.setValue(event.nativeEvent.contentOffset.y);
-    }, [rightScrollY]);
+    const handleGridScroll = useCallback(event => {
+        const offset = isExpanded ? rightScrollY : scrollY;
+        offset.setValue(event.nativeEvent.contentOffset.y);
+        updateGrid(event.nativeEvent);
+    }, [isExpanded, rightScrollY, scrollY, updateGrid]);
 
     const handleSearchHeaderLayout = useCallback(event => {
         const nextHeight = event.nativeEvent.layout.height;
@@ -644,13 +651,15 @@ const What2Reg = ({ isSplitPane = false }) => {
             bottomOffset={50}
             keyboardDismissMode="on-drag"
             contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={{ top: headerInset, bottom: scrollIndicatorBottom }}
+            automaticallyAdjustsScrollIndicatorInsets={false}
+            showsVerticalScrollIndicator={!gridIndicator}
+            scrollIndicatorInsets={{ top: headerInset, bottom: scrollIndicatorBottom, right: 1 }}
             contentContainerStyle={{
                 paddingTop: headerInset + COURSE_CARD_GAP,
                 paddingBottom: floatingBottom + verticalScale(50),
             }}
             scrollEventThrottle={16}
-            onScroll={isExpanded ? handleRightGridScroll : handleSearchChromeScroll}
+            onScroll={handleGridScroll}
         />
     );
 
@@ -676,9 +685,13 @@ const What2Reg = ({ isSplitPane = false }) => {
                         <ScrollEdgeContent headerHeight={totalSearchHeaderHeight} scrollY={scrollY}>
                         <ScrollView
                             style={{ flex: 1 }}
+                            contentInsetAdjustmentBehavior="never"
+                            automaticallyAdjustsScrollIndicatorInsets={false}
+                            showsVerticalScrollIndicator={!filterIndicator}
                             scrollIndicatorInsets={{
                                 top: totalSearchHeaderHeight,
                                 bottom: scrollIndicatorBottom,
+                                right: 1,
                             }}
                             contentContainerStyle={{
                                 paddingTop: totalSearchHeaderHeight + COURSE_CARD_GAP,
@@ -689,12 +702,14 @@ const What2Reg = ({ isSplitPane = false }) => {
                             onScroll={handleSearchChromeScroll}>
                             {filterOrHint}
                         </ScrollView>
+                        {filterIndicator}
                         </ScrollEdgeContent>
                         {searchBar}
                     </View>
                     <View style={{ flex: 1 }} onLayout={handleGridLayout}>
                         <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={rightScrollY} zIndex={2}>
                             {courseGrid}
+                            {gridIndicator}
                         </ScrollEdgeContent>
                     </View>
                 </View>
@@ -702,6 +717,7 @@ const What2Reg = ({ isSplitPane = false }) => {
                 <View style={{ width: '100%', flex: 1 }} onLayout={handleGridLayout}>
                     <ScrollEdgeContent headerHeight={totalSearchHeaderHeight} scrollY={scrollY}>
                         {courseGrid}
+                        {gridIndicator}
                     </ScrollEdgeContent>
                     {searchBar}
                 </View>

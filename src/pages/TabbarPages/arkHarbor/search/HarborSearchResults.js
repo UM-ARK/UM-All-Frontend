@@ -9,7 +9,6 @@ import {
     View,
 } from 'react-native';
 
-import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {FlashList} from '@shopify/flash-list';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 import escapeRegExp from 'lodash/escapeRegExp';
@@ -76,7 +75,6 @@ const HarborSearchResults = ({
     query = '',
     isSearchFocused = false,
     order,
-    headerHeight,
     onCollapseSearch,
     onResultPress,
     onAuthorPress,
@@ -543,9 +541,7 @@ const HarborSearchResults = ({
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.listContent}
                 contentInsetAdjustmentBehavior="never"
-                scrollIndicatorInsets={
-                    isLiquidGlassSupported ? {top: headerHeight} : undefined
-                }
+                automaticallyAdjustsScrollIndicatorInsets={false}
             />
             <ControlledActionSheet
                 visible={sorting}

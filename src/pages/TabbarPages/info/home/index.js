@@ -23,6 +23,7 @@ import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 import { ScrollEdgeContent } from '../../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../../components/AndroidScrollIndicator';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import PhosphorFeatureIcon from './search/components/PhosphorFeatureIcon';
@@ -116,11 +117,15 @@ const HomeScreen = forwardRef(function HomeScreen({
     // 打開/關閉底部Modal
     const tiggerModalBottom = () => setIsShowModal(!isShowModal);
 
-    // 捲動偏移只供頂部遮罩使用，分頁交由列表的 onEndReached 處理。
+    // 保留頂部遮罩的原生驅動，只有 Android 需要額外更新指示器。
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(topChromeHeight);
     const handleScroll = React.useMemo(() => Animated.event(
         [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-        { useNativeDriver: Platform.OS !== 'web' },
-    ), [scrollY]);
+        {
+            useNativeDriver: Platform.OS !== 'web',
+            listener: Platform.OS === 'android' ? event => updateIndicator(event.nativeEvent) : undefined,
+        },
+    ), [scrollY, updateIndicator]);
 
     const updateTitle = hasUpdate && serverInfo
         ? t('ARK v{{version}} 現已推出', { ns: 'common', version: serverInfo.app_version })
@@ -130,8 +135,8 @@ const HomeScreen = forwardRef(function HomeScreen({
     return (
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
-            <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={scrollY}>
             <SharedTransitionBoundary isActive={focused}>
+            <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={scrollY}>
             <EventPage
                 key={feedOwner}
                 active={active && feedOwner !== 'restoring' && feedOwner !== 'authorizing'}
@@ -140,7 +145,8 @@ const HomeScreen = forwardRef(function HomeScreen({
                 listRef={listRef}
                 contentInsetAdjustmentBehavior="never"
                 automaticallyAdjustsScrollIndicatorInsets={false}
-                scrollIndicatorInsets={{ top: topChromeHeight, bottom: tabBarHeight, right: 1 }}
+                scrollIndicatorInsets={{ top: topChromeHeight, bottom: isLiquidGlassSupported ? tabBarHeight : 0, right: 1 }}
+                scrollIndicator={indicator}
                 refreshControl={
                     <RefreshControl
                         colors={[themeColor]}
@@ -151,7 +157,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                     />
                 }
                 alwaysBounceHorizontal={false}
-                showsVerticalScrollIndicator={true}
+                showsVerticalScrollIndicator={!indicator}
                 onScroll={handleScroll}
                 scrollEventThrottle={16}
                 keyboardDismissMode={Platform.OS === 'android' ? 'none' : 'on-drag'}

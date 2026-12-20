@@ -34,7 +34,6 @@ import {
 import { feedHistory, isCampusCardRead } from '../../../../utils/campusSubscription';
 import useFeedImpressions, { feedViewability } from './useFeedImpressions';
 import { takePendingDigest } from '../../../../utils/campusDigest';
-import { trigger } from '../../../../utils/trigger';
 import HomeFeedCard from './HomeFeedCard';
 import { readAudience, useBulletinAudience } from '../utils/bulletinAudience';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
@@ -311,7 +310,7 @@ const fetchFeedUpdates = async ({ base, since, signal }) => {
 //     );
 // };
 
-const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPadding, bottomPadding, ...listProps }, ref) => {
+const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPadding, bottomPadding, scrollIndicator, ...listProps }, ref) => {
     const { theme } = useTheme();
     const { t, i18n } = useTranslation('common');
     const reducedMotion = useAppReducedMotion();
@@ -539,7 +538,6 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     }, [isLoading, noMoreData, t]);
 
     const onRefresh = useCallback(async () => {
-        trigger();
         logToFirebase('campus_feed_refresh', {
             trigger: loadMoreError === 'expired' ? 'expired' : 'pull',
         });
@@ -566,7 +564,6 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         });
         const since = Number.isInteger(revisionRef.current) ? revisionRef.current : undefined;
         const focus = focusKeysRef.current || undefined;
-        trigger();
         await loadFirstPage(since != null || focus ? { since, focus } : undefined);
         scrollToTop();
     }, [loadFirstPage, scrollToTop, pendingTotal]);
@@ -692,7 +689,6 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                                 onRefresh();
                                 return;
                             }
-                            trigger();
                             loadMoreData();
                         }}>
                         <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
@@ -710,7 +706,6 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     <ScalePressable
                         style={s.loadMore}
                         onPress={() => {
-                            trigger();
                             loadMoreData();
                         }}>
                         <Text style={{ ...uiStyle.defaultText, color: white, fontSize: scale(14) }}>
@@ -897,6 +892,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                     ) : null}
                     ListFooterComponent={renderLoadMoreView()}
                 />
+                {scrollIndicator}
                 {/* 骨架不佔列表高度，等第一張實卡排好才淡出。 */}
                 {showSkeleton && (isLoading || listData.length > 0) ? (
                     <Skeleton

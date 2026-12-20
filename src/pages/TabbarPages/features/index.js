@@ -19,6 +19,7 @@ import {
     SCROLL_EDGE_FADE_DISTANCE,
     ScrollEdgeContent,
 } from '../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
 import {
     SEARCH_FIELD_MIN_HEIGHT,
     TOP_SEGMENT_SEARCH_GAP,
@@ -293,6 +294,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
         SEARCH_FIELD_MIN_HEIGHT + 2 + TOP_SEGMENT_SEARCH_GAP,
     );
     const totalSearchHeaderHeight = topChromeHeight + searchHeaderHeight;
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(totalSearchHeaderHeight);
     const tabBarHeight =
         useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     const wiggleViewport = useWiggleViewport(
@@ -329,6 +331,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
     const handleSearchChromeScroll = useAnimatedScrollHandler({
         onScroll: event => {
             const offsetY = event.contentOffset.y;
+            updateIndicator(event);
             coastScrollY.set(offsetY);
             scheduleOnRN(handleSearchChromeScrollJS, offsetY);
         },
@@ -1081,13 +1084,15 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 importantForAccessibility={datesOpen ? 'no-hide-descendants' : 'auto'}
                 scrollsToTop={!datesOpen}
                 scrollEnabled={!isDraggingFrequent}
-                showsVerticalScrollIndicator={true}
+                showsVerticalScrollIndicator={!indicator}
                 contentInsetAdjustmentBehavior="never"
+                automaticallyAdjustsScrollIndicatorInsets={false}
                 automaticallyAdjustKeyboardInsets
                 keyboardShouldPersistTaps="handled"
                 scrollIndicatorInsets={{
                     top: totalSearchHeaderHeight,
-                    bottom: listBottomPad,
+                    bottom: isLiquidGlassSupported ? tabBarHeight : 0,
+                    right: 1,
                 }}
                 scrollEventThrottle={16}
                 onScrollBeginDrag={handleSearchChromeScrollBeginDrag}
@@ -1378,6 +1383,7 @@ function FeatureListPage({ navigation, datesOpen, setDatesOpen, coast, progress 
                 </View>
             </Animated.ScrollView>
             </GestureDetector>
+            {indicator}
             </ScrollEdgeContent>
 
             <View

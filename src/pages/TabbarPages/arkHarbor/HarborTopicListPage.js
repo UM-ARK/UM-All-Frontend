@@ -184,8 +184,9 @@ const HarborTopicListPage = ({ route, navigation }) => {
                 contentInsetAdjustmentBehavior={
                     isLiquidGlassSupported ? 'never' : 'automatic'
                 }
+                automaticallyAdjustsScrollIndicatorInsets={!isLiquidGlassSupported}
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    isLiquidGlassSupported ? { top: headerHeight, right: 1 } : undefined
                 }
                 refreshProgressViewOffset={
                     isLiquidGlassSupported ? headerHeight + verticalScale(8) : 0

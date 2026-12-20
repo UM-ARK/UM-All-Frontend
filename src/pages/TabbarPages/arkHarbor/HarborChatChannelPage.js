@@ -29,6 +29,7 @@ import TextInput from '../../../components/AppTextInput';
 import HyperlinkText from '../../../components/HyperlinkText';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {SCROLL_EDGE_FADE_DISTANCE} from '../../../components/TopScrollEdgeBackdrop';
+import {useAndroidScrollIndicator} from '../../../components/AndroidScrollIndicator';
 import HarborScrollEdgeBackdrop, {HarborBlurTarget} from './components/HarborScrollEdgeBackdrop';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {useWindowSizeClass} from '../../../utils/windowSizeClass';
@@ -794,7 +795,9 @@ const HarborChatChannelPage = ({navigation, route}) => {
         }
     }, [channelId, draft, flushDraft, isSending, loadLatest, reducedMotion, t, updateMessages, user]);
 
+    const {indicator, updateIndicator} = useAndroidScrollIndicator(headerHeight, composerHeight);
     const handleListScroll = useCallback(event => {
+        updateIndicator(event.nativeEvent);
         const offset = Math.max(0, Math.min(event.nativeEvent.contentOffset.y, SCROLL_EDGE_FADE_DISTANCE));
         if (offset !== edgeOffsetRef.current) {
             edgeOffsetRef.current = offset;
@@ -808,7 +811,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
         isNearEndRef.current =
             contentOffset.y + layoutMeasurement.height >=
             contentSize.height - NEAR_END_THRESHOLD;
-    }, [edgeScrollY]);
+    }, [edgeScrollY, updateIndicator]);
 
     const scrollToLatest = useCallback((animated = true) => {
         requestAnimationFrame(() => {
@@ -911,7 +914,9 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         ref={listRef}
                         contentContainerStyle={contentContainerStyle}
                         contentInsetAdjustmentBehavior="never"
-                        scrollIndicatorInsets={{top: headerHeight}}
+                        automaticallyAdjustsScrollIndicatorInsets={false}
+                        showsVerticalScrollIndicator={!indicator}
+                        scrollIndicatorInsets={{top: headerHeight, bottom: composerHeight, right: 1}}
                         data={messages}
                         keyExtractor={item => String(item.id)}
                         keyboardDismissMode="interactive"
@@ -981,6 +986,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         scrollEventThrottle={16}
                     />
                     </HarborBlurTarget>
+                    {indicator}
                     <View
                         pointerEvents="box-none"
                         onLayout={event => {

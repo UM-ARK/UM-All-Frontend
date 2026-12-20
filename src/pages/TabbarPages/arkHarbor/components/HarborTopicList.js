@@ -95,7 +95,9 @@ const HarborTopicList = ({
     ListHeaderComponent,
     contentContainerStyle,
     contentInsetAdjustmentBehavior = 'never',
+    automaticallyAdjustsScrollIndicatorInsets = true,
     scrollIndicatorInsets,
+    showsVerticalScrollIndicator = true,
     refreshProgressViewOffset = 0,
     onCapabilities,
     isTopicPressAllowed,
@@ -974,8 +976,9 @@ const HarborTopicList = ({
                     ListHeaderComponent={ListHeaderComponent}
                     contentContainerStyle={contentContainerStyle}
                     contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
+                    automaticallyAdjustsScrollIndicatorInsets={automaticallyAdjustsScrollIndicatorInsets}
                     scrollIndicatorInsets={scrollIndicatorInsets}
-                    showsVerticalScrollIndicator={true}
+                    showsVerticalScrollIndicator={showsVerticalScrollIndicator}
                     onScroll={onScroll}
                     onScrollBeginDrag={onScrollBeginDrag}
                     onScrollEndDrag={onScrollEndDrag}
@@ -1004,8 +1007,9 @@ const HarborTopicList = ({
             ListFooterComponent={footer}
             contentContainerStyle={contentContainerStyle}
             contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
+            automaticallyAdjustsScrollIndicatorInsets={automaticallyAdjustsScrollIndicatorInsets}
             scrollIndicatorInsets={scrollIndicatorInsets}
-            showsVerticalScrollIndicator={true}
+            showsVerticalScrollIndicator={showsVerticalScrollIndicator}
             onScroll={onScroll}
             onScrollBeginDrag={onScrollBeginDrag}
             onScrollEndDrag={onScrollEndDrag}

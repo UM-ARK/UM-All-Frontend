@@ -65,6 +65,8 @@ import CustomBottomSheet from '../../../../../utils/BottomSheet';
 import { useCourseChrome } from '../../context/CourseChromeContext';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import { ScrollEdgeContent } from '../../../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../../../components/AndroidScrollIndicator';
+import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
 import {
     getSlotKey,
 } from '../../hooks/useConflict';
@@ -409,10 +411,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const { width: windowWidth, height: windowHeight } = useWindowDimensions();
     const { topChromeHeight, moreMenuRef, addCourseRef } = useCourseChrome();
     const courseSimTopInset = topChromeHeight;
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(courseSimTopInset);
     const scrollY = useRef(new Animated.Value(0)).current;
     const handleTopScroll = useCallback(event => {
         scrollY.setValue(event.nativeEvent.contentOffset.y);
-    }, [scrollY]);
+        updateIndicator(event.nativeEvent);
+    }, [scrollY, updateIndicator]);
     const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     // iOS 原生 Tab 疊在場景上（含非液態玻璃）；Android JS Tab 已把內容推到 Tab 上方
     const floatingBottom = overlayTabBarOffset(tabBarHeight) + verticalScale(10);
@@ -1782,9 +1786,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 ref={verScroll}
                 keyboardDismissMode="on-drag"
                 contentInsetAdjustmentBehavior="never"
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                showsVerticalScrollIndicator={!indicator}
                 scrollIndicatorInsets={{
-                    top: topChromeHeight,
-                    bottom: floatingBottom,
+                    top: courseSimTopInset,
+                    bottom: isLiquidGlassSupported ? tabBarHeight : 0,
+                    right: 1,
                 }}
                 scrollEventThrottle={16}
                 onScroll={handleTopScroll}
@@ -1844,7 +1851,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     )}
                 </View>
             </ScrollView>
-
+            {indicator}
             </ScrollEdgeContent>
 
             {/* 有排課時才顯示具體／概覽切換；與 FAB 同層，bottom 見 floatingBottom */}

@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 
 import { createDrawerNavigator } from '@react-navigation/drawer';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useIsFocused } from '@react-navigation/native';
 import PagerView from 'react-native-pager-view';
@@ -43,6 +44,7 @@ import InfoSearchOverlay from '../info/components/InfoSearchOverlay';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborHeaderAction, { HEADER_ACTION_SIZE, HEADER_ICON_SIZE, nativeHarborHeaderItem } from './components/HarborHeaderAction';
 import HarborDrawerContent from './components/HarborDrawerContent';
+import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
 import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { harborTopicRowInsets } from './components/HarborTopicCard';
 import HarborTopicList from './components/HarborTopicList';
@@ -179,11 +181,13 @@ const HarborFeedPane = ({
     onScrollOffset,
 }) => {
     const source = useMemo(() => ({view}), [view]);
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(scrollIndicatorInsets.top);
     const handleScroll = useCallback(
         event => {
             onScrollOffset(view, event.nativeEvent.contentOffset.y);
+            updateIndicator(event.nativeEvent);
         },
-        [onScrollOffset, view],
+        [onScrollOffset, updateIndicator, view],
     );
 
     return (
@@ -197,12 +201,15 @@ const HarborFeedPane = ({
                 topicPressDelay={80}
                 highlightRow={Platform.OS === 'ios'}
                 contentContainerStyle={contentContainerStyle}
+                automaticallyAdjustsScrollIndicatorInsets={false}
                 scrollIndicatorInsets={scrollIndicatorInsets}
+                showsVerticalScrollIndicator={Platform.OS !== 'android'}
                 refreshProgressViewOffset={refreshProgressViewOffset}
                 onTopicPress={onTopicPress}
                 onScroll={handleScroll}
                 isActive={isActive}
             />
+            {indicator}
         </View>
     );
 };
@@ -214,10 +221,9 @@ const ForumPage = ({ navigation }) => {
     const { theme } = useTheme();
     const { isCompact, isExpanded } = useWindowSizeClass();
     const useNativeHeader = isLiquidGlassSupported && !isExpanded;
-    const useNativeLiquidGlassHeader =
-        useNativeHeader && isLiquidGlassSupported;
     const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
     const insets = useSafeAreaInsets();
+    const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     const backgroundColor = isCompact ? theme.harbor_bg_color : theme.bg_color;
     const { t } = useTranslation('harbor');
     const {
@@ -485,12 +491,14 @@ const ForumPage = ({ navigation }) => {
         }),
         [stickyHeaderHeight],
     );
+    // 兩種頂欄高度都已包含狀態欄，只有浮動底欄會覆蓋列表。
     const scrollIndicatorInsets = useMemo(
-        () =>
-            useNativeLiquidGlassHeader
-                ? { top: stickyHeaderHeight }
-                : undefined,
-        [stickyHeaderHeight, useNativeLiquidGlassHeader],
+        () => ({
+            top: contentContainerStyle.paddingTop,
+            bottom: isLiquidGlassSupported ? tabBarHeight : 0,
+            right: 1,
+        }),
+        [contentContainerStyle, tabBarHeight],
     );
     const refreshProgressViewOffset = stickyHeaderHeight + verticalScale(8);
 
