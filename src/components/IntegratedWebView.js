@@ -17,7 +17,6 @@ import { scale } from 'react-native-size-matters';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import { useTheme } from './ThemeContext';
-import { trigger } from '../utils/trigger';
 
 const IntegratedWebView = ({
     source,
@@ -52,13 +51,11 @@ const IntegratedWebView = ({
 
     // 點擊後退按鈕觸發
     const handleBackPress = () => {
-        trigger();
         webViewRef.current.goBack();
     };
 
     // 點擊前進按鈕觸發
     const handleForwardPress = () => {
-        trigger();
         webViewRef.current.goForward();
     };
 

@@ -4,7 +4,6 @@ import { Pressable, StyleSheet } from 'react-native';
 import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
 import { scale } from 'react-native-size-matters';
 
-import { trigger } from '../utils/trigger';
 import { isLiquidGlassSupported } from '../utils/glassEffect';
 
 const DeepLinkShareButton = ({ accessibilityLabel, onPress, themeColor }) => (
@@ -12,7 +11,6 @@ const DeepLinkShareButton = ({ accessibilityLabel, onPress, themeColor }) => (
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={() => {
-            trigger();
             onPress();
         }}
         style={styles.button}>
@@ -52,7 +50,6 @@ export const getDeepLinkShareHeaderOptions = ({
                     },
                     tintColor: themeColor,
                     onPress: () => {
-                        trigger();
                         onPress();
                     },
                 },

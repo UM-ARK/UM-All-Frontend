@@ -70,7 +70,7 @@ it('並排與全寬按鈕保留膠囊及觸控高度，按操作層級配色', a
     expect(StyleSheet.flatten(find('Button').style)).toMatchObject({ minHeight: 44, flex: 1 });
 });
 
-it('停用或處理中不能重複提交，恢復後可重試，按一次只觸發一次輕觸', async () => {
+it('停用或處理中不能重複提交，恢復後可重試，按下不震動', async () => {
     for (const busy of [false, true]) {
         await render({ disabled: !busy, busy });
         const button = find('Button');
@@ -86,16 +86,14 @@ it('停用或處理中不能重複提交，恢復後可重試，按一次只觸�
     expect(find('Text').children).toBe('儲存');
     find('Button').onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
-    expect(trigger).toHaveBeenCalledTimes(1);
-    expect(trigger).toHaveBeenCalledWith();
+    expect(trigger).not.toHaveBeenCalled();
 });
 
-it('外連保留連結語意和完整標籤，沿用回調的觸覺回饋', async () => {
+it('外連保留連結語意和完整標籤，按下不震動', async () => {
     await render({
         label: '前往',
         accessibilityRole: 'link',
         accessibilityLabel: '在 Harbor Web 查看個人資料',
-        haptic: false,
     });
     expect(find('Button').accessibilityRole).toBe('link');
     expect(find('Button').accessibilityLabel).toBe('在 Harbor Web 查看個人資料');
@@ -134,7 +132,7 @@ it('組隊時間未可提交時仍可取消，提交中只在確定鍵顯示進�
     await show({ disabled: false });
     action('確定').onPress();
     expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(trigger).toHaveBeenCalledTimes(2);
+    expect(trigger).not.toHaveBeenCalled();
     await show({ confirming: true });
     expect(action('取消').accessibilityState).toEqual({ disabled: true, busy: false });
     expect(action('確定').accessibilityState).toEqual({ disabled: true, busy: true });

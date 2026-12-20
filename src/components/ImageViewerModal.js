@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
 import { useAppReducedMotion } from '../contexts/ReducedMotionContext';
 import { useWindowSizeClass } from '../utils/windowSizeClass';
-import { trigger } from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import { uiStyle, useTheme } from './ThemeContext';
@@ -77,7 +76,6 @@ function ImageCanvas({
         if (waiting && (ratio !== undefined || index !== initialIndex)) { onReady(); }
     }, [index, initialIndex, onReady, ratio, waiting]);
     const retry = () => {
-        trigger();
         onRatio(uri, undefined);
         setAttempts(prev => ({ ...prev, [uri]: (prev[uri] || 0) + 1 }));
     };

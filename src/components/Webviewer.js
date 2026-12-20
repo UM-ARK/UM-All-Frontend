@@ -8,7 +8,6 @@ import ScalePressable from './ScalePressable';
 import { themes, uiStyle } from './ThemeContext';
 import IntegratedWebView from './IntegratedWebView';
 import { ARK_WIKI } from '../utils/pathMap';
-import { trigger } from '../utils/trigger';
 import ModalBottom from '../components/ModalBottom';
 
 import { Header } from '@rneui/themed';
@@ -67,7 +66,6 @@ class WebViewer extends Component {
 
     // 切換Webview刷新標識
     triggerRefresh = () => {
-        trigger();
         this.setState({ needRefresh: !this.state.needRefresh });
         this.setState({ isShowModal: false });
     };
@@ -79,7 +77,6 @@ class WebViewer extends Component {
 
     // 打開/關閉底部Modal
     tiggerModalBottom = () => {
-        trigger();
         this.setState({ isShowModal: !this.state.isShowModal });
     };
 
@@ -104,7 +101,6 @@ class WebViewer extends Component {
                     leftComponent={
                         <ScalePressable
                             onPress={() => {
-                                trigger();
                                 this.props.navigation.goBack();
                             }}>
                             <PhosphorFeatureIcon
@@ -164,7 +160,6 @@ class WebViewer extends Component {
                                     <ScalePressable
                                         style={{ ...s.iconContainer }}
                                         onPress={() => {
-                                            trigger();
                                             this.tiggerModalBottom();
                                             Linking.openURL(url);
                                         }}>

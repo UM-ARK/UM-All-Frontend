@@ -18,7 +18,7 @@
 - **篩選與分段切換**：選課頁的小型文字篩選（如搵課 CMRE／GE）複用 `CourseFilterChip`；頁內滑塊式分段切換用 `SegmentedTabControl`（計劃修讀狀態用 `inset medium fullWidth`），導覽列用 `NativeHeaderSegmentControl`。勿逐頁自製選中樣式。
 - **大按鈕**：表單提交、底部面板及並排確認用 `SheetActionButton`。同一組最多一個實心主操作，次要、取消及破壞性操作按 `.agents/rules/ui-layout-design.md` 選 `variant`。勿在頁面另寫膠囊樣式或重複觸發輕觸回饋。
 - **主題與排版**：顏色全取 `useTheme()`（`src/components/ThemeContext.js`），日常容器用 `theme.tonal` 淺底配原色前景，跨平台陰影用 `theme.viewShadow`（勿手寫 `shadowColor`/`elevation`），文字套 `uiStyle.defaultText` 與 `scale()`。
-- **按壓、觸覺與動效**：用 `ScalePressable` + `trigger()`（禁按下鋪淺藍底）；`trigger()` 的 `success`/`warning`/`error` **僅在結果確定後觸發**（刪除確認鈕用 `tap`，成功才用 `success`）；Modal 轉場與程式化捲動須尊重 `useAppReducedMotion()`。
+- **按壓、觸覺與動效**：一般按壓用 `ScalePressable`，預設不震動（禁按下鋪淺藍底）。僅在長按功能生效、開始拖曳或索引預覽，以及重要提交結果確定時用 `trigger(類型)` 一次。Modal 轉場與程式化捲動須尊重 `useAppReducedMotion()`。
 - **液態玻璃**：每頁只點綴 2–4 個懸浮點（如導覽列、Tabbar、FAB），`isLiquidGlassSupported` 為 `false` 時須手動提供實色／`theme.glass` 與 `theme.viewShadow` 降級。
 - **寬屏響應式**：一律用 `useWindowSizeClass()`（`isExpanded`、`WIDE_CONTENT_MAX_WIDTH`）做「分殼不分內容」，禁止自寫 `width >= 768` 等魔法斷點或為排版分叉 `.web.js`。
 - **列表與鍵盤**：新增或重構動態內容列表（如重要日期、搜尋結果、公告）一律用 `@shopify/flash-list` 的 `FlashList`，每個項目獨立交給 `renderItem`。即使目前資料少，也不可用 `ScrollView` 配 `.map()` 一次渲染整份列表。`.map()` 可用於整理資料或渲染列內固定欄位。含輸入框時，列表用 `renderScrollComponent={KeyboardAwareScrollView}`（參考 `ImportantDatesPanel.js`），一般表單用 `KeyboardAwareScrollView`。

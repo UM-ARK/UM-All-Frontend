@@ -32,7 +32,6 @@ import {
     getHarborChatNotice,
 } from '../utils/harbor/harborChat';
 import {logToFirebase} from '../utils/firebaseAnalytics';
-import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import AnimatedActionIcon from './AnimatedActionIcon';
 import ScalePressable from './ScalePressable';
@@ -68,7 +67,6 @@ const AppShareAvatar = ({channel, selected, onPress}) => {
             accessibilityRole="button"
             accessibilityState={{selected}}
             onPress={() => {
-                trigger();
                 onPress(channel);
             }}
             style={styles.chatItem}>
@@ -202,7 +200,6 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         if (!payload) {
             return;
         }
-        trigger();
         const sharePayload = payload;
         hideSheet(() => {
             Share.share(
@@ -250,7 +247,6 @@ const AppShareSheet = ({visible, payload, onClose}) => {
         if (!payload?.url) {
             return;
         }
-        trigger();
         try {
             if (!await Clipboard.setStringAsync(payload.url)) {
                 logToFirebase('share', {
@@ -346,7 +342,6 @@ const AppShareSheet = ({visible, payload, onClose}) => {
                         accessibilityRole="button"
                         hitSlop={scale(8)}
                         onPress={() => {
-                            trigger();
                             hideSheet();
                         }}
                         style={styles.closeButton}>

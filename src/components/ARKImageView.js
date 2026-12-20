@@ -15,7 +15,6 @@ import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/component
 import { openLink } from '../utils/browser';
 import { handleImageDownload } from '../utils/fileKits';
 import { getImageQrDisplayHost, getImageQrHttpUrl, normalizeImageQrResults } from '../utils/imageQrKits';
-import { trigger } from '../utils/trigger';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
@@ -142,7 +141,6 @@ const ImageQrResultSheet = ({
     t,
 }) => {
     const handleCopy = value => {
-        trigger();
         Clipboard.setStringAsync(value);
         Toast.show(t('已複製二維碼內容'));
     };
@@ -324,7 +322,6 @@ const ARKImageView = forwardRef((props, ref) => {
         const imageUri = processedImages[imageIndex]?.uri;
         if (!imageUri) { return; }
 
-        trigger();
         pendingQrLinkRef.current = null;
         qrSheetRef.current?.hide();
         setQrScanning(true);
@@ -375,7 +372,6 @@ const ARKImageView = forwardRef((props, ref) => {
     }, [processedImages, qrScanning, t]);
 
     const handleOpenQrLink = useCallback(url => {
-        trigger();
         pendingQrLinkRef.current = url;
         qrSheetRef.current?.hide();
     }, []);
@@ -406,7 +402,6 @@ const ARKImageView = forwardRef((props, ref) => {
         }
 
         if (actualUrl) {
-            trigger();
             handleImageDownload(actualUrl);
         }
     }, [originalImages]);
@@ -425,7 +420,6 @@ const ARKImageView = forwardRef((props, ref) => {
         const bottomPadding = Math.max(insets.bottom, scale(20));
 
         const onPressClose = () => {
-            trigger();
             onClose();
         };
 

@@ -5,7 +5,6 @@ import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/component
 
 import ScalePressable from './ScalePressable';
 import { useTheme } from './ThemeContext';
-import { trigger } from '../utils/trigger';
 
 const BUTTON_SIZE = 36;
 
@@ -23,7 +22,6 @@ export default function ImmersiveHeaderBackButton({ navigation }) {
             accessibilityLabel="返回"
             hitSlop={8}
             onPress={() => {
-                trigger();
                 navigation.goBack();
             }}
             style={styles.pressable}>

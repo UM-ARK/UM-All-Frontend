@@ -11,7 +11,6 @@ import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/component
 import {openLink} from '../utils/browser';
 import {logToFirebase} from '../utils/firebaseAnalytics';
 import {GITHUB_DONATE} from '../utils/pathMap';
-import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import {uiStyle, useTheme} from './ThemeContext';
@@ -32,7 +31,6 @@ const SupportUsSheet = ({visible, source, onClose}) => {
     }, []);
 
     const handleOpenChannel = useCallback((funcName, url) => {
-        trigger();
         const openChannel = () => {
             logToFirebase(
                 'funcUse',
@@ -115,7 +113,6 @@ const SupportUsSheet = ({visible, source, onClose}) => {
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() => {
-                            trigger();
                             hideSheet();
                         }}
                         style={[
@@ -185,7 +182,6 @@ const SupportUsSheet = ({visible, source, onClose}) => {
                 <ScalePressable
                     accessibilityRole="button"
                     onPress={() => {
-                        trigger();
                         hideSheet();
                     }}
                     style={styles.cancelButton}>

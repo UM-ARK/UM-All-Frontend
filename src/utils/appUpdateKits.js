@@ -5,7 +5,6 @@ import * as Device from 'expo-device';
 import { getUtils } from '@react-native-firebase/app';
 import { APPSTORE_URL, BASE_HOST, BASE_URI, GET, GITHUB_RELEASE_URL, PLAYSTORE_URL } from './pathMap';
 import { versionStringCompare } from './versionKits';
-import { trigger } from './trigger';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage } from './storageKits';
 
 export const APP_UPDATE_COOLDOWN_MS = 5 * 24 * 60 * 60 * 1000;
@@ -369,7 +368,6 @@ export function showAppStoreUpdateAlert(serverInfo) {
             style: 'default',
             isPreferred: true,
             onPress: () => {
-                trigger();
                 const url = getPrimaryAppUpdateUrl();
                 openAppUpdateUrl(url);
             },

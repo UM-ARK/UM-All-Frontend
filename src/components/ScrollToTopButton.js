@@ -8,7 +8,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ThemeContext } from './ThemeContext';
-import { trigger } from '../utils/trigger';
 import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,7 +85,6 @@ const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, onScrollToT
 
     // 回頂功能
     const handleScrollToTop = () => {
-        trigger(); // 觸覺反饋
         if (virtualizedListRef?.current?.scrollToOffset) {
             // VirtualizedList
             virtualizedListRef.current.scrollToOffset({ offset: 0, animated: true });

@@ -146,7 +146,7 @@ describe('SupportUsSheet', () => {
             githubButton.onPress();
         });
 
-        expect(trigger).toHaveBeenCalledTimes(1);
+        expect(trigger).not.toHaveBeenCalled();
         expect(mockSheetHide).toHaveBeenCalledTimes(1);
         expect(openLink).not.toHaveBeenCalled();
         expect(logToFirebase).not.toHaveBeenCalled();

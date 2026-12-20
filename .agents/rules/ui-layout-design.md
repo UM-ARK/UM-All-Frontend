@@ -23,7 +23,7 @@
 
 - 以 `style` 設定外距、寬度或 flex。預設最小高度 50，三鍵並排或短屏可用 `compact`（最小高度 44）。長文案容許換行，動態人名可用 `numberOfLines` 並保留完整無障礙標籤。
 - `busy` 只給正在執行的操作，互斥操作用 `disabled`。多種同級輸出可全部用淺底。資料可提交時用主色，成功才顯示完成剔號。失敗保留輸入並提示重試。
-- 元件預設處理按壓和一次 `trigger()`。共用回調已有觸覺回饋時傳 `haptic={false}`。圖標用 `leadingIcon`／`trailingIcon`，分享、連結和外連優先用 `AnimatedActionIcon`。
+- 元件只處理按壓的視覺回饋，重要提交的觸覺回饋由處理結果的回調負責。圖標用 `leadingIcon`／`trailingIcon`，分享、連結和外連優先用 `AnimatedActionIcon`。
 
 ## 二、按壓、動效與液態玻璃
 
@@ -41,9 +41,9 @@
 
 ## 三、觸覺回饋語意（`trigger()`）
 
-- 所有可互動元件應有觸覺回饋；語意分類詳見 `src/utils/trigger.js`。
-- 一般點擊用 `trigger()`（`tap`）；分段控制／篩選單次變更用 `selection`；滑桿／連續刻度用 `tick`（避免逐幀觸發）；選單開啟用 `context`；二態切換用 `toggleOn`/`toggleOff`。
-- **`success`／`warning`／`error` 僅於結果確定後觸發**，不可在按鈕按下瞬間誤用。破壞性操作本身不是 `error`：確認鈕用 `tap`，刪除成功後用 `success`，失敗才用 `error`。
+- 一般互動預設不震動。導覽、分段、篩選、開關、普通選單、讚好、複製和表單按鈕只提供視覺回饋，不在 `onPressIn` 觸發震動，也不疊加原生控制項的回饋。
+- 自訂長按功能生效用 `longPress`，開始拖曳或塗抹用 `dragStart`，進入索引預覽用 `preview`。每次手勢只觸發一次，移過選項、換位、放手和取消均不補震。
+- **重要提交只在結果確定後回饋一次**。建立話題、建立組隊、匯入課表等成功用 `success`，部分提交失敗用 `warning`，重要提交失敗或資料衝突用 `error`。普通回覆、日常儲存及載入失敗沿用畫面提示。
 
 ## 四、寬屏響應式佈局與 `.web.js` 邊界
 

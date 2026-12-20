@@ -3,7 +3,6 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Check } from 'phosphor-react-native/src/icons/Check';
 import { scale, verticalScale } from 'react-native-size-matters';
 
-import { trigger } from '../utils/trigger';
 import Text from './AppText';
 import IconMotion from './IconMotion';
 import ScalePressable from './ScalePressable';
@@ -22,7 +21,7 @@ function buttonColors(theme, variant) {
 
 export default function SheetActionButton({
     label, onPress, style, disabled, busy, checked, leadingIcon, trailingIcon,
-    variant = 'primary', compact = false, haptic = true, numberOfLines,
+    variant = 'primary', compact = false, numberOfLines,
     accessibilityLabel = label, accessibilityRole = 'button',
 }) {
     const { theme } = useTheme();
@@ -68,7 +67,6 @@ export default function SheetActionButton({
             onPressOut={() => setPressed(false)}
             onPress={() => {
                 if (blocked) return;
-                if (haptic) trigger();
                 return onPress();
             }}>
             {content}

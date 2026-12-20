@@ -16,7 +16,6 @@ import {
     isHuaweiLikeDevice,
     parseAppUpdateSections,
 } from '../utils/appUpdateKits';
-import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import SheetActionButton from './SheetActionButton';
@@ -69,7 +68,6 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
     }, [visible]);
 
     const hideSheet = afterClose => {
-        trigger();
         closeActionRef.current = afterClose;
         sheetRef.current?.hide();
     };
@@ -192,7 +190,6 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                     <View style={[styles.updateActions, compactHeight && styles.compactUpdateActions]}>
                         <SheetActionButton
                             label={primaryLabel}
-                            haptic={false}
                             compact={compactHeight}
                             style={compactHeight && styles.compactUpdateButton}
                             leadingIcon={isAndroid ? <PhosphorFeatureIcon weight="regular" name={googlePlayAvailable ? 'google-play-logo' : 'globe'} size={scale(18)} color={theme.trueWhite} accessible={false} /> : null}
@@ -204,7 +201,6 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                             <SheetActionButton
                                 variant="tonal"
                                 label={googlePlayAvailable ? t('前往官網下載更新') : t('前往 GitHub 下載 APK')}
-                                haptic={false}
                                 compact={compactHeight}
                                 style={compactHeight && styles.compactUpdateButton}
                                 leadingIcon={<PhosphorFeatureIcon weight="regular" name={secondaryChannel.icon} size={scale(18)} color={theme.accentForeground} accessible={false} />}
@@ -236,7 +232,6 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                     <SheetActionButton
                         variant="text"
                         label={t('稍後再說')}
-                        haptic={false}
                         onPress={() => hideSheet(onDismissLater)}
                     />
                     {isPreviewMode ? (

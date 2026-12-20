@@ -2,7 +2,6 @@ import React from 'react';
 import { Linking } from 'react-native';
 
 import { useTheme } from '../components/ThemeContext';
-import { trigger } from '../utils/trigger';
 import { openLink } from '../utils/browser';
 
 import Hyperlink from 'react-native-hyperlink';
@@ -23,7 +22,6 @@ const HyperlinkText = ({ children, title, linkStyle, style, navigation, beforeJu
     };
 
     const handleHyperLink = (url, text) => {
-        trigger();
         if (beforeJump) {
             beforeJump();
         }
@@ -43,7 +41,6 @@ const HyperlinkText = ({ children, title, linkStyle, style, navigation, beforeJu
     };
 
     const copyToClipboard = (url, text) => {
-        trigger();
         Clipboard.setStringAsync(text);
         Toast.show({
             type: 'arkToast',
