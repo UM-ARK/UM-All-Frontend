@@ -19,7 +19,7 @@ const SupportUsSection = ({onPress, outlined = false, style}) => {
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={t('支持我們')}
-            accessibilityHint={t('選擇你方便的支持方式')}
+            accessibilityHint={t('查看捐贈方式')}
             style={[
                 styles.card,
                 {backgroundColor: theme.white},

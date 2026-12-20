@@ -10,7 +10,7 @@ import {useAppReducedMotion} from '../contexts/ReducedMotionContext';
 import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {openLink} from '../utils/browser';
 import {logToFirebase} from '../utils/firebaseAnalytics';
-import {AFD_UMACARK, GITHUB_DONATE} from '../utils/pathMap';
+import {GITHUB_DONATE} from '../utils/pathMap';
 import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
@@ -50,16 +50,6 @@ const SupportUsSheet = ({visible, source, onClose}) => {
     }, [hideSheet, source]);
 
     const channels = [
-        {
-            key: 'afdian',
-            icon: 'heart',
-            iconBackground: theme.featureIconTones.pink.background,
-            iconColor: theme.featureIconTones.pink.foreground,
-            title: t('愛發電'),
-            description: t('前往愛發電主頁贊助支持'),
-            funcName: 'donate_afdian',
-            url: AFD_UMACARK,
-        },
         {
             key: 'github',
             icon: 'github-logo',
@@ -117,7 +107,7 @@ const SupportUsSheet = ({visible, source, onClose}) => {
                             {t('支持我們')}
                         </Text>
                         <Text style={[styles.subtitle, {color: theme.black.third}]}>
-                            {t('選擇你方便的支持方式')}
+                            {t('查看捐贈方式')}
                         </Text>
                     </View>
                     <ScalePressable
