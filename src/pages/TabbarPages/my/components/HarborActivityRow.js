@@ -10,7 +10,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { ARK_HARBOR_AVATAR } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import { HarborListBubble } from '../../arkHarbor/components/HarborBubbleList';
 import { HarborReactionIcon } from '../../arkHarbor/topicDetail/HarborReactionControl';
 import {
@@ -80,7 +79,6 @@ const HarborActivityLeading = ({
                 accessibilityLabel={username}
                 onPress={event => {
                     event.stopPropagation?.();
-                    trigger();
                     onPress(username);
                 }}
                 style={({pressed}) => [
@@ -120,7 +118,6 @@ const HarborActivityRow = ({
         : t(meta.label);
 
     const openItem = () => {
-        trigger();
         onPress(item);
     };
     const details = (

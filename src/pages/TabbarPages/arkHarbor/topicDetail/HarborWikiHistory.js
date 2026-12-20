@@ -9,7 +9,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {fetchHarborWikiRevision, stripHtml} from '../../../../utils/harbor/harborApi';
-import {trigger} from '../../../../utils/trigger';
 
 // 保留連結文字。若改的是目的地，再列出可讀的網址。
 function readableLine(text, includeUrls = false) {
@@ -112,7 +111,6 @@ export default function HarborWikiHistory({postId}) {
         <ScalePressable
             accessibilityRole="button"
             onPress={() => {
-                trigger();
                 if (revision == null) {
                     setShowAll(true);
                     return;

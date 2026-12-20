@@ -20,7 +20,6 @@ import {useTranslation} from 'react-i18next';
 
 import {useTheme} from '../../../components/ThemeContext';
 import {openHarborComposer} from '../../../utils/harbor/harborNavigation';
-import {trigger} from '../../../utils/trigger';
 import InfoSharedSearchBar from '../info/components/InfoSharedSearchBar';
 import useHarborSearchBar from './search/useHarborSearchBar';
 import HarborSearchPanel from './search/HarborSearchPanel';
@@ -212,13 +211,11 @@ const HarborSearchContent = ({route, navigation, searchBar, embedded = false, on
             {
                 text: t('取消'),
                 style: 'cancel',
-                onPress: () => trigger(),
             },
             {
                 text: t('清除'),
                 style: 'destructive',
                 onPress: async () => {
-                    trigger();
                     await clearHistory();
                 },
             },
@@ -298,7 +295,6 @@ const HarborSearchContent = ({route, navigation, searchBar, embedded = false, on
                 query={query}
                 order={criteria.order}
                 isSearchFocused={isSearchFocused}
-                headerHeight={embedded ? 0 : headerHeight}
                 onCollapseSearch={collapseSearchFocus}
                 onResultPress={handleResultPress}
                 onAuthorPress={handleAuthorPress}

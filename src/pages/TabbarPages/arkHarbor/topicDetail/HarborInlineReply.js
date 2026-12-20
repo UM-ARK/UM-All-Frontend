@@ -9,7 +9,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { getReplyContext } from '../../../../utils/eventDiscussionId';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../utils/trigger';
 import HarborReplyFields, { ReplyInputRow } from '../composer/HarborReplyFields';
 import { useHarborComposer } from '../composer/useHarborComposer';
 import { useHarborComposerImages } from '../composer/useHarborComposerImages';
@@ -139,7 +138,6 @@ const HarborInlineReply = ({
                 accessibilityRole="button"
                 disabled={composer.isRetryBlocked}
                 onPress={() => {
-                    trigger();
                     composer.loadComposerData({ forceRefresh: true });
                 }}
                 style={[styles.panel, { backgroundColor: theme.white }]}>
@@ -160,7 +158,6 @@ const HarborInlineReply = ({
             imagesState={images}
             inputRef={inputRef}
             onClearTarget={() => {
-                trigger();
                 setTarget(null);
             }}
             onEditing={focused => {

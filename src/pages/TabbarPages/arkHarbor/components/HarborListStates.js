@@ -7,7 +7,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { SkeletonBone } from '../../../../components/Skeleton';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { harborTopicCardInsets, harborTopicRowAvatarSize, harborTopicRowInsets } from './HarborTopicCard';
 
@@ -88,7 +87,6 @@ export const HarborFullState = ({
                     accessibilityState={{ disabled: actionDisabled }}
                     disabled={actionDisabled}
                     onPress={() => {
-                        trigger();
                         onAction();
                     }}
                     style={[
@@ -149,7 +147,6 @@ export const HarborInlineRetry = ({
                 disabled={disabled}
                 hitSlop={scale(8)}
                 onPress={() => {
-                    trigger();
                     onRetry();
                 }}
                 style={[

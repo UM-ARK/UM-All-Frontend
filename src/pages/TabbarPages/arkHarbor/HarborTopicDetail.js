@@ -60,7 +60,6 @@ import {
     ARK_HARBOR_TOPIC_SHARE_URL,
     ARK_HARBOR_TOPIC_URL,
 } from '../../../utils/pathMap';
-import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {
     findHarborWikiIndexSection,
@@ -992,13 +991,11 @@ const HarborTopicDetail = ({
                     {
                         text: t('取消'),
                         style: 'cancel',
-                        onPress: trigger,
                     },
                     {
                         text: t('刪除'),
                         style: 'destructive',
                         onPress: async () => {
-                            trigger();
                             const deleted = await deletePost(post);
                             if (deleted && isFirstPost) {
                                 navigation.goBack();
@@ -1026,7 +1023,6 @@ const HarborTopicDetail = ({
         if (!linkedArkEventId || isOpeningEvent) {
             return;
         }
-        trigger();
         if (isClubEventId(linkedArkEventId)) {
             navigation.navigate('EventDetail', { eventId: linkedArkEventId });
             return;
@@ -1051,7 +1047,6 @@ const HarborTopicDetail = ({
     }, [isOpeningEvent, linkedArkEventId, navigation, t]);
 
     const openOriginalTopic = useCallback(() => {
-        trigger();
         openLink({
             URL: ARK_HARBOR_TOPIC_URL(
                 topicId,
@@ -1068,7 +1063,6 @@ const HarborTopicDetail = ({
         if (!firstPost) {
             return;
         }
-        trigger();
         const actions = buildHarborPostMoreActions({
             post: firstPost,
             topic,
@@ -1520,7 +1514,6 @@ const HarborTopicDetail = ({
                 </Text>
                 <ScalePressable
                     onPress={() => {
-                        trigger();
                         loadTopic();
                     }}
                     style={[
@@ -1702,7 +1695,6 @@ const HarborTopicDetail = ({
                         }
                         refreshing={isRefreshing}
                         onRefresh={() => {
-                            trigger();
                             loadTopic({ refresh: true, force: true });
                         }}
                     />
@@ -1804,7 +1796,6 @@ const HarborTopicDetail = ({
                             postNumber: currentPostNumber,
                         })}
                         onPress={() => {
-                            trigger();
                             togglePostCollapsed(currentPostNumber);
                         }}
                         style={({ pressed }) => [
@@ -1833,7 +1824,6 @@ const HarborTopicDetail = ({
             {pendingNewPostIds.length > 0 ? (
                 <ScalePressable
                     onPress={() => {
-                        trigger();
                         loadNewReplies();
                     }}
                     style={[

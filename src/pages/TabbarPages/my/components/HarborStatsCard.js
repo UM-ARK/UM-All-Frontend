@@ -9,7 +9,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
-import {trigger} from '../../../../utils/trigger';
 import HarborSectionHeader from './HarborSectionHeader';
 import {myCardStyles} from './myCardStyles';
 
@@ -79,7 +78,6 @@ const HarborStatsCard = ({title, items}) => {
                                     item.label,
                                 )}`}
                                 onPress={() => {
-                                    trigger();
                                     item.onPress();
                                 }}
                                 style={itemStyle}>

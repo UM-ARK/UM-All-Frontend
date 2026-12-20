@@ -24,7 +24,6 @@ import {
     buildHarborCategoryRows,
     getHarborCategoryKey,
 } from '../../../../utils/harbor/harborCategories';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from '../components/HarborCategoryIcon';
 
@@ -87,7 +86,6 @@ const SearchOptionModal = ({
                     accessibilityRole="button"
                     accessibilityState={{selected}}
                     onPress={() => {
-                        trigger();
                         onSelect(item.value);
                     }}
                     style={[
@@ -145,7 +143,6 @@ const SearchOptionModal = ({
                             hitSlop={scale(8)}
                             onPress={event => {
                                 event.stopPropagation?.();
-                                trigger();
                                 handleToggleCategory(item);
                             }}
                             style={styles.optionToggle}>
@@ -188,7 +185,6 @@ const SearchOptionModal = ({
             transparent
             animationType={reducedMotion ? 'none' : 'fade'}
             onRequestClose={() => {
-                trigger();
                 onClose();
             }}>
             <View style={styles.modalPage}>
@@ -196,7 +192,6 @@ const SearchOptionModal = ({
                     accessibilityRole="button"
                     accessibilityLabel={t('關閉')}
                     onPress={() => {
-                        trigger();
                         onClose();
                     }}
                     style={[
@@ -228,7 +223,6 @@ const SearchOptionModal = ({
                             accessibilityLabel={t('關閉')}
                             hitSlop={scale(8)}
                             onPress={() => {
-                                trigger();
                                 onClose();
                             }}
                             style={styles.modalCloseButton}>

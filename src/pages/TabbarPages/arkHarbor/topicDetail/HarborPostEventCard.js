@@ -14,7 +14,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
 import { openLink } from '../../../../utils/browser';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import styles from './styles';
 
@@ -100,7 +99,6 @@ const HarborPostEventCard = memo(({ event, postUrl }) => {
             accessibilityRole="link"
             accessibilityLabel={event.name || t('活動')}
             onPress={() => {
-                trigger();
                 if (postUrl) {
                     openLink({ URL: postUrl, mode: 'fullScreen' });
                 }

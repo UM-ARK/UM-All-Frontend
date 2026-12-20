@@ -7,7 +7,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { GlassView, isLiquidGlassSupported } from '../../../../utils/glassEffect';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
 export const HEADER_ACTION_SIZE = Math.min(scale(38), 44);
@@ -50,7 +49,6 @@ export const nativeHarborHeaderItem = ({ label, icon, disabled, badge, primary, 
     } : {}),
     ...(badge != null ? { badge: { value: badge, style: { backgroundColor: theme.unread } } } : {}),
     onPress: () => {
-        trigger();
         onPress();
     },
 });
@@ -69,7 +67,6 @@ const HarborHeaderAction = ({ label, icon, onPress, disabled, badge, primary = f
             hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
             disabled={disabled}
             onPress={() => {
-                trigger();
                 onPress();
             }}>
             <Surface

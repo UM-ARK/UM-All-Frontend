@@ -8,7 +8,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
 import { PROGRAMME_LEVELS } from '../../../../utils/courseProgramme';
-import { trigger } from '../../../../utils/trigger';
 import { splitCourseCode } from '../../course/pages/what2Reg/utils/courseCode';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import styles from './styles';
@@ -69,7 +68,6 @@ const HarborCourseMentionCard = memo(
                         : course.courseCode
                 }
                 onPress={() => {
-                    trigger();
                     onPressCourse?.(course);
                 }}
                 style={[

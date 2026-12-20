@@ -18,7 +18,6 @@ import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {ARK_HARBOR, USER_AGREE} from '../../../../utils/pathMap';
-import {trigger} from '../../../../utils/trigger';
 
 const GUIDELINES_URL = `${ARK_HARBOR}/guidelines`;
 
@@ -35,7 +34,6 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
     }, [visible]);
 
     const handleCancel = () => {
-        trigger();
         logToFirebase('harbor_login_consent', {
             action: 'cancel',
             source: 'consent_modal',
@@ -55,7 +53,6 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
     };
 
     const openDocument = url => {
-        trigger();
         openLink({URL: url});
     };
 
@@ -171,7 +168,6 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
                             pressed && {opacity: 0.75},
                         ]}
                         onPress={() => {
-                            trigger();
                             setAgreed(current => !current);
                         }}>
                         <PhosphorFeatureIcon
@@ -202,7 +198,6 @@ const HarborLoginConsentModal = ({visible, onCancel, onConfirm}) => {
                             style={{flex: 1}}
                             variant="secondary"
                             label={t('取消')}
-                            haptic={false}
                             onPress={handleCancel}
                         />
                         <SheetActionButton

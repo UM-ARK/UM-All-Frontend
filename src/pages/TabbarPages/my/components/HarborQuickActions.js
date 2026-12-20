@@ -8,7 +8,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import HarborQuickActionIcon from './HarborQuickActionIcon';
-import {trigger} from '../../../../utils/trigger';
 import {myCardStyles} from './myCardStyles';
 
 const QUICK_ACTIONS = [
@@ -67,7 +66,6 @@ const HarborQuickActions = ({unreadCount = 0, chatUnreadCount = 0, onSelect}) =>
                         style={[styles.action, myCardStyles.column]}
                         onPressIn={() => icons.current[item.key]?.play()}
                         onPress={() => {
-                            trigger();
                             onSelect(item.key);
                         }}>
                         <View style={styles.iconWrap}>

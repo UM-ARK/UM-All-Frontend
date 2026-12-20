@@ -23,7 +23,6 @@ import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {fetchHarborPendingPosts} from '../../../utils/harbor/harborApi';
-import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {HarborFullState} from './components/HarborListStates';
 
@@ -103,7 +102,6 @@ const HarborPendingPostsPage = ({navigation}) => {
 
     const openPendingPost = useCallback(
         pendingPost => {
-            trigger();
             navigation.navigate('HarborPendingPostDetail', {pendingPost});
         },
         [navigation],
@@ -231,7 +229,6 @@ const HarborPendingPostsPage = ({navigation}) => {
                     String(item.id ?? `pending-${index}`)
                 }
                 onRefresh={() => {
-                    trigger();
                     loadPendingPosts({refreshing: true});
                 }}
                 refreshing={isRefreshing}

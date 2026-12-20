@@ -18,7 +18,6 @@ import {
     fetchHarborActivityQuery,
     readHarborActivityQuery,
 } from '../../../../utils/harbor/harborPageQueries';
-import {trigger} from '../../../../utils/trigger';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
 import HarborTopicCard from '../../arkHarbor/components/HarborTopicCard';
@@ -275,7 +274,6 @@ const HarborActivityPage = ({
     );
 
     const handleRefresh = React.useCallback(() => {
-        trigger();
         loadFirstPage({refresh: true});
         onProfileRefresh?.();
     }, [loadFirstPage, onProfileRefresh]);

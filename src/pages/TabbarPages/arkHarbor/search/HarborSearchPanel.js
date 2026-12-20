@@ -22,7 +22,6 @@ import searchFieldStyles, {
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import SearchFilterChip from './SearchFilterChip';
 import SearchOptionModal from './SearchOptionModal';
@@ -71,7 +70,6 @@ const HarborSearchPanel = memo(
         };
 
         const openFilters = () => {
-            trigger('context');
             onCollapseSearch();
             setDraft(activeFilters);
             setModal('filters');
@@ -99,7 +97,6 @@ const HarborSearchPanel = memo(
                             options={RESULT_TABS.map(({ key, label }) => ({ key, label: t(label) }))}
                             selectedIndex={RESULT_TABS.findIndex(item => item.key === resultTab)}
                             onChange={index => {
-                                trigger('selection');
                                 onCollapseSearch();
                                 selectResultTab(RESULT_TABS[index].key);
                             }}
@@ -136,7 +133,6 @@ const HarborSearchPanel = memo(
                                 accessibilityLabel={t('移除篩選條件：{{label}}', { label })}
                                 style={[styles.activeFilter, { backgroundColor: theme.tonal.primary15 }]}
                                 onPress={() => {
-                                    trigger('selection');
                                     applyFilters({ ...activeFilters, [key]: EMPTY_FILTERS[key] });
                                 }}>
                                 <Text numberOfLines={1} style={[styles.activeFilterText, { color: theme.accentForeground }]}>

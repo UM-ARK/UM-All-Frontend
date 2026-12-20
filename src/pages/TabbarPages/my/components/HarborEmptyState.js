@@ -7,7 +7,6 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import {trigger} from '../../../../utils/trigger';
 
 const HarborEmptyState = ({
     icon = 'tray',
@@ -44,7 +43,6 @@ const HarborEmptyState = ({
                 <ScalePressable
                     accessibilityRole="button"
                     onPress={() => {
-                        trigger();
                         onAction();
                     }}
                     style={[

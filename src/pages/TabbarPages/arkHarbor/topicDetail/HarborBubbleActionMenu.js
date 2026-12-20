@@ -22,7 +22,6 @@ import Text from '../../../../components/AppText';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { GlassView, isLiquidGlassSupported } from '../../../../utils/glassEffect';
-import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
@@ -133,7 +132,6 @@ const HarborBubbleActionMenu = ({ actions, finger, onSelect }) => {
             easing: Easing.inOut(Easing.ease),
         });
         opacity.value = 0.1;
-        scheduleOnRN(trigger, 'selection');
     };
 
     const rowAt = (x, y) => {

@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../../../components/ThemeContext';
 import { openHarborComposer } from '../../../utils/harbor/harborNavigation';
-import { trigger } from '../../../utils/trigger';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborTopicList from './components/HarborTopicList';
@@ -22,7 +21,6 @@ const HarborComposeButton = ({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={() => {
-            trigger();
             onPress();
         }}
         style={styles.headerComposeButton}>
@@ -112,7 +110,6 @@ const HarborTopicListPage = ({ route, navigation }) => {
                               },
                               tintColor: theme.black.main,
                               onPress: () => {
-                                  trigger();
                                   handleComposePress();
                               },
                           },

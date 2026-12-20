@@ -163,7 +163,7 @@ const HarborProEditorToolbar = ({
         if (tooltipTimer.current) {
             clearTimeout(tooltipTimer.current);
         }
-        trigger('context');
+        trigger('longPress');
         setTooltip({ ...meta, anchorCenterX });
         tooltipTimer.current = setTimeout(() => {
             tooltipTimer.current = null;
@@ -213,7 +213,6 @@ const HarborProEditorToolbar = ({
     });
 
     const handlePressMode = nextMode => {
-        trigger('selection');
         onChangeEditorMode(nextMode);
     };
 
@@ -420,7 +419,6 @@ const HarborProEditorToolbar = ({
                                 style={styles.actionButton}
                                 onPress={() => {
                                     dismissTooltip();
-                                    trigger('tap');
                                     onBlurEditor();
                                     KeyboardController.dismiss();
                                 }}>

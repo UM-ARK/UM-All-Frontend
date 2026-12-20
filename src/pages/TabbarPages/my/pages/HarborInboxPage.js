@@ -43,7 +43,6 @@ import {
     readHarborInboxFirstPage,
 } from '../../../../utils/harbor/harborInboxQueries';
 import {ARK_HARBOR_ABSOLUTE_URL, ARK_HARBOR_AVATAR} from '../../../../utils/pathMap';
-import {trigger} from '../../../../utils/trigger';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import {
     HarborBubbleListState,
@@ -72,7 +71,6 @@ const HarborInboxMarkAllButton = ({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={() => {
-            trigger();
             onPress();
         }}
         style={styles.headerButton}>
@@ -473,12 +471,10 @@ const HarborInboxPage = ({
                 {
                     text: t('取消'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('全部已讀'),
                     onPress: () => {
-                        trigger();
                         markAllNotificationsRead();
                     },
                 },
@@ -518,7 +514,6 @@ const HarborInboxPage = ({
     };
 
     const handlePress = async item => {
-        trigger();
         const isNotification = item.inboxType === 'notification';
         const presentation = isNotification
             ? getHarborNotificationPresentation(item, t)
@@ -701,7 +696,6 @@ const HarborInboxPage = ({
                         accessibilityLabel={actor.username}
                         onPress={event => {
                             event.stopPropagation?.();
-                            trigger();
                             navigation.navigate('HarborProfile', {
                                 username: actor.username,
                                 mode: 'preview',
@@ -748,7 +742,6 @@ const HarborInboxPage = ({
         } = list;
         const active = index === notificationFilterIndex;
         const handleRefresh = () => {
-            trigger();
             loadItems({refresh: true});
             onProfileRefresh?.();
         };
@@ -840,7 +833,6 @@ const HarborInboxPage = ({
         if (index === notificationFilterIndex) {
             return;
         }
-        trigger('selection');
         logToFirebase('harbor_inbox_action', {
             action: 'filter_change',
             filter: index === 1 ? 'unread' : 'all',
@@ -850,7 +842,6 @@ const HarborInboxPage = ({
 
     const handleFilterPress = index => {
         if (index === notificationFilterIndex) {
-            trigger('tap');
             return;
         }
         if (reducedMotion) {

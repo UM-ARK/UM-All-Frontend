@@ -43,7 +43,6 @@ import {
     reconcileHarborTopicListItems,
     subscribeHarborTopicUpdates,
 } from '../../../../utils/harbor/harborTopicUpdates';
-import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import { showBubbleSkeleton } from '../topicDetail/harborBubbleLayout';
 import {
@@ -800,7 +799,6 @@ const HarborTopicList = ({
     );
 
     const handleRefresh = useCallback(() => {
-        trigger();
         const activeRateLimit = getActiveRateLimit();
         if (activeRateLimit) {
             showRateLimitToast(activeRateLimit);

@@ -45,7 +45,6 @@ import {
 } from '../../../../utils/harbor/harborHtml';
 import { hasHarborInteractiveContent } from '../../../../utils/harbor/harborPostEvent';
 import { ARK_HARBOR, ARK_HARBOR_UPLOAD_URL } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { getBubbleHighlight } from './harborBubbleQuotes';
 import {
@@ -114,7 +113,6 @@ const HarborIframeRenderer = ({ tnode }) => {
     }
 
     const openFullscreen = () => {
-        trigger();
         embeddedWebViewRef.current?.injectJavaScript(
             `document.querySelectorAll('video').forEach(video => video.pause()); true;`,
         );
@@ -122,7 +120,6 @@ const HarborIframeRenderer = ({ tnode }) => {
     };
 
     const closeFullscreen = () => {
-        trigger();
         setFullscreen(false);
     };
 
@@ -396,7 +393,6 @@ const HarborOneboxRenderer = ({ tnode }) => {
     const handleCopy = event => {
         event?.stopPropagation?.();
         Clipboard.setStringAsync(url);
-        trigger('success');
         Toast.show(t('common:已複製連結'));
         setCopied(true);
         if (copyTimerRef.current) {
@@ -408,7 +404,6 @@ const HarborOneboxRenderer = ({ tnode }) => {
     };
 
     const handleOpen = () => {
-        trigger();
         onPressLink?.(url);
     };
 
@@ -773,7 +768,6 @@ const HarborPostContent = memo(
                 a: {
                     onPress: (event, href) => {
                         event?.stopPropagation?.();
-                        trigger();
                         const normalizedUrl = normalizeHtmlUrl(href);
                         const imageIndex = imageUrls.indexOf(normalizedUrl);
                         if (imageIndex >= 0) {
@@ -801,12 +795,10 @@ const HarborPostContent = memo(
                             imageUrls,
                         });
                         if (action?.type === 'image') {
-                            trigger();
                             onOpenImage(action.imageIndex, normalizeHtmlUrl(sourceUrl));
                             return;
                         }
                         if (action?.type === 'link') {
-                            trigger();
                             onPressLink(action.url);
                         }
                     },
@@ -820,12 +812,10 @@ const HarborPostContent = memo(
                             imageUrls,
                         });
                         if (action?.type === 'image') {
-                            trigger();
                             onOpenImage(action.imageIndex, normalizeHtmlUrl(src));
                             return;
                         }
                         if (action?.type === 'link') {
-                            trigger();
                             onPressLink(action.url);
                         }
                     },
@@ -867,7 +857,6 @@ const HarborPostContent = memo(
                 {requiresInteractiveFallback ? (
                     <ScalePressable
                         onPress={() => {
-                            trigger();
                             console.warn(
                                 '[HarborPostContent] Web fallback link:',
                                 postUrl,

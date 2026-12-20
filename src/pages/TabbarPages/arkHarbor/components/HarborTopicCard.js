@@ -24,7 +24,6 @@ import {
     getHarborWikiUpdatedAt,
     isHarborEncyclopediaTopic,
 } from '../../../../utils/harbor/harborWiki';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from './HarborCategoryIcon';
 
@@ -61,7 +60,6 @@ const stopAndRun = (event, callback, isPressAllowed) => {
     if (isPressAllowed && !isPressAllowed()) {
         return;
     }
-    trigger();
     callback();
 };
 
@@ -232,7 +230,6 @@ const HarborTopicCard = ({
             disabled={!onAuthorPress || !author.username}
             onPress={event => {
                 event.stopPropagation?.();
-                trigger();
                 onAuthorPress(author.username);
             }}>
             {avatarUrl ? (
@@ -454,7 +451,6 @@ const HarborTopicCard = ({
                 if (isPressAllowed && !isPressAllowed()) {
                     return;
                 }
-                trigger();
                 onPress(topic);
             }}
             style={[

@@ -166,7 +166,6 @@ const HarborComposerImageGrid = ({
                                 }}
                                 disabled={previewIndex == null || isDraggingImage}
                                 onPress={() => {
-                                    trigger();
                                     imageViewerRef.current?.handleOpenImage(
                                         previewIndex,
                                     );

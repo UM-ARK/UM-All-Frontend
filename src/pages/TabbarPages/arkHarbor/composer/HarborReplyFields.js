@@ -9,7 +9,6 @@ import Text from '../../../../components/AppText';
 import TextInput from '../../../../components/AppTextInput';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborBubbleGlass from '../topicDetail/HarborBubbleGlass';
 import HarborComposerImageGrid from './HarborComposerImageGrid';
@@ -76,7 +75,6 @@ export const ReplyInputRow = ({
                         accessibilityRole="button"
                         accessibilityLabel={t('看回覆')}
                         onPress={() => {
-                            trigger();
                             Keyboard.dismiss();
                             onJumpToComments();
                         }}
@@ -168,7 +166,6 @@ const HarborReplyFields = ({
                         <ScalePressable
                             accessibilityRole="button"
                             onPress={() => {
-                                trigger();
                                 Keyboard.dismiss();
                             }}
                             style={styles.circle}>

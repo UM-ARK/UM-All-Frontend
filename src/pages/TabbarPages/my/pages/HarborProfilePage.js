@@ -66,7 +66,6 @@ import {
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { ARK_HARBOR } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 
 const AVATAR_SOURCE = require('../../../../static/img/logo_round.png');
 const PROFILE_PAGER_SHADOW_SPACE = verticalScale(6);
@@ -105,7 +104,6 @@ const ProfileTextField = ({
                 editable={editable}
                 multiline={multiline}
                 onChangeText={onChangeText}
-                onFocus={() => trigger()}
                 placeholder={placeholder}
                 placeholderTextColor={theme.black.third}
                 selectionColor={theme.themeColor}
@@ -249,7 +247,6 @@ const HarborProfilePage = ({ navigation, route }) => {
         if (activeProfilePageRef.current !== position) {
             activeProfilePageRef.current = position;
             setActiveProfilePage(position);
-            trigger('selection');
         }
     };
     const isEditing = isOwnProfile && mode === 'edit';
@@ -465,11 +462,9 @@ const HarborProfilePage = ({ navigation, route }) => {
             }
         };
         if (!hasChanges) {
-            trigger();
             finishExit();
             return;
         }
-        trigger('warning');
         Alert.alert(
             t('放棄編輯？'),
             t('目前的修改尚未儲存，確定要離開嗎？'),
@@ -477,13 +472,11 @@ const HarborProfilePage = ({ navigation, route }) => {
                 {
                     text: t('繼續編輯'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('放棄'),
                     style: 'destructive',
                     onPress: () => {
-                        trigger();
                         finishExit();
                     },
                 },
@@ -617,7 +610,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         Alert.alert(
             t('Harbor 操作失敗'),
             t('無法更新 Harbor 個人資料，請稍後再試。'),
-            [{ text: t('確定'), onPress: () => trigger() }],
+            [{ text: t('確定') }],
         );
     };
 
@@ -629,7 +622,6 @@ const HarborProfilePage = ({ navigation, route }) => {
     }, [justSaved]);
 
     const handleSave = async () => {
-        trigger();
         if (
             workStatusField?.required &&
             canEditWorkStatus &&
@@ -654,7 +646,6 @@ const HarborProfilePage = ({ navigation, route }) => {
             });
             invalidateHarborProfileQuery(username);
             await refresh();
-            trigger('success');
             setJustSaved(true);
             setMode('preview');
             AccessibilityInfo.announceForAccessibility(t('Harbor 個人資料已更新。'));
@@ -715,7 +706,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                                   if (isEditing) {
                                       handleSaveRef.current?.();
                                   } else {
-                                      trigger();
                                       setMode('edit');
                                   }
                               }}
@@ -784,7 +774,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                                         },
                                         tintColor: justSaved ? theme.themeColor : theme.black.main,
                                         onPress: () => {
-                                            trigger();
                                             setMode('edit');
                                         },
                                     },
@@ -854,7 +843,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                 t('無法修改使用者名稱'),
                 getHarborUsernameErrorMessage(error) ||
                     t('Harbor 暫時無法修改使用者名稱，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         } finally {
             setIsUpdatingUsername(false);
@@ -862,7 +851,6 @@ const HarborProfilePage = ({ navigation, route }) => {
     };
 
     const handleAvatarPress = () => {
-        trigger();
         if (isSaving || isUpdatingAvatar || isUpdatingUsername) {
             return;
         }
@@ -917,7 +905,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             Alert.alert(
                 t('Harbor 操作失敗'),
                 t('無法更新 Harbor 頭像，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         }
     };
@@ -966,7 +954,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             Alert.alert(
                 t('Harbor 操作失敗'),
                 t('無法更新 Harbor 頭像，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         } finally {
             setIsUpdatingAvatar(false);
@@ -989,7 +977,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             : null);
 
     const showChatRestriction = (reason, error) => {
-        const actions = [{text: t('確定'), onPress: () => trigger()}];
+        const actions = [{text: t('確定')}];
         if (['privacy', 'direct', 'eligibility', 'disabled', 'self'].includes(reason)) {
             actions.push({
                 text: t('前往 Chat'),
@@ -1009,7 +997,6 @@ const HarborProfilePage = ({ navigation, route }) => {
             return;
         }
         logToFirebase('harbor_profile_action', { action: 'chat_start' });
-        trigger();
         if (chatRestriction) {
             showChatRestriction(chatRestriction);
             return;
@@ -1098,7 +1085,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                         summaryVisible={isSummaryVisible}
                         badgesVisible={areBadgesVisible}
                         onTopics={() => {
-                            trigger();
                             navigation.navigate('HarborActivity', {
                                 kind: 'topics',
                                 title: t('建立話題'),
@@ -1231,7 +1217,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                             <ScalePressable
                                                                 accessibilityRole={adding ? 'button' : 'link'}
                                                                 onPress={() => {
-                                                                    trigger();
                                                                     if (adding) {
                                                                         setMode('edit');
                                                                         return;
@@ -1308,7 +1293,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                         <ScalePressable
                                                             accessibilityRole="button"
                                                             onPress={() => {
-                                                                trigger();
                                                                 setSelectedBadgeId(badge.id);
                                                             }}
                                                             style={styles.badgeRow}>
@@ -1491,7 +1475,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                     }
                                                     hitSlop={scale(6)}
                                                     onPress={() => {
-                                                        trigger();
                                                         setIsUsernameEditorVisible(true);
                                                     }}
                                                     style={styles.usernameEditButton}>
@@ -1537,9 +1520,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                         {canEditWorkStatus && !isSaving ? (
                                             <MenuView
                                                 actions={workStatusActions}
-                                                onOpenMenu={() => trigger()}
                                                 onPressAction={event => {
-                                                    trigger();
                                                     setWorkStatus(
                                                         event.nativeEvent.event,
                                                     );

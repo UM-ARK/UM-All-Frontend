@@ -11,7 +11,6 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import styles from './styles';
 
@@ -37,7 +36,6 @@ const HarborRelatedTopics = memo(({ topics, onPressTopic }) => {
                 <ScalePressable
                     key={relatedTopic.id}
                     onPress={() => {
-                        trigger();
                         onPressTopic(relatedTopic);
                     }}
                     style={[

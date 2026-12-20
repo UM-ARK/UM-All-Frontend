@@ -380,7 +380,6 @@ const HarborPostCard = memo(
                     }}
                     onPress={event => {
                         event?.stopPropagation?.();
-                        trigger();
                         onToggleNestedReplies(
                             post.__harborNestedTogglePost || post,
                         );
@@ -448,7 +447,6 @@ const HarborPostCard = memo(
         };
 
         const openMoreMenu = () => {
-            trigger();
             onOpenMoreMenu({
                 actions: moreMenuActions,
                 onPressAction: handleMoreMenuAction,
@@ -644,7 +642,6 @@ const HarborPostCard = memo(
                 onPress={event => {
                     event?.stopPropagation?.();
                     likeFeedback.release();
-                    trigger();
                     logHarborPostCardAction('card.like_press', {
                         postId: post.id,
                         postNumber: post.post_number,
@@ -672,7 +669,6 @@ const HarborPostCard = memo(
             if (!canReply) {
                 return;
             }
-            trigger();
             onPressComposeReply(post);
         };
 
@@ -686,6 +682,7 @@ const HarborPostCard = memo(
 
         const handleReplyAreaLongPress = () => {
             contentLongPressRef.current = true;
+            trigger('longPress');
             openMoreMenu();
         };
 
@@ -706,7 +703,6 @@ const HarborPostCard = memo(
                 }}
                 onPress={event => {
                     event?.stopPropagation?.();
-                    trigger();
                     onTogglePost?.();
                 }}
                 onPressIn={event => {
@@ -874,7 +870,6 @@ const HarborPostCard = memo(
                         if (pendingLike || isLiked) {
                             return;
                         }
-                        trigger();
                         if (reactionDisabled) {
                             onPressDisabledReaction(post.id);
                             return;
@@ -905,7 +900,6 @@ const HarborPostCard = memo(
                                         accessibilityLabel={t('返回百科目錄')}
                                         hitSlop={scale(8)}
                                         onPress={() => {
-                                            trigger();
                                             onPressWikiIndex?.();
                                         }}
                                         style={styles.wikiIndexLink}>
@@ -932,7 +926,6 @@ const HarborPostCard = memo(
                                             )}
                                             hitSlop={scale(8)}
                                             onPress={() => {
-                                                trigger();
                                                 onPressWikiIndex?.(
                                                     wikiIndexSection,
                                                 );
@@ -989,7 +982,6 @@ const HarborPostCard = memo(
                                     <Pressable
                                         accessibilityRole="link"
                                         onPress={() => {
-                                            trigger();
                                             onPressCategory?.({
                                                 categoryId: topicCategoryId,
                                                 categorySlug: topicCategorySlug,
@@ -1027,7 +1019,6 @@ const HarborPostCard = memo(
                                         key={tag}
                                         accessibilityRole="link"
                                         onPress={() => {
-                                            trigger();
                                             onPressTag?.(tag);
                                         }}
                                         style={({ pressed }) => [
@@ -1050,7 +1041,6 @@ const HarborPostCard = memo(
                                 accessibilityRole="link"
                                 accessibilityLabel={authorAccessibilityLabel}
                                 onPress={() => {
-                                    trigger();
                                     onPressAuthor(post.username);
                                 }}
                                 style={({ pressed }) => [
@@ -1209,7 +1199,6 @@ const HarborPostCard = memo(
                                     <Pressable
                                         accessibilityRole="link"
                                         onPress={() => {
-                                            trigger();
                                             onPressCategory?.({
                                                 categoryId: topicCategoryId,
                                                 categorySlug: topicCategorySlug,
@@ -1246,7 +1235,6 @@ const HarborPostCard = memo(
                                         key={tag}
                                         accessibilityRole="link"
                                         onPress={() => {
-                                            trigger();
                                             onPressTag?.(tag);
                                         }}
                                         style={({ pressed }) => [
@@ -1331,7 +1319,6 @@ const HarborPostCard = memo(
                             }}
                             onPress={event => {
                                 event?.stopPropagation?.();
-                                trigger();
                                 onPressAuthor(post.username);
                             }}
                             onPressIn={event => {
@@ -1394,7 +1381,6 @@ const HarborPostCard = memo(
                                             }}
                                             onPress={event => {
                                                 event?.stopPropagation?.();
-                                                trigger();
                                                 onPressReply(
                                                     post.reply_to_post_number,
                                                 );

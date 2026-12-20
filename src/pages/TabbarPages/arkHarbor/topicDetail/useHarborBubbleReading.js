@@ -9,7 +9,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { SCROLL_EDGE_FADE_DISTANCE } from '../../../../components/TopScrollEdgeBackdrop';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import HarborBubbleGlass from './HarborBubbleGlass';
 
@@ -45,7 +44,6 @@ export const HarborBubbleTitle = ({ title, count, reading, meter = initialMeter,
             accessibilityHint={t('回到文首')}
             disabled={!onTop}
             onPress={() => {
-                trigger();
                 Keyboard.dismiss();
                 onTop();
             }}

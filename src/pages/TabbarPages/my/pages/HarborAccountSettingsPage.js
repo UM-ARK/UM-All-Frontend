@@ -23,7 +23,6 @@ import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {ARK_HARBOR, CAMPUS_SANDBOX} from '../../../../utils/pathMap';
 import {PUSH_SERVICE_UNAVAILABLE_ERROR_CODE} from '../../../../utils/pushRegistration';
-import {trigger} from '../../../../utils/trigger';
 import {
     SettingItem,
     SettingSectionCard,
@@ -74,7 +73,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     ? '此 Android 裝置無法使用 ARK ALL 目前的 Google 推送服務。Harbor 帳號、站內及電郵通知不受影響。'
                     : '無法完成 Harbor 操作，請稍後再試。',
             ),
-            [{text: t('確定'), onPress: () => trigger()}],
+            [{text: t('確定')}],
         );
     };
 
@@ -135,7 +134,6 @@ const HarborAccountSettingsPage = ({navigation}) => {
         }
         pushActionInFlightRef.current = true;
         setIsPushActionLoading(true);
-        trigger();
         const nextEnabled =
             harborState.pendingAction === 'disable' ||
             harborDisplayStatus === 'enabled' ||
@@ -209,7 +207,6 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     text: t('取消'),
                     style: 'cancel',
                     onPress: () => {
-                        trigger();
                         logToFirebase('harbor_account_setting', {
                             action: 'disconnect',
                             outcome: 'cancel',
@@ -220,7 +217,6 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     text: t('解除連接'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         try {
                             await logout();
                             logToFirebase('harbor_account_setting', {

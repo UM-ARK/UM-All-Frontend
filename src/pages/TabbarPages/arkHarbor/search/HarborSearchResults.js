@@ -27,7 +27,6 @@ import {
     getHarborEncyclopediaCategoryId,
     isHarborEncyclopediaSearchItem,
 } from '../../../../utils/harbor/harborSearch';
-import {trigger} from '../../../../utils/trigger';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {
@@ -209,7 +208,6 @@ const HarborSearchResults = ({
             <ScalePressable
                 accessibilityRole="button"
                 onPress={() => {
-                    trigger();
                     logToFirebase('harbor_search_history', {action: 'open'});
                     onCollapseSearch();
                     runSearch({queryOverride: record.query, source: 'history'});
@@ -229,7 +227,6 @@ const HarborSearchResults = ({
                 accessibilityRole="button"
                 accessibilityLabel={t('刪除搜尋記錄：{{query}}', {query: record.query})}
                 onPress={() => {
-                    trigger();
                     logToFirebase('harbor_search_history', {action: 'remove'});
                     removeHistory(record.query);
                 }}
@@ -253,7 +250,6 @@ const HarborSearchResults = ({
                                 accessibilityLabel={t('排序')}
                                 hitSlop={scale(6)}
                                 onPress={() => {
-                                    trigger('context');
                                     onCollapseSearch();
                                     setSorting(true);
                                 }}
@@ -350,7 +346,6 @@ const HarborSearchResults = ({
                         <ScalePressable
                             accessibilityRole="button"
                             onPress={() => {
-                                trigger();
                                 onCollapseSearch();
                                 onClearHistory();
                             }}
@@ -556,7 +551,6 @@ const HarborSearchResults = ({
                         accessibilityRole="button"
                         accessibilityLabel={t('關閉')}
                         onPress={() => {
-                            trigger();
                             setSorting(false);
                         }}
                         style={styles.closeSort}>
@@ -575,7 +569,6 @@ const HarborSearchResults = ({
                                 accessibilityState={{selected: order === item.key}}
                                 style={[styles.sortOption, {borderBottomColor: theme.featuresScreen.divider}]}
                                 onPress={() => {
-                                    trigger('selection');
                                     setSorting(false);
                                     selectOrder(item.key);
                                 }}>

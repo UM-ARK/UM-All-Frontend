@@ -10,7 +10,6 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import TouchableScale from '../../../../components/TouchableScale';
-import {trigger} from '../../../../utils/trigger';
 
 // const AVATAR_SOURCE = require('../../../../static/img/logo_round.png');
 
@@ -75,7 +74,6 @@ const HarborPageHeader = ({
                         hitSlop={scale(8)}
                         style={styles.button}
                         onPress={() => {
-                            trigger();
                             onSettingsPress();
                         }}>
                         <PhosphorFeatureIcon

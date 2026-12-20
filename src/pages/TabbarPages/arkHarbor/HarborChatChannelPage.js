@@ -62,7 +62,6 @@ import {
     saveLocalHarborChatDraft,
 } from '../../../utils/harbor/harborChatDrafts';
 import {getHarborDraftAccountId} from '../../../utils/harbor/harborDrafts';
-import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {ChatAvatar, getArkAppLinkCardContent} from './components/HarborChatContent';
 import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
@@ -107,7 +106,6 @@ const HarborChatTitle = ({avatarUrl, title, isGroup, onPress}) => {
             accessibilityHint={onPress ? t('查看個人檔案') : undefined}
             disabled={!onPress}
             onPress={() => {
-                trigger();
                 onPress?.();
             }}
             style={[styles.headerTitle, {maxWidth: width * 0.62}]}>
@@ -182,7 +180,6 @@ const ArkAppLinkCard = ({appLink, navigation, title}) => {
             accessibilityLabel={`${content.label}，${cardTitle}`}
             accessibilityRole="link"
             onPress={() => {
-                trigger();
                 if (appLink.type === 'course') {
                     openLocalCourse({navigation, params: appLink.params});
                     return;
@@ -524,9 +521,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 ...(peerUsername ? [{id: 'profile', title: t('查看個人檔案')}] : []),
                 {id: 'settings', title: t('私訊設定')},
             ]}
-            onOpenMenu={() => trigger()}
             onPressAction={({nativeEvent}) => {
-                trigger();
                 if (nativeEvent.event === 'profile') {
                     openPeerProfile();
                 } else if (nativeEvent.event === 'settings') {
@@ -733,7 +728,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             Alert.alert(
                 t('無法載入較早訊息'),
                 t('請檢查網絡後再試。'),
-                [{text: t('確定'), onPress: () => trigger()}],
+                [{text: t('確定')}],
             );
         } finally {
             setIsLoadingPast(false);
@@ -745,7 +740,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
         if (!content || isSending) {
             return;
         }
-        trigger();
         setIsSending(true);
         try {
             const messageId = await sendHarborChatMessage(channelId, content);
@@ -788,7 +782,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 reason
                     ? `${reason}\n\n${t('訊息仍保留在輸入框。')}`
                     : t('訊息仍保留在輸入框，請稍後再試。'),
-                [{text: t('確定'), onPress: () => trigger()}],
+                [{text: t('確定')}],
             );
         } finally {
             setIsSending(false);
@@ -833,7 +827,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
     }, [scrollToLatest]);
 
     const dismissKeyboard = useCallback(() => {
-        trigger();
         KeyboardController.dismiss();
     }, []);
 
@@ -944,7 +937,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
                                     accessibilityRole="button"
                                     disabled={isLoadingPast}
                                     onPress={() => {
-                                        trigger();
                                         loadPast();
                                     }}
                                     style={[styles.loadPastButton, {backgroundColor: theme.white}]}>

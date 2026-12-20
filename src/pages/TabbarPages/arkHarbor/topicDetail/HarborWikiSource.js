@@ -9,7 +9,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
-import {trigger} from '../../../../utils/trigger';
 
 export default function HarborWikiSource({source}) {
     const {theme} = useTheme();
@@ -21,7 +20,6 @@ export default function HarborWikiSource({source}) {
             accessibilityRole="link"
             style={styles.link}
             onPress={() => {
-                trigger();
                 logToFirebase('funcUse', {funcName});
                 openLink({URL: url, mode: 'fullScreen'});
             }}>

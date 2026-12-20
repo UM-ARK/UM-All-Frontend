@@ -12,7 +12,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {useWindowSizeClass} from '../../../../utils/windowSizeClass';
-import {trigger} from '../../../../utils/trigger';
 import {formatJoinedAt} from '../utils/harborUi';
 import {SharedHarborAvatar} from './HarborAvatarTransition';
 import {ProfileLevel} from './HarborProfileHeader';
@@ -37,7 +36,6 @@ const HarborProfileCard = ({
         transform: [{rotate: `${turns.get()}deg`}],
     }));
     const openProfile = () => {
-        trigger();
         if (Platform.OS === 'ios' && !reduced && onProfilePress && avatarRef.current) {
             avatarRef.current.measureInWindow((x, y, size) => {
                 onProfilePress(size > 0 ? {x: x + size / 2, y: y + size / 2, size, width, height} : undefined);
@@ -131,7 +129,6 @@ const HarborProfileCard = ({
                         }
                     }}
                     onPress={() => {
-                        trigger();
                         onSettingsPress();
                     }}>
                     <Animated.View style={gearStyle}>

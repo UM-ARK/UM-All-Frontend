@@ -28,7 +28,6 @@ import {
     getHarborChatFailureReason,
     getHarborChatNotice,
 } from '../../../utils/harbor/harborChat';
-import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborHeaderAction from './components/HarborHeaderAction';
 import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
@@ -74,7 +73,6 @@ const HarborChatRow = ({channel, onPress, accountId, username}) => {
             accessibilityLabel={channel.title}
             accessibilityRole="button"
             onPress={() => {
-                trigger();
                 onPress(channel);
             }}
             style={styles.row}>

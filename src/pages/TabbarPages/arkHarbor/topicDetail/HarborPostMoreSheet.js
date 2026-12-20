@@ -7,7 +7,6 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
 const PRIMARY_ACTION_IDS = new Set([
@@ -36,7 +35,6 @@ const HarborPostMoreSheet = ({ menu, onClose }) => {
         if (action.attributes?.disabled) {
             return;
         }
-        trigger();
         pendingActionRef.current = () => menu?.onPressAction(action.id);
         sheetRef.current?.hide();
     };

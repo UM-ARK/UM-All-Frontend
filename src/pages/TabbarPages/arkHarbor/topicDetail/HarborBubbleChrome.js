@@ -10,7 +10,6 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborLikeFeedback, { useHarborLikeFeedback } from './HarborLikeFeedback';
 import HarborInlineReply from './HarborInlineReply';
@@ -28,7 +27,6 @@ export const HarborReadingBanner = memo(({ title, progress, onResume }) => {
             accessibilityRole="button"
             accessibilityLabel={`${label} ${title || ''} ${percent}%`}
             onPress={() => {
-                trigger();
                 onResume();
             }}
             style={styles.banner}>
@@ -104,7 +102,6 @@ export const HarborBubbleActions = memo(({
                 onPressOut={feedback.release}
                 onPress={() => {
                     feedback.release();
-                    trigger();
                     if (reactionDisabled) {
                         onPressDisabledReaction?.();
                         return;
@@ -136,7 +133,6 @@ export const HarborBubbleActions = memo(({
                 accessibilityLabel={bookmarked ? t('已收藏') : t('收藏')}
                 disabled={bookmarkPending}
                 onPress={() => {
-                    trigger();
                     onPressBookmark?.();
                 }}
                 style={surface}>
@@ -157,7 +153,6 @@ export const HarborBubbleActions = memo(({
                     accessibilityRole="button"
                     accessibilityLabel={t('回覆')}
                     onPress={() => {
-                        trigger();
                         onReplyToPost();
                     }}
                     style={surface}>
@@ -175,7 +170,6 @@ export const HarborBubbleActions = memo(({
                 accessibilityLabel={replyLabel}
                 accessibilityValue={jumpBack ? undefined : { text: String(commentCount || 0) }}
                 onPress={() => {
-                    trigger();
                     if (jumpBack) {
                         onReturnToDiscussion();
                     } else {
@@ -232,7 +226,6 @@ export const HarborBubbleActionBar = memo(props => {
                     accessibilityRole="button"
                     accessibilityLabel={t('跳到最底')}
                     onPress={() => {
-                        trigger();
                         onJumpToEnd();
                     }}
                     style={styles.jump}>

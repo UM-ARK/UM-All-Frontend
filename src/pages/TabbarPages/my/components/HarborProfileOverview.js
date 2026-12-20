@@ -8,7 +8,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import {trigger} from '../../../../utils/trigger';
 import HarborProfileCard from './HarborProfileCard';
 import HarborQuickActions from './HarborQuickActions';
 import HarborStatsCard from './HarborStatsCard';
@@ -174,7 +173,6 @@ const HarborProfileOverview = ({
                             {borderTopColor: theme.disabled},
                         ]}
                         onPress={() => {
-                            trigger();
                             navigation.navigate('HarborReviewQueue');
                         }}>
                         <View style={myCardStyles.iconColumn}>

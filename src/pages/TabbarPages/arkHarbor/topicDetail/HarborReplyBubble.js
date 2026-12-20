@@ -169,7 +169,6 @@ const ThreadToggle = ({ root, more, pending, onToggle }) => {
             accessibilityState={{ expanded: visible > 0, disabled: pending }}
             disabled={pending}
             onPress={() => {
-                trigger();
                 onToggle(root, collapse);
             }}
             style={[s.toggle, { borderTopColor: theme.disabled }]}>
@@ -294,7 +293,6 @@ const HarborReplyBubble = ({
             accessibilityLabel={authorAccessibilityLabel}
             disabled={!post.username}
             onPress={() => {
-                trigger();
                 onPressAuthor(post.username);
             }}
             style={s.avatarLink}>
@@ -363,7 +361,7 @@ const HarborReplyBubble = ({
                         menuOpen.current = true;
                         clearTimeout(tap.current);
                         tap.current = null;
-                        trigger('context');
+                        trigger('longPress');
                     }}
                     onClose={() => { menuOpen.current = false; }}
                     style={[
@@ -392,7 +390,6 @@ const HarborReplyBubble = ({
                                     accessibilityLabel={authorAccessibilityLabel}
                                     disabled={!post.username}
                                     onPress={() => {
-                                        trigger();
                                         onPressAuthor(post.username);
                                     }}
                                     style={s.nameLink}>

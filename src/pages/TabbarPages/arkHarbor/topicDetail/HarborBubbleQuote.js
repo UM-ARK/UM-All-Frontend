@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 
 export const getBubbleAuthorColor = (username, theme) => {
     const colors = [
@@ -44,7 +43,6 @@ const HarborBubbleQuote = memo(({ quote, own, onPress }) => {
             disabled={!onPress || hidden || deleted}
             onPress={event => {
                 event.stopPropagation?.();
-                trigger('tap');
                 onPress(postNumber, text);
             }}
             style={[

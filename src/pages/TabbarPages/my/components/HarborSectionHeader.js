@@ -6,7 +6,6 @@ import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import {trigger} from '../../../../utils/trigger';
 
 const HarborSectionHeader = ({
     title,
@@ -37,7 +36,6 @@ const HarborSectionHeader = ({
                     hitSlop={scale(8)}
                     style={styles.action}
                     onPress={() => {
-                        trigger();
                         onAction();
                     }}>
                     {actionIcon}

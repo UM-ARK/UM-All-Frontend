@@ -36,7 +36,6 @@ import {
     ARK_HARBOR_TOPIC_URL,
     MARKDOWN_BASIC_SYNTAX_URL,
 } from '../../../utils/pathMap';
-import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborComposerForm from './composer/HarborComposerForm';
 import HarborProEditorForm from './composer/HarborProEditorForm';
@@ -216,7 +215,6 @@ const HarborComposerPage = ({route, navigation}) => {
     });
 
     const handleDiscard = useCallback(() => {
-        trigger();
         Alert.alert(
             t('捨棄這次修改？'),
             t('這次修改不會保存。'),
@@ -224,13 +222,11 @@ const HarborComposerPage = ({route, navigation}) => {
                 {
                     text: t('取消'),
                     style: 'cancel',
-                    onPress: trigger,
                 },
                 {
                     text: t('捨棄'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         try {
                             await discardDraftAndExit();
                             logToFirebase('harbor_draft', {action: 'discard', mode});
@@ -248,7 +244,6 @@ const HarborComposerPage = ({route, navigation}) => {
     }, [discardDraftAndExit, mode, t]);
 
     const handleOpenWebComposer = useCallback(() => {
-        trigger();
         const topicId = Number(
             editMetadata.topicId ??
             editMetadata.topic_id ??
@@ -277,7 +272,6 @@ const HarborComposerPage = ({route, navigation}) => {
     ]);
 
     const handleOpenMarkdownGuide = useCallback(() => {
-        trigger();
         openLink({
             URL: MARKDOWN_BASIC_SYNTAX_URL,
             mode: 'fullScreen',
@@ -285,13 +279,11 @@ const HarborComposerPage = ({route, navigation}) => {
     }, []);
 
     const handleOpenPendingPosts = useCallback(() => {
-        trigger();
         navigateAfterDismissingModals(navigation, 'HarborPendingPosts');
     }, [navigation]);
 
     // 點擊回覆／編輯上下文：從話題詳情進入則返回；從草稿箱進入則跳到對應樓層
     const handlePressContext = useCallback(() => {
-        trigger();
         if (!route.params?.fromDraftBox) {
             if (navigation.canGoBack()) {
                 navigation.goBack();
@@ -334,7 +326,6 @@ const HarborComposerPage = ({route, navigation}) => {
     ]);
 
     const handleLogin = useCallback(async () => {
-        trigger();
         setLoadError('');
         try {
             await login({
@@ -388,7 +379,6 @@ const HarborComposerPage = ({route, navigation}) => {
     }, [navigation]);
 
     const handleDeletePost = useCallback(() => {
-        trigger();
         const postNumber = Number(
             editMetadata.postNumber ??
             editMetadata.post_number ??
@@ -411,13 +401,11 @@ const HarborComposerPage = ({route, navigation}) => {
                 {
                     text: t('取消'),
                     style: 'cancel',
-                    onPress: trigger,
                 },
                 {
                     text: t('刪除'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         if (deletingRef.current) {
                             return;
                         }
@@ -512,12 +500,10 @@ const HarborComposerPage = ({route, navigation}) => {
     ]);
 
     const handleReloadLatest = useCallback(() => {
-        trigger();
         loadComposerData({forceRefresh: true});
     }, [loadComposerData]);
 
     const handleSwitchToProEditor = useCallback(() => {
-        trigger();
         // 輕量編輯器的附件原本排在文末，切換後也要看得到。
         const attachments = images.filter(image => !image.inlineUrl);
         if (attachments.length) {
@@ -724,19 +710,16 @@ const HarborComposerPage = ({route, navigation}) => {
     }, [setCategoryId]);
 
     const openCategorySheet = useCallback(() => {
-        trigger();
         Keyboard.dismiss();
         categorySheetRef.current?.expand();
     }, []);
 
     const openTagSheet = useCallback(() => {
-        trigger();
         Keyboard.dismiss();
         tagSheetRef.current?.expand();
     }, []);
 
     const closeReplyComposer = useCallback(() => {
-        trigger();
         Keyboard.dismiss();
         navigation.goBack();
     }, [navigation]);
@@ -881,7 +864,6 @@ const HarborComposerPage = ({route, navigation}) => {
                     description={loadError}
                     icon="warning-circle"
                     onAction={() => {
-                        trigger();
                         loadComposerData();
                     }}
                     onClose={closeReplyComposer}
@@ -918,7 +900,6 @@ const HarborComposerPage = ({route, navigation}) => {
                     accessibilityRole="button"
                     disabled={isRetryBlocked}
                     onPress={() => {
-                        trigger();
                         loadComposerData();
                     }}
                     style={[

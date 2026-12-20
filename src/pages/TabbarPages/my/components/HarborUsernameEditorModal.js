@@ -21,7 +21,6 @@ import SheetActionButton from '../../../../components/SheetActionButton';
 import TextInput from '../../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {checkHarborUsername} from '../../../../utils/harbor/harborApi';
-import {trigger} from '../../../../utils/trigger';
 
 const getCheckError = result => {
     const errors = result?.errors;
@@ -138,7 +137,6 @@ const HarborUsernameEditorModal = ({
         if (isSubmitting) {
             return;
         }
-        trigger();
         onClose();
     };
 
@@ -158,7 +156,6 @@ const HarborUsernameEditorModal = ({
                 {
                     text: t('確認修改'),
                     onPress: () => {
-                        trigger();
                         onSubmit(normalizedUsername);
                     },
                 },
@@ -253,7 +250,6 @@ const HarborUsernameEditorModal = ({
                             editable={!isSubmitting}
                             maxLength={maxLength}
                             onChangeText={setNewUsername}
-                            onFocus={() => trigger()}
                             returnKeyType="done"
                             selectionColor={theme.themeColor}
                             style={[
@@ -306,7 +302,6 @@ const HarborUsernameEditorModal = ({
                             variant="secondary"
                             label={t('取消')}
                             disabled={isSubmitting}
-                            haptic={false}
                             onPress={handleClose}
                         />
                         <SheetActionButton

@@ -8,7 +8,6 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import {trigger} from '../../../../utils/trigger';
 
 const SearchFilterChip = memo(({label, selected, onPress}) => {
     const {theme} = useTheme();
@@ -18,7 +17,6 @@ const SearchFilterChip = memo(({label, selected, onPress}) => {
             accessibilityRole="button"
             accessibilityState={{selected}}
             onPress={() => {
-                trigger('selection');
                 onPress();
             }}
             style={[

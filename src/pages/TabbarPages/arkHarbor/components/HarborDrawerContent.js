@@ -38,7 +38,6 @@ import {
     getHarborCategoryKey,
 } from '../../../../utils/harbor/harborCategories';
 import { ARK_HARBOR } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { HarborInlineRetry } from './HarborListStates';
 import HarborCategoryIcon from './HarborCategoryIcon';
@@ -59,7 +58,6 @@ const DrawerMenuItem = ({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             onPress={() => {
-                trigger();
                 onPress?.();
             }}
             style={[
@@ -99,7 +97,6 @@ const AllCategoriesRow = ({ onPress }) => {
             accessibilityRole="button"
             accessibilityLabel={t('所有分類')}
             onPress={() => {
-                trigger();
                 onPress?.();
             }}
             style={[
@@ -143,7 +140,6 @@ const CategoryRow = ({ item, onPress, onToggle }) => {
         <ScalePressable
             accessibilityRole="button"
             onPress={() => {
-                trigger();
                 onPress(item);
             }}
             style={[
@@ -201,7 +197,6 @@ const CategoryRow = ({ item, onPress, onToggle }) => {
                     hitSlop={scale(8)}
                     onPress={event => {
                         event.stopPropagation?.();
-                        trigger();
                         onToggle(item);
                     }}
                     style={styles.categoryToggle}>
@@ -306,7 +301,6 @@ const DrawerSectionTitle = ({
             accessibilityState={{ expanded: isExpanded }}
             accessibilityLabel={t(isExpanded ? '收起分類' : '展開分類')}
             onPress={() => {
-                trigger();
                 onToggle();
             }}
             style={[
@@ -459,7 +453,6 @@ const HarborDrawerContent = ({ navigation }) => {
                         accessibilityRole="link"
                         accessibilityLabel={t('Harbor 職涯港')}
                         onPress={() => {
-                            trigger();
                             logToFirebase('funcUse', { funcName: 'harbor_web' });
                             openLink({ URL: ARK_HARBOR, mode: 'fullScreen' });
                         }}
@@ -493,7 +486,6 @@ const HarborDrawerContent = ({ navigation }) => {
                         accessibilityLabel={t('關閉選單')}
                         hitSlop={scale(8)}
                         onPress={() => {
-                            trigger();
                             navigation.closeDrawer();
                         }}
                         style={[

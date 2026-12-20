@@ -12,7 +12,6 @@ import {useTranslation} from 'react-i18next';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
 /** 搜尋結果中的使用者列（話題／貼文直接複用 HarborTopicCard） */
@@ -25,7 +24,6 @@ const HarborSearchResultCard = memo(({user, onPress, onAvatarPress}) => {
             accessibilityRole="button"
             accessibilityLabel={user.username || t('Harbor 會員')}
             onPress={() => {
-                trigger();
                 onPress(user);
             }}
             style={[
@@ -40,7 +38,6 @@ const HarborSearchResultCard = memo(({user, onPress, onAvatarPress}) => {
                 accessibilityLabel={user.username || t('Harbor 會員')}
                 onPress={event => {
                     event.stopPropagation?.();
-                    trigger();
                     onAvatarPress(user.username);
                 }}
                 style={({pressed}) => [

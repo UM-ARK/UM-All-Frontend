@@ -17,7 +17,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import {trigger} from '../../../../utils/trigger';
 
 const HarborAvatarPickerModal = ({
     avatars,
@@ -48,7 +47,6 @@ const HarborAvatarPickerModal = ({
         if (isSubmitting) {
             return;
         }
-        trigger();
         onClose();
     };
 
@@ -127,7 +125,6 @@ const HarborAvatarPickerModal = ({
                                         accessibilityState={{selected}}
                                         disabled={isSubmitting}
                                         onPress={() => {
-                                            trigger();
                                             onSelect(item);
                                         }}
                                         style={({pressed}) => [
@@ -207,7 +204,6 @@ const HarborAvatarPickerModal = ({
                                 accessibilityRole="button"
                                 disabled={isSubmitting}
                                 onPress={() => {
-                                    trigger();
                                     onUpload();
                                 }}
                                 style={({pressed}) => [
@@ -246,7 +242,6 @@ const HarborAvatarPickerModal = ({
                                 variant="secondary"
                                 label={t('取消')}
                                 disabled={isSubmitting}
-                                haptic={false}
                                 onPress={handleClose}
                             />
                             <SheetActionButton

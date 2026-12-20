@@ -25,7 +25,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from '../components/HarborCategoryIcon';
 import HarborCategoryPickerSheet from './HarborCategoryPickerSheet';
@@ -297,11 +296,9 @@ const HarborProEditorForm = ({
             return;
         }
         if (payload.type === 'imageDragStart') {
-            trigger('selection');
             return;
         }
         if (payload.type === 'editMap') {
-            trigger('selection');
             setMapModalState({
                 visible: true,
                 mapId: payload.mapId || null,
@@ -318,7 +315,6 @@ const HarborProEditorForm = ({
     }, [activeSectionIndex, mountContent, pushSectionToWebView, setRaw]);
 
     const handleSelectSection = useCallback(sectionIndex => {
-        trigger('selection');
         if (sectionIndex == null) {
             sectionAnchorRef.current = null;
             setActiveSectionIndex(null);
@@ -438,7 +434,6 @@ const HarborProEditorForm = ({
             return;
         }
         if (actionKey === 'map') {
-            trigger('selection');
             setMapModalState({ visible: true, mapId: null, initialRaw: '' });
             return;
         }
@@ -447,11 +442,9 @@ const HarborProEditorForm = ({
             return;
         }
         if (editorModeRef.current === 'wysiwyg') {
-            trigger('selection');
             injectEditorCommand(actionKey, {});
             return;
         }
-        trigger('selection');
         handleMarkdownFormatAction(actionKey);
     }, [editorReady, handleInsertImage, handleMarkdownFormatAction, injectEditorCommand]);
 
@@ -462,7 +455,6 @@ const HarborProEditorForm = ({
         if (nextMode === editorModeRef.current) {
             return;
         }
-        trigger('selection');
         markdownFocusedRef.current = false;
         setEditorReady(false);
         setEditorMode(nextMode);
@@ -586,7 +578,6 @@ const HarborProEditorForm = ({
     }, [activeSectionIndex, injectEditorCommand, setRaw]);
 
     const handleToggleAnonymous = useCallback(value => {
-        trigger(value ? 'toggleOn' : 'toggleOff');
         setIsAnonymousEdit(value);
     }, [setIsAnonymousEdit]);
 

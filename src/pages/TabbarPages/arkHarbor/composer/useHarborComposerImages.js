@@ -14,7 +14,6 @@ import {
     deleteHarborDraftImageFile,
     harborDraftImageExists,
 } from '../../../../utils/harbor/harborDraftImages';
-import {trigger} from '../../../../utils/trigger';
 import {getUploadErrorMessage} from './harborComposerErrors';
 import {
     compressComposerImage,
@@ -205,7 +204,6 @@ export function useHarborComposerImages({composerSettings, isEdit, raw, t}) {
     }, [maximumConcurrentUploads, updateImages, uploadImage]);
 
     const handleAddImages = useCallback(async (options) => {
-        trigger();
         Keyboard.dismiss();
 
         if (hasReachedImageLimit) {
@@ -329,7 +327,6 @@ export function useHarborComposerImages({composerSettings, isEdit, raw, t}) {
     ]);
 
     const handleRemoveImage = useCallback(imageId => {
-        trigger();
         uploadControllersRef.current.get(imageId)?.abort();
         uploadControllersRef.current.delete(imageId);
         const removed = imagesRef.current.find(
@@ -344,12 +341,10 @@ export function useHarborComposerImages({composerSettings, isEdit, raw, t}) {
     }, [updateImages]);
 
     const handleRetryImage = useCallback(image => {
-        trigger();
         uploadImages([image]);
     }, [uploadImages]);
 
     const handleMoveImage = useCallback((imageId, offset) => {
-        trigger();
         updateImages(current => {
             const currentIndex = current.findIndex(
                 image => image.id === imageId,

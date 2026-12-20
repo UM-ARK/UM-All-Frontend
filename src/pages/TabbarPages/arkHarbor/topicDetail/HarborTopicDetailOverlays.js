@@ -18,7 +18,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import ARKImageView from '../../../../components/ARKImageView';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import styles from './styles';
 
@@ -118,7 +117,6 @@ const HarborTopicDetailOverlays = ({
                             { backgroundColor: theme.trueBlack },
                         ]}
                         onPress={() => {
-                            trigger();
                             setBookmarkEditor(null);
                         }}
                     />
@@ -173,7 +171,6 @@ const HarborTopicDetailOverlays = ({
                         <View style={styles.bookmarkReminderRow}>
                             <ScalePressable
                                 onPress={() => {
-                                    trigger();
                                     setBookmarkEditor(current =>
                                         current
                                             ? { ...current, reminderAt: null }
@@ -199,7 +196,6 @@ const HarborTopicDetailOverlays = ({
                             </ScalePressable>
                             <ScalePressable
                                 onPress={() => {
-                                    trigger();
                                     setIsBookmarkReminderVisible(true);
                                 }}
                                 style={[
@@ -236,7 +232,6 @@ const HarborTopicDetailOverlays = ({
                             {bookmarkEditor?.bookmarkId ? (
                                 <ScalePressable
                                     onPress={() => {
-                                        trigger();
                                         removePostBookmark();
                                     }}
                                     style={[
@@ -256,7 +251,6 @@ const HarborTopicDetailOverlays = ({
                             ) : null}
                             <ScalePressable
                                 onPress={() => {
-                                    trigger();
                                     setBookmarkEditor(null);
                                 }}
                                 style={[
@@ -275,7 +269,6 @@ const HarborTopicDetailOverlays = ({
                             </ScalePressable>
                             <ScalePressable
                                 onPress={() => {
-                                    trigger();
                                     savePostBookmark();
                                 }}
                                 style={[
@@ -310,7 +303,6 @@ const HarborTopicDetailOverlays = ({
                             { backgroundColor: theme.trueBlack },
                         ]}
                         onPress={() => {
-                            trigger();
                             if (!pendingFlag) {
                                 setFlagEditor(null);
                             }
@@ -350,7 +342,6 @@ const HarborTopicDetailOverlays = ({
                                         key={type.id}
                                         disabled={Boolean(pendingFlag)}
                                         onPress={() => {
-                                            trigger();
                                             setSelectedFlagTypeId(type.id);
                                         }}
                                         style={[
@@ -436,7 +427,6 @@ const HarborTopicDetailOverlays = ({
                             <ScalePressable
                                 disabled={Boolean(pendingFlag)}
                                 onPress={() => {
-                                    trigger();
                                     setFlagEditor(null);
                                 }}
                                 style={[
@@ -456,7 +446,6 @@ const HarborTopicDetailOverlays = ({
                             <ScalePressable
                                 disabled={!canSubmitFlag}
                                 onPress={() => {
-                                    trigger();
                                     submitPostFlag({
                                         postActionTypeId: selectedFlagTypeId,
                                         message: flagMessage,
@@ -496,7 +485,6 @@ const HarborTopicDetailOverlays = ({
                             { backgroundColor: theme.trueBlack },
                         ]}
                         onPress={() => {
-                            trigger();
                             setIsNotificationVisible(false);
                         }}
                     />
@@ -520,7 +508,6 @@ const HarborTopicDetailOverlays = ({
                                 <ScalePressable
                                     key={option.level}
                                     onPress={() => {
-                                        trigger();
                                         changeNotificationLevel(option.level);
                                     }}
                                     style={[
@@ -580,7 +567,6 @@ const HarborTopicDetailOverlays = ({
                 }
                 minimumDate={new Date()}
                 onConfirm={date => {
-                    trigger();
                     setIsBookmarkReminderVisible(false);
                     setBookmarkEditor(current =>
                         current
@@ -589,7 +575,6 @@ const HarborTopicDetailOverlays = ({
                     );
                 }}
                 onCancel={() => {
-                    trigger();
                     setIsBookmarkReminderVisible(false);
                 }}
             />

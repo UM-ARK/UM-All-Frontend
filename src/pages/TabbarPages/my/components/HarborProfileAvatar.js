@@ -14,7 +14,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
-import { trigger } from '../../../../utils/trigger';
 import { PROFILE_FADE_DURATION, profileAvatarLayout, SharedHarborAvatar } from './HarborAvatarTransition';
 
 export const AVATAR_SIZE = scale(94);
@@ -165,7 +164,7 @@ function AvatarPreview({ source, origin, onClose }) {
                     style={StyleSheet.absoluteFill}
                     accessibilityRole="button"
                     accessibilityLabel={t('收起頭像')}
-                    onPress={() => { trigger(); dismiss(); }}
+                    onPress={() => { dismiss(); }}
                 />
                 <GestureDetector gesture={pan}>
                     <Animated.View style={zoom}>
@@ -208,7 +207,6 @@ export default function HarborProfileAvatar({ source, scrollY, miniFrame }) {
                     accessibilityLabel={t('查看頭像')}
                     accessibilityRole="imagebutton"
                     onPress={() => {
-                        trigger();
                         ref.current?.measureInWindow((x, y, width, height) => {
                             if (width > 0) setOrigin({ x: x + width / 2, y: y + height / 2, size: width });
                         });

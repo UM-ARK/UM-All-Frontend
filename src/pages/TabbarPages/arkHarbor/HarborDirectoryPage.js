@@ -31,7 +31,6 @@ import {
     buildHarborCategoryRows,
     getHarborCategoryKey,
 } from '../../../utils/harbor/harborCategories';
-import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {
     HarborFullState,
@@ -120,7 +119,6 @@ const CategoryRow = ({ item, onPress, onToggle, isPressAllowed }) => {
                 if (isPressAllowed && !isPressAllowed()) {
                     return;
                 }
-                trigger();
                 onPress(item);
             }}
             style={[
@@ -214,7 +212,6 @@ const CategoryRow = ({ item, onPress, onToggle, isPressAllowed }) => {
                         if (isPressAllowed && !isPressAllowed()) {
                             return;
                         }
-                        trigger();
                         onToggle(item);
                     }}
                     style={styles.categoryToggle}>
@@ -251,7 +248,6 @@ const TagRow = ({ item, onPress, isPressAllowed }) => {
                 if (isPressAllowed && !isPressAllowed()) {
                     return;
                 }
-                trigger();
                 onPress(item);
             }}
             style={[
@@ -503,7 +499,6 @@ const HarborDirectoryPane = ({
                         tintColor={theme.themeColor}
                         colors={[theme.themeColor]}
                         onRefresh={() => {
-                            trigger();
                             loadDirectory({ refresh: true });
                         }}
                     />

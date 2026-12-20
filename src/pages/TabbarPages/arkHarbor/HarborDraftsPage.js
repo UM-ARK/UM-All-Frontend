@@ -176,7 +176,6 @@ const HarborDraftsPage = ({
 
     const openDraft = useCallback(
         draft => {
-            trigger();
             const context = getDraftContext(draft);
             const composerParams = {
                 mode: draft.mode,
@@ -211,7 +210,6 @@ const HarborDraftsPage = ({
 
     const confirmDeleteDraft = useCallback(
         draft => {
-            trigger();
             Alert.alert(
                 t('放棄草稿？'),
                 t('刪除後將無法復原。'),
@@ -219,13 +217,11 @@ const HarborDraftsPage = ({
                     {
                         text: t('取消'),
                         style: 'cancel',
-                        onPress: trigger,
                     },
                     {
                         text: t('放棄'),
                         style: 'destructive',
                         onPress: async () => {
-                            trigger();
                             setDrafts(current =>
                                 current.filter(
                                     item =>
@@ -476,7 +472,6 @@ const HarborDraftsPage = ({
                 refreshing={isRefreshing}
                 progressViewOffset={contentTopInset}
                 onRefresh={() => {
-                    trigger();
                     loadDrafts({refreshing: true});
                     onProfileRefresh?.();
                 }}

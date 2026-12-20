@@ -14,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborLikeFeedback, {
     useHarborLikeFeedback,
@@ -165,7 +164,6 @@ const HarborTopicActionBar = memo(
                     accessibilityLabel={composeAccessibilityLabel}
                     disabled={!canReply}
                     onPress={() => {
-                        trigger();
                         onPressCompose?.();
                     }}
                     style={[
@@ -221,7 +219,6 @@ const HarborTopicActionBar = memo(
                             disabled={reactionPending}
                             onPress={() => {
                                 likeFeedback.release();
-                                trigger();
                                 onPressLike?.(likeFeedback.playBurst);
                             }}
                             onPressIn={likeFeedback.pressIn}
@@ -237,7 +234,6 @@ const HarborTopicActionBar = memo(
                         }
                         disabled={bookmarkPending}
                         onPress={() => {
-                            trigger();
                             onPressBookmark?.();
                         }}
                         style={styles.topicActionIconButton}>
@@ -262,7 +258,6 @@ const HarborTopicActionBar = memo(
                         accessibilityRole="button"
                         accessibilityLabel={t('評論')}
                         onPress={() => {
-                            trigger();
                             onJumpToComments?.();
                         }}
                         style={styles.topicActionIconButton}>

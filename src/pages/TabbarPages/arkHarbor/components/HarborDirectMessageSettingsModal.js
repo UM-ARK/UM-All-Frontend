@@ -21,7 +21,6 @@ import {
     fetchHarborDirectMessagePreference,
     updateHarborDirectMessagePreference,
 } from '../../../../utils/harbor/harborApi';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
 const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
@@ -76,7 +75,6 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
         if (isSaving) {
             return;
         }
-        trigger();
         requestGeneration.current += 1;
         onClose();
     };
@@ -192,7 +190,6 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                             <ScalePressable
                                 accessibilityRole="button"
                                 onPress={() => {
-                                    trigger();
                                     loadPreference();
                                 }}
                                 style={[
@@ -236,7 +233,6 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                                     disabled={isSaving}
                                     ios_backgroundColor={theme.disabled}
                                     onValueChange={value => {
-                                        trigger(value ? 'toggleOn' : 'toggleOff');
                                         setPendingPreference(value);
                                         setSaveError(false);
                                     }}
@@ -277,7 +273,6 @@ const HarborDirectMessageSettingsModal = ({onClose, username, visible}) => {
                             variant="secondary"
                             label={t('取消')}
                             disabled={isSaving}
-                            haptic={false}
                             onPress={handleClose}
                         />
                         <SheetActionButton

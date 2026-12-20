@@ -20,7 +20,6 @@ import {
     fetchHarborBadgesQuery,
     readHarborBadgesQuery,
 } from '../../../../utils/harbor/harborPageQueries';
-import {trigger} from '../../../../utils/trigger';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import HarborBadgeIcon from '../components/HarborBadgeIcon';
 import HarborEmptyState from '../components/HarborEmptyState';
@@ -271,7 +270,6 @@ const HarborBadgesPage = ({navigation}) => {
                         tintColor={theme.themeColor}
                         colors={[theme.themeColor]}
                         onRefresh={() => {
-                            trigger();
                             loadBadges({refresh: true});
                         }}
                     />

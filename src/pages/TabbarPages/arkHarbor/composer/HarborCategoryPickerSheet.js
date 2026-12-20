@@ -23,7 +23,6 @@ import {
     buildHarborCategoryRows,
     getHarborCategoryKey,
 } from '../../../../utils/harbor/harborCategories';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from '../components/HarborCategoryIcon';
 
@@ -84,7 +83,6 @@ const HarborCategoryPickerSheet = React.forwardRef(
                         accessibilityRole="button"
                         accessibilityState={{selected}}
                         onPress={() => {
-                            trigger();
                             onSelect(item);
                         }}
                         style={[
@@ -141,7 +139,6 @@ const HarborCategoryPickerSheet = React.forwardRef(
                                 hitSlop={scale(8)}
                                 onPress={event => {
                                     event.stopPropagation?.();
-                                    trigger();
                                     handleToggleCategory(item);
                                 }}
                                 style={styles.optionToggle}>
@@ -201,7 +198,6 @@ const HarborCategoryPickerSheet = React.forwardRef(
                         accessibilityLabel={t('完成')}
                         accessibilityRole="button"
                         onPress={() => {
-                            trigger();
                             sheetRef.current?.close();
                         }}
                         style={[

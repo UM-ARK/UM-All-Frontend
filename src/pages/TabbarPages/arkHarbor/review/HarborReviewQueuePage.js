@@ -39,7 +39,6 @@ import {
     isHarborReviewForbidden,
     performHarborReviewAction,
 } from '../../../../utils/harbor/harborReview';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {HarborInlineRetry} from '../components/HarborListStates';
 import {
@@ -250,7 +249,6 @@ const ReviewQueueRow = ({item, previous, onPress}) => {
             previous={previous}
             accessibilityLabel={[title, typeLabel, author].filter(Boolean).join(' · ')}
             onPress={() => {
-                trigger();
                 onPress(item);
             }}
             leading={
@@ -895,13 +893,11 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                     {
                         text: t('取消'),
                         style: 'cancel',
-                        onPress: () => trigger(),
                     },
                     {
                         text: label,
                         style: 'destructive',
                         onPress: () => {
-                            trigger();
                             submitAction(action, params);
                         },
                     },
@@ -913,7 +909,6 @@ const HarborReviewQueuePage = ({navigation, route}) => {
 
     const handleActionPress = useCallback(
         action => {
-            trigger();
             if (!actionCanBeSubmitted(action)) {
                 Toast.show(t('此操作需要額外資料，請改用 Harbor 網頁版處理。'));
                 return;
@@ -934,7 +929,6 @@ const HarborReviewQueuePage = ({navigation, route}) => {
             Toast.show(t('請填寫拒絕原因'));
             return;
         }
-        trigger();
         setReasonAction(null);
         setRejectReason('');
         requestActionSubmission(reasonAction, {reject_reason: reason});
@@ -943,7 +937,6 @@ const HarborReviewQueuePage = ({navigation, route}) => {
         if (activeActionId != null) {
             return;
         }
-        trigger();
         setReasonAction(null);
         setRejectReason('');
     }, [activeActionId]);
@@ -1173,7 +1166,6 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                     <RefreshControl
                         colors={[theme.themeColor]}
                         onRefresh={() => {
-                            trigger();
                             loadQueue({refresh: true});
                         }}
                         refreshing={isRefreshing}

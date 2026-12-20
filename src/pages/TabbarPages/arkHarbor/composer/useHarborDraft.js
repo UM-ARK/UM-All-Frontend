@@ -24,7 +24,6 @@ import {
     saveLocalHarborDraft,
 } from '../../../../utils/harbor/harborDrafts';
 import {deleteHarborDraftImageFiles} from '../../../../utils/harbor/harborDraftImages';
-import {trigger} from '../../../../utils/trigger';
 import {buildHarborComposerRaw} from '../harborComposerText';
 import {prepareHarborEditBody} from './harborProEditorUtils';
 
@@ -547,7 +546,6 @@ export function useHarborDraft({
                                 {
                                     text: t('保留 App 草稿'),
                                     onPress: () => {
-                                        trigger();
                                         restoreDraft();
                                         resolve();
                                     },
@@ -556,7 +554,6 @@ export function useHarborDraft({
                                     text: t('以 Web 為準'),
                                     style: 'destructive',
                                     onPress: async () => {
-                                        trigger();
                                         try {
                                             const deleted =
                                                 await deleteHarborComposerDraft(
@@ -778,14 +775,12 @@ export function useHarborDraft({
                             text: t('繼續編輯'),
                             style: 'cancel',
                             onPress: () => {
-                                trigger();
                                 leavingRef.current = false;
                             },
                         },
                         {
                             text: t('保存草稿並退出'),
                             onPress: () => {
-                                trigger();
                                 saveAndLeave();
                             },
                         },

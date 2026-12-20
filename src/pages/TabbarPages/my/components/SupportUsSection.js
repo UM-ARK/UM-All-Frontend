@@ -8,7 +8,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import {trigger} from '../../../../utils/trigger';
 import {myCardStyles} from './myCardStyles';
 
 const SupportUsSection = ({onPress, outlined = false, style}) => {
@@ -31,7 +30,6 @@ const SupportUsSection = ({onPress, outlined = false, style}) => {
                 style,
             ]}
             onPress={() => {
-                trigger();
                 onPress?.();
             }}>
             <View style={myCardStyles.iconColumn}>

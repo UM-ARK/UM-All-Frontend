@@ -14,7 +14,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import SheetActionButton from '../../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../utils/trigger';
 import HarborProfileAvatar, { AVATAR_SIZE, AVATAR_TOP, MINI_SIZE } from './HarborProfileAvatar';
 import { profileAvatarLayout } from './HarborAvatarTransition';
 
@@ -130,7 +129,7 @@ export function ProfileLevel({ level, own = true, inline = false }) {
                 accessibilityRole="button"
                 hitSlop={8}
                 style={[styles.level, !inline && styles.levelPill, !inline && { backgroundColor: theme.sheetAction }]}
-                onPress={() => { trigger(); sheet.current?.show(); }}>
+                onPress={() => { sheet.current?.show(); }}>
                 <Svg width={scale(12)} height={scale(12)} viewBox="0 0 24 24">
                     <Path fill={foreground} d="M12 2 2 16h10Zm2 3v11h8ZM1 18h22l-4 4H5Z" />
                 </Svg>
