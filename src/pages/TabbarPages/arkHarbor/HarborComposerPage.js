@@ -180,14 +180,11 @@ const HarborComposerPage = ({route, navigation}) => {
     }, [initialEditImages, isEdit, isLoading, restoreDraftImages]);
 
     const {
-        bubbleReply,
         clearDraftAfterPublish,
         discardDraftAndExit,
         hasDraftContent,
         hasRestoredDraft,
         isDraftLoading,
-        selectedQuote,
-        setSelectedQuote,
     } = useHarborDraft({
         categories,
         categoryId,
@@ -583,7 +580,6 @@ const HarborComposerPage = ({route, navigation}) => {
         isPostLengthValid,
         isSubmitDisabled,
         isSubmitting,
-        quoteLength,
         rawLength,
         submitError,
     } = useHarborComposerSubmit({
@@ -620,7 +616,6 @@ const HarborComposerPage = ({route, navigation}) => {
         rawOnly: proEditorRawOnly,
         requiresCategory,
         route,
-        selectedQuote,
         selectedTags,
         sessionStatus,
         supportsImages,
@@ -962,14 +957,11 @@ const HarborComposerPage = ({route, navigation}) => {
         return (
             <HarborReplyComposerForm
                 composer={{
-                    bubbleReply,
                     composerSettings,
                     maximumPostLength,
                     raw,
-                    selectedQuote,
                     setRaw,
-                    setSelectedQuote,
-                    visibleTextLength: visibleTextLength + quoteLength,
+                    visibleTextLength,
                 }}
                 imagesState={{
                     handleAddImages,

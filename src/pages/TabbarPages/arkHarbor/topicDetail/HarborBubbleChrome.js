@@ -64,7 +64,7 @@ export const HarborBubbleActions = memo(({
     reading = false,
     returnToDiscussion = false,
     onReturnToDiscussion,
-    onQuote,
+    onReplyToPost,
     onJumpToComments,
     commentCount,
     canReply,
@@ -150,13 +150,13 @@ export const HarborBubbleActions = memo(({
                     />
                 )}
             </ScalePressable>
-            {onQuote && canReply && (!bar || reading) ? (
+            {onReplyToPost && canReply && (!bar || reading) ? (
                 <ScalePressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('引用原句')}
+                    accessibilityLabel={t('回覆')}
                     onPress={() => {
                         trigger();
-                        onQuote();
+                        onReplyToPost();
                     }}
                     style={surface}>
                     {backdrop}

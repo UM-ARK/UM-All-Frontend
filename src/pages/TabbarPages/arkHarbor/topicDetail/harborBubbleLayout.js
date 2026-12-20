@@ -29,11 +29,11 @@ export const usesHarborBubbles = topic => {
     );
 };
 
-export const bubbleReplyParams = (post, selectQuote = false) => ({
+export const bubbleReplyParams = post => ({
     postNumber: Number(post.post_number),
     username: post.username || post.display_username || post.name || '',
-    text: getBubblePostText(post),
-    selectQuote,
+    // 只供回覆欄預覽，毋須把整篇長文帶到編輯頁。
+    preview: getBubblePostText(post).slice(0, 200).replace(/\s+/g, ' '),
 });
 
 export const bubbleLikeCount = post => Number(

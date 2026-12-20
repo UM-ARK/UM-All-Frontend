@@ -802,11 +802,10 @@ const HarborTopicDetail = ({
             ...(target ? {
                 replyToPostNumber: target.postNumber,
                 replyToUsername: target.username,
-                bubbleReply: target,
             } : {}),
         };
         if (sessionStatus !== 'signedIn') {
-            openHarborComposer(navigation, params);
+            openHarborComposer(navigation, { ...params, replyPreview: target?.preview });
             return;
         }
         setInlineEditing(!pickImages);
@@ -825,9 +824,10 @@ const HarborTopicDetail = ({
     }, [topicId, inlineKey]);
 
     const openPostReplyComposer = useCallback(
-        (post, selectQuote = false) => {
+        post => {
+            const target = bubbleReplyParams(post);
             if (useBubbles) {
-                activateInlineReply(false, bubbleReplyParams(post, selectQuote));
+                activateInlineReply(false, target);
                 return;
             }
             openHarborComposer(navigation, {
@@ -835,11 +835,9 @@ const HarborTopicDetail = ({
                 topicId,
                 topicTitle: topic?.title || initialTopicTitle,
                 categoryId: topic?.category_id,
-                replyToPostNumber: post.post_number,
-                replyToUsername:
-                    post.username ||
-                    post.display_username ||
-                    post.name,
+                replyToPostNumber: target.postNumber,
+                replyToUsername: target.username,
+                replyPreview: target.preview,
             });
         },
         [
@@ -853,9 +851,9 @@ const HarborTopicDetail = ({
         ],
     );
 
-    const quoteFirstPost = useCallback(() => {
+    const replyToFirstPost = useCallback(() => {
         if (firstPost && canReplyToTopic) {
-            openPostReplyComposer(firstPost, true);
+            openPostReplyComposer(firstPost);
         }
     }, [canReplyToTopic, firstPost, openPostReplyComposer]);
 
@@ -903,9 +901,6 @@ const HarborTopicDetail = ({
                     requestAnimationFrame(() => {
                         openHarborComposer(navigation, {
                             ...pendingReplyDraft,
-                            ...(useBubbles && hasReplyTarget && targetPost
-                                ? { bubbleReply: bubbleReplyParams(targetPost) }
-                                : {}),
                             topicId,
                             topicTitle:
                                 topic.title ||
@@ -916,6 +911,7 @@ const HarborTopicDetail = ({
                                 pendingReplyDraft.categoryId,
                             ...(hasReplyTarget
                                 ? {
+                                    replyPreview: targetPost ? bubbleReplyParams(targetPost).preview : undefined,
                                     replyToUsername:
                                         targetPost?.username ||
                                         targetPost?.display_username ||
@@ -949,7 +945,6 @@ const HarborTopicDetail = ({
         scrollToPost,
         topic,
         topicId,
-        useBubbles,
     ]);
 
     const openPostEditComposer = useCallback(
@@ -1197,7 +1192,7 @@ const HarborTopicDetail = ({
         onPressCompose: openTopicReplyComposer,
         onPressDisabledReaction: handleFirstPostDisabledReaction,
         onPressLike: handleFirstPostLike,
-        onQuote: quoteFirstPost,
+        onReplyToPost: replyToFirstPost,
         postId: firstPost.id,
         reactionDisabled: firstPostReactionDisabled,
         reactionPending: pendingMutations[`like:${firstPost.id}`],
@@ -1206,7 +1201,7 @@ const HarborTopicDetail = ({
         firstPost, firstPostBookmarked, firstPostLiked, firstPostReactionDisabled,
         canReplyToTopic, commentCount, jumpToComments, handleFirstPostBookmark,
         openTopicReplyComposer, handleFirstPostDisabledReaction, handleFirstPostLike,
-        quoteFirstPost,
+        replyToFirstPost,
     ]);
 
     const jumpToQuote = useCallback((number, text) => {

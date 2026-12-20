@@ -29,7 +29,7 @@ const positiveInteger = value => {
     return Number.isSafeInteger(number) && number > 0 ? number : null;
 };
 
-// 保留段落及換行供選句，引用內的引文、圖片檔名和隱藏內容不當作作者正文。
+// 保留正文的段落及換行，略過已有引文、圖片檔名和隱藏內容。
 const readBody = (root, runs) => {
     let text = '';
     const visit = node => {
@@ -157,27 +157,6 @@ export const getBubbleHighlight = (cooked, text) => {
         markRun(node, Math.max(0, start - run.start), end - run.start);
     }
     return anchor ? { dom, anchor } : null;
-};
-
-export const splitHarborQuoteSentences = text =>
-    String(text || '')
-        .replace(/([。！？!?；;]+[」』）”’"']*|\.+[”"']*(?=\s|$))/g, '$1\n')
-        .split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(Boolean);
-
-export const buildHarborQuoteRaw = ({ username, postNumber, topicId, text }) => {
-    const author = String(username || '').trim();
-    const number = positiveInteger(postNumber);
-    const topic = positiveInteger(topicId);
-    const sentence = String(text || '').trim();
-    if (!author || /[\s'",:\[\]<>\\]/.test(author) || !number || !topic || !sentence) {
-        return '';
-    }
-    // 選句來自渲染後的純文字，防止引文內的方括號或標記重新觸發 BBCode。
-    const body = sentence.replace(/[&<>\[\]\\*_\x60~]/g, char => '&#' + char.charCodeAt(0) + ';');
-    return '[quote="' + author + ', post:' + number + ', topic:' + topic + '"]\n' +
-        body + '\n[/quote]';
 };
 
 const leadingQuote = post => {

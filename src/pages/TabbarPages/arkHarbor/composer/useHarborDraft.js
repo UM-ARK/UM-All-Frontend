@@ -25,7 +25,6 @@ import {
 import {deleteHarborDraftImageFiles} from '../../../../utils/harbor/harborDraftImages';
 import {trigger} from '../../../../utils/trigger';
 import {buildHarborComposerRaw} from '../harborComposerText';
-import {splitHarborQuoteSentences} from '../topicDetail/harborBubbleQuotes';
 import {prepareHarborEditBody} from './harborProEditorUtils';
 
 const AUTOSAVE_DELAY = 1200;
@@ -133,16 +132,8 @@ export function useHarborDraft({
         sessionStatus === 'signedIn' && Boolean(draftKey),
     );
     const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
-    const [selectedQuote, setSelectedQuote] = useState('');
     // 同一話題切換回覆對象時只更新保存目標，不重新載入草稿覆蓋輸入。
     const replyParams = inlineReplyParams ?? route.params;
-    const target = route.params?.bubbleReply;
-    const bubbleReply = mode === 'reply' &&
-        typeof target?.text === 'string' && target.text.trim() &&
-        Number(target.postNumber) > 0 &&
-        Number(target.postNumber) === Number(route.params?.replyToPostNumber)
-        ? target
-        : null;
 
     const composedRaw = supportsImages
         ? buildHarborComposerRaw(raw, images)
@@ -239,9 +230,6 @@ export function useHarborDraft({
         }
         if (mode === 'reply') {
             data.categoryId = categoryId;
-            if (replyParams?.bubbleReply && selectedQuote) {
-                data.appQuoteText = selectedQuote;
-            }
             if (replyParams?.replyToPostNumber) {
                 data.reply_to_post_number = Number(
                     replyParams.replyToPostNumber,
@@ -288,7 +276,6 @@ export function useHarborDraft({
         originalTitle,
         raw,
         route.params,
-        selectedQuote,
         selectedTags,
         supportsImages,
         title,
@@ -391,7 +378,6 @@ export function useHarborDraft({
         setIsDraftLoading(true);
         setRestoredSignature(null);
         setHasRestoredDraft(false);
-        setSelectedQuote('');
 
         loadHarborComposerDraft(accountId, draftKey)
             .then(draft => {
@@ -406,20 +392,8 @@ export function useHarborDraft({
                 draftRef.current = draft;
                 savedSignatureRef.current = JSON.stringify(data);
                 const restoreDraft = () => {
-                    // 同一話題只有一份回覆草稿，改回覆其他樓層時不可沿用原引文。
-                    const restoredTarget = restoreReplyTarget?.(data) ?? bubbleReply;
-                    if (
-                        restoredTarget &&
-                        data.appQuoteText &&
-                        Number(data.appContext?.topicId) === Number(route.params?.topicId) &&
-                        Number(data.reply_to_post_number) === Number(restoredTarget.postNumber)
-                    ) {
-                        if (splitHarborQuoteSentences(restoredTarget.text).includes(data.appQuoteText)) {
-                            setSelectedQuote(data.appQuoteText);
-                        } else {
-                            Toast.show(t('原文已更新，請重新選句。'));
-                        }
-                    }
+                    // 舊草稿只恢復回覆對象及使用者編寫的內容。
+                    restoreReplyTarget?.(data);
                     const draftText =
                         typeof data.appText === 'string'
                             ? data.appText
@@ -595,7 +569,6 @@ export function useHarborDraft({
         return () => controller.abort();
     }, [
         accountId,
-        bubbleReply,
         categories,
         draftKey,
         editMetadata,
@@ -799,25 +772,20 @@ export function useHarborDraft({
 
     return useMemo(
         () => ({
-            bubbleReply,
             clearDraftAfterPublish,
             discardDraftAndExit,
             draftKey,
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
-            selectedQuote,
-            setSelectedQuote,
         }),
         [
-            bubbleReply,
             clearDraftAfterPublish,
             discardDraftAndExit,
             draftKey,
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
-            selectedQuote,
         ],
     );
 }

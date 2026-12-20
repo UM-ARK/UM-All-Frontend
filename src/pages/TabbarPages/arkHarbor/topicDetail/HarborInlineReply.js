@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -8,12 +8,11 @@ import Text from '../../../../components/AppText';
 import TextInput from '../../../../components/AppTextInput';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborComposerImageGrid from '../composer/HarborComposerImageGrid';
-import HarborReplyQuote, { HarborQuotePicker } from '../composer/HarborReplyQuote';
+import HarborReplyTarget from '../composer/HarborReplyTarget';
 import { useHarborComposer } from '../composer/useHarborComposer';
 import { useHarborComposerImages } from '../composer/useHarborComposerImages';
 import { useHarborComposerSubmit } from '../composer/useHarborComposerSubmit';
@@ -122,10 +121,8 @@ const HarborInlineReply = ({
 }) => {
     const { t } = useTranslation('harbor');
     const { theme } = useTheme();
-    const reducedMotion = useAppReducedMotion();
     const inputRef = useRef(null);
     const handledRequest = useRef(null);
-    const [choosing, setChoosing] = useState(false);
     const [target, setTarget] = useState(request.target);
     const [focused, setFocused] = useState(false);
     const initial = useRef(request).current;
@@ -138,26 +135,21 @@ const HarborInlineReply = ({
     const { handleAddImages } = images;
     const initialPosts = useRef(posts).current;
     const restoreReplyTarget = useCallback(data => {
-        if (initial.target) {
-            return initial.target;
-        }
         const number = Number(data.reply_to_post_number);
-        if (!(number > 0)) {
-            return null;
+        if (initial.target || !(number > 0)) {
+            return;
         }
         const post = initialPosts.find(item => Number(item.post_number) === number);
         const restored = post
             ? bubbleReplyParams(post)
-            : { postNumber: number, username: '#' + number, text: '' };
+            : { postNumber: number, username: '' };
         setTarget(restored);
-        return restored;
     }, [initial, initialPosts]);
     const route = useMemo(() => ({
         params: {
             ...initial.params,
             replyToPostNumber: target?.postNumber,
             replyToUsername: target?.username,
-            bubbleReply: target,
         },
     }), [initial, target]);
     const draft = useHarborDraft({
@@ -173,12 +165,11 @@ const HarborInlineReply = ({
         tags: composer.allTags,
         t,
     });
-    const { isDraftLoading, selectedQuote, setSelectedQuote } = draft;
+    const { isDraftLoading } = draft;
     const submit = useHarborComposerSubmit({
         ...composer,
         ...images,
         route,
-        selectedQuote,
         onPublished: draft.clearDraftAfterPublish,
         onSuccess: onFinish,
         onPending: () => onFinish(),
@@ -212,31 +203,20 @@ const HarborInlineReply = ({
             return;
         }
         if (request !== initial) {
-            setSelectedQuote('');
             setTarget(request.target);
         }
-        const pick = Boolean(request.target?.selectQuote && request.target.text);
-        setChoosing(pick);
-        if (pick) {
-            Keyboard.dismiss();
-        } else {
-            focus();
-        }
-    }, [ready, request, initial, setSelectedQuote, focus, canReply, handleAddImages]);
+        focus();
+    }, [ready, request, initial, focus, canReply, handleAddImages]);
     useEffect(() => {
         onBusy(busy);
         return () => onBusy(false);
     }, [busy, onBusy]);
 
-    const closePicker = () => {
-        setChoosing(false);
-        focus();
-    };
     const hasContent = Boolean(raw.trim() || images.images.length);
     const length = raw.trim().length;
     const tooShort = length < composer.minimumPostLength && images.images.length === 0;
     const showLimit = focused && hasContent &&
-        (tooShort || (composer.maximumPostLength && length + submit.quoteLength >= composer.maximumPostLength * 0.9));
+        (tooShort || (composer.maximumPostLength && length >= composer.maximumPostLength * 0.9));
     if (loadError) {
         return (
             <ScalePressable
@@ -256,65 +236,17 @@ const HarborInlineReply = ({
     }
     return (
         <View pointerEvents="box-none">
-            {choosing && target?.text ? (
-                <Modal
-                    transparent
-                    visible
-                    animationType={reducedMotion ? 'none' : 'fade'}
-                    onRequestClose={closePicker}>
-                    <HarborQuotePicker
-                        text={target.text}
-                        selectedQuote={selectedQuote}
-                        onClose={closePicker}
-                        onSelect={value => {
-                            setSelectedQuote(value);
-                            closePicker();
-                        }}
-                    />
-                </Modal>
-            ) : null}
             {target ? (
-                <View style={[styles.quote, { backgroundColor: theme.white }]}>
-                    <View style={styles.quoteBody}>
-                    {target.text ? (
-                        <HarborReplyQuote
-                            target={target}
-                            selectedQuote={selectedQuote}
-                            onOpen={() => {
-                                trigger();
-                                Keyboard.dismiss();
-                                setChoosing(true);
-                            }}
-                            onClear={() => {
-                                trigger();
-                                if (!selectedQuote) {
-                                    setTarget(null);
-                                }
-                                setSelectedQuote('');
-                                focus();
-                            }}
-                        />
-                    ) : (
-                        <Text style={[styles.note, { color: theme.black.third }]}>
-                            {t('回覆')} {target.username}
-                        </Text>
-                    )}
-                    </View>
-                    {!selectedQuote ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('取消回覆')}
-                        disabled={busy}
-                        onPress={() => {
-                            trigger();
-                            setSelectedQuote('');
-                            setTarget(null);
-                        }}
-                        style={styles.circle}>
-                        <PhosphorFeatureIcon name="x" size={scale(16)} color={theme.black.third} weight="regular" />
-                    </ScalePressable>
-                    ) : null}
-                </View>
+                <HarborReplyTarget
+                    username={target.username}
+                    postNumber={target.postNumber}
+                    preview={target.preview}
+                    disabled={busy}
+                    onClear={() => {
+                        trigger();
+                        setTarget(null);
+                    }}
+                />
             ) : null}
             {images.images.length > 0 ? (
                 <ScrollView
@@ -336,7 +268,7 @@ const HarborInlineReply = ({
                     <Text style={[styles.note, { color: theme.black.third }]}>
                         {tooShort
                             ? t('回覆至少需要 {{count}} 個字。', { count: composer.minimumPostLength })
-                            : (length + submit.quoteLength) + ' / ' + composer.maximumPostLength}
+                            : length + ' / ' + composer.maximumPostLength}
                     </Text>
                     <ScalePressable
                         accessibilityRole="button"
@@ -393,8 +325,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row', alignItems: 'center', marginBottom: scale(5),
         borderRadius: scale(16), paddingLeft: scale(12), paddingRight: scale(3),
     },
-    quote: { flexDirection: 'row', alignItems: 'center', marginBottom: scale(5), borderRadius: scale(15) },
-    quoteBody: { flex: 1, minWidth: 0, paddingTop: scale(6), paddingLeft: scale(7) },
     images: { maxHeight: verticalScale(126), borderRadius: scale(14), marginBottom: scale(5) },
     note: { ...uiStyle.defaultText, flex: 1, fontSize: scale(11) },
 });

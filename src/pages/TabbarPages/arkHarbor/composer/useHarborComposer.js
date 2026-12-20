@@ -43,10 +43,6 @@ export function useHarborComposer({route, t}) {
     const isEdit = mode === 'edit';
     const supportsImages = isNewTopic || isReply || isEdit;
     const routePostNumber = Number(route.params?.postNumber);
-    const routeQuoteRaw = route.params?.quoteRaw;
-    const initialRaw = routeQuoteRaw
-        ? `${String(routeQuoteRaw).trimEnd()}\n\n`
-        : '';
     const [title, setTitle] = useState(route.params?.topicTitle || '');
     const [categoryId, setCategoryId] = useState(
         route.params?.categoryId == null
@@ -54,7 +50,7 @@ export function useHarborComposer({route, t}) {
             : Number(route.params.categoryId),
     );
     const [selectedTags, setSelectedTags] = useState([]);
-    const [raw, setRaw] = useState(initialRaw);
+    const [raw, setRaw] = useState('');
     const [originalText, setOriginalText] = useState('');
     const cachedCategoriesRef = useRef(readCachedHarborCategories());
     const cachedTagsRef = useRef(readCachedHarborTags());
