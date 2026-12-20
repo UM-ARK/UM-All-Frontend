@@ -20,7 +20,7 @@ export const HarborReadingBanner = memo(({ title, progress, onResume }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
     const percent = Math.round(Math.max(0, Math.min(1, progress || 0)) * 100);
-    const label = percent > 0 ? t('繼續閱讀') : t('回到原帖');
+    const label = t('繼續閱讀');
 
     return (
         <ScalePressable
@@ -37,9 +37,7 @@ export const HarborReadingBanner = memo(({ title, progress, onResume }) => {
                     {title}
                 </Text>
             </View>
-            {percent > 0 ? (
-                <Text style={[styles.count, { color: theme.black.third }]}>{percent}%</Text>
-            ) : null}
+            <Text style={[styles.count, { color: theme.black.third }]}>{percent}%</Text>
             <PhosphorFeatureIcon
                 name="caret-up"
                 color={theme.themeColor}

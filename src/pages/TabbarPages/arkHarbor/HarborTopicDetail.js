@@ -289,7 +289,7 @@ const HarborTopicDetail = ({
     const topInset = transparentHeader ? headerHeight : 0;
     const floatingHeader = useBubbles && transparentHeader;
     const [readingBarHeight, setReadingBarHeight] = useState(0);
-    // 透明導覽列下方的進度線及原帖提示同樣要預留跳樓空間。
+    // 透明導覽列下方的進度線及續讀提示同樣要預留跳樓空間。
     const listHeaderHeight = topInset + (floatingHeader ? readingBarHeight : 0);
     const {
         currentPostNumber,
@@ -447,7 +447,7 @@ const HarborTopicDetail = ({
         longArticle,
     });
     const readingArticle = longArticle && !discussion;
-    const showReadingBanner = useBubbles && discussion;
+    const showReadingBanner = longArticle && discussion && resumeProgress > 0;
     useLayoutEffect(() => {
         readingBridgeRef.current = {
             resetTopicReading: resetReading,
