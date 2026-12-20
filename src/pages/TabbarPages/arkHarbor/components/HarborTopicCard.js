@@ -57,12 +57,12 @@ const AVATAR_SIZE = scale(20);
 
 const resolveUserId = (user, fallback) => user?.username || fallback || '';
 
-const Metric = ({ icon, value, color, weight = 'regular' }) => (
+const Metric = ({ icon, value, color, iconColor = color, weight = 'regular' }) => (
     <View style={styles.metric}>
         <PhosphorFeatureIcon
             name={icon}
             size={scale(14)}
-            color={color}
+            color={iconColor}
             weight={weight}
         />
         <Text style={[styles.metricText, { color }]}>{value}</Text>
@@ -408,11 +408,8 @@ const HarborTopicCard = ({
                 icon="heart"
                 weight={topic.liked ? 'fill' : 'regular'}
                 value={topic.likeCount || 0}
-                color={
-                    topic.liked
-                        ? theme.themeColor
-                        : activityColor
-                }
+                color={activityColor}
+                iconColor={topic.liked ? theme.featureIconTones.pink.foreground : activityColor}
             />
         </View>
     );

@@ -1439,7 +1439,8 @@ const bubbleStyles = StyleSheet.create({
     },
     like: {
         width: 'auto',
-        paddingHorizontal: scale(6),
+        paddingLeft: scale(6),
+        paddingRight: scale(6),
         borderRadius: scale(12),
     },
 });
