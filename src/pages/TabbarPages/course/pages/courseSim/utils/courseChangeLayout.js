@@ -1,9 +1,9 @@
 import { getSlotKey, parseTimeToMinutes } from '../../../hooks/useConflict';
 
-const MAX_HANDOFF_MINUTES = 90;
-
-export function isSectionChange(from, to) {
-    return from['Course Code'] === to['Course Code'] && from.Section !== to.Section;
+function getMeetingKey(slot) {
+    const start = parseTimeToMinutes(slot['Time From']);
+    const end = parseTimeToMinutes(slot['Time To']);
+    return start === null || end === null ? null : [slot.Day, slot['Course Code'], start, end].join('-');
 }
 
 export function getCourseChanges(previousSlots, nextSlots) {
@@ -13,50 +13,25 @@ export function getCourseChanges(previousSlots, nextSlots) {
     const arrivals = new Map(
         [...nextByKey].filter(([key]) => !previousByKey.has(key)),
     );
-    const sweeps = new Map();
-    const handoffs = new Map();
-    const pairedArrivals = new Set();
-    const pairs = [];
-
-    departures.forEach(([fromKey, from]) => {
-        arrivals.forEach((to, toKey) => {
-            if (from.Day !== to.Day) {
-                return;
-            }
-            const fromStart = parseTimeToMinutes(from['Time From']);
-            const toStart = parseTimeToMinutes(to['Time From']);
-            if (fromStart === null || toStart === null) {
-                return;
-            }
-            const distance = Math.abs(fromStart - toStart);
-            const fromEnd = parseTimeToMinutes(from['Time To']);
-            const sectionChange = isSectionChange(from, to);
-            const sweep = sectionChange && distance === 0 && fromEnd !== null &&
-                fromEnd === parseTimeToMinutes(to['Time To']);
-
-            if (sectionChange || distance <= MAX_HANDOFF_MINUTES) {
-                pairs.push({ fromKey, from, toKey, distance, sweep });
-            }
+    // 同一門課原時段換班時保留卡底，每張舊卡只配對一次。
+    const replacements = new Map();
+    if (departures.length && arrivals.size) {
+        const byMeeting = new Map();
+        departures.forEach(([key, slot]) => {
+            const meeting = getMeetingKey(slot);
+            if (!meeting) return;
+            if (!byMeeting.has(meeting)) byMeeting.set(meeting, []);
+            byMeeting.get(meeting).push(key);
         });
-    });
-
-    // 先保留原位換 Section，再依開始時間差一對一配對。
-    pairs.sort((a, b) => Number(b.sweep) - Number(a.sweep) || a.distance - b.distance);
-    pairs.forEach(({ fromKey, from, toKey, sweep }) => {
-        if (handoffs.has(fromKey) || pairedArrivals.has(toKey)) {
-            return;
-        }
-        handoffs.set(fromKey, toKey);
-        pairedArrivals.add(toKey);
-        if (sweep) {
-            sweeps.set(toKey, from);
-        }
-    });
+        arrivals.forEach((slot, key) => {
+            const previousKey = byMeeting.get(getMeetingKey(slot))?.pop();
+            if (previousKey) replacements.set(key, previousKey);
+        });
+    }
 
     return {
         arrivals,
         departures,
-        handoffs,
-        sweeps,
+        replacements,
     };
 }

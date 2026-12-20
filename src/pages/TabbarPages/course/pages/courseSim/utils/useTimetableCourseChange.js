@@ -5,19 +5,16 @@ import {
     Easing,
     ReduceMotion,
     useSharedValue,
-    withDelay,
-    withSequence,
     withTiming,
 } from 'react-native-reanimated';
-import { scale } from 'react-native-size-matters';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { getCourseChanges, isSectionChange } from './courseChangeLayout';
+import { getCourseChanges } from './courseChangeLayout';
 
 const FRAME_TIMEOUT = 32;
-const MAX_HANDOFF_DISTANCE = scale(180);
-const SAME_POSITION_TOLERANCE = scale(8);
-const SWEEP_REVEAL = 0.46;
+const ADD_DURATION = 180;
+const REMOVE_DURATION = 140;
+const REPLACE_DURATION = 150;
 
 function measureCards(canvas, cards, keys, onComplete) {
     const frames = new Map();
@@ -51,7 +48,7 @@ function measureCards(canvas, cards, keys, onComplete) {
     };
 
     keys.forEach(key => {
-        const card = cards.get(key);
+        const card = cards.get(key)?.node;
         const complete = completeCard(key);
         if (card?.measureLayout) {
             card.measureLayout(canvas, complete, () => complete());
@@ -66,24 +63,6 @@ function measureCards(canvas, cards, keys, onComplete) {
     };
 }
 
-function getHandoffOffset(from, to) {
-    if (!to) {
-        return null;
-    }
-    const x = to.left + to.width / 2 - from.left - from.width / 2;
-    const y = to.top + to.height / 2 - from.top - from.height / 2;
-    const distance = Math.hypot(x, y);
-    return distance > scale(6) && distance <= MAX_HANDOFF_DISTANCE
-        ? { x, y, width: from.width, height: from.height }
-        : null;
-}
-
-function isSameCardPosition(from, to) {
-    return Math.abs(from.left - to.left) <= SAME_POSITION_TOLERANCE &&
-        Math.abs(from.top - to.top) <= SAME_POSITION_TOLERANCE &&
-        Math.abs(from.width - to.width) <= SAME_POSITION_TOLERANCE;
-}
-
 export default function useTimetableCourseChange({
     scope,
     view,
@@ -91,10 +70,10 @@ export default function useTimetableCourseChange({
     planCourseCodes,
     conflictSlotKeys,
     reducedMotion,
-    startDelay,
 }) {
     const [change, setChange] = useState(null);
-    const [revealed, setRevealed] = useState(null);
+    const lastSaved = useRef(null);
+    const playing = useRef(null);
     const progress = useSharedValue(0);
     const canvasRef = useRef(null);
     const cardsRef = useRef(new Map());
@@ -105,155 +84,133 @@ export default function useTimetableCourseChange({
         previous.current = { planSlots, planCourseCodes, conflictSlotKeys, view };
     }, [planSlots, planCourseCodes, conflictSlotKeys, view]);
 
-    const registerCard = useCallback((key, node) => {
-        if (node) {
-            cardsRef.current.set(key, node);
+    const registerCard = useCallback((key, card) => {
+        if (card) {
+            cardsRef.current.set(key, card);
         } else {
             cardsRef.current.delete(key);
         }
     }, []);
 
-    const cancel = useCallback(() => {
-        setChange(null);
-        setRevealed(null);
-    }, []);
-    const play = useCallback(async (updatePlan, { onComplete } = {}) => {
-        const snapshot = previous.current;
+    const play = useCallback(async updatePlan => {
+        const before = previous.current;
+        const priorSave = lastSaved.current;
         const slots = await updatePlan();
-        if (!slots) return null;
-        const startAt = Date.now() + startDelay;
+        if (!slots) return false;
+
+        // 連按時寫入會排隊，下一次只比較上次成功儲存後的變化。
+        const snapshot = priorSave === lastSaved.current || lastSaved.current?.scope !== scope
+            ? before
+            : { ...previous.current, planSlots: lastSaved.current.slots };
+        lastSaved.current = { scope, slots };
         const changes = getCourseChanges(snapshot.planSlots, slots);
-        if (changes.arrivals.size === 0 && changes.departures.length === 0) {
-            onComplete?.();
-            return false;
+        if (!changes.arrivals.size && !changes.departures.length) return true;
+        if (reducedMotion || !snapshot.view) {
+            setChange(null);
+            return true;
         }
 
-        setRevealed(null);
+        const removing = !changes.arrivals.size;
+        // 同一課節尚未淡完就反向操作，從當前透明度接續。
+        const startOpacity = new Map();
+        const running = playing.current;
+        if (running?.scope === scope && running?.view === snapshot.view) {
+            const reversing = removing ? changes.departures : changes.arrivals;
+            let elapsed;
+            for (const [key] of reversing) {
+                if (removing ? !running.arrivals.has(key) || running.previousContent.has(key) : !running.removals?.has(key)) {
+                    continue;
+                }
+                elapsed ??= progress.get();
+                const start = running.startOpacity.get(key) ?? (removing ? 0 : 1);
+                startOpacity.set(key, start + ((removing ? 1 : 0) - start) * elapsed);
+            }
+        }
         setChange({
             ...changes,
+            startOpacity,
             scope,
             view: snapshot.view,
             snapshot,
-            startAt,
-            onComplete,
+            removals: removing ? new Set(changes.departures.map(([key]) => key)) : null,
             phase: 'prepare',
         });
         return true;
-    }, [scope, startDelay]);
+    }, [scope, reducedMotion, progress]);
 
     useLayoutEffect(() => {
-        if (change && !active) {
-            cancel();
+        if (change && (!active || reducedMotion)) {
+            setChange(null);
         }
-    }, [change, active, cancel]);
+    }, [change, active, reducedMotion]);
 
     useLayoutEffect(() => {
         if (!view || active?.phase !== 'prepare') {
             return;
         }
-        const keys = active.departures.map(([key]) => key);
-        return measureCards(canvasRef.current, cardsRef.current, keys, frames => {
-            const departingCards = active.departures.flatMap(([key, slot]) => {
-                const frame = frames.get(key);
-                return frame ? [{ key, slot, frame }] : [];
-            });
+        const previousContent = new Map();
+        const replaced = new Set();
+        active.replacements.forEach((oldKey, key) => {
+            const card = cardsRef.current.get(oldKey);
+            if (card) {
+                previousContent.set(key, card.children);
+                replaced.add(oldKey);
+            }
+        });
 
+        // 純刪除沿用舊課表淡出，只有跨時段換班才需量度舊卡位置。
+        const keys = active.removals ? [] : active.departures
+            .map(([key]) => key)
+            .filter(key => !replaced.has(key));
+        return measureCards(canvasRef.current, cardsRef.current, keys, frames => {
+            const departingCards = [];
+            frames.forEach((frame, key) => {
+                const card = cardsRef.current.get(key);
+                if (card) {
+                    departingCards.push({ key, frame, cardStyle: card.cardStyle, children: card.children });
+                }
+            });
             progress.set(0);
             setChange(current => current === active ? {
                 ...active,
-                view,
+                previousContent,
                 departingCards,
-                phase: active.handoffs.size > 0 ? 'position' : 'play',
+                phase: 'play',
             } : current);
         });
     }, [active, progress, view]);
-
-    useLayoutEffect(() => {
-        if (active?.phase !== 'position') {
-            return;
-        }
-
-        let cancelMeasure;
-        const frameRequest = requestAnimationFrame(() => {
-            const keys = [...active.handoffs.values()];
-            cancelMeasure = measureCards(canvasRef.current, cardsRef.current, keys, frames => {
-                const sweeps = new Map(active.sweeps);
-                const departingCards = active.departingCards.map(card => {
-                    const nextKey = active.handoffs.get(card.key);
-                    const nextFrame = frames.get(nextKey);
-                    if (nextFrame && isSectionChange(card.slot, active.arrivals.get(nextKey))) {
-                        if (isSameCardPosition(card.frame, nextFrame)) {
-                            sweeps.set(nextKey, card.slot);
-                        } else {
-                            sweeps.delete(nextKey);
-                        }
-                    }
-                    return { ...card, handoff: getHandoffOffset(card.frame, nextFrame) };
-                });
-                setChange(current => current === active ? {
-                    ...active,
-                    sweeps,
-                    departingCards,
-                    phase: 'play',
-                } : current);
-            });
-        });
-
-        return () => {
-            cancelAnimationFrame(frameRequest);
-            cancelMeasure?.();
-        };
-    }, [active]);
 
     useLayoutEffect(() => {
         if (active?.phase !== 'play') {
             return;
         }
 
-        const hasSweep = active.sweeps.size > 0;
-        const onlySweeps = hasSweep && active.arrivals.size === active.sweeps.size && active.departures.length === active.sweeps.size;
-        const duration = reducedMotion ? 120 : onlySweeps ? 180 : active.departures.length > 0 ? 290 : 240;
-        const config = { easing: Easing.linear, reduceMotion: ReduceMotion.Never };
+        playing.current = active;
+        const onlyReplacements = active.previousContent.size === active.arrivals.size &&
+            active.previousContent.size === active.departures.length;
+        const duration = active.removals ? REMOVE_DURATION : onlyReplacements ? REPLACE_DURATION : ADD_DURATION;
         let cancelled = false;
-
-        const reveal = () => {
-            if (!cancelled) {
-                setRevealed(active);
-            }
-        };
         const finish = () => {
             if (!cancelled) {
-                setChange(null);
-                setRevealed(null);
-                active.onComplete?.();
+                setChange(current => current === active ? null : current);
             }
         };
-        const onFinish = finished => {
-            'worklet';
+        progress.set(withTiming(1, {
+            duration,
+            easing: Easing.out(Easing.quad),
+            reduceMotion: ReduceMotion.Never,
+        }, finished => {
             if (finished) {
                 scheduleOnRN(finish);
             }
-        };
-        const animation = hasSweep ? withSequence(
-            ReduceMotion.Never,
-            withTiming(SWEEP_REVEAL, { ...config, duration: duration * SWEEP_REVEAL }, finished => {
-                if (finished) {
-                    scheduleOnRN(reveal);
-                }
-            }),
-            withTiming(1, { ...config, duration: duration * (1 - SWEEP_REVEAL) }, onFinish),
-        ) : withTiming(1, { ...config, duration }, onFinish);
-
-        // 卡位量度與延遲共用同一段時間。
-        const delay = Math.max(0, active.startAt - Date.now());
-        progress.set(delay ? withDelay(delay, animation, ReduceMotion.Never) : animation);
+        }));
         return () => {
+            playing.current = null;
             cancelled = true;
             cancelAnimation(progress);
         };
-    }, [active, progress, reducedMotion]);
+    }, [active, progress]);
 
-    // 量度退場卡片時保留舊卡位，取得位置後立即換成新課表。
     const preparing = active?.phase === 'prepare';
     const running = active && !preparing ? active : null;
 
@@ -261,14 +218,12 @@ export default function useTimetableCourseChange({
         canvasRef,
         registerCard,
         play,
-        cancel,
         progress,
-        snapshot: preparing ? active.snapshot : null,
+        snapshot: preparing || running?.removals ? active.snapshot : null,
         arrivals: running?.arrivals,
-        sweeps: running?.sweeps,
-        arrivalStart: running?.departures.length ? 0.12 : 0,
-        revealNewSection: revealed === running,
-        departingCards: running?.departingCards.filter(({ key }) => !running.sweeps.has(running.handoffs.get(key))) ?? [],
-        departingSnapshot: running?.snapshot,
+        removals: running?.removals,
+        startOpacity: running?.startOpacity,
+        previousContent: running?.previousContent,
+        departingCards: running?.departingCards ?? [],
     };
 }

@@ -1,7 +1,6 @@
 import React, {
     useState,
     useEffect,
-    useLayoutEffect,
     useImperativeHandle,
     useRef,
     useCallback,
@@ -33,15 +32,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import lodash from 'lodash';
 import { useFocusEffect } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import {
-    cancelAnimation,
-    Easing,
-    ReduceMotion,
-    useSharedValue,
-    withDelay,
-    withTiming,
-} from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { Easing } from 'react-native-reanimated';
 
 import PhosphorFeatureIcon from '../../../info/home/search/components/PhosphorFeatureIcon';
 import Text from '../../../../../components/AppText';
@@ -103,7 +94,7 @@ import {
     OVERVIEW_RESERVED_HEIGHT,
 } from './utils/overviewConfig';
 import OverviewCourseCardContent from './components/OverviewCourseCardContent';
-import TimetableCourseCard, { DepartingCourseCard, getTimetableParticlesPerCard } from './components/TimetableCourseCard';
+import TimetableCourseCard, { DepartingCourseCard } from './components/TimetableCourseCard';
 
 /** 課表單一星期欄寬 */
 const DAY_COLUMN_WIDTH = scale(135);
@@ -114,8 +105,6 @@ const dayList = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const timeFrom = '00:00';
 const timeTo = '23:59';
 const TIMETABLE_VIEW_STORAGE_KEY = 'ARK_Course_TimetableView';
-const COURSE_REMOVAL_DURATION = 290;
-const COURSE_PARTICLE_DELAY = 50;
 const COURSE_ACTION_SHEET_COLLAPSE = { duration: 180, easing: Easing.bezier(0.23, 1, 0.32, 1) };
 
 // 將 HH:mm 時間轉為Date對象，用於排序
@@ -262,8 +251,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const [showTimePicker, setShowTimePicker] = useState(false);
     // null：尚未讀完上次具體／概覽；讀完前不渲染課表，避免先閃 detail
     const [timetableView, setTimetableView] = useState(null);
-    const [courseRemoval, setCourseRemoval] = useState(null);
-    const removalProgress = useSharedValue(0);
     const reducedMotion = useAppReducedMotion();
     const courseChange = useTimetableCourseChange({
         scope: timetableScope,
@@ -272,33 +259,22 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         planCourseCodes,
         conflictSlotKeys,
         reducedMotion,
-        startDelay: COURSE_PARTICLE_DELAY,
     });
     const { play: playTimetableCourseChange } = courseChange;
-    const playCourseChange = useCallback(async (updatePlan, options) => {
-        const started = await playTimetableCourseChange(async () => {
-            const result = await updatePlan();
-            if (result.status !== 'saved') {
-                showPlanError(result.status);
-                return null;
-            }
-            return result.slots;
-        }, options);
-        if (started) {
-            setCourseRemoval(null);
+    const playCourseChange = useCallback(updatePlan => playTimetableCourseChange(async () => {
+        const result = await updatePlan();
+        if (result.status !== 'saved') {
+            showPlanError(result.status);
+            return null;
         }
-        return started !== null;
-    }, [playTimetableCourseChange]);
-    const visibleRemoval = courseRemoval?.scope === timetableScope ? courseRemoval : null;
-    const visibleSnapshot = visibleRemoval ?? courseChange.snapshot;
+        return result.slots;
+    }), [playTimetableCourseChange]);
+    const visibleSnapshot = courseChange.snapshot;
     const visiblePlanSlots = visibleSnapshot?.planSlots ?? planSlots;
     const visiblePlanCourseCodes = visibleSnapshot?.planCourseCodes ?? planCourseCodes;
     const visibleConflictSlotKeys = visibleSnapshot?.conflictSlotKeys ?? conflictSlotKeys;
     const visibleSlotsByDay = useMemo(() => lodash.groupBy(visiblePlanSlots, 'Day'), [visiblePlanSlots]);
     const planCourseCounts = useMemo(() => lodash.countBy(planList, 'Course Code'), [planList]);
-    const particleCardCount = visibleRemoval?.slotKeys.size ??
-        (courseChange.arrivals?.size ?? 0) + courseChange.departingCards.length;
-    const particlesPerCard = reducedMotion ? 0 : getTimetableParticlesPerCard(particleCardCount);
 
     const [timetableDetail, setTimetableDetail] = useState(null);
     const detailSlot = timetableDetail?.scope === timetableScope ? timetableDetail?.slot : null;
@@ -342,41 +318,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             cancelled = true;
         };
     }, []);
-
-    useLayoutEffect(() => {
-        if (!visibleRemoval) {
-            if (courseRemoval) {
-                setCourseRemoval(null);
-            }
-            return;
-        }
-
-        let cancelled = false;
-        const finish = () => {
-            if (!cancelled) {
-                setCourseRemoval(null);
-                visibleRemoval.onComplete();
-            }
-        };
-
-        removalProgress.set(0);
-        const animation = withTiming(1, {
-            duration: reducedMotion ? 120 : COURSE_REMOVAL_DURATION,
-            easing: Easing.linear,
-            reduceMotion: ReduceMotion.Never,
-        }, finished => {
-            if (finished) {
-                scheduleOnRN(finish);
-            }
-        });
-        const delay = Math.max(0, visibleRemoval.startAt - Date.now());
-        removalProgress.set(delay ? withDelay(delay, animation, ReduceMotion.Never) : animation);
-
-        return () => {
-            cancelled = true;
-            cancelAnimation(removalProgress);
-        };
-    }, [courseRemoval, visibleRemoval, removalProgress, reducedMotion]);
 
     // ref
     const verScroll = useRef();
@@ -613,51 +554,19 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         bottomSheetRef.current?.snapToIndex(0, COURSE_ACTION_SHEET_COLLAPSE);
     };
 
-    /** 立即更新排課資料，保留原卡位與顏色直到刪除動畫結束。 */
     const handleDropCourse = async (courseCode, section = null, fromSearch = false) => {
-        courseChange.cancel();
-
         const removesAllSections = section === null;
-        const slotKeys = new Set(
-            planSlots.filter(course =>
-                course['Course Code'] === courseCode &&
-                (removesAllSections || course.Section === section),
-            ).map(getSlotKey),
-        );
-        const onComplete = () => {
-            if (removesAllSections) {
-                verScroll.current?.scrollTo({ y: 0 });
-            } else {
-                Toast.show(t('已刪除課程', { ns: 'timetable', code: courseCode, section }));
-            }
-        };
-
-        const result = removesAllSections
-            ? await dropAllSections(courseCode)
-            : await dropCourse({ 'Course Code': courseCode, Section: section });
-        if (result.status !== 'saved') {
-            showPlanError(result.status);
-            return;
-        }
-        const startAt = Date.now() + COURSE_PARTICLE_DELAY;
-
-        if (slotKeys.size === 0 || !timetableView) {
-            onComplete();
-            return;
-        }
+        const saved = await playCourseChange(() => removesAllSections
+            ? dropAllSections(courseCode)
+            : dropCourse({ 'Course Code': courseCode, Section: section }));
+        if (!saved) return;
 
         if (fromSearch) {
             collapseCourseSearch();
         }
-        setCourseRemoval({
-            scope: timetableScope,
-            slotKeys,
-            planSlots,
-            planCourseCodes,
-            conflictSlotKeys,
-            startAt,
-            onComplete,
-        });
+        if (!removesAllSections) {
+            Toast.show(t('已刪除課程', { ns: 'timetable', code: courseCode, section }));
+        }
     };
 
     const getCardColor = (course, courseCodes, conflictKeys) =>
@@ -665,40 +574,24 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
             ? unread
             : TIME_TABLE_COLOR[lodash.indexOf(courseCodes, course['Course Code']) % TIME_TABLE_COLOR.length];
 
-    const getTimetableCardMotion = slotKey => {
-        const isRemoving = visibleRemoval?.slotKeys.has(slotKey);
-        const changeMode = courseChange.sweeps?.has(slotKey)
-            ? 'sweep'
-            : courseChange.arrivals?.has(slotKey) ? 'arrive' : undefined;
-        return {
-            slotKey,
-            registerCard: courseChange.registerCard,
-            removalProgress: isRemoving ? removalProgress : undefined,
-            changeMode,
-            changeProgress: changeMode ? courseChange.progress : undefined,
-            arrivalStart: courseChange.arrivalStart,
-            sweepColor: black.main,
-            particleCount: isRemoving || changeMode ? particlesPerCard : 0,
-        };
-    };
-
-    const getDisplayedCourse = (course, slotKey) =>
-        courseChange.revealNewSection ? course : courseChange.sweeps?.get(slotKey) ?? course;
-
-    const renderDepartingCards = borderRadius => courseChange.departingCards.map(({ key, slot, frame, handoff }) => {
-        const { planCourseCodes: previousCodes, conflictSlotKeys: previousConflicts } = courseChange.departingSnapshot;
-        return (
-            <DepartingCourseCard
-                key={`departing-${key}`}
-                frame={frame}
-                color={getCardColor(slot, previousCodes, previousConflicts)}
-                borderRadius={borderRadius}
-                progress={courseChange.progress}
-                handoff={handoff}
-                particleCount={particlesPerCard}
-            />
-        );
+    const getTimetableCardMotion = slotKey => ({
+        slotKey,
+        registerCard: courseChange.registerCard,
+        removalProgress: courseChange.removals?.has(slotKey) ? courseChange.progress : undefined,
+        changeProgress: courseChange.arrivals?.has(slotKey) ? courseChange.progress : undefined,
+        startOpacity: courseChange.startOpacity?.get(slotKey),
+        previousContent: courseChange.previousContent?.get(slotKey),
     });
+
+    const renderDepartingCards = () => courseChange.departingCards.map(({ key, frame, cardStyle, children }) => (
+        <DepartingCourseCard
+            key={`departing-${key}`}
+            frame={frame}
+            cardStyle={cardStyle}
+            progress={courseChange.progress}>
+            {children}
+        </DepartingCourseCard>
+    ));
 
     const departingWidth = lodash.max(courseChange.departingCards.map(({ frame }) => frame.left + frame.width));
     const departingHeight = lodash.max(courseChange.departingCards.map(({ frame }) => frame.top + frame.height));
@@ -842,7 +735,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         let timeDiffReminder = null;
         let afternoonReminder = null;
         const slotKey = getSlotKey(slot);
-        const course = getDisplayedCourse(slot, slotKey);
+        const course = slot;
         // 衝突判斷交給共享層：同一天兩兩配對比較，能抓到被中間課節隔開的跨越式重疊
         const timeWarning = visibleConflictSlotKeys.has(slotKey);
 
@@ -963,9 +856,9 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
                 <TimetableDetailCard
                     accessibilityLabel={`${course['Course Code']}-${getTimetableSectionLabel(course)}`}
-                    onPress={() => openTimetableCourse(slot)}
+                    onPress={() => openTimetableCourse(course)}
                     cardMotion={getTimetableCardMotion(slotKey)}
-                    backgroundColor={getCardColor(slot, visiblePlanCourseCodes, visibleConflictSlotKeys)}>
+                    backgroundColor={getCardColor(course, visiblePlanCourseCodes, visibleConflictSlotKeys)}>
                     {/* 課號 */}
                     <Text
                         style={{
@@ -1099,7 +992,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         }
 
         setHasOpenCourseSearch(true);
-        verScroll.current?.scrollTo({ y: 0 });
     }, [planSlots.length]);
 
     useImperativeHandle(addCourseRef, () => ({
@@ -1121,7 +1013,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         setHasOpenCourseSearch(true);
         setSheetIndex(3);
         bottomSheetRef.current?.expand();
-        verScroll.current?.scrollTo({ y: 0 });
 
         logToFirebase('checkCourseReplacement', {
             courseCode: course['Course Code'],
@@ -1177,17 +1068,14 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     Section: courseInfo.Section,
                 },
             ]);
-            const saved = await playCourseChange(replaceSection, {
-                onComplete: () => Toast.show(
-                    t('已替換課程', {
-                        ns: 'timetable',
-                        fromCode: replacementTarget['Course Code'],
-                        toCode: courseOption['Course Code'],
-                        section: sectionOption.section,
-                    }),
-                ),
-            });
+            const saved = await playCourseChange(replaceSection);
             if (!saved) return;
+            Toast.show(t('已替換課程', {
+                ns: 'timetable',
+                fromCode: replacementTarget['Course Code'],
+                toCode: courseOption['Course Code'],
+                section: sectionOption.section,
+            }));
             logToFirebase('replaceCourse', {
                 fromCourseCode: replacementTarget['Course Code'],
                 fromSection: replacementTarget.Section,
@@ -1484,7 +1372,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                 Keyboard.dismiss();
                 setPerSearchText(searchText);
                 setSearchText(code);
-                verScroll.current?.scrollTo({ y: 0, animated: !reducedMotion });
             }}
             onBack={() => {
                 setSearchText(perSearchText ?? '');
@@ -1500,7 +1387,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     }
                     return result;
                 });
-                verScroll.current?.scrollTo({ y: 0, animated: !reducedMotion });
             }}
             onRemove={(code, section) => handleDropCourse(code, section, true)}
         />
@@ -1547,7 +1433,6 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         }
 
         const slotKey = getSlotKey(course);
-        const displayedCourse = getDisplayedCourse(course, slotKey);
         const compact =
             frame.laneCount > 1 ||
             frame.width < scale(48) ||
@@ -1556,7 +1441,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
         return (
             <TimetableCourseCard
                 key={slotKey}
-                accessibilityLabel={`${displayedCourse['Course Code']}-${getTimetableSectionLabel(displayedCourse)}`}
+                accessibilityLabel={`${course['Course Code']}-${getTimetableSectionLabel(course)}`}
                 onPress={() => openTimetableCourse(course)}
                 {...getTimetableCardMotion(slotKey)}
                 frameStyle={{
@@ -1578,7 +1463,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     alignItems: 'center',
                     justifyContent: 'center',
                 }}>
-                <OverviewCourseCardContent course={displayedCourse} frame={frame} />
+                <OverviewCourseCardContent course={course} frame={frame} />
             </TimetableCourseCard>
         );
     };
@@ -1676,7 +1561,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             )}
                         </View>
                     ))}
-                    {renderDepartingCards(scale(8))}
+                    {renderDepartingCards()}
                 </View>
             </View>
         );
@@ -1819,7 +1704,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                                             collapsable={false}
                                             style={{ flexDirection: 'row', minWidth: departingWidth, minHeight: departingHeight }}>
                                             {dayList.map(day => renderDay(day))}
-                                            {renderDepartingCards(scale(10))}
+                                            {renderDepartingCards()}
                                         </View>
                                     </ScrollView>
                                 )}
