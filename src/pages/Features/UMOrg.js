@@ -7,7 +7,6 @@ import { useTheme, themes, uiStyle, ThemeContext } from '../../components/ThemeC
 import Skeleton, { SkeletonBone } from '../../components/Skeleton';
 import { UM_API_TOKEN, UM_ORG } from '../../utils/pathMap';
 import { openLink } from '../../utils/browser';
-import { trigger } from '../../utils/trigger';
 
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -77,7 +76,6 @@ const OrgInfo = (props) => {
     };
 
     const openGoogleSearch = useCallback((query) => {
-        trigger();
         const searchUrl = `https://www.google.com/search?q=${encodeURIComponent('site:umall.one OR site:um.edu.mo ' + query)}`;
         openLink(searchUrl);
     }, [orgData]);
@@ -96,7 +94,6 @@ const OrgInfo = (props) => {
                 <TouchableOpacity style={{ width: '90%' }}
                     activeOpacity={0.8}
                     onPress={() => {
-                        trigger();
                         if (orgData.subUnit && orgData.subUnit.length > 1) {
                             toggleExpand();
                         } else {

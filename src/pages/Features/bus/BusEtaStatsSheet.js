@@ -12,7 +12,6 @@ import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {UM_BUS_STATS} from '../../../utils/pathMap';
 import {getLocalStorage, setLocalStorageSilently} from '../../../utils/storageKits';
-import {trigger} from '../../../utils/trigger';
 import {
     BUS_STATS_CACHE_MS,
     BUS_STATS_CACHE_PREFIX,
@@ -276,7 +275,6 @@ const BusEtaStatsSheet = ({visible, onClose, selectedStop, selectedVehiclePlate,
         if (nextDays === selectedDays) {
             return;
         }
-        trigger('selection');
         setDocument(null);
         setError(false);
         setUsingStaleCache(false);
@@ -299,9 +297,6 @@ const BusEtaStatsSheet = ({visible, onClose, selectedStop, selectedVehiclePlate,
                             accessibilityRole="button"
                             accessibilityLabel={t('更新到站時間統計')}
                             disabled={loading}
-                            onPressIn={() => {
-                                trigger();
-                            }}
                             onPress={() => {
                                 fetchStats({force: true});
                             }}
@@ -315,9 +310,6 @@ const BusEtaStatsSheet = ({visible, onClose, selectedStop, selectedVehiclePlate,
                         <ScalePressable
                             accessibilityRole="button"
                             accessibilityLabel={t('關閉')}
-                            onPressIn={() => {
-                                trigger();
-                            }}
                             onPress={() => {
                                 sheetRef.current?.hide();
                             }}

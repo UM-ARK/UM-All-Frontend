@@ -21,7 +21,6 @@ import { useAppUpdate } from '../../contexts/AppUpdateContext';
 import { useSupportUs } from '../../contexts/SupportUsContext';
 import { openLink } from '../../utils/browser';
 import { logToFirebase } from '../../utils/firebaseAnalytics';
-import { trigger } from '../../utils/trigger';
 // @expo/ui MenuView 用 SwiftUI Host + matchContents 反向量測，無明確寬度會塌陷。
 import { MenuView } from '@expo/ui/community/menu';
 import {
@@ -70,7 +69,6 @@ const SettingRow = ({ item }) => {
             {actions ? (
                 <MenuView
                     actions={actions}
-                    onOpenMenu={() => trigger('context')}
                     onPressAction={onPressAction}
                     shouldOpenOnLongPress={false}
                     colorScheme={theme.isLight ? 'light' : 'dark'}
@@ -143,7 +141,6 @@ const SettingPage = ({ navigation }) => {
                 [
                     {
                         text: t('確定', { ns: 'my' }),
-                        onPress: () => trigger(),
                     },
                 ],
                 { cancelable: false },
@@ -168,7 +165,6 @@ const SettingPage = ({ navigation }) => {
      * @param {Object} event - MenuView onPressAction 事件
      */
     const handleFeedbackAction = event => {
-        trigger();
         switch (event.nativeEvent.event) {
             case 'harbor':
                 if (status === 'signedIn') {
@@ -182,12 +178,10 @@ const SettingPage = ({ navigation }) => {
                         {
                             text: t('取消'),
                             style: 'cancel',
-                            onPress: () => trigger(),
                         },
                         {
                             text: t('登入 Harbor', { ns: 'my' }),
                             onPress: async () => {
-                                trigger();
                                 try {
                                     const signedIn = await login({
                                         routeName: 'HarborComposer',
@@ -233,7 +227,6 @@ const SettingPage = ({ navigation }) => {
                     return;
                 }
                 saving.current = true;
-                trigger('selection');
                 try {
                     await onSelect(options[index].key, index);
                 } catch {
@@ -257,13 +250,11 @@ const SettingPage = ({ navigation }) => {
                 {
                     text: t('setting:Cancel'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('setting:Confirm'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         await AsyncStorage.clear();
                         reloadAppAsync();
                     },
@@ -633,10 +624,7 @@ const SettingPage = ({ navigation }) => {
                                         value={isPreviewMode}
                                         trackColor={{ false: theme.themeColorUltraLight, true: themeColor }}
                                         ios_backgroundColor={theme.themeColorUltraLight}
-                                        onValueChange={enabled => {
-                                            trigger(enabled ? 'toggleOn' : 'toggleOff');
-                                            togglePreviewMode();
-                                        }}
+                                        onValueChange={() => togglePreviewMode()}
                                     />
                                 }
                             />
@@ -661,7 +649,6 @@ const SettingPage = ({ navigation }) => {
                                 title={t('3 秒後模擬自動彈出', { ns: 'common' })}
                                 subtitle={t('點擊後切回首頁，3 秒自動彈出更新卡片', { ns: 'common' })}
                                 onPress={() => {
-                                    trigger();
                                     schedulePreviewAutoPrompt(3000);
                                 }}
                             />

@@ -5,7 +5,6 @@ import { environment, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import { trigger } from '../../../utils/trigger';
 
 /**
  * 設置列右側分段切換器（iOS）：
@@ -33,7 +32,6 @@ export default function SettingSegmentControl({
     );
 
     const handleChange = index => {
-        trigger('selection');
         onChange(index);
     };
 

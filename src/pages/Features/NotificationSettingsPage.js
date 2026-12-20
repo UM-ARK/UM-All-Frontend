@@ -21,7 +21,6 @@ import {
     preferenceTitle,
     setNotificationPreference,
 } from '../../utils/notificationPreferences';
-import { trigger } from '../../utils/trigger';
 import { CAMPUS_SANDBOX } from '../../utils/pathMap';
 import { campusRequest } from '../../utils/campusSubscription';
 import {
@@ -104,7 +103,6 @@ const NotificationSettingsPage = () => {
                     throw new Error('通知設定尚未生效');
                 }
                 setPreferences(data);
-                trigger(enabled ? 'toggleOn' : 'toggleOff');
             } catch {
                 Alert.alert(
                     t('通知設定儲存失敗'),
@@ -112,7 +110,6 @@ const NotificationSettingsPage = () => {
                     [
                         {
                             text: t('確定'),
-                            onPress: () => trigger(),
                         },
                     ],
                     { cancelable: false },
@@ -136,7 +133,6 @@ const NotificationSettingsPage = () => {
             const result = await campusRequest('transfer');
             if (!result.current) {throw new Error('通知設定尚未生效');}
             setPreferences(previous => ({...previous, current: true}));
-            trigger('success');
         } catch {
             Alert.alert(t('通知設定儲存失敗'), t('無法儲存通知設定，請稍後再試。'));
         } finally {

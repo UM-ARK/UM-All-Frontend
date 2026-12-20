@@ -17,7 +17,6 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import { useTheme, uiStyle } from '../../../components/ThemeContext';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
-import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 
 export default function FeatureSearchBar({
@@ -57,7 +56,6 @@ export default function FeatureSearchBar({
                     onChangeText={onChangeQuery}
                     onFocus={() => {
                         setIsFocused(true);
-                        trigger();
                         logToFirebase('funcUse', { funcName: 'features_search_entry' });
                     }}
                     onBlur={() => setIsFocused(false)}
@@ -81,7 +79,6 @@ export default function FeatureSearchBar({
                         accessibilityRole="button"
                         accessibilityLabel={t('清除搜尋', { ns: 'common' })}
                         onPress={() => {
-                            trigger();
                             onChangeQuery('');
                         }}
                         style={[styles.button, styles.clearButton]}>

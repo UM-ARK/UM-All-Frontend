@@ -31,7 +31,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { themes, uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { getWeekLiteral } from '../../../../static/UMCalendar/CalendarConst';
-import { trigger } from '../../../../utils/trigger';
 import { COAST_WAVE_EDGE, COAST_WAVE_VIEW_BOX } from '../../info/home/components/coastWave';
 import {
     buildMonthGrid,
@@ -475,7 +474,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         if (!ym || ym === viewYMRef.current) {
             return;
         }
-        trigger('selection');
         setViewYM(ym);
     }, []);
 
@@ -491,7 +489,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
             return;
         }
         selectedDateRef.current = dateKey;
-        trigger('selection');
         setSelectedDate(dateKey);
     }, [animateToMonth, maxYM, minYM]);
 
@@ -503,7 +500,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         if (clamped === viewYMRef.current) {
             return;
         }
-        trigger('tap');
         animateToMonth(clamped);
     }, [animateToMonth, maxYM, minYM]);
     const goToday = useCallback(() => {
@@ -513,7 +509,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         setViewYM(ym);
         selectedDateRef.current = target;
         setSelectedDate(target);
-        trigger('tap');
     }, [events, movePagerToYM, todayKey]);
     const showTodayPill = viewYM !== todayKey.slice(0, 7) || selectedDate !== todayKey;
     const springConfig = useCallback(velocity => ({
@@ -534,7 +529,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         } else {
             expandProgress.set(withSpring(1, springConfig(0)));
         }
-        trigger('selection');
     }, [expandProgress, onExpandedChange, springConfig]);
 
     const collapse = useCallback(() => {
@@ -565,7 +559,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
             } else {
                 expandProgress.set(withSpring(1, springConfig(0)));
             }
-            trigger('selection');
         },
         expand,
         collapse,
@@ -600,12 +593,10 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
     const handleSnapJS = useCallback(open => {
         setExpanded(open);
         onExpandedChange?.(open);
-        trigger('selection');
     }, [onExpandedChange]);
     const handleToggleJS = useCallback(open => {
         setExpanded(open);
         onExpandedChange?.(open);
-        trigger('tap');
     }, [onExpandedChange]);
 
     const panGesture = useMemo(() => {

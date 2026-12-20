@@ -6,7 +6,6 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../components/ThemeContext';
-import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
 export { default as SettingSegmentControl } from './SettingSegmentControl';
@@ -215,7 +214,6 @@ export const SettingItem = ({
                 ? {
                     accessibilityRole: 'button',
                     onPress: () => {
-                        trigger();
                         onPress();
                     },
                 }

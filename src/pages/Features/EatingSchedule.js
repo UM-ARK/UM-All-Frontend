@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Clock } from 'phosphor-react-native/src/icons/Clock';
@@ -11,7 +11,6 @@ import { uiStyle, useTheme } from '../../components/ThemeContext';
 import ScalePressable from '../../components/ScalePressable';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import { getCourseCatalog } from '../../utils/checkCoursesKits';
-import { trigger } from '../../utils/trigger';
 import { useWindowSizeClass } from '../../utils/windowSizeClass';
 import { adddropCatalog } from '../../static/UMCourses/courseCatalogs';
 import { BuildingChart, TimeChart } from './eatingSchedule/EatingScheduleCharts';
@@ -118,11 +117,6 @@ const EatingSchedule = () => {
         count: activeSample.count,
     });
 
-    const selectMinute = useCallback((minute, feedback = true) => {
-        if (feedback) trigger('selection');
-        setSelectedMinute(minute);
-    }, []);
-
     return (
         <View style={styles.container}>
             <ScrollView
@@ -143,7 +137,6 @@ const EatingSchedule = () => {
                             onChange={index => {
                                 const nextMode = statOptions[index].key;
                                 if (statMode === nextMode) return;
-                                trigger('selection');
                                 setStatMode(nextMode);
                             }}
                         />
@@ -163,7 +156,6 @@ const EatingSchedule = () => {
                                             accessibilityLabel={isToday ? t('今日，{{day}}', { day: label }) : label}
                                             onPress={() => {
                                                 if (isSelected) return;
-                                                trigger('selection');
                                                 setSelectedDay(isToday ? null : weekday);
                                             }}
                                             style={[styles.dayButton, isSelected && styles.selectedDay]}>
@@ -188,7 +180,7 @@ const EatingSchedule = () => {
                                 nowMinute={nowMinute}
                                 nowLabel={nowMinute === null ? '' : t('現在 {{time}}', { time: formatTime(nowMinute) })}
                                 selectedSample={selectedSample}
-                                onSelect={selectMinute}
+                                onSelect={setSelectedMinute}
                                 accessibilityLabel={t('全日 Section 分布')}
                                 accessibilityHint={t('調整時間以查看建築物分布')}
                                 accessibilityValue={timeDetail}
@@ -205,7 +197,6 @@ const EatingSchedule = () => {
                                         <ScalePressable
                                             accessibilityRole="button"
                                             onPress={() => {
-                                                trigger('selection');
                                                 setSelectedMinute(null);
                                             }}
                                             style={styles.nowButton}>

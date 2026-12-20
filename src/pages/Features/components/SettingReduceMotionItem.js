@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../../../components/ThemeContext';
 import { useReducedMotionPreference } from '../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../utils/trigger';
 import { SettingItem } from './SettingPrimitives';
 
 export default function SettingReduceMotionItem({ compact = false }) {
@@ -35,7 +34,6 @@ export default function SettingReduceMotionItem({ compact = false }) {
                     value={preference === true}
                     onValueChange={enabled => {
                         setReduceMotionPreference(enabled);
-                        trigger(enabled ? 'toggleOn' : 'toggleOff');
                     }}
                 />
             }

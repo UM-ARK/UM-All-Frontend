@@ -17,7 +17,6 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle} from '../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
-import {trigger} from '../../../utils/trigger';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {
     BUS_STOPS,
@@ -551,12 +550,10 @@ const BusArrivalPanel = ({
             panelHeight.value = reducedMotion ? target : withSpring(target, PANEL_SPRING);
             return;
         }
-        trigger();
         onToggleExpanded();
     }, [collapsedHeight, expanded, expandedHeight, onToggleExpanded, panelHeight, reducedMotion]);
 
     const toggleFromHeader = useCallback(() => {
-        trigger();
         onToggleExpanded();
     }, [expanded, onToggleExpanded]);
 
@@ -671,7 +668,6 @@ const BusArrivalPanel = ({
                                     accessibilityLabel={translate('查看車站圖片')}
                                     unstable_pressDelay={100}
                                     onPress={() => {
-                                        trigger();
                                         onViewStop();
                                     }}
                                     style={styles.headingAction}>
@@ -687,7 +683,6 @@ const BusArrivalPanel = ({
                                 accessibilityLabel={translate('校園地圖')}
                                 unstable_pressDelay={100}
                                 onPress={() => {
-                                    trigger();
                                     logToFirebase('bus_interaction', {action: 'open_map'});
                                     onOpenMap();
                                 }}
@@ -704,7 +699,6 @@ const BusArrivalPanel = ({
                                 disabled={refreshing}
                                 unstable_pressDelay={100}
                                 onPress={() => {
-                                    trigger();
                                     onRefresh();
                                 }}
                                 style={styles.headingAction}>
@@ -812,9 +806,6 @@ const BusArrivalPanel = ({
                                     key={stop.code}
                                     accessibilityRole="button"
                                     accessibilityState={{selected}}
-                                    onPressIn={() => {
-                                        trigger();
-                                    }}
                                     onPress={() => {
                                         onSelectStop(stop.code);
                                     }}
@@ -837,9 +828,6 @@ const BusArrivalPanel = ({
                         <ScalePressable
                             accessibilityRole="button"
                             accessibilityLabel={translate('查看到站時間統計')}
-                            onPressIn={() => {
-                                trigger();
-                            }}
                             onPress={() => {
                                 logToFirebase('bus_interaction', {action: 'stats_open'});
                                 onOpenStats();
@@ -863,9 +851,6 @@ const BusArrivalPanel = ({
                                     key={vehicle.vehiclePlateNumber}
                                     accessibilityRole="button"
                                     accessibilityState={{selected}}
-                                    onPressIn={() => {
-                                        trigger();
-                                    }}
                                     onPress={() => {
                                         onSelectVehicle(vehicle.vehiclePlateNumber);
                                     }}

@@ -18,7 +18,6 @@ import searchFieldStyles, {
 } from '../../components/searchFieldStyles';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
-import { trigger } from '../../utils/trigger';
 import { useWindowSizeClass, WIDE_CONTENT_MAX_WIDTH } from '../../utils/windowSizeClass';
 import { SettingGroupRow, SettingItem, SettingSection } from './components/SettingPrimitives';
 import notices from '../../static/thirdPartyNotices.json';
@@ -111,7 +110,6 @@ function NoticeList({ navigation, bottom }) {
                             accessibilityLabel={t('common:清除搜尋')}
                             style={searchFieldStyles.clearButton}
                             onPress={() => {
-                                trigger();
                                 changeQuery('');
                             }}>
                             <PhosphorFeatureIcon weight="fill" name="x-circle" size={SEARCH_FIELD_CLEAR_ICON_SIZE} color={theme.black.third} />

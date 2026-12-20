@@ -19,7 +19,6 @@ import Text from '../../components/AppText';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
 import Skeleton, {SkeletonBone} from '../../components/Skeleton';
-import {trigger} from '../../utils/trigger';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
 const CAR_PARK_SORT_VALUES = ['All', 'Staff', 'Monthly Pass', 'Visitor'];
@@ -197,7 +196,6 @@ const CarPark = () => {
         : null;
 
     const handleRefresh = useCallback(() => {
-        trigger();
         setIsRefreshing(true);
         getData();
     }, [getData]);
@@ -322,7 +320,6 @@ const CarPark = () => {
                             onChange={index => {
                                 const nextSort = CAR_PARK_SORT_VALUES[index];
                                 if (nextSort === sort) return;
-                                trigger('selection');
                                 setSort(nextSort);
                             }}
                             compact
@@ -342,7 +339,6 @@ const CarPark = () => {
                             onChange={index => {
                                 const nextType = CAR_PARK_TYPE_VALUES[index];
                                 if (nextType === type) return;
-                                trigger('selection');
                                 setType(nextType);
                             }}
                             compact

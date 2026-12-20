@@ -12,7 +12,6 @@ import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
-import { trigger } from '../../utils/trigger';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import {
     WIDE_CONTENT_MAX_WIDTH,
@@ -76,7 +75,6 @@ const ContentPreferencesPage = () => {
                     trackColor={{ false: theme.disabled, true: themeColor }}
                     value={value}
                     onValueChange={enabled => {
-                        trigger(enabled ? 'toggleOn' : 'toggleOff');
                         selectAudience(next(enabled));
                     }}
                 />

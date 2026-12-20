@@ -16,7 +16,6 @@ import {UM_BUS_LIVE, UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS
 import {openLink} from '../../utils/browser';
 import {logToFirebase} from '../../utils/firebaseAnalytics';
 import {getLocalStorage, setLocalStorageSilently} from '../../utils/storageKits';
-import {trigger} from '../../utils/trigger';
 import {useWindowSizeClass} from '../../utils/windowSizeClass';
 import {DOMParser} from 'react-native-html-parser';
 import {scale} from 'react-native-size-matters';
@@ -248,9 +247,6 @@ const BusScreen = ({navigation}) => {
                             <ScalePressable
                                 accessibilityRole="button"
                                 accessibilityLabel={t('官方網站')}
-                                onPressIn={() => {
-                                    trigger();
-                                }}
                                 onPress={openBusOfficialPage}
                                 style={staticStyles.headerButton}>
                                 <Globe
@@ -262,9 +258,6 @@ const BusScreen = ({navigation}) => {
                             <ScalePressable
                                 accessibilityRole="button"
                                 accessibilityLabel={t('官方資訊')}
-                                onPressIn={() => {
-                                    trigger();
-                                }}
                                 onPress={openBusServiceInfo}
                                 style={staticStyles.headerButton}>
                                 <Info
@@ -288,7 +281,6 @@ const BusScreen = ({navigation}) => {
                             },
                             tintColor: black.main,
                             onPress: () => {
-                                trigger();
                                 openBusServiceInfo();
                             },
                         },
@@ -302,7 +294,6 @@ const BusScreen = ({navigation}) => {
                             },
                             tintColor: black.main,
                             onPress: () => {
-                                trigger();
                                 openBusOfficialPage();
                             },
                         },
@@ -590,7 +581,6 @@ const BusScreen = ({navigation}) => {
                         <RefreshControl
                             refreshing={isRefreshing}
                             onRefresh={() => {
-                                trigger();
                                 handleRefresh();
                             }}
                             tintColor={black.second}

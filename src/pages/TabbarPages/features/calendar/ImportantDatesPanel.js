@@ -13,7 +13,6 @@ import ControlledActionSheet, { ScrollView } from '../../../../components/Contro
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { WIDE_CONTENT_MAX_WIDTH, useWindowSizeClass } from '../../../../utils/windowSizeClass';
-import { trigger } from '../../../../utils/trigger';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { UM_IMPORTANT_DATE } from '../../../../utils/pathMap';
@@ -74,7 +73,6 @@ export function DateTerms({ data, filter, onChange }) {
                 options={[{ key: 'all', label: t('全部學期') }, ...options]}
                 selectedIndex={options.findIndex(option => option.key === filter) + 1}
                 onChange={index => {
-                    trigger('selection');
                     onChange(options[index - 1]?.key || null);
                 }}
             />
@@ -210,7 +208,6 @@ export function DateDetailSheet({ group, academicYear, onClose, onJump, onViewAl
                             accessibilityLabel={t('關閉', { ns: 'common' })}
                             style={styles.close}
                             onPress={() => {
-                                trigger('tap');
                                 sheet.current?.hide();
                             }}>
                             <PhosphorFeatureIcon weight="regular" name="x" size={scale(21)} color={theme.black.second} />
@@ -283,7 +280,6 @@ export default function ImportantDates({ listRef, bottomInset, data, groups, ter
             <View style={[styles.footer, { borderColor: featuresScreen.divider }]}>
                 <Text style={[styles.year, { color: black.third, textAlign: 'left' }]}>{t('資料更新於 {{date}}', { date: data.updatedAt })}</Text>
                 <ScalePressable accessibilityRole="link" style={styles.link} onPress={() => {
-                    trigger('tap');
                     logToFirebase('funcUse', { funcName: 'registry_important_dates' });
                     openLink({ URL: isTc ? UM_IMPORTANT_DATE : UM_IMPORTANT_DATE.split('?')[0] });
                 }}>

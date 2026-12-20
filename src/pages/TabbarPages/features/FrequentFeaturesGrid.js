@@ -199,7 +199,6 @@ function DraggableFrequentTile({
     dragTranslationY,
     isBeingDragged,
     onDragStart,
-    onSlotChange,
     onDragEnd,
 }) {
     const stepX = cellWidth + spacing;
@@ -251,7 +250,6 @@ function DraggableFrequentTile({
 
                     if (nextTarget !== dragTargetIndex.get()) {
                         dragTargetIndex.set(nextTarget);
-                        scheduleOnRN(onSlotChange);
                     }
                 })
                 .onFinalize(() => {
@@ -283,7 +281,6 @@ function DraggableFrequentTile({
             itemKey,
             onDragEnd,
             onDragStart,
-            onSlotChange,
             stepX,
             stepY,
             totalRows,
@@ -415,16 +412,11 @@ function EditableFrequentTiles({
         [onDragActiveChange],
     );
 
-    const handleSlotChange = useCallback(() => {
-        trigger('selection');
-    }, []);
-
     const handleDragEnd = useCallback(
         (fromIndex, toIndex) => {
             setActiveDraggingKey(null);
             onDragActiveChange?.(false);
             if (fromIndex !== toIndex && fromIndex >= 0 && toIndex >= 0) {
-                trigger('tap');
                 onReorder?.(fromIndex, toIndex);
             }
         },
@@ -452,7 +444,6 @@ function EditableFrequentTiles({
                 dragTranslationY={dragTranslationY}
                 isBeingDragged={activeDraggingKey === itemKey}
                 onDragStart={handleDragStart}
-                onSlotChange={handleSlotChange}
                 onDragEnd={handleDragEnd}>
                 {renderTileContent(item, index)}
             </DraggableFrequentTile>
@@ -603,7 +594,6 @@ export default function FrequentFeaturesGrid({
                     ]}
                     activeOpacity={0.7}
                     onPress={() => {
-                        trigger('tap');
                         onPressItem(item);
                     }}
                     onLongPress={() => onLongPressItem(item)}>
