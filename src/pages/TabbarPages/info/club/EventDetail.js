@@ -330,11 +330,18 @@ const EventDetailContent = ({ navigation, route }) => {
 
     const shareEvent = useCallback(() => {
         const url = ARK_EVENT_SHARE_URL(eventId);
+        const schedule = formatScheduleValues(eventData?.startdatetime, eventData?.enddatetime);
         openShare({
             title: eventTitle,
+            summary: [
+                schedule.dateText !== '—' && schedule.dateText + ' ' + schedule.timeText,
+                eventData?.location,
+                clubData?.name || eventData?.club_name,
+                eventData?.introduction,
+            ].filter(Boolean).join(' · '),
             url,
         });
-    }, [eventId, eventTitle, openShare]);
+    }, [clubData?.name, eventData, eventId, eventTitle, openShare]);
 
     const feedCoverUrl = cardData?.cover_image_url;
     const coverImgUrl = eventData?.cover_image_url || '';

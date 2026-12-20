@@ -20,6 +20,7 @@ import { dismissModalsAndRun, navigateAfterDismissingModals } from './navigation
 import { getEntryTab, navigateToTabHome, navigateToTabScreen } from './navigation/tabRoutes';
 import { LocalCourseSheetScreen } from './pages/TabbarPages/course/pages/what2Reg/components/LocalCourseSheet';
 import { useTheme } from './components/ThemeContext';
+import { appShareScreenLayout } from './contexts/AppShareContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
 import { useCampusPresence } from './utils/campusSubscription';
 import { usePushRegistration } from './contexts/PushRegistrationContext';
@@ -388,6 +389,7 @@ const Nav = () => {
             onStateChange={trackCurrentRoute}>
             <Stack.Navigator
                 initialRouteName="Tabbar"
+                screenLayout={appShareScreenLayout}
                 screenOptions={getNativeStackScreenOptions({
                     theme,
                     reducedMotion,

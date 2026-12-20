@@ -26,10 +26,12 @@ import ARKImageView from '../../../../components/ARKImageView';
 import Text from '../../../../components/AppText';
 import {TideFlashList} from '../../../../components/TideRefresh';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import TextInput from '../../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
-import {openLink} from '../../../../utils/browser';
+import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
+import {useOpenHarborContentLink} from '../../../../navigation/useOpenAppLink';
 import {stripHtml} from '../../../../utils/harbor/harborApi';
 import {
     fetchHarborReviewable,
@@ -218,7 +220,34 @@ const actionCanBeSubmitted = action => {
 
 const isDestructiveAction = action => {
     const value = `${action?.actionId || ''} ${getClientAction(action)} ${action?.name || ''} ${action?.label || ''} ${action?.buttonClass || action?.button_class || ''}`.toLowerCase();
-    return /delete|reject|hide|silence|suspend|ban|封鎖|刪除|拒絕|隱藏|禁言/.test(value);
+    return /delete|reject|deny|hide|silence|suspend|ban|封鎖|刪除|拒絕|隱藏|禁言/.test(value);
+};
+
+const getReviewControls = (reviewable, t) => {
+    const queuedPost = getReviewableType(reviewable) === 'ReviewableQueuedPost';
+    const otherActions = [];
+    const webActions = [];
+    let approve;
+    let reject;
+    for (const action of getReviewableActions(reviewable)) {
+        const id = String(action.actionId).toLowerCase();
+        // 只提升單一貼文操作，拒絕兼禁言等組合操作保留原名及說明。
+        if (!actionCanBeSubmitted(action)) {
+            webActions.push(action);
+        } else if (queuedPost && !approve && /^(approve|approve_post|approve_topic)$/.test(id)) {
+            approve = {...action, label: t('批准貼文')};
+        } else if (queuedPost && !reject && /^(reject|deny)(_post|_topic)?$/.test(id)) {
+            reject = {...action, label: t('拒絕貼文')};
+        } else {
+            otherActions.push(action);
+        }
+    }
+    return {
+        approve,
+        reject,
+        remaining: [...otherActions, ...webActions],
+        firstWebAction: webActions[0],
+    };
 };
 
 const getActionIcon = action => {
@@ -298,11 +327,15 @@ const ReviewQueueRow = ({item, previous, onPress}) => {
 };
 
 const ReviewDetailHeader = ({
+    activeActionId,
+    approve,
     contentWidth,
     imageUrls,
     isLoading,
+    onAction,
     onOpenImage,
     onPressLink,
+    reject,
     reviewable,
 }) => {
     const {theme} = useTheme();
@@ -313,6 +346,8 @@ const ReviewDetailHeader = ({
     const author = getReviewableAuthor(reviewable);
     const type = getReviewableType(reviewable);
     const typeLabel = getReviewableTypeLabel(type, t);
+    const flagged = type === 'ReviewableFlaggedPost';
+    const accent = flagged ? theme.unreadForeground : theme.accentForeground;
     const scoreDetails = Array.isArray(reviewable?.reviewable_scores)
         ? reviewable.reviewable_scores
         : [];
@@ -325,34 +360,61 @@ const ReviewDetailHeader = ({
 
     return (
         <View style={styles.detailHeader}>
-            <View
-                style={[
-                    styles.detailType,
-                    {backgroundColor: theme.tonal.unread15},
-                ]}>
-                <PhosphorFeatureIcon
-                    color={theme.unread}
-                    name="shield-warning"
-                    size={scale(21)}
-                />
-                <Text style={[styles.detailTypeText, {color: theme.unread}]}>
-                    {typeLabel}
-                </Text>
+            <View style={styles.detailMeta}>
+                <View
+                    style={[
+                        styles.detailType,
+                        {backgroundColor: flagged ? theme.tonal.unread15 : theme.tonal.primary15},
+                    ]}>
+                    <PhosphorFeatureIcon
+                        color={accent}
+                        name={flagged ? 'shield-warning' : 'clock'}
+                        size={scale(16)}
+                    />
+                    <Text style={[styles.detailTypeText, {color: accent}]}>
+                        {typeLabel}
+                    </Text>
+                </View>
+                {author ? (
+                    <Text style={[styles.detailAuthor, {color: theme.black.third}]}>
+                        {t('發佈者')} @{author}
+                    </Text>
+                ) : null}
             </View>
             <Text style={[styles.detailTitle, {color: theme.black.main}]}>
                 {title || t('沒有可顯示的標題')}
             </Text>
-            {author ? (
-                <Text style={[styles.detailAuthor, {color: theme.black.third}]}>
-                    {t('發佈者')} @{author}
-                </Text>
+            {approve || reject ? (
+                <View style={styles.decisionRow}>
+                    {approve ? (
+                        <SheetActionButton
+                            label={approve.label}
+                            busy={activeActionId === approve.actionId}
+                            disabled={activeActionId != null}
+                            leadingIcon={<PhosphorFeatureIcon name="check" weight="bold" color={theme.trueWhite} size={scale(18)} />}
+                            onPress={() => onAction(approve)}
+                            style={styles.decisionButton}
+                        />
+                    ) : null}
+                    {reject ? (
+                        <SheetActionButton
+                            label={reject.label}
+                            variant="destructive"
+                            busy={activeActionId === reject.actionId}
+                            disabled={activeActionId != null}
+                            leadingIcon={<PhosphorFeatureIcon name="x" weight="bold" color={theme.unreadForeground} size={scale(18)} />}
+                            onPress={() => onAction(reject)}
+                            style={styles.decisionButton}
+                        />
+                    ) : null}
+                </View>
             ) : null}
             {cooked ? (
                 <View
                     style={[
                         styles.detailContent,
                         {
-                            backgroundColor: theme.tonal.primary08,
+                            backgroundColor: theme.white,
                             borderColor: theme.themeColorUltraLight,
                         },
                     ]}>
@@ -369,7 +431,7 @@ const ReviewDetailHeader = ({
                     style={[
                         styles.detailContent,
                         {
-                            backgroundColor: theme.tonal.primary08,
+                            backgroundColor: theme.white,
                             borderColor: theme.themeColorUltraLight,
                         },
                     ]}>
@@ -415,10 +477,11 @@ const ReviewReasonModal = ({
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
+    const reducedMotion = useAppReducedMotion();
 
     return (
         <Modal
-            animationType="fade"
+            animationType={reducedMotion ? 'none' : 'fade'}
             onRequestClose={onCancel}
             transparent
             visible={action != null}>
@@ -472,43 +535,19 @@ const ReviewReasonModal = ({
                         textAlignVertical="top"
                         value={reason}
                     />
-                    <View style={styles.reasonModalActions}>
-                        <ScalePressable
-                            accessibilityRole="button"
+                    <View style={styles.decisionRow}>
+                        <SheetActionButton
+                            label={t('取消')}
+                            variant="secondary"
                             onPress={onCancel}
-                            style={[
-                                styles.reasonCancelButton,
-                                {
-                                    backgroundColor: theme.tonal.primary08,
-                                },
-                            ]}>
-                            <Text
-                                style={[
-                                    styles.reasonCancelText,
-                                    {color: theme.themeColor},
-                                ]}>
-                                {t('取消')}
-                            </Text>
-                        </ScalePressable>
-                        <Pressable
-                            accessibilityRole="button"
+                            style={styles.decisionButton}
+                        />
+                        <SheetActionButton
+                            label={getActionLabel(action) || t('確認')}
+                            variant="destructive"
                             onPress={onSubmit}
-                            style={({pressed}) => [
-                                styles.reasonSubmitButton,
-                                {
-                                    backgroundColor: pressed
-                                        ? theme.tonal.unread30
-                                        : theme.unread,
-                                },
-                            ]}>
-                            <Text
-                                style={[
-                                    styles.reasonSubmitText,
-                                    {color: theme.trueWhite},
-                                ]}>
-                                {getActionLabel(action) || t('確認')}
-                            </Text>
-                        </Pressable>
+                            style={styles.decisionButton}
+                        />
                     </View>
                 </View>
             </View>
@@ -542,6 +581,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     const [selectedReviewable, setSelectedReviewable] = useState(initialReviewable);
     const [isDetailLoading, setIsDetailLoading] = useState(isDetailPage);
     const [activeActionId, setActiveActionId] = useState(null);
+    const [showMoreActions, setShowMoreActions] = useState(false);
     const [reasonAction, setReasonAction] = useState(null);
     const [rejectReason, setRejectReason] = useState('');
     const initialLoadStartedRef = useRef(false);
@@ -718,6 +758,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
         }
         setSelectedId(reviewableId);
         setSelectedReviewable(item);
+        setShowMoreActions(false);
         setIsDetailLoading(true);
         detailControllerRef.current?.abort();
         const controller = new AbortController();
@@ -936,10 +977,12 @@ const HarborReviewQueuePage = ({navigation, route}) => {
         setRejectReason('');
     }, [activeActionId]);
 
-    const detailActions = useMemo(
-        () => getReviewableActions(selectedReviewable),
-        [selectedReviewable],
+    const {approve, reject, remaining, firstWebAction} = useMemo(
+        () => getReviewControls(isDetailLoading ? null : selectedReviewable, t),
+        [isDetailLoading, selectedReviewable, t],
     );
+    const hasDecision = Boolean(approve || reject);
+    const canExpand = hasDecision && remaining.length > 0;
     const detailCooked = getReviewableCooked(selectedReviewable);
     const detailImageUrls = useMemo(
         () => extractPostImages(detailCooked),
@@ -949,9 +992,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     const handleOpenImage = useCallback(index => {
         imageViewerRef.current?.handleOpenImage(index);
     }, []);
-    const handlePressLink = useCallback(url => {
-        openLink({URL: url, mode: 'fullScreen'});
-    }, []);
+    const handlePressLink = useOpenHarborContentLink(navigation);
     const detailListContentStyle = useMemo(
         () => ({
             padding: scale(14),
@@ -974,6 +1015,33 @@ const HarborReviewQueuePage = ({navigation, route}) => {
             const isSubmitting = activeActionId === action.actionId;
             const isAllowed = actionCanBeSubmitted(action);
             const isDestructive = isDestructiveAction(action);
+            const description = getActionDescription(action);
+            const details = (
+                <View style={styles.actionText}>
+                    <Text style={[styles.actionLabel, {color: isAllowed ? theme.black.main : theme.black.second}]}>
+                        {getActionLabel(action) || t('審核操作')}
+                    </Text>
+                    {description ? (
+                        <Text style={[styles.actionDescription, {color: theme.black.third}]}>
+                            {description}
+                        </Text>
+                    ) : null}
+                </View>
+            );
+            if (!isAllowed) {
+                return (
+                    <View>
+                        {action === firstWebAction ? (
+                            <Text style={[styles.actionHint, {color: theme.black.third}]}>
+                                {t('需要額外資料，請改用 Harbor 網頁版處理。')}
+                            </Text>
+                        ) : null}
+                        <View style={[styles.actionRow, {backgroundColor: theme.tonal.primary08}]}>
+                            {details}
+                        </View>
+                    </View>
+                );
+            }
             return (
                 <ScalePressable
                     accessibilityRole="button"
@@ -984,9 +1052,6 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                         styles.actionRow,
                         {
                             backgroundColor: theme.white,
-                            borderColor: isDestructive
-                                ? theme.tonal.unread30
-                                : theme.themeColorUltraLight,
                             opacity: activeActionId != null && !isSubmitting ? 0.55 : 1,
                         },
                     ]}>
@@ -995,23 +1060,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                         name={getActionIcon(action)}
                         size={scale(21)}
                     />
-                    <View style={styles.actionText}>
-                        <Text style={[styles.actionLabel, {color: theme.black.main}]}>
-                            {getActionLabel(action) || t('審核操作')}
-                        </Text>
-                        {getActionDescription(action) ? (
-                            <Text
-                                numberOfLines={2}
-                                style={[styles.actionDescription, {color: theme.black.third}]}>
-                                {getActionDescription(action)}
-                            </Text>
-                        ) : null}
-                        {!isAllowed ? (
-                            <Text style={[styles.actionHint, {color: theme.black.third}]}>
-                                {t('需要額外資料，請改用 Harbor 網頁版處理。')}
-                            </Text>
-                        ) : null}
-                    </View>
+                    {details}
                     {isSubmitting ? (
                         <ActivityIndicator color={theme.themeColor} size="small" />
                     ) : (
@@ -1025,7 +1074,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 </ScalePressable>
             );
         },
-        [activeActionId, handleActionPress, t, theme],
+        [activeActionId, firstWebAction, handleActionPress, t, theme],
     );
 
     const keyExtractor = useCallback(
@@ -1049,22 +1098,51 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                     contentInsetAdjustmentBehavior={
                         isLiquidGlassSupported ? 'never' : 'automatic'
                     }
-                    data={detailActions}
+                    data={canExpand && !showMoreActions ? [] : remaining}
                     keyExtractor={actionKeyExtractor}
                     ListEmptyComponent={
-                        !isDetailLoading ? (
+                        !isDetailLoading && !hasDecision ? (
                             <HarborFullState inline icon="checks" description={t('此案件目前沒有可執行的操作。')} />
                         ) : null
                     }
                     ListHeaderComponent={
-                        <ReviewDetailHeader
-                            contentWidth={detailContentWidth}
-                            imageUrls={detailImageUrls}
-                            isLoading={isDetailLoading}
-                            onOpenImage={handleOpenImage}
-                            onPressLink={handlePressLink}
-                            reviewable={selectedReviewable}
-                        />
+                        <>
+                            <ReviewDetailHeader
+                                activeActionId={activeActionId}
+                                approve={approve}
+                                contentWidth={detailContentWidth}
+                                imageUrls={detailImageUrls}
+                                isLoading={isDetailLoading}
+                                onAction={handleActionPress}
+                                onOpenImage={handleOpenImage}
+                                onPressLink={handlePressLink}
+                                reject={reject}
+                                reviewable={selectedReviewable}
+                            />
+                            {canExpand ? (
+                                <ScalePressable
+                                    accessibilityRole="button"
+                                    accessibilityState={{expanded: showMoreActions}}
+                                    onPress={() => setShowMoreActions(current => !current)}
+                                    style={[styles.actionRow, {backgroundColor: theme.white}]}>
+                                    <PhosphorFeatureIcon
+                                        color={theme.black.second}
+                                        name="dots-three"
+                                        size={scale(21)}
+                                        weight="bold"
+                                    />
+                                    <Text style={[styles.actionText, styles.actionLabel, {color: theme.black.second}]}>
+                                        {t('更多操作')}
+                                    </Text>
+                                    <PhosphorFeatureIcon
+                                        color={theme.black.third}
+                                        name={showMoreActions ? 'caret-up' : 'caret-down'}
+                                        size={scale(18)}
+                                        weight="regular"
+                                    />
+                                </ScalePressable>
+                            ) : null}
+                        </>
                     }
                     renderItem={renderAction}
                     scrollIndicatorInsets={
@@ -1228,7 +1306,13 @@ const styles = StyleSheet.create({
         marginVertical: verticalScale(14),
     },
     detailHeader: {
-        paddingBottom: verticalScale(14),
+        paddingBottom: verticalScale(10),
+    },
+    detailMeta: {
+        alignItems: 'center',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: scale(8),
     },
     detailType: {
         alignSelf: 'flex-start',
@@ -1240,18 +1324,29 @@ const styles = StyleSheet.create({
         paddingVertical: verticalScale(5),
     },
     detailTypeText: {
+        ...uiStyle.defaultText,
         fontSize: scale(12),
         fontWeight: '600',
     },
     detailTitle: {
+        ...uiStyle.defaultText,
         fontSize: scale(21),
         fontWeight: '700',
         lineHeight: scale(29),
         marginTop: verticalScale(10),
     },
     detailAuthor: {
+        ...uiStyle.defaultText,
+        flexShrink: 1,
         fontSize: scale(13),
-        marginTop: verticalScale(7),
+    },
+    decisionRow: {
+        flexDirection: 'row',
+        gap: scale(10),
+        marginTop: verticalScale(13),
+    },
+    decisionButton: {
+        flex: 1,
     },
     detailContent: {
         borderWidth: StyleSheet.hairlineWidth,
@@ -1260,6 +1355,7 @@ const styles = StyleSheet.create({
         padding: scale(13),
     },
     detailContentText: {
+        ...uiStyle.defaultText,
         fontSize: scale(15),
         lineHeight: scale(23),
     },
@@ -1281,29 +1377,34 @@ const styles = StyleSheet.create({
     },
     actionRow: {
         alignItems: 'center',
-        borderWidth: StyleSheet.hairlineWidth,
         borderRadius: scale(14),
         flexDirection: 'row',
         marginBottom: verticalScale(8),
-        padding: scale(13),
+        minHeight: 48,
+        paddingHorizontal: scale(12),
+        paddingVertical: verticalScale(10),
     },
     actionText: {
         flex: 1,
         marginHorizontal: scale(10),
     },
     actionLabel: {
+        ...uiStyle.defaultText,
         fontSize: scale(15),
         fontWeight: '600',
     },
     actionDescription: {
+        ...uiStyle.defaultText,
         fontSize: scale(12),
         lineHeight: scale(18),
         marginTop: verticalScale(3),
     },
     actionHint: {
+        ...uiStyle.defaultText,
         fontSize: scale(12),
         lineHeight: scale(18),
-        marginTop: verticalScale(4),
+        marginHorizontal: scale(4),
+        marginVertical: verticalScale(6),
     },
     reasonModalPage: {
         alignItems: 'center',
@@ -1337,36 +1438,6 @@ const styles = StyleSheet.create({
         marginTop: verticalScale(13),
         minHeight: verticalScale(96),
         padding: scale(11),
-    },
-    reasonModalActions: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        marginTop: verticalScale(13),
-    },
-    reasonCancelButton: {
-        alignItems: 'center',
-        borderRadius: scale(10),
-        justifyContent: 'center',
-        minWidth: scale(68),
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(9),
-    },
-    reasonCancelText: {
-        fontSize: scale(14),
-        fontWeight: '600',
-    },
-    reasonSubmitButton: {
-        alignItems: 'center',
-        borderRadius: scale(10),
-        justifyContent: 'center',
-        marginLeft: scale(8),
-        minWidth: scale(76),
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(9),
-    },
-    reasonSubmitText: {
-        fontSize: scale(14),
-        fontWeight: '600',
     },
 });
 

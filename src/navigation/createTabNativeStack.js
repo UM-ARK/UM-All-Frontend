@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../components/ThemeContext';
+import { appShareScreenLayout } from '../contexts/AppShareContext';
 import { useAppReducedMotion } from '../contexts/ReducedMotionContext';
 import { useWindowSizeClass } from '../utils/windowSizeClass';
 import { getNativeStackScreenOptions } from './nativeStackOptions';
@@ -48,6 +49,7 @@ export const createTabNativeStack = ({
         return (
             <Stack.Navigator
                 initialRouteName={homeRouteName}
+                screenLayout={appShareScreenLayout}
                 screenOptions={screenOptions}>
                 <Stack.Screen
                     name={homeRouteName}

@@ -15,6 +15,21 @@ const sources = {
 const pending = new Map();
 let lastCarPark = null;
 
+export async function loadSharedNews(newsId) {
+    if (!/^[a-f\d]{24}$/i.test(newsId)) {return null;}
+    const matches = item => item?._id === newsId && item.common && Array.isArray(item.details);
+    const cached = await readUMOpenDataCache(NEWS_CACHE_KEY);
+    const article = cached?.items.find(matches);
+    if (article && cached.isFresh) {return article;}
+    // 即使新聞已移出最新一批，仍可閱讀裝置上保留的版本。
+    try {
+        const result = await fetchUMPublicData('news');
+        return result.items.find(matches) || article || null;
+    } catch {
+        return article || null;
+    }
+}
+
 const validSnapshot = (source, items) => Array.isArray(items) && items.length > 0 && items.every(row => {
     // 舊沙盒以 --noreload 啟動，切換期間可能仍會回傳示例。
     if (CAMPUS_SANDBOX && (source === 'news' && String(row?._id).startsWith('demo-news-') ||

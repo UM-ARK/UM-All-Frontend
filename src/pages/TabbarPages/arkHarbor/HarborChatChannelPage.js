@@ -34,11 +34,10 @@ import HarborScrollEdgeBackdrop, {HarborBlurTarget} from './components/HarborScr
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {useWindowSizeClass} from '../../../utils/windowSizeClass';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
-import {useProgrammeLevel} from '../../../contexts/ProgrammeLevelContext';
+import {useOpenAppLink} from '../../../navigation/useOpenAppLink';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
-import {getHarborCourseLinkParams, preloadCourseLinkIndex} from '../../../utils/harbor/harborCourseMentions';
+import {preloadCourseLinkIndex} from '../../../utils/harbor/harborCourseMentions';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
-import {openLocalCourse} from '../course/utils/courseInfoMenu';
 import {
     fetchHarborChatChannels,
     fetchHarborChatMessages,
@@ -65,7 +64,8 @@ import {
 } from '../../../utils/harbor/harborChatDrafts';
 import {getHarborDraftAccountId} from '../../../utils/harbor/harborDrafts';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
-import {ChatAvatar, getArkAppLinkCardContent} from './components/HarborChatContent';
+import {ChatAvatar} from './components/HarborChatContent';
+import useArkLinkPreview from './components/useArkLinkPreview';
 import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
 import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 import HarborBubbleGlass from './topicDetail/HarborBubbleGlass';
@@ -165,11 +165,12 @@ const formatChatDate = (date, t) => {
     return date.format('YYYY/M/D');
 };
 
-const ArkAppLinkCard = ({appLink, navigation, title}) => {
+const ArkAppLinkCard = ({part, navigation}) => {
+    const {appLink} = part;
     const {theme} = useTheme();
-    const {programmeLevel} = useProgrammeLevel();
+    const openAppLink = useOpenAppLink(navigation);
     const {t} = useTranslation('harbor');
-    const content = getArkAppLinkCardContent(appLink, t);
+    const content = useArkLinkPreview(part);
 
     useEffect(() => {
         if (appLink?.type === 'course') preloadCourseLinkIndex();
@@ -179,21 +180,12 @@ const ArkAppLinkCard = ({appLink, navigation, title}) => {
         return null;
     }
 
-    // 分享時附帶的標題（如活動名稱）優先顯示，沒有才用類型默認標題
-    const cardTitle = title || content.title;
-
     return (
         <ScalePressable
             accessibilityHint={t('在 ARK ALL 內開啟')}
-            accessibilityLabel={`${content.label}，${cardTitle}`}
+            accessibilityLabel={[content.label, content.title, content.summary].filter(Boolean).join('，')}
             accessibilityRole="link"
-            onPress={() => {
-                if (appLink.type === 'course') {
-                    openLocalCourse({navigation, params: getHarborCourseLinkParams(appLink.params, programmeLevel)});
-                    return;
-                }
-                navigation.navigate(appLink.routeName, appLink.params);
-            }}
+            onPress={() => openAppLink(appLink)}
             style={[
                 styles.appLinkCard,
                 {
@@ -220,12 +212,12 @@ const ArkAppLinkCard = ({appLink, navigation, title}) => {
                 <Text
                     numberOfLines={3}
                     style={[styles.appLinkTitle, {color: theme.black.main}]}>
-                    {cardTitle}
+                    {content.title}
                 </Text>
                 <Text
                     numberOfLines={2}
                     style={[styles.appLinkDescription, {color: theme.black.third}]}>
-                    {content.description}
+                    {content.summary || content.description}
                 </Text>
             </View>
             <PhosphorFeatureIcon
@@ -245,9 +237,9 @@ const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}
     const dayStart = date.isValid() && (!previous || !date.isSame(previous.createdAt, 'day'));
     const joinsNext = next && message.user.username && next.user.username === message.user.username &&
         date.isSame(next.createdAt, 'day') && moment(next.createdAt).diff(date, 'seconds') < 300;
-    const parts = message.deleted
+    const parts = useMemo(() => message.deleted
         ? [{type: 'text', content: t('此訊息已刪除')}]
-        : splitArkAppLinkContent(message.content);
+        : splitArkAppLinkContent(message.content), [message.content, message.deleted, t]);
     const inlineTime = parts.length === 1 && parts[0].type === 'text';
 
     return (
@@ -282,10 +274,9 @@ const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation}
                     <View style={inlineTime ? styles.messageLine : styles.messageStack}>
                         {parts.map((part, index) => part.type === 'appLink' ? (
                             <ArkAppLinkCard
-                                appLink={part.appLink}
+                                part={part}
                                 key={`${part.type}-${index}`}
                                 navigation={navigation}
-                                title={part.title}
                             />
                         ) : (
                             <HyperlinkText

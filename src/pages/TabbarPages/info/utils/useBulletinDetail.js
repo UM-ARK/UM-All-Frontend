@@ -41,6 +41,10 @@ export function useBulletinDetail({ url }) {
     const retry = useCallback(() => setAttempt(value => value + 1), []);
 
     useEffect(() => {
+        if (!url) {
+            setResult({ url, attempt, error: true });
+            return;
+        }
         const cached = cachedDetail(url);
         if (cached) {
             setResult({ url, attempt, data: cached });

@@ -36,6 +36,8 @@ import {
 } from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
+import { useAppShare } from '../../../../contexts/AppShareContext';
+import { ARK_UM_EVENT_SHARE_URL } from '../../../../utils/pathMap';
 import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
 import {
     DetailHeroSection,
@@ -43,6 +45,7 @@ import {
     useImmersiveHeroChrome,
 } from '../components/DetailHeroLayout';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
+import { getUmOriginalUrl } from '../utils/umOriginalUrl';
 import UMEventDiscussionSection, {
     UMEventDiscussionBar,
     useUmEventDiscussion,
@@ -539,6 +542,7 @@ const UMEventDetail = ({ navigation, route }) => {
 
 const UMEventContent = ({ navigation, route }) => {
     const { theme } = useTheme();
+    const { openShare } = useAppShare();
     const { i18n, t } = useTranslation('harbor');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const styles = useMemo(() => createStyles(theme), [theme]);
@@ -630,12 +634,6 @@ const UMEventContent = ({ navigation, route }) => {
     }, [eventData]);
 
     const eventLayout = useEventHeroLayout(parsedData.imageUrls);
-    const { topFadeHeight } = useImmersiveHeroChrome({
-        clearPosterTop: eventLayout.clearPosterTop,
-        heroHeight: eventLayout.heroHeight,
-        navigation,
-        scrollY,
-    });
 
     const languageMode = useMemo(() => [
         {
@@ -709,6 +707,34 @@ const UMEventContent = ({ navigation, route }) => {
         () => parsedData[`title_${locale}`] || parsedData.title_cn || parsedData.title_en || '',
         [locale, parsedData],
     );
+    const shareEvent = useCallback(() => {
+        const { dateFrom, dateTo, timeFrom, timeTo } = parsedData;
+        const dates = [dateFrom, dateTo].filter(Boolean).map(value => moment(value)).filter(value => value.isValid())
+            .map(value => value.format('YYYY.MM.DD'));
+        const times = [timeFrom, timeTo].filter(Boolean).map(value => moment(value)).filter(value => value.isValid())
+            .map(value => value.format('HH:mm'));
+        openShare({
+            title: eventTopicTitle,
+            summary: [
+                [...new Set(dates)].join(' – '),
+                [...new Set(times)].join(' – '),
+                parsedData['venue_' + locale],
+                parsedData['organiser_' + locale],
+                parsedData['content_' + locale],
+            ].filter(Boolean).join(' · '),
+            url: ARK_UM_EVENT_SHARE_URL(arkEventId),
+            originalUrl: getUmOriginalUrl(eventData, locale),
+        });
+    }, [arkEventId, eventData, eventTopicTitle, locale, openShare, parsedData]);
+    const { topFadeHeight } = useImmersiveHeroChrome({
+        canShare: Boolean(arkEventId && eventTopicTitle),
+        clearPosterTop: eventLayout.clearPosterTop,
+        heroHeight: eventLayout.heroHeight,
+        navigation,
+        onShare: shareEvent,
+        scrollY,
+        shareAccessibilityLabel: t('分享', { ns: 'common' }),
+    });
     const {
         discussionBarHeight, setDiscussionBarHeight,
         handleDiscussionCompose, handleOpenDiscussionTopic, handleScrollToDiscussion,

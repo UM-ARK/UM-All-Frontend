@@ -146,7 +146,7 @@ const LocalCourse = (props) => {
     } = theme;
     const insets = useSafeAreaInsets();
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
-    const { navigation, embedded = false, onClose, afterClose, renderSheet, timetable } = props;
+    const { navigation, embedded = false, onClose, afterClose, renderSheet, timetable, onShareReady } = props;
     const overlayHeaderHeight = embedded || !isLiquidGlassSupported
         ? 0
         : headerHeight;
@@ -360,25 +360,33 @@ const LocalCourse = (props) => {
         [relateSectionObj, selectedSections],
     );
 
-    const shareCourse = useCallback(() => {
-        const url = ARK_COURSE_SHARE_URL(courseCode);
-        openShare({
-            title: courseCode,
-            url,
-        });
-    }, [courseCode, openShare]);
+    // 詳情、課程面板及寬屏浮窗共用當前目錄的課名，避免另外讀取其他學期或學位的資料。
+    const sharePayload = useMemo(() => {
+        const row = courseInfo || preenrollCourseInfo;
+        const english = getCourseDisplayTitle(courseCode, row?.['Course Title'])?.trim();
+        const chinese = getCourseDisplayTitle(courseCode, row?.['Course Title Chi'])?.trim();
+        if (!english && !chinese) {return null;}
+        return {
+            title: [courseCode, english || chinese].join(' · '),
+            summary: [...new Set([english && chinese, row['Offering Unit'], row['Offering Department'], row['Course Type']].filter(Boolean))].join(' · '),
+            url: ARK_COURSE_SHARE_URL(courseCode),
+        };
+    }, [courseCode, courseInfo, preenrollCourseInfo]);
+    useLayoutEffect(() => {
+        onShareReady?.(sharePayload);
+    }, [onShareReady, sharePayload]);
 
     useLayoutEffect(() => {
         if (embedded || !courseCode) {return;}
         navigation.setOptions({
             headerTitle: courseCode,
-            ...getDeepLinkShareHeaderOptions({
+            ...(sharePayload ? getDeepLinkShareHeaderOptions({
                 accessibilityLabel: t('分享'),
-                onPress: shareCourse,
+                onPress: () => openShare(sharePayload),
                 themeColor: black.main,
-            }),
+            }) : { headerRight: undefined, unstable_headerRightItems: undefined }),
         });
-    }, [black.main, courseCode, embedded, navigation, shareCourse]);
+    }, [black.main, courseCode, embedded, navigation, openShare, sharePayload]);
 
     useEffect(() => {
         // 課格來自已載入的學期目錄，直接沿用，避免再請求歷史課表。
@@ -1055,7 +1063,7 @@ const LocalCourse = (props) => {
     } else if (preenrollCourseInfo || (historicalPeriod && (!isLoading || historyAttempt > 0) && !relateList.length)) {
         sectionCount = 0;
     }
-    return renderSheet(content, sectionCount);
+    return renderSheet(content, sectionCount, sharePayload);
 };
 
 export default LocalCourse;

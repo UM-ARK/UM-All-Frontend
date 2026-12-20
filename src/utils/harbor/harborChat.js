@@ -1,4 +1,4 @@
-import {ARK_HARBOR_AVATAR_TEMPLATE} from '../pathMap';
+import {ARK_HARBOR, ARK_HARBOR_AVATAR_TEMPLATE} from '../pathMap';
 import {
     getHarborHtmlAttribute,
     replaceHarborEmojiShortcodes,
@@ -41,9 +41,14 @@ export const getHarborChatPlainText = value =>
                 .replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, block => {
                     const openingTag = block.match(/^<a\b[^>]*>/i)?.[0] || '';
                     const href = getHarborHtmlAttribute(openingTag, 'href');
-                    return href.startsWith('https://umall.one/app/')
-                        ? `\n${href}\n`
-                        : block;
+                    if (href.startsWith('https://umall.one/app/') || href.startsWith('one.umall://app/')) {
+                        return `\n${href}\n`;
+                    }
+                    // Harbor 會將話題網址改成標題，保留網址才可從純文字氣泡跳回原帖。
+                    if (href.startsWith('/t/') || href.startsWith(ARK_HARBOR + '/t/')) {
+                        return href.startsWith('/') ? ARK_HARBOR + href : href;
+                    }
+                    return block;
                 })
                 .replace(/<img\b[^>]*>/gi, tag => {
                     const className = getHarborHtmlAttribute(tag, 'class');
@@ -62,6 +67,20 @@ export const getHarborChatPlainText = value =>
     )
         .replace(/\n{3,}/g, '\n\n')
         .trim();
+
+// 伺服器有時只在原訊息保留分享標題，其餘訊息仍使用已渲染的文字。
+const chatText = (message, preview = false) => {
+    const raw = message?.message || '';
+    const cooked = message?.cooked || '';
+    const appUrl = /(?:https:\/\/umall\.one\/app\/|one\.umall:\/\/app\/)/;
+    if (/\n(?:https:\/\/umall\.one\/app\/|one\.umall:\/\/app\/)/.test(raw)) {
+        return replaceHarborEmojiShortcodes(raw.trim().replace(/\r\n/g, '\n'));
+    }
+    if (preview && !appUrl.test(cooked || raw) && !(cooked || raw).includes('/t/') && message?.excerpt) {
+        return getHarborChatPlainText(message.excerpt);
+    }
+    return getHarborChatPlainText(cooked || raw || message?.excerpt);
+};
 
 const getTrackingForChannel = (tracking, channelId) => {
     const source = tracking?.channel_tracking || tracking || {};
@@ -245,9 +264,6 @@ export const normalizeHarborChatChannel = (channel, tracking = {}) => {
     const users = (channel?.chatable?.users || []).map(normalizeChatUser);
     const channelTracking = getTrackingForChannel(tracking, id);
     const lastMessage = channel?.last_message || {};
-    // 分享卡片需要完整連結及換行，普通訊息仍優先用伺服器提供的摘要。
-    const fullText = lastMessage.cooked || lastMessage.message || '';
-    const hasAppLink = /https:\/\/umall\.one\/app\/|one\.umall:\/\/app\//.test(fullText);
     const unreadCount = Math.max(
         0,
         Number(
@@ -268,11 +284,7 @@ export const normalizeHarborChatChannel = (channel, tracking = {}) => {
         users,
         avatarUrl: users.length === 1 ? users[0].avatarUrl : '',
         lastMessageUsername: lastMessage.user?.username || '',
-        lastMessage: lastMessage.id
-            ? getHarborChatPlainText(
-                hasAppLink ? fullText : lastMessage.excerpt || fullText,
-            )
-            : '',
+        lastMessage: lastMessage.id ? chatText(lastMessage, true) : '',
         lastMessageAt: lastMessage.id ? lastMessage.created_at || '' : '',
         lastMessageId: Number(lastMessage.id) || null,
         unreadCount,
@@ -313,9 +325,7 @@ export const normalizeHarborChatMessage = message => {
     return {
         id,
         channelId: Number(message?.chat_channel_id) || null,
-        content: getHarborChatPlainText(
-            message?.cooked || message?.message || message?.excerpt,
-        ),
+        content: chatText(message),
         createdAt: message?.created_at || '',
         deleted: Boolean(message?.deleted_at),
         edited: Boolean(message?.edited),

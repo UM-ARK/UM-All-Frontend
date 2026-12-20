@@ -29,7 +29,8 @@ import {
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborHeaderAction from './components/HarborHeaderAction';
 import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
-import {ChatAvatar, getArkAppLinkCardContent} from './components/HarborChatContent';
+import {ChatAvatar} from './components/HarborChatContent';
+import useArkLinkPreview from './components/useArkLinkPreview';
 import HarborChatState from './components/HarborChatState';
 
 const HarborChatRow = ({channel, onPress, accountId, username}) => {
@@ -56,11 +57,11 @@ const HarborChatRow = ({channel, onPress, accountId, username}) => {
     // FlashList 會重用列，草稿只可顯示在原帳號及原對話。
     const draft = savedDraft?.accountId === accountId && savedDraft?.channelId === channel.id
         ? savedDraft.value : '';
-    const parts = splitArkAppLinkContent(channel.lastMessage);
+    const parts = useMemo(() => splitArkAppLinkContent(channel.lastMessage), [channel.lastMessage]);
     const link = parts.find(part => part.type === 'appLink');
-    const card = link && getArkAppLinkCardContent(link.appLink, t);
+    const card = useArkLinkPreview(draft ? null : link);
     const preview = card
-        ? link.title || parts.find(part => part.type === 'text')?.content || card.title
+        ? [card.title, parts.find(part => part.type === 'text')?.content || card.summary].filter(Boolean).join(' · ')
         : channel.lastMessage;
     const own = username && channel.lastMessageUsername === username;
     const unread = channel.unreadCount > 0;

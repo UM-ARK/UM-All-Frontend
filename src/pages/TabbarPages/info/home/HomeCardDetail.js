@@ -12,6 +12,7 @@ import { scale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../../../../components/ThemeContext';
+import { appShareScreenLayout } from '../../../../contexts/AppShareContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { getNativeStackScreenOptions } from '../../../../navigation/nativeStackOptions';
 import { renderTabStackScreens } from '../../../../navigation/sharedScreens';
@@ -177,6 +178,7 @@ export default function HomeCardDetail({ route, navigation }) {
                     <Animated.View style={[styles.content, { width, height }, content]}>
                         <LayoutAnimationConfig skipEntering>
                             <Stack.Navigator
+                                screenLayout={appShareScreenLayout}
                                 screenOptions={options}
                                 screenListeners={{ state: event => setAtRoot(event.data.state.index === 0) }}>
                                 {renderTabStackScreens(Stack, { theme, t })}

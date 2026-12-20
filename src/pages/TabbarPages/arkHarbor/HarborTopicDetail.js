@@ -34,11 +34,10 @@ import { useTheme } from '../../../components/ThemeContext';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
 import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { useAppShare } from '../../../contexts/AppShareContext';
+import { harborShareExcerpt } from '../../../utils/shareText';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
-import { useProgrammeLevel } from '../../../contexts/ProgrammeLevelContext';
-import { parseArkAppLink } from '../../../utils/appLinks';
-import { getHarborCourseLinkParams } from '../../../utils/harbor/harborCourseMentions';
+import { useOpenHarborContentLink } from '../../../navigation/useOpenAppLink';
 import { openLocalCourse } from '../course/utils/courseInfoMenu';
 import { openLink } from '../../../utils/browser';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
@@ -53,14 +52,12 @@ import {
 } from '../../../utils/harbor/harborDrafts';
 import {
     openHarborComposer,
-    parseHarborUrl,
 } from '../../../utils/harbor/harborNavigation';
 import {
     fetchUmEventMeta,
     parseArkEventExternalId,
 } from '../../../utils/umEventDiscussion';
 import {
-    ARK_HARBOR,
     ARK_HARBOR_TOPIC_SHARE_URL,
     ARK_HARBOR_TOPIC_URL,
 } from '../../../utils/pathMap';
@@ -196,7 +193,7 @@ const HarborTopicDetail = ({
 }) => {
     const { theme } = useTheme();
     const { openShare } = useAppShare();
-    const { programmeLevel } = useProgrammeLevel();
+    const openHarborLink = useOpenHarborContentLink(navigation);
     const { t } = useTranslation('harbor');
     const {
         login,
@@ -596,69 +593,6 @@ const HarborTopicDetail = ({
         [navigation],
     );
 
-    const openHarborLink = useCallback(
-        url => {
-            const appLink = parseArkAppLink(url);
-            if (appLink?.type === 'course') {
-                openLocalCourse({ navigation, params: getHarborCourseLinkParams(appLink.params, programmeLevel) });
-                return;
-            }
-            if (appLink) {
-                navigation.navigate(appLink.routeName, appLink.params);
-                return;
-            }
-
-            const target = parseHarborUrl(url, ARK_HARBOR);
-
-            if (target?.type === 'topic') {
-                navigation.navigate('HarborTopicDetail', {
-                    topicId: target.topicId,
-                    ...(target.postNumber
-                        ? { postNumber: target.postNumber }
-                        : {}),
-                });
-                return;
-            }
-
-            if (target?.type === 'category') {
-                navigation.navigate('HarborCategoryTopics', {
-                    categoryId: target.categoryId,
-                    categorySlug: target.categorySlug,
-                });
-                return;
-            }
-
-            if (target?.type === 'tag') {
-                navigation.navigate('HarborTagTopics', { tag: target.tag });
-                return;
-            }
-
-            if (target?.type === 'search') {
-                navigation.navigate('HarborSearch', { query: target.query });
-                return;
-            }
-
-            if (target?.type === 'user' && target.username) {
-                navigation.navigate('HarborProfile', {
-                    username: target.username,
-                    mode: 'preview',
-                });
-                return;
-            }
-
-            const fallbackUrl = target?.url || url;
-            console.warn(
-                '[HarborPostContent] Web fallback link:',
-                fallbackUrl,
-            );
-            openLink({
-                URL: fallbackUrl,
-                mode: 'fullScreen',
-            });
-        },
-        [navigation, programmeLevel],
-    );
-
     const openAuthor = useCallback(
         username => {
             if (!username) {
@@ -754,18 +688,28 @@ const HarborTopicDetail = ({
         [t],
     );
 
+    // 章節隨捲動改變，只在分享首帖時取當前位置，避免逐列更新回調。
+    const shareSection = useRef('');
+    shareSection.current = showDirectory ? sectionPath(wiki.sections, wiki.active) : '';
+    const wikiTopic = isHarborWikiTopic(topic) || isHarborEncyclopediaFirstPost(firstPost, topic);
     const sharePost = useCallback(
         post => {
-            const url = ARK_HARBOR_TOPIC_SHARE_URL(
+            const baseUrl = ARK_HARBOR_TOPIC_SHARE_URL(
                 topicId,
                 post?.post_number,
             );
+            const section = wikiTopic && post?.post_number === 1 ? shareSection.current : '';
+            const url = wikiTopic
+                ? baseUrl + '?isWiki=1' + (section ? '&focusWikiSection=' + encodeURIComponent(section) : '')
+                : baseUrl;
             openShare({
-                title: topic?.title || 'Harbor',
+                title: [topic?.title || initialTopicTitle || (wikiTopic ? 'Wiki' : 'Harbor'), section].filter(Boolean).join(' · '),
+                summary: harborShareExcerpt(topic, post, section),
                 url,
+                ...(wikiTopic ? { contentType: 'wiki' } : {}),
             });
         },
-        [openShare, topic?.title, topicId],
+        [initialTopicTitle, openShare, topic, topicId, wikiTopic],
     );
 
 

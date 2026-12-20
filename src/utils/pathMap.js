@@ -75,6 +75,18 @@ export function ARK_EVENT_SHARE_URL(eventId) {
     return ARK_APP_LINK + `/event/${encodeURIComponent(eventId)}`;
 }
 
+export function ARK_UM_EVENT_SHARE_URL(arkEventId) {
+    return ARK_APP_LINK + `/um/event/${encodeURIComponent(arkEventId)}`;
+}
+
+export function ARK_UM_NEWS_SHARE_URL(newsId) {
+    return ARK_APP_LINK + `/um/news/${encodeURIComponent(newsId)}`;
+}
+
+export function ARK_UM_BULLETIN_SHARE_URL(bulletinId) {
+    return ARK_APP_LINK + `/um/bulletin/${encodeURIComponent(bulletinId)}`;
+}
+
 export function ARK_HARBOR_TOPIC_SHARE_URL(topicId, postNumber) {
     const topicPath = ARK_APP_LINK +
         `/harbor/topic/${encodeURIComponent(topicId)}`;

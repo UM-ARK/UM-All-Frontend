@@ -21,7 +21,7 @@ import {useTranslation} from 'react-i18next';
 import ARKImageView from '../../../components/ARKImageView';
 import Text from '../../../components/AppText';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {openLink} from '../../../utils/browser';
+import {useOpenHarborContentLink} from '../../../navigation/useOpenAppLink';
 import {fetchHarborUploadUrls} from '../../../utils/harbor/harborApi';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborPostContent from './topicDetail/HarborPostContent';
@@ -131,9 +131,7 @@ const HarborPendingPostDetailPage = ({navigation, route}) => {
         return () => controller.abort();
     }, [pendingPost?.raw]);
 
-    const handlePressLink = useCallback(url => {
-        openLink({URL: url, mode: 'fullScreen'});
-    }, []);
+    const handlePressLink = useOpenHarborContentLink(navigation);
 
     const handleOpenImage = useCallback(imageIndex => {
         imageViewerRef.current?.handleOpenImage(imageIndex);

@@ -24,7 +24,6 @@ import {
     updateInviteLink,
 } from '../../../utils/scheduling/schedulingApi';
 import {normalizeSchedulingError} from '../../../utils/scheduling/schedulingErrors';
-import {buildTeamInviteShareMessage} from '../../../utils/scheduling/teamInviteLink';
 
 /**
  * 從 invite API 回應取出 shareUrl／status（契約：{ inviteLink: { shareUrl, status, ... } }）
@@ -53,6 +52,7 @@ const InviteManagementSheet = ({
     onClose,
     eventId,
     eventTitle = '',
+    inviteSummary,
     eventStatus = 'active',
     initialInviteLink = null,
     onInviteChange,
@@ -103,19 +103,12 @@ const InviteManagementSheet = ({
             Alert.alert(t('無法分享'), t('暫時無法取得邀請連結。'));
             return;
         }
-        const message = buildTeamInviteShareMessage({
-            title: eventTitle,
-            url,
-            hint: t(
-                '請用瀏覽器開啟下方連結，或於組隊頁手動貼上即可加入。',
-            ),
-        });
         // 先收起邀請 Sheet，待 Modal 真正關閉後再開 AppShareSheet，避免兩個 ActionSheet 重疊
         pendingShareRef.current = () => {
             openShare({
-                title: eventTitle || '',
+                title: eventTitle || t('組隊活動'),
                 url,
-                message,
+                summary: inviteSummary,
                 teamInviteSource: 'management_sheet',
             });
             logToFirebase('team_schedule_invite_share_open', {

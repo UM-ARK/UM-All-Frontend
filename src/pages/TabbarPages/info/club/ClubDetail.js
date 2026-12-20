@@ -241,14 +241,15 @@ const ClubDetail = ({ navigation, route }) => {
     const shareClub = useCallback(() => {
         const url = ARK_CLUB_SHARE_URL(clubNum);
         openShare({
-            title: clubData?.name || 'ARK ALL',
+            title: clubData?.name || route.params?.data?.name || t('組織'),
+            summary: clubData?.intro || clubTagMap(clubData?.tag),
             url,
         });
-    }, [clubData?.name, clubNum, openShare]);
+    }, [clubData, clubNum, openShare, route.params?.data?.name, t]);
 
     // club_num=0 為 ARK ALL 管理員帳號，不可用 truthy 判斷
     const { refreshOffset, topFadeHeight } = useImmersiveHeroChrome({
-        canShare: hasClubNum,
+        canShare: hasClubNum && Boolean(clubData?.name || route.params?.data?.name),
         heroHeight: CLUB_HERO_HEIGHT,
         navigation,
         onShare: shareClub,

@@ -1,7 +1,15 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { View, Dimensions, ScrollView, StyleSheet, Linking, Platform } from 'react-native';
 
 import Text from '../../../../components/AppText';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import PageState from '../../../../components/PageState';
+import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
+import { useAppShare } from '../../../../contexts/AppShareContext';
+import { useOpenAppLink } from '../../../../navigation/useOpenAppLink';
+import { ARK_UM_NEWS_SHARE_URL } from '../../../../utils/pathMap';
+import { loadSharedNews } from '../../../../utils/umPublicData';
+import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
 import { ANDROID_UI_FONT_FAMILY } from '../../../../components/typography';
@@ -9,6 +17,7 @@ import ARKImageView from '../../../../components/ARKImageView';
 import { openLink } from '../../../../utils/browser';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
+import { getUmOriginalUrl } from '../utils/umOriginalUrl';
 import {
     BulletinImageRenderer,
     collectBulletinImageUrls,
@@ -126,7 +135,47 @@ const { height: PAGE_HEIGHT } = Dimensions.get('window');
 const { width: PAGE_WIDTH } = Dimensions.get('window');
 
 const NewsDetail = ({ route, navigation }) => {
+    const { t } = useTranslation();
+    const { newsId, data } = route.params || {};
+    const [loaded, setLoaded] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        if (!newsId) {return;}
+        let active = true;
+        const finish = article => {
+            if (active) {setLoaded({ newsId, article });}
+        };
+        loadSharedNews(newsId).then(finish, () => finish(null));
+        return () => { active = false; };
+    }, [newsId, attempt]);
+
+    if (newsId && loaded?.newsId !== newsId) {
+        return <PageState fullPage loading tone="orange" />;
+    }
+    const article = newsId ? loaded.article : data;
+    if (!article) {
+        return (
+            <PageState
+                fullPage
+                tone="orange"
+                icon={CloudSlash}
+                title={t('新聞可能已下架，或網絡暫時無法連線。')}
+                actionLabel={t('重試')}
+                onAction={() => {
+                    setLoaded(null);
+                    setAttempt(value => value + 1);
+                }}
+            />
+        );
+    }
+    return <NewsContent key={article._id} navigation={navigation} newsData={article} />;
+};
+
+const NewsContent = ({ newsData, navigation }) => {
     const { t, i18n } = useTranslation();
+    const { openShare } = useAppShare();
+    const openAppLink = useOpenAppLink(navigation);
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
     const { white, black, viewShadow, bg_color, themeColor } = theme;
@@ -251,8 +300,6 @@ const NewsDetail = ({ route, navigation }) => {
 
     const imageScrollViewer = useRef(null);
 
-    // 獲取上級路由傳遞的參數
-    const newsData = route.params.data;
     useEffect(() => {
         recordCampusRead('news', newsData._id);
     }, [newsData._id]);
@@ -325,9 +372,23 @@ const NewsDetail = ({ route, navigation }) => {
         imageUrls,
     });
 
+    const shareLocale = LanguageMode[chooseMode].locale;
+    const shareTitle = data[`title_${shareLocale}`] || t('澳大新聞');
     useLayoutEffect(() => {
-        navigation.setOptions({ headerTitle: t('澳大新聞') });
-    }, [navigation, t]);
+        navigation.setOptions({
+            headerTitle: t('澳大新聞'),
+            ...(/^[a-f\d]{24}$/i.test(newsData._id) ? getDeepLinkShareHeaderOptions({
+                accessibilityLabel: t('分享'),
+                onPress: () => openShare({
+                    title: shareTitle,
+                    summary: data[`content_${shareLocale}`] || data.publishDate,
+                    url: ARK_UM_NEWS_SHARE_URL(newsData._id),
+                    originalUrl: getUmOriginalUrl(newsData, shareLocale),
+                }),
+                themeColor: black.main,
+            }) : {}),
+        });
+    }, [black.main, data, navigation, newsData, openShare, shareLocale, shareTitle, t]);
 
     // 判斷語言是否存在，更新 LanguageMode.available
     useEffect(() => {
@@ -362,16 +423,17 @@ const NewsDetail = ({ route, navigation }) => {
         return i >= 0 ? i : 0;
     }, [languageSegmentOptions, chooseMode]);
 
-    const handleHyperLink = (url) => {
-        if (!url || url.startsWith('#')) {
+    const handleHyperLink = useCallback(url => {
+        if (!url || url.startsWith('#') || openAppLink(url)) {
             return;
         }
         if (url.includes('mailto:')) {
             Linking.openURL(url);
         } else if (url.includes('http')) {
+            logToFirebase('funcUse', { funcName: 'um_news', source: 'news_detail_link' });
             openLink(url);
         }
-    };
+    }, [openAppLink]);
 
     // 用数组存储内容，便于根据语言筛选条件显示
     const title = [data.title_cn, data.title_en, data.title_pt];
@@ -433,7 +495,7 @@ const NewsDetail = ({ route, navigation }) => {
                 },
             },
         }),
-        [htmlContentWidth, viewerImageUrls],
+        [handleHyperLink, htmlContentWidth, viewerImageUrls],
     );
 
     return (

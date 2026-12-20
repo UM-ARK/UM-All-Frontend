@@ -28,6 +28,8 @@ import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppShare } from '../../../../contexts/AppShareContext';
+import { useOpenAppLink } from '../../../../navigation/useOpenAppLink';
+import { ARK_UM_BULLETIN_SHARE_URL } from '../../../../utils/pathMap';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
@@ -36,6 +38,7 @@ import {
     useWindowSizeClass,
 } from '../../../../utils/windowSizeClass';
 import { bulletinTitle } from '../utils/bulletinDisplay';
+import { readCachedBulletins } from '../utils/umBulletins';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import { useBulletinDetail } from '../utils/useBulletinDetail';
 import BulletinBody, {
@@ -75,13 +78,31 @@ const attachmentTitle = attachment => {
 };
 
 const BulletinDetail = ({ route, navigation }) => {
-    const bulletin = route?.params?.bulletin || {};
+    const sharedId = route.params?.bulletinId;
+    const id = Number(sharedId);
+    const [cachedBulletin, setCachedBulletin] = useState(null);
+    const fromLink = sharedId != null && Number.isSafeInteger(id) && id > 0;
+    useEffect(() => {
+        if (!fromLink) {return;}
+        let active = true;
+        // 標題及部門可從本機列表補回，正文毋須等列表載入。
+        readCachedBulletins().then(items => {
+            if (active) {setCachedBulletin(items.find(item => item.id === id));}
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [fromLink, id]);
+    const bulletin = sharedId == null ? route.params?.bulletin || {} : fromLink ? {
+        ...(cachedBulletin?.id === id ? cachedBulletin : {}),
+        id,
+        url: `${BULLETIN_ORIGIN}notice/${id}/`,
+    } : {};
     const bulletinUrl = typeof bulletin.url === 'string' ? bulletin.url.trim() : '';
     const baseUrl = resolveBulletinUrl(bulletinUrl, BULLETIN_ORIGIN) || BULLETIN_ORIGIN;
     const { data, loading, error, retry } = useBulletinDetail(bulletin);
     const { t, i18n } = useTranslation();
     const { theme } = useTheme();
     const { openShare } = useAppShare();
+    const openAppLink = useOpenAppLink(navigation);
     const insets = useSafeAreaInsets();
     const { width } = useWindowSizeClass();
     const imageViewerRef = useRef(null);
@@ -165,7 +186,7 @@ const BulletinDetail = ({ route, navigation }) => {
             - cardHorizontalPadding * 2 - StyleSheet.hairlineWidth * 2,
     );
 
-    const displayTitle = bulletinTitle(bulletin, activeLanguage) || t('公告');
+    const displayTitle = bulletinTitle(bulletin, activeLanguage) || data?.title || t('公告');
     const category = categoryForLanguage(bulletin.category, activeLanguage);
     const eyebrow = [category, bulletin.department].filter(Boolean).join(' · ');
     const date = typeof bulletin.date === 'string' ? bulletin.date.trim() : '';
@@ -188,13 +209,14 @@ const BulletinDetail = ({ route, navigation }) => {
         ) {
             return;
         }
+        if (openAppLink(target)) {return;}
         logToFirebase('funcUse', { funcName: 'um_bulletin', source });
         if (/^https?:\/\//i.test(target)) {
             openLink({ URL: target, mode: fullScreen ? 'fullScreen' : undefined });
         } else {
             openLink(target);
         }
-    }, [baseUrl]);
+    }, [baseUrl, openAppLink]);
 
     const handleOpenOriginal = useCallback(() => {
         openBulletinUrl(bulletinUrl, 'bulletin_detail_original');
@@ -217,8 +239,13 @@ const BulletinDetail = ({ route, navigation }) => {
             return;
         }
         logToFirebase('funcUse', { funcName: 'um_bulletin', source: 'bulletin_detail_share' });
-        openShare({ title: displayTitle, url: bulletinUrl });
-    }, [bulletinUrl, displayTitle, openShare]);
+        openShare({
+            title: displayTitle,
+            summary: [bulletin.department, date, restricted ? category : displayedSections[0]?.html || category].filter(Boolean).join(' · '),
+            url: bulletin.id ? ARK_UM_BULLETIN_SHARE_URL(bulletin.id) : bulletinUrl,
+            originalUrl: bulletin.id ? bulletinUrl : undefined,
+        });
+    }, [bulletin.department, bulletin.id, bulletinUrl, category, date, displayedSections, displayTitle, openShare, restricted]);
 
     useLayoutEffect(() => {
         navigation?.setOptions?.({

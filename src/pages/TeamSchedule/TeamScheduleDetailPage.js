@@ -56,7 +56,6 @@ import {
     normalizeAvailability,
 } from '../../utils/scheduling/schedulingModels';
 import {getLocalStorage, setLocalStorage} from '../../utils/storageKits';
-import {buildTeamInviteShareMessage} from '../../utils/scheduling/teamInviteLink';
 import {trigger} from '../../utils/trigger';
 import AvailabilityEditorFooter from './components/AvailabilityEditorFooter';
 import AvailabilityLegend from './components/AvailabilityLegend';
@@ -923,6 +922,16 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const isOwner = membership?.role === 'owner';
     const eventClosed = event?.status === 'closed';
+    const inviteSummary = useMemo(() => {
+        const zone = event?.timezone || 'Asia/Macau';
+        const deadline = event?.responseDeadlineAt && moment.tz(event.responseDeadlineAt, zone);
+        return [
+            deadline && deadline.isValid() && t('回覆截止：{{time}}', {
+                time: deadline.format('YYYY.MM.DD HH:mm z'),
+            }),
+            t('請用瀏覽器開啟下方連結，或於組隊頁手動貼上即可加入。'),
+        ].filter(Boolean).join(' · ');
+    }, [event?.responseDeadlineAt, event?.timezone, t]);
     const isFavorite = favoriteEventIds.includes(eventId);
 
     const handleShareInvite = useCallback(() => {
@@ -942,23 +951,16 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             Alert.alert(t('無法分享'), t('暫時無法取得邀請連結。'));
             return;
         }
-        const message = buildTeamInviteShareMessage({
-            title: event?.title,
-            url,
-            hint: t(
-                '請用瀏覽器開啟下方連結，或於組隊頁手動貼上即可加入。',
-            ),
-        });
         openShare({
-            title: event?.title || '',
+            title: event?.title || t('組隊活動'),
             url,
-            message,
+            summary: inviteSummary,
             teamInviteSource: 'detail_header',
         });
         logToFirebase('team_schedule_invite_share_open', {
             source: 'detail_header',
         });
-    }, [event?.title, eventClosed, eventId, inviteLink, openShare, t]);
+    }, [event?.title, eventClosed, eventId, inviteLink, inviteSummary, openShare, t]);
 
     const menuActions = useMemo(() => {
         if (isInvitePending || phase !== 'ready' || !event) {
@@ -1850,6 +1852,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                 visible={inviteSheetVisible}
                 eventId={eventId}
                 eventTitle={event?.title}
+                inviteSummary={inviteSummary}
                 eventStatus={event?.status}
                 initialInviteLink={inviteLink}
                 onInviteChange={updateInviteLink}

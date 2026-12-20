@@ -37,7 +37,8 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { openLink } from '../../../../utils/browser';
-import { APP_LINKING } from '../../../../utils/appLinks';
+import { APP_LINKING, parseChatLink } from '../../../../utils/appLinks';
+import useArkLinkPreview from '../components/useArkLinkPreview';
 import { preloadCourseLinkIndex } from '../../../../utils/harbor/harborCourseMentions';
 import {
     groupConsecutiveHarborImages,
@@ -367,9 +368,18 @@ const HarborOneboxRenderer = ({ tnode }) => {
     const compact = Boolean(rendererProps?.compact);
 
     const url = normalizeHtmlUrl(tnode?.attributes?.url);
-    const title = tnode?.attributes?.title || url;
     const domain = tnode?.attributes?.domain || url;
-    const description = tnode?.attributes?.description || '';
+    const originalTitle = tnode?.attributes?.title;
+    const part = useMemo(() => {
+        const appLink = parseChatLink(url);
+        if (!appLink) {return null;}
+        const generic = !originalTitle || originalTitle === domain || originalTitle === url ||
+            /^(?:ARK ALL|Harbor|Wiki|課程|活動|組織|社團|澳大公告|澳大新聞|澳大活動|Harbor 帖子)\s*(?:#?\w+)?(?: · ARK ALL)?$/i.test(originalTitle);
+        return {appLink, title: generic ? '' : originalTitle};
+    }, [domain, originalTitle, url]);
+    const card = useArkLinkPreview(part);
+    const title = card?.title || originalTitle || url;
+    const description = card?.summary || tnode?.attributes?.description || card?.description || '';
     const iconUrl = normalizeHtmlUrl(tnode?.attributes?.icon);
 
     const [iconFailed, setIconFailed] = useState(false);

@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Platform, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
@@ -18,7 +18,6 @@ import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatu
 import {useTheme, uiStyle} from '../../../../components/ThemeContext';
 import {useAppShare} from '../../../../contexts/AppShareContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
-import {ARK_COURSE_SHARE_URL} from '../../../../utils/pathMap';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import LocalCourse from '../pages/what2Reg/pages/LocalCourse';
 import {
@@ -48,6 +47,7 @@ const LocalCourseInspectorPane = ({
     const {theme} = useTheme();
     const {black, bg_color, white, viewShadow} = theme;
     const {openShare} = useAppShare();
+    const [sharePayload, setSharePayload] = useState(null);
     const reducedMotion = useAppReducedMotion();
     const insets = useSafeAreaInsets();
     const {width: windowWidth, height: windowHeight} = useWindowDimensions();
@@ -133,10 +133,7 @@ const LocalCourseInspectorPane = ({
 
     const shareCourse = () => {
         logToFirebase('local_course_inspector', {action: 'share'});
-        openShare({
-            title: courseCode,
-            url: ARK_COURSE_SHARE_URL(courseCode),
-        });
+        openShare(sharePayload);
     };
 
     return (
@@ -202,11 +199,11 @@ const LocalCourseInspectorPane = ({
                         </Text>
                     </View>
                 </GestureDetector>
-                <DeepLinkShareButton
+                {sharePayload ? <DeepLinkShareButton
                     accessibilityLabel={t('分享')}
                     onPress={shareCourse}
                     themeColor={black.main}
-                />
+                /> : null}
                 <ScalePressable
                     accessibilityRole="button"
                     accessibilityLabel={t('關閉')}
@@ -235,6 +232,7 @@ const LocalCourseInspectorPane = ({
                     embedded
                     navigation={navigation}
                     route={{params}}
+                    onShareReady={setSharePayload}
                     onClose={onClose}
                 />
             </View>

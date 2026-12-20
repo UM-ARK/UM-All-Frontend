@@ -49,14 +49,14 @@ export const getArkAppLinkCardContent = (appLink, t) => {
                 description: t('查看課程資料、班別與時間'),
                 icon: 'book-open',
                 label: t('ARK ALL · 課程'),
-                title: appLink.params.courseCode,
+                title: t('課程資料'),
             };
         case 'club':
             return {
-                description: t('查看社團資料與活動'),
+                description: t('查看組織資料與活動'),
                 icon: 'users',
-                label: t('ARK ALL · 社團'),
-                title: t('社團 #{{id}}', {id: appLink.params.clubNum}),
+                label: t('ARK ALL · 組織'),
+                title: t('校園組織'),
             };
         case 'event':
             return {
@@ -65,14 +65,41 @@ export const getArkAppLinkCardContent = (appLink, t) => {
                 label: t('ARK ALL · 活動'),
                 title: t('校園活動'),
             };
+        case 'umEvent':
+            return {
+                description: t('查看澳大活動詳情'),
+                icon: 'calendar',
+                label: t('ARK ALL · 澳大活動'),
+                title: t('澳大活動'),
+            };
+        case 'umNews':
+            return {
+                description: t('閱讀澳大新聞'),
+                icon: 'file-text',
+                label: t('ARK ALL · 澳大新聞'),
+                title: t('澳大新聞'),
+            };
+        case 'umBulletin':
+            return {
+                description: t('查看澳大公告'),
+                icon: 'megaphone',
+                label: t('ARK ALL · 澳大公告'),
+                title: t('澳大公告'),
+            };
         case 'harborTopic':
+            if (appLink.params.isWiki) {
+                return {
+                    description: t('查看 Wiki 條目'),
+                    icon: 'notebook',
+                    label: t('ARK ALL · Wiki'),
+                    title: appLink.params.focusWikiSection || t('Wiki 條目'),
+                };
+            }
             return {
                 description: t('查看 Harbor 帖子與回覆'),
                 icon: 'messages-square',
                 label: t('ARK ALL · Harbor'),
-                title: t('Harbor 帖子 #{{id}}', {
-                    id: appLink.params.topicId,
-                }),
+                title: t('Harbor 帖子'),
             };
         case 'team':
             return {
