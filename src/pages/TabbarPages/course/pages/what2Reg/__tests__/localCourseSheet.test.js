@@ -66,7 +66,6 @@ jest.mock('@shopify/flash-list', () => ({
             data.map((item, index) => React.cloneElement(renderItem({ item, index }), { key: keyExtractor(item) })));
     },
 }));
-jest.mock('../components/CourseSheetScrollView', () => 'SheetScrollView');
 jest.mock('../../../../../../components/ControlledActionSheet', () => ({
     __esModule: true,
     default: ({ ref, onOpen, onClose, children, isModal, initialSnapIndex, snapPoints }) => {
@@ -74,7 +73,6 @@ jest.mock('../../../../../../components/ControlledActionSheet', () => ({
         return jest.requireActual('react').createElement('SheetHost', { onOpen, onClose, isModal, initialSnapIndex, snapPoints }, children);
     },
     ScrollView: 'ScrollView',
-    SheetGestureBlocker: 'SheetGestureBlocker',
 }));
 jest.mock('../../../../../../components/AppText', () => 'Text');
 jest.mock('../../../../../../components/DeepLinkShareButton', () => 'Share');

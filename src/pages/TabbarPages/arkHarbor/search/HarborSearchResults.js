@@ -36,7 +36,7 @@ import {
     HarborInlineRetry,
 } from '../components/HarborListStates';
 import HarborTopicCard, {harborTopicRowAvatarSize, harborTopicRowInsets} from '../components/HarborTopicCard';
-import ControlledActionSheet from '../../../../components/ControlledActionSheet';
+import ControlledActionSheet, {ScrollView as SheetScrollView} from '../../../../components/ControlledActionSheet';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import HarborSearchResultCard from './HarborSearchResultCard';
 
@@ -569,6 +569,7 @@ const HarborSearchResults = ({
                 </View>
                 <View style={styles.sortList}>
                     <FlashList
+                        renderScrollComponent={SheetScrollView}
                         data={orderOptions}
                         extraData={order}
                         keyExtractor={item => item.key}

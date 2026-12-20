@@ -15,7 +15,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 
 import Text from '../../../components/AppText';
-import ActionSheet from '../../../components/ControlledActionSheet';
+import ActionSheet, {ScrollView as SheetScrollView} from '../../../components/ControlledActionSheet';
 import SheetActionButton from '../../../components/SheetActionButton';
 import TextInput from '../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
@@ -114,6 +114,7 @@ const JoinTeamSheet = ({visible, onClose, onSubmit}) => {
                 }
             }}>
             <KeyboardAwareScrollView
+                ScrollViewComponent={SheetScrollView}
                 bottomOffset={verticalScale(24)}
                 keyboardDismissMode="on-drag"
                 bounces={false}>

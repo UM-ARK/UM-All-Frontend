@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 import ActionSheet, {
-    ScrollView,
+    BlockedScrollView as ScrollView,
     SheetGestureBlocker,
 } from '../../../../components/ControlledActionSheet';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';

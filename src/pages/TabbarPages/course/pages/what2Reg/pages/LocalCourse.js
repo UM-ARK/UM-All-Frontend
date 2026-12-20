@@ -12,8 +12,7 @@ import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
 import { getDeepLinkShareHeaderOptions } from '../../../../../../components/DeepLinkShareButton';
 import { useAppShare } from '../../../../../../contexts/AppShareContext';
 import { useAppReducedMotion } from '../../../../../../contexts/ReducedMotionContext';
-import { SheetGestureBlocker } from '../../../../../../components/ControlledActionSheet';
-import SheetScrollView from '../components/CourseSheetScrollView';
+import { ScrollView as SheetScrollView } from '../../../../../../components/ControlledActionSheet';
 import SegmentedTabControl from '../../../../../../components/SegmentedTabControl';
 import NativeHeaderSegmentControl from '../../../../../../components/NativeHeaderSegmentControl';
 import {
@@ -286,11 +285,6 @@ const LocalCourse = (props) => {
     const { programmeLevel: preferredProgrammeLevel } = useProgrammeLevel();
     const [paneWidth, setPaneWidth] = useState(0);
     const scrollViewRef = useRef(null);
-    const [atTop, setAtTop] = useState(true);
-    const handleSheetScroll = useCallback(({ nativeEvent }) => {
-        setAtTop(nativeEvent.contentOffset.y <= 0);
-    }, []);
-    const onSheetScroll = renderSheet ? handleSheetScroll : undefined;
     const hasScrolledToFocusRef = useRef(false);
     const courseViewLoggedRef = useRef(false);
 
@@ -795,7 +789,6 @@ const LocalCourse = (props) => {
                     });
                 }}
                 renderScrollComponent={afterClose ? SheetScrollView : undefined}
-                onScroll={onSheetScroll}
                 keyExtractor={item => `${item.teacherName}:${item.section}`}
                 contentContainerStyle={{ paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING, paddingBottom: bottomInset + scale(20) }}
                 ListHeaderComponent={(
@@ -885,10 +878,6 @@ const LocalCourse = (props) => {
                     setPaneWidth(nextWidth);
                 }
             }}>
-            {/* 固定在列表後方，只在離開頂部時阻擋面板拖曳，讓本次手勢完整捲回頂部。 */}
-            {renderSheet && (
-                <SheetGestureBlocker style={{ position: 'absolute', top: 0, left: 0, right: 0, height: atTop ? 0 : '100%' }} />
-            )}
             {isLoading ? (
                 <LocalCourseSkeleton
                     bg_color={bg_color}
@@ -904,7 +893,6 @@ const LocalCourse = (props) => {
                 </Text>
             ) : preenrollCourseInfo ? (
                 <DetailScrollView
-                    onScroll={onSheetScroll}
                     contentContainerStyle={{
                         paddingTop: overlayHeaderHeight,
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,
@@ -1111,7 +1099,6 @@ const LocalCourse = (props) => {
             ) : (
                 <DetailScrollView
                     ref={scrollViewRef}
-                    onScroll={onSheetScroll}
                     contentContainerStyle={{
                         paddingTop: overlayHeaderHeight,
                         paddingHorizontal: LOCAL_SECTION_HORIZONTAL_PADDING,

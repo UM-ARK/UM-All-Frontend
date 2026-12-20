@@ -9,6 +9,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
+import { ScrollView as SheetScrollView } from '../../../../components/ControlledActionSheet';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import Text from '../../../../components/AppText';
 import TextInput from '../../../../components/AppTextInput';
@@ -83,6 +84,7 @@ export function TimetableDifferences({ onClose, children }) {
         <View style={[styles.content, { height: height * 0.73 }]}>
             <Header title={t('課表資料有出入')} onClose={onClose} />
             <FlashList
+                renderScrollComponent={SheetScrollView}
                 data={timetableDifferences}
                 keyExtractor={item => `${item.code}-${item.section}-${item.type}`}
                 ListHeaderComponent={first ? (
@@ -227,6 +229,7 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
                 }}
             />
             <KeyboardAwareScrollView
+                ScrollViewComponent={SheetScrollView}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 bounces={false}

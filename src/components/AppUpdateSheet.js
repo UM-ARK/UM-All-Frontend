@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Platform, StyleSheet, View, useWindowDimensions} from 'react-native';
 
 import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
-import ActionSheet, {ScrollView, SheetGestureBlocker} from './ControlledActionSheet';
+import ActionSheet, {BlockedScrollView as ScrollView, SheetGestureBlocker} from './ControlledActionSheet';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';

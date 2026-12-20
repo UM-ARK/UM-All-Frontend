@@ -14,7 +14,7 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
-import ActionSheet from '../../../components/ControlledActionSheet';
+import ActionSheet, {ScrollView as SheetScrollView} from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
 import searchFieldStyles, {
@@ -156,6 +156,7 @@ const SharedTimetableMemberPickerSheet = ({
                     ) : null}
                 </View>
                 <FlashList
+                    renderScrollComponent={SheetScrollView}
                     contentContainerStyle={styles.memberListContent}
                     data={options}
                     keyboardShouldPersistTaps="handled"
