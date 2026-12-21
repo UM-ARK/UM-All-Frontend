@@ -35,7 +35,6 @@
 
 ## 必須先與使用者確認的邊界
 
-- **RevenueCat**：日常開發只用測試專案及虛構身份。從本機設定取得專案對應，CLI 明確指定 profile 及 Project ID，MCP 每次明確指定 Project ID。寫入正式專案或向商店同步前須取得使用者明確授權。
 - **Expo CNG 套件安全**：嚴禁未經明確同意修改 `node_modules/**` 或新增／執行 patch（優先用 `app.json`、`plugins/` Config Plugin 或 JS wrapper）。
 - **視覺／架構大改與部署**：新增／修改主題配色、整頁資訊架構重構前先討論；執行 Web 部署同步前先確認。
 
