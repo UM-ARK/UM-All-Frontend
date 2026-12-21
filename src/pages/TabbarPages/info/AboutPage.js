@@ -4,10 +4,11 @@ import { View, ScrollView, TouchableOpacity, Linking, Alert, StyleSheet } from '
 import Text from '../../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../components/ThemeContext';
 import { openLink } from '../../../utils/browser';
+import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import HomeCard from './home/components/HomeCard';
 import {
     USUAL_Q,
-    USER_AGREE,
+    HARBOR_POLICY_LINKS,
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
@@ -257,9 +258,18 @@ ${t('將清除所有緩存並重啟，您確定繼續嗎？', { ns: 'about' })}`
                     <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => {
-                            openLink(USER_AGREE);
+                            logToFirebase('funcUse', { funcName: 'about_privacy', source: 'about' });
+                            openLink(HARBOR_POLICY_LINKS.privacy + (i18n.language === 'en' ? '?language=en-US' : ''));
                         }}>
-                        <Text style={{ ...s.highlightText }}>{`${t('Privacy Policy & User Agreement', { ns: 'about' })}`}</Text>
+                        <Text style={{ ...s.highlightText }}>{t('ARK ALL 私隱政策')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => {
+                            logToFirebase('funcUse', { funcName: 'about_terms', source: 'about' });
+                            openLink(HARBOR_POLICY_LINKS.terms + (i18n.language === 'en' ? '?language=en-US' : ''));
+                        }}>
+                        <Text style={{ ...s.highlightText }}>{t('ARK ALL 服務條款')}</Text>
                     </TouchableOpacity>
                 </HomeCard>
             </ScrollView>

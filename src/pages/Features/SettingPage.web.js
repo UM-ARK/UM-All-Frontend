@@ -13,9 +13,10 @@ import { useProgrammeLevel } from '../../contexts/ProgrammeLevelContext';
 import { useSupportUs } from '../../contexts/SupportUsContext';
 import { PROGRAMME_LEVELS } from '../../utils/courseProgramme';
 import { openLink } from '../../utils/browser';
+import { logToFirebase } from '../../utils/firebaseAnalytics';
 import {
     USUAL_Q,
-    USER_AGREE,
+    HARBOR_POLICY_LINKS,
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
@@ -245,7 +246,10 @@ const SettingPage = ({ navigation }) => {
                         icon="shield"
                         iconColor={featureIconTones.blue.foreground}
                         title={t('setting:Privacy Policy')}
-                        onPress={() => openLink(USER_AGREE)}
+                        onPress={() => {
+                            logToFirebase('funcUse', { funcName: 'settings_privacy', source: 'settings' });
+                            openLink(HARBOR_POLICY_LINKS.privacy + (i18n.language === 'en' ? '?language=en-US' : ''));
+                        }}
                     />
                     <SettingItem
                         grouped

@@ -13,7 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
-import { t } from 'i18next';
+import i18n, { t } from 'i18next';
 import lodash from 'lodash';
 
 import Text from '../../../../../components/AppText';
@@ -21,7 +21,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../utils/browser';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
-import { USER_AGREE, getOfficialCourseSearchUrl, WHAT_2_REG } from '../../../../../utils/pathMap';
+import { HARBOR_POLICY_LINKS, getOfficialCourseSearchUrl, WHAT_2_REG } from '../../../../../utils/pathMap';
 import { COURSE_TIMETABLE_SEGMENT } from '../../../../../utils/courseNavigation';
 import {
     WINDOW_BREAKPOINTS,
@@ -434,8 +434,9 @@ const What2Reg = ({ isSplitPane = false }) => {
         }, 0);
     }, [clearInput]);
 
-    const handleUserAgreePress = useCallback(() => {
-        openLink(USER_AGREE);
+    const handleUserAgreePress = useCallback(kind => {
+        logToFirebase('funcUse', { funcName: kind === 'terms' ? 'course_terms' : 'course_privacy', source: 'what2reg' });
+        openLink(HARBOR_POLICY_LINKS[kind] + (i18n.language === 'en' ? '?language=en-US' : ''));
     }, []);
 
     const handleOpenTimetable = useCallback(() => {
@@ -623,11 +624,15 @@ const What2Reg = ({ isSplitPane = false }) => {
                 </Text>
             </View>
 
-            <TouchableScale style={{ marginTop: scale(10), alignItems: 'center' }} onPress={handleUserAgreePress}>
-                <Text style={{ ...uiStyle.defaultText, color: themeColor, fontSize: scale(10) }}>
-                    ARK ALL 隱私政策 & 用戶協議
-                </Text>
-            </TouchableScale>
+            <View style={{ marginTop: scale(10), flexDirection: 'row', justifyContent: 'center', gap: scale(12) }}>
+                {['privacy', 'terms'].map(kind => (
+                    <TouchableScale key={kind} onPress={() => handleUserAgreePress(kind)}>
+                        <Text style={{ ...uiStyle.defaultText, color: themeColor, fontSize: scale(10) }}>
+                            {t(kind === 'privacy' ? 'ARK ALL 私隱政策' : 'ARK ALL 服務條款', { ns: 'common' })}
+                        </Text>
+                    </TouchableScale>
+                ))}
+            </View>
         </>
     );
 
