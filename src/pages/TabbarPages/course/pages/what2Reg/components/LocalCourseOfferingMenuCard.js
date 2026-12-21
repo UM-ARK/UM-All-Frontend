@@ -105,6 +105,9 @@ const LocalCourseOfferingMenuCard = ({
     const searchableTeachers = teachers.filter(canSearchTeacher);
 
     const keyPrefix = variant;
+    const firstConflicts = conflictsBySlot?.get(courseRow);
+    const mergeConflicts = slots.length > 1 && !!firstConflicts &&
+        slots.every(slot => conflictsBySlot.get(slot) === firstConflicts);
     const classFor = getSectionClassFor(slots, studyPlan);
     const classForLabel = classFor.blocked
         ? (classFor.tentative ? '可能不適用於你的專業' : '不適用於你的專業')
@@ -496,8 +499,8 @@ const LocalCourseOfferingMenuCard = ({
                                         <Text style={{
                                             ...uiStyle.defaultText,
                                             fontSize: scale(12),
-                                            color: conflicts ? theme.unreadForeground : black.third,
-                                            fontWeight: conflicts ? '600' : 'normal',
+                                            color: black.third,
+                                            fontWeight: 'normal',
                                         }}>
                                             {[slot.Day, [slot['Time From'], slot['Time To']].filter(Boolean).join(' – ')].filter(Boolean).join('  ')}
                                         </Text>
@@ -505,11 +508,13 @@ const LocalCourseOfferingMenuCard = ({
                                             {slot.Classroom}
                                         </Text>
                                     </View>
-                                    {conflicts ? (
+                                    {conflicts && (!mergeConflicts || index === slots.length - 1) ? (
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(4), marginVertical: scale(2) }}>
                                             <PhosphorFeatureIcon name="warning-circle" size={scale(13)} color={theme.unreadForeground} />
                                             <Text style={{ ...uiStyle.defaultText, fontSize: scale(11), color: theme.unreadForeground, flexShrink: 1 }}>
-                                                {t('與 {{sections}} 衝突', { ns: 'timetable', sections: conflicts })}
+                                                {mergeConflicts
+                                                    ? t('所有時段均與 {{sections}} 衝突', { ns: 'timetable', sections: conflicts })
+                                                    : t('與 {{sections}} 衝突', { ns: 'timetable', sections: conflicts })}
                                             </Text>
                                         </View>
                                     ) : null}

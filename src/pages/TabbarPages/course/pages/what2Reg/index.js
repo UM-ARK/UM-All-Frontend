@@ -63,7 +63,8 @@ import {
     PROGRAMME_LEVELS,
 } from '../../../../../utils/courseProgramme';
 
-const COURSE_CARD_GAP = scale(10);
+const COURSE_CARD_GAP = scale(7);
+const COURSE_HEADER_GAP = scale(10);
 const COURSE_GRID_HORIZONTAL_PADDING = scale(10);
 /** 寬屏左欄寬度：固定一台手機的寬度，讓篩選面板沿用手機排版 */
 const FILTER_PANE_WIDTH = 360;
@@ -648,7 +649,7 @@ const What2Reg = ({ isSplitPane = false }) => {
             showsVerticalScrollIndicator={!gridIndicator}
             scrollIndicatorInsets={{ top: headerInset, bottom: scrollIndicatorBottom, right: 1 }}
             contentContainerStyle={{
-                paddingTop: headerInset + COURSE_CARD_GAP,
+                paddingTop: headerInset + COURSE_HEADER_GAP,
                 paddingBottom: floatingBottom + verticalScale(50),
             }}
             scrollEventThrottle={16}
@@ -687,7 +688,7 @@ const What2Reg = ({ isSplitPane = false }) => {
                                 right: 1,
                             }}
                             contentContainerStyle={{
-                                paddingTop: totalSearchHeaderHeight + COURSE_CARD_GAP,
+                                paddingTop: totalSearchHeaderHeight + COURSE_HEADER_GAP,
                                 paddingBottom: floatingBottom + verticalScale(20),
                             }}
                             keyboardDismissMode="on-drag"

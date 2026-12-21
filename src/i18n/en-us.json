@@ -1952,6 +1952,7 @@
         "只看可加": "Fits only",
         "{{num}} 門課程": "{{num}} courses",
         "與 {{sections}} 衝突": "Conflicts with {{sections}}",
+        "所有時段均與 {{sections}} 衝突": "All time slots conflict with {{sections}}",
         "全部加入": "Add all",
         "完成": "Done",
         "移除": "Remove",
