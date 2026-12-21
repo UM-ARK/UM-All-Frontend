@@ -23,7 +23,7 @@ const actions = {
     withdrawn: '已撤回',
 };
 
-function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, submit, logout, onContinue, opened}) {
+function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, submit, logout, onContinue}) {
     const {t} = useTranslation('common');
     const {theme} = useTheme();
     const insets = useSafeAreaInsets();
@@ -60,7 +60,6 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
 
     const read = async item => {
         if (item.document) {
-            if (pendingIds.includes(item.id)) opened?.add(item.id);
             setSelected(item);
             return;
         }
@@ -85,8 +84,10 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
             entry.kind === document.kind && entry.version === document.version);
         const confirmed = !required && choice &&
             (choice.action === 'accepted' || choice.action === 'acknowledged');
-        const unread = required && !opened?.has(document.id) && !choice;
-        const status = confirmed ? t(actions[choice.action]) : unread ? t('未閱讀') :
+        const updated = required && snapshot.records?.some(entry =>
+            entry.kind === document.kind && entry.version !== document.version &&
+            (entry.action === 'accepted' || entry.action === 'acknowledged'));
+        const status = confirmed ? t(actions[choice.action]) :
             required ? t(document.action === 'accept' ? '待接受' : '待閱悉') : null;
         return (
             <View>
@@ -95,18 +96,22 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
                 )}
                 <ScalePressable
                     accessibilityRole="button"
-                    accessibilityLabel={status ? [document.title, status, document.version, document.language, document.summary].join(', ') : undefined}
+                    accessibilityLabel={status ? [document.title, updated && t('有更新'), status, document.version, document.language, document.summary].filter(Boolean).join(', ') : undefined}
                     disabled={inactive}
                     onPress={() => read(item)}
                     style={[styles.row, {backgroundColor: required ? theme.tonal.primary08 : theme.white}]}>
                     <View style={styles.line}>
                         <Text style={[styles.name, {color: theme.black.main}]}>{(document || record).title}</Text>
-                        {unread ? (
-                            <View style={[styles.unread, {borderColor: theme.black.third}]} />
-                        ) : status ? (
+                        {updated && (
+                            <View style={[styles.badge, {backgroundColor: theme.featureIconTones.orange.background}]}>
+                                <Text style={[styles.caption, {color: theme.featureIconTones.orange.foreground}]}>{t('有更新')}</Text>
+                            </View>
+                        )}
+                        {required ? (
+                            <View style={[styles.pending, {borderColor: theme.black.third}]} />
+                        ) : confirmed ? (
                             <PhosphorFeatureIcon accessible={false} weight="fill" size={scale(20)}
-                                name={confirmed ? 'check-circle' : 'x-circle'}
-                                color={confirmed ? theme.success : theme.unread} />
+                                name="check-circle" color={theme.success} />
                         ) : (
                             <Text style={[styles.caption, {color: theme.themeColor}]}>{record ? t(actions[record.action]) : t('查看全文')}</Text>
                         )}
@@ -245,10 +250,8 @@ export function BeforeHarborLogin({onCancel, onConfirm, fallback}) {
 export default function HarborPolicyModal() {
     const {policies, logout, authorizationPhase, sessionGeneration} = useHarborSession();
     const {isSheetVisible} = useAppUpdate();
-    // 只在這次登入期間記住曾打開的文件，確認仍以伺服器紀錄為準。
-    const opened = React.useMemo(() => new Set(), [sessionGeneration]);
     if (!policies.visible || isSheetVisible || authorizationPhase) return null;
-    return <PolicyReader key={sessionGeneration} {...policies} opened={opened} logout={logout} retry={policies.open} />;
+    return <PolicyReader key={sessionGeneration} {...policies} logout={logout} retry={policies.open} />;
 }
 
 const styles = StyleSheet.create({
@@ -257,7 +260,8 @@ const styles = StyleSheet.create({
     title: {...uiStyle.defaultText, fontWeight: '700', fontSize: scale(21), marginBottom: scale(14)},
     heading: {...uiStyle.defaultText, fontWeight: '600', fontSize: scale(16), marginVertical: scale(12)},
     name: {...uiStyle.defaultText, fontWeight: '600', fontSize: scale(15), flex: 1},
-    unread: {width: scale(16), height: scale(16), borderRadius: scale(8), borderWidth: scale(1.5), margin: scale(2)},
+    badge: {borderRadius: scale(6), paddingHorizontal: scale(6), paddingVertical: scale(3)},
+    pending: {width: scale(16), height: scale(16), borderRadius: scale(8), borderWidth: scale(1.5), margin: scale(2)},
     body: {...uiStyle.defaultText, fontSize: scale(14), lineHeight: scale(23)},
     caption: {...uiStyle.defaultText, fontSize: scale(12)},
     note: {...uiStyle.defaultText, fontSize: scale(13), marginBottom: scale(14)},
