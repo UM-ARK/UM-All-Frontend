@@ -10,6 +10,7 @@ import {useHarborSession} from '../contexts/HarborSessionContext';
 import {useAppReducedMotion} from '../contexts/ReducedMotionContext';
 import {fetchPolicies, fetchPolicyDocument} from '../utils/harbor/harborPolicies';
 import {useWindowSizeClass} from '../utils/windowSizeClass';
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import SheetActionButton from './SheetActionButton';
@@ -22,7 +23,7 @@ const actions = {
     withdrawn: '已撤回',
 };
 
-function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, submit, logout, onContinue}) {
+function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, submit, logout, onContinue, opened}) {
     const {t} = useTranslation('common');
     const {theme} = useTheme();
     const insets = useSafeAreaInsets();
@@ -59,6 +60,7 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
 
     const read = async item => {
         if (item.document) {
+            if (pendingIds.includes(item.id)) opened?.add(item.id);
             setSelected(item);
             return;
         }
@@ -79,8 +81,13 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
     const renderRow = ({item}) => {
         const {document, record} = item;
         const required = document && pendingIds.includes(document.id);
-        const label = record ? t(actions[record.action]) :
-            required ? t(document.action === 'accept' ? '待接受' : '待閱悉') : t('查看全文');
+        const choice = document && snapshot.records?.find(entry =>
+            entry.kind === document.kind && entry.version === document.version);
+        const confirmed = !required && choice &&
+            (choice.action === 'accepted' || choice.action === 'acknowledged');
+        const unread = required && !opened?.has(document.id) && !choice;
+        const status = confirmed ? t(actions[choice.action]) : unread ? t('未閱讀') :
+            required ? t(document.action === 'accept' ? '待接受' : '待閱悉') : null;
         return (
             <View>
                 {item.first && (
@@ -88,12 +95,21 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
                 )}
                 <ScalePressable
                     accessibilityRole="button"
+                    accessibilityLabel={status ? [document.title, status, document.version, document.language, document.summary].join(', ') : undefined}
                     disabled={inactive}
                     onPress={() => read(item)}
                     style={[styles.row, {backgroundColor: required ? theme.tonal.primary08 : theme.white}]}>
                     <View style={styles.line}>
                         <Text style={[styles.name, {color: theme.black.main}]}>{(document || record).title}</Text>
-                        <Text style={[styles.caption, {color: theme.themeColor}]}>{label}</Text>
+                        {unread ? (
+                            <View style={[styles.unread, {borderColor: theme.black.third}]} />
+                        ) : status ? (
+                            <PhosphorFeatureIcon accessible={false} weight="fill" size={scale(20)}
+                                name={confirmed ? 'check-circle' : 'x-circle'}
+                                color={confirmed ? theme.success : theme.unread} />
+                        ) : (
+                            <Text style={[styles.caption, {color: theme.themeColor}]}>{record ? t(actions[record.action]) : t('查看全文')}</Text>
+                        )}
                     </View>
                     <Text style={[styles.caption, {color: theme.black.third}]}>
                         {(document || record).version} · {(document || record).language}
@@ -229,8 +245,10 @@ export function BeforeHarborLogin({onCancel, onConfirm, fallback}) {
 export default function HarborPolicyModal() {
     const {policies, logout, authorizationPhase, sessionGeneration} = useHarborSession();
     const {isSheetVisible} = useAppUpdate();
+    // 只在這次登入期間記住曾打開的文件，確認仍以伺服器紀錄為準。
+    const opened = React.useMemo(() => new Set(), [sessionGeneration]);
     if (!policies.visible || isSheetVisible || authorizationPhase) return null;
-    return <PolicyReader key={sessionGeneration} {...policies} logout={logout} retry={policies.open} />;
+    return <PolicyReader key={sessionGeneration} {...policies} opened={opened} logout={logout} retry={policies.open} />;
 }
 
 const styles = StyleSheet.create({
@@ -239,6 +257,7 @@ const styles = StyleSheet.create({
     title: {...uiStyle.defaultText, fontWeight: '700', fontSize: scale(21), marginBottom: scale(14)},
     heading: {...uiStyle.defaultText, fontWeight: '600', fontSize: scale(16), marginVertical: scale(12)},
     name: {...uiStyle.defaultText, fontWeight: '600', fontSize: scale(15), flex: 1},
+    unread: {width: scale(16), height: scale(16), borderRadius: scale(8), borderWidth: scale(1.5), margin: scale(2)},
     body: {...uiStyle.defaultText, fontSize: scale(14), lineHeight: scale(23)},
     caption: {...uiStyle.defaultText, fontSize: scale(12)},
     note: {...uiStyle.defaultText, fontSize: scale(13), marginBottom: scale(14)},
