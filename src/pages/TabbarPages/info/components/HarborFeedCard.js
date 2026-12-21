@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
@@ -101,7 +101,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                         recyclingKey={coverUri}
                         cachePolicy="disk"
                         enforceEarlyResizing
-                        transition={reducedMotion || originalRatio ? 0 : 140}
+                        transition={Platform.OS === 'android' || reducedMotion || originalRatio ? 0 : 140}
                         onError={() => setFailedCoverUri(coverUri)}
                     />
                 ) : (

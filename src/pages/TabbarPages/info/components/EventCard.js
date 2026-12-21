@@ -1,5 +1,5 @@
 import React, { useContext, useCallback, useMemo, memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
@@ -275,7 +275,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
                         enforceEarlyResizing
                         placeholder={inFeed ? undefined : imagePlaceholder}
                         placeholderContentFit="cover"
-                        transition={inFeed ? (reducedMotion || originalRatio ? 0 : 140) : 200}
+                        transition={inFeed ? (Platform.OS === 'android' || reducedMotion || originalRatio ? 0 : 140) : 200}
                     /> : null}
 
                     {/* website類型活動展示link圖標 */}
