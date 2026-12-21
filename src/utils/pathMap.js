@@ -130,10 +130,9 @@ export const HARBOR_POLICY_LINKS = {
     privacy: policySite + '/privacy',
     community: policySite + '/guidelines',
 };
-// 正式站須先完成資料轉移及登入前告知安排。未啟用時不會傳送 Harbor 憑證。
+// 正式版與沙盒均啟用帳號確認，僅在 Harbor 與政策服務屬同一環境時傳送憑證。
 export const HARBOR_POLICIES_URI =
-    Platform.OS !== 'web' && !UM_EVENT_DISCUSSION_ENV_MISMATCH &&
-    (CAMPUS_SANDBOX || process.env.EXPO_PUBLIC_HARBOR_POLICIES_ENABLED === '1')
+    Platform.OS !== 'web' && !UM_EVENT_DISCUSSION_ENV_MISMATCH
         ? PUBLIC_HARBOR_POLICIES_URI
         : null;
 const harborHost = ARK_HARBOR_LOCAL ? 'localhost' : 'harbor.umall.one';
