@@ -484,6 +484,9 @@ function normalizeCategory(category) {
         postCount: toCount(category.post_count),
         position: toNumberOrNull(category.position),
         readRestricted: Boolean(category.read_restricted),
+        // 缺少權限欄位時不能把分類當成公開。搜尋結果有時會再整理已正規化的分類。
+        publicRead: category.read_restricted === false ||
+            (category.read_restricted == null && category.publicRead === true && !category.readRestricted),
         notificationLevel: toNumberOrNull(category.notification_level),
         canCreateTopic: Boolean(category.can_create_topic),
         minimumRequiredTags: toCount(category.minimum_required_tags),
@@ -699,6 +702,10 @@ function normalizeTopicSummary(topic, context) {
     );
     const category =
         context.categoriesById.get(categoryId) || inlineCategory || null;
+    const isPublicTopic = topic?.archetype === 'regular' && topic.visible === true &&
+        !topic.deleted && !topic.deleted_at && !topic.unlisted && !topic.read_restricted &&
+        categoryId != null && category?.id === categoryId && category.publicRead === true &&
+        !inlineCategory?.readRestricted;
     const people = resolveTopicPeople(topic, context.users);
     const highestPostNumber = toNumberOrNull(topic?.highest_post_number);
     const lastReadPostNumber = toNumberOrNull(topic?.last_read_post_number);
@@ -763,6 +770,7 @@ function normalizeTopicSummary(topic, context) {
         archived: statuses.archived,
         notificationLevel: toNumberOrNull(topic?.notification_level),
         visible: topic?.visible,
+        isPublicTopic,
         hasBookmarks: Boolean(topic?.bookmarked),
         firstPostId: toNumberOrNull(topic?.first_post_id),
         muted: statuses.muted,

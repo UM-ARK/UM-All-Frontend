@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { recordFeedImpressions } from '../../../../utils/campusSubscription';
+import { recordFeedCard } from '../../../../utils/contentStats';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 
 export const feedViewability = { itemVisiblePercentThreshold: 50, minimumViewTime: 0 };
@@ -9,6 +10,8 @@ const FEED_REASON_VALUES = ['reply', 'hot', 'deadline', 'tomorrow', 'today', 'ch
 const ARK_CARD_TYPES = ['ACTIVITY', 'OFFICIAL', 'WEBSITE', 'EVENT', 'ARK_EVENT'];
 
 const getImpressionContentType = item => {
+    if (item?.type === 'um_bulletin') {return 'um_bulletin';}
+    if (item?.type === 'WEBSITE' && !item.um_event) {return 'website';}
     if (item?.type === 'HARBOR_TOPIC') {return 'harbor_topic';}
     if (item?.um_event || item?.type === 'UM_EVENT') {return 'um_event';}
     if (ARK_CARD_TYPES.includes(item?.type)) {return 'ark_event';}
@@ -66,6 +69,7 @@ export default function useFeedImpressions(active, items, session) {
                 if (!analyticsRecorded.current.has(item._id)) {
                     analyticsRecorded.current.add(item._id);
                     const dataIndex = current.current.indexOf(item);
+                    recordFeedCard(item, false, dataIndex);
                     logToFirebase('campus_feed_impression', {
                         content_type: getImpressionContentType(item),
                         feed_reason: normalizeFeedReason(item.feed_reason),

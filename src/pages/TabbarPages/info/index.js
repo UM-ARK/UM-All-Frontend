@@ -494,6 +494,7 @@ export default function NewsScreen() {
                     {homeSearching ? (
                         <InfoSearchOverlay topHeaderHeight={listTopChromeHeight}>
                             <SearchScreen
+                                active={foreground && activeTabKey === 'home'}
                                 navigation={navigation}
                                 searchQuery={searchQueries.home}
                                 onSelectQuery={selectSearchQuery}

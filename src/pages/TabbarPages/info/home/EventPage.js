@@ -395,7 +395,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         return eventRawList.filter(item => item.type !== 'um_bulletin' ||
             item.bulletin?.audiences?.includes(audience));
     }, [eventRawList, audience]);
-    const onViewableItemsChanged = useFeedImpressions(active && Boolean(getFeedBase()), listData, sessionIdRef.current);
+    const onViewableItemsChanged = useFeedImpressions(active, listData, sessionIdRef.current);
     const header = useMemo(() => (
         <View onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}>{children}</View>
     ), [children]);
@@ -728,6 +728,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
             <View style={s.cell} onLayout={index === 0 && target === 'Cell' ? hideSkeleton : undefined}>
                 <HomeFeedCard
                     item={item}
+                    index={index}
                     cardWidth={cardWidth}
                     allowTransition={target === 'Cell' && Platform.OS !== 'web' && !reducedMotion}
                 />

@@ -47,7 +47,7 @@ const getEventKey = item => (
     item?._id || item?.id || `${item?.title}-${item?.startdatetime}`
 );
 
-const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, error = false, searchQuery = '', total = 0 }) => {
+const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, error = false, searchQuery = '', total = 0, active }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
     const { t } = useTranslation('common');
@@ -103,7 +103,7 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
                         {index > 0 && (
                             <View style={[staticStyles.divider, { backgroundColor: tonal.primary15 }]} />
                         )}
-                        <ArkEventRow event={item} inPreview />
+                        <ArkEventRow event={item} inPreview active={active} index={index} />
                     </View>
                 ))}
             </View>

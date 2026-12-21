@@ -2,7 +2,7 @@ import React, { memo, useCallback, useContext, useEffect, useMemo, useState } fr
 import { StyleSheet, View } from 'react-native';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../utils/browser';
@@ -70,7 +70,7 @@ const resolveCoverUri = uri => {
     return uri.startsWith('/') ? BASE_HOST + uri : `${BASE_HOST}/${uri}`;
 };
 
-const ArkEventRow = ({ event, inPreview = false, transitionCopy = false }) => {
+const ArkEventRow = ({ event, inPreview = false, transitionCopy = false, active = true, index, searching }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
     const { t } = useTranslation('common');
@@ -148,7 +148,13 @@ const ArkEventRow = ({ event, inPreview = false, transitionCopy = false }) => {
     }
 
     const row = (
-        <ScalePressable
+        <ContentListPressable
+            kind={type === 'WEBSITE' ? 'website' : 'ark'}
+            contentId={event._id}
+            content={event}
+            entry={searching ? 'ark_search' : inPreview ? 'ark_preview' : 'ark_list'}
+            index={index}
+            active={active && !transitionCopy}
             accessibilityRole="button"
             accessibilityLabel={[status.text, dateText, title, clubName].filter(Boolean).join(' ')}
             style={staticStyles.row}
@@ -229,7 +235,7 @@ const ArkEventRow = ({ event, inPreview = false, transitionCopy = false }) => {
                     />
                 </View>
             ) : null}
-        </ScalePressable>
+        </ContentListPressable>
     );
     return openDetail ? (
         <View ref={cardRef} collapsable={false}>{row}</View>

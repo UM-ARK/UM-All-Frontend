@@ -23,6 +23,7 @@ import { useTheme } from './components/ThemeContext';
 import { appShareScreenLayout } from './contexts/AppShareContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
 import { useCampusPresence } from './utils/campusSubscription';
+import { useContentStatsSession } from './utils/contentStats';
 import { usePushRegistration } from './contexts/PushRegistrationContext';
 import { useAppReducedMotion } from './contexts/ReducedMotionContext';
 import { APP_LINKING } from './utils/appLinks';
@@ -62,6 +63,7 @@ const Nav = () => {
         user: harborUser,
     } = useHarborSession();
     useCampusPresence(harborStatus, harborUser?.id);
+    useContentStatsSession(harborStatus);
     const {
         consumePendingNotificationResponse,
         pendingNotificationResponse,

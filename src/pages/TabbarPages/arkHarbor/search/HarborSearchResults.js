@@ -28,6 +28,7 @@ import {
     isHarborEncyclopediaSearchItem,
 } from '../../../../utils/harbor/harborSearch';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
+import {usePublicTopicStats} from '../../../../utils/contentStats';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {
     HarborFullState,
@@ -106,6 +107,7 @@ const HarborSearchResults = ({
         removeHistory,
     } = actions;
     const isUsersTab = resultTab === 'users';
+    const {onTopicClick, ...topicViewability} = usePublicTopicStats('harbor_search', !isUsersTab && !sorting && !isLoading);
     const isWikiTab = resultTab === 'wiki';
     const encyclopediaCategoryId = getHarborEncyclopediaCategoryId(
         options.categories,
@@ -285,6 +287,7 @@ const HarborSearchResults = ({
                     renderSearchText={renderSearchText}
                     matchedPostNumber={item.postNumber}
                     onPress={() => {
+                        onTopicClick(item.topic);
                         const match = highlightPattern && item.excerpt?.match(highlightPattern);
                         onResultPress(item, match?.[0]);
                     }}
@@ -297,6 +300,7 @@ const HarborSearchResults = ({
             onAuthorPress,
             onProfilePress,
             onResultPress,
+            onTopicClick,
             highlightPattern,
             onCollapseSearch,
             isUsersTab,
@@ -497,6 +501,7 @@ const HarborSearchResults = ({
             <FlashList
                 key={resultTab + order}
                 data={listData}
+                {...topicViewability}
                 stickyHeaderIndices={stickyHeaders}
                 stickyHeaderConfig={{hideRelatedCell: true}}
                 getItemType={item => item.kind}

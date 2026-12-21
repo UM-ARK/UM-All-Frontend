@@ -2,7 +2,7 @@ import React, { memo, useContext, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
@@ -19,7 +19,7 @@ const HERO_BODY_HEIGHT = verticalScale(118);
 const HERO_FADE_HEIGHT = verticalScale(20);
 const needsFullImage = ratio => ratio > 0 && (ratio < 1.2 || ratio > 2.25);
 
-const CampusHero = ({ news }) => {
+const CampusHero = ({ news, active }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
     const { trueBlack, trueWhite, imagePlaceholder } = theme;
@@ -110,7 +110,13 @@ const CampusHero = ({ news }) => {
 
     return (
         <View>
-            <ScalePressable
+            <ContentListPressable
+                kind="news"
+                contentId={news._id}
+                content={news}
+                entry="campus_hero"
+                index={0}
+                active={active}
                 style={styles.container}
                 accessibilityRole="button"
                 accessibilityLabel={[t('澳大焦點'), title].filter(Boolean).join(' ')}
@@ -175,7 +181,7 @@ const CampusHero = ({ news }) => {
                         ) : null}
                     </View>
                 </View>
-            </ScalePressable>
+            </ContentListPressable>
         </View>
     );
 };

@@ -2,7 +2,7 @@ import React, { memo, useCallback, useContext, useEffect, useMemo, useState } fr
 import { StyleSheet, View } from 'react-native';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import {
@@ -85,6 +85,8 @@ const styles = StyleSheet.create({
 
 const EventAgendaRow = ({
     event,
+    index,
+    active,
     timeStart = null,
     timeEnd = null,
     dateFrom = '',
@@ -143,7 +145,13 @@ const EventAgendaRow = ({
     }, [arkEventId, discussion, event, navigation, onSearchResultPress, searchQuery]);
 
     return (
-        <ScalePressable
+        <ContentListPressable
+            kind="um"
+            contentId={arkEventId || event?.itemId}
+            content={event}
+            entry={onSearchResultPress ? 'campus_search' : 'campus_timeline'}
+            index={index}
+            active={active}
             accessibilityRole="button"
             accessibilityLabel={[timeStart, timeEnd, title, meta].filter(Boolean).join(' ')}
             style={[agendaRowStyles.row, compact && styles.compactRow]}
@@ -216,7 +224,7 @@ const EventAgendaRow = ({
                     />
                 </View>
             ) : null}
-        </ScalePressable>
+        </ContentListPressable>
     );
 };
 

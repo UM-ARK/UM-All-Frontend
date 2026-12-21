@@ -4,9 +4,9 @@ import { View, StyleSheet, Platform } from 'react-native';
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../utils/browser';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
+import { useContentStats } from '../../../../utils/contentStats';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { readEventDetailText } from '../utils/umEventAgenda';
 import { getUMEventCardBadge } from '../utils/umEventCardBadge';
@@ -97,7 +97,7 @@ const staticStyles = StyleSheet.create({
     },
 });
 
-const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = false, openDetail }) => {
+const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = false, openDetail, onCardClick, index }) => {
     // NavigationContext組件可以在非基頁面拿到路由信息
     // this.context === this.props.navigation 等同效果
     const navigation = useContext(NavigationContext);
@@ -138,6 +138,12 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
         : undefined;
     // 推薦卡或攢入 ark_event_id／discussion 時透傳，詳情頁可直接顯示討論入口。
     const arkEventId = useMemo(() => extractArkEventId(data, null), [data]);
+    const { ref: statsRef, onLayout: measureCard, onClick: trackListClick } = useContentStats(
+        umEvent ? 'um' : type === 'WEBSITE' ? 'website' : 'ark',
+        umEvent ? arkEventId : data?._id || data?.event_id,
+        !inFeed && Boolean(coverImgUrl),
+        data, 'club_events', index,
+    );
     const discussion = data?.discussion || null;
     const discussionReplyCount = Number(discussion?.reply_count) || 0;
     const umEventBadge = umEvent
@@ -204,13 +210,9 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
 
     const handleJumpToDetail = useCallback(() => {
         const eventData = data;
+        if (inFeed) {onCardClick?.();} else {trackListClick();}
         // 封面未載入時保留載入提示，ARK 活動仍可從整張卡片展開。
         const transitionParams = coverTransitionTag && originalRatio ? { coverTransitionTag } : null;
-        logToFirebase('clickEvent', {
-            content_type: eventData?.um_event ? 'um_event' : type === 'WEBSITE' ? 'website' : 'ark_event',
-            source: inFeed ? 'info_feed' : 'list',
-            in_feed: inFeed ? 1 : 0,
-        });
         const openEvent = openDetail && (!eventData?.um_event || transitionParams)
             ? openDetail
             : (screen, params) => navigateAfterDismissingModals(navigation, screen, params);
@@ -236,7 +238,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
         } else {
             setTimeout(open, 50);
         }
-    }, [arkEventId, data, discussion, navigation, type, link, inFeed, coverTransitionTag, originalRatio, openDetail]);
+    }, [arkEventId, data, discussion, navigation, type, link, inFeed, coverTransitionTag, originalRatio, openDetail, onCardClick, trackListClick]);
 
     // 當前時刻時間戳
     const nowTimeStamp = moment(new Date()).valueOf();
@@ -260,6 +262,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
             {...arkEventPrefetch.handlers(isArk && type !== 'WEBSITE' ? data?._id : null, handleJumpToDetail)}>
             {coverImgUrl || inFeed ? (
                 <View
+                    {...(!inFeed && { ref: statsRef, onLayout: measureCard, collapsable: false })}
                     style={staticStyles.coverWrap}>
                     {coverImgUrl ? <SharedImage
                         sharedTransitionTag={openDetail ? undefined : coverTransitionTag}

@@ -586,6 +586,7 @@ const ClubDetail = ({ navigation, route }) => {
                                     <EventCard
                                         cardWidth={eventCardWidth}
                                         data={item}
+                                        index={index}
                                         key={item?._id || `${item?.title || 'event'}-${index}`}
                                     />
                                 ))}

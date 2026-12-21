@@ -463,6 +463,7 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
                         }}
                         style={{ paddingHorizontal: CLUB_GRID_HORIZONTAL_PADDING, paddingVertical: scale(8) }}>
                         <ArkEventsPreview
+                            active={active}
                             events={events}
                             ongoingCount={ongoingCount}
                             loading={loading}

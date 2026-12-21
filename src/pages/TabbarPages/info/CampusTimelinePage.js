@@ -269,11 +269,12 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         );
     };
 
-    const renderRow = (row, inSearch) => {
+    const renderRow = (row, inSearch, target, index) => {
+        const track = active && !picked && Boolean(searching) === inSearch && target === 'Cell';
         if (row.kind === 'focus') {
             return (
                 <View>
-                    {hero ? <CampusHero news={hero} /> : null}
+                    {hero ? <CampusHero news={hero} active={track} /> : null}
                     {renderFailure()}
                 </View>
             );
@@ -293,11 +294,13 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         if (row.kind === 'event') {
             const entry = meta?.[String(row.item.itemId)];
             const { key, ...agenda } = row.agenda;
-            return <EventAgendaRow key={key} {...agenda} compact language={language} searchQuery={query}
+            return <EventAgendaRow key={key} {...agenda} compact language={language} searchQuery={query} active={track}
+                index={index}
                 onSearchResultPress={inSearch ? saveQuery : undefined}
                 arkEventId={entry?.id} discussion={entry?.discussion} />;
         }
-        return <CampusTimelineRow kind={row.kind} item={row.item} language={language} searchQuery={query}
+        return <CampusTimelineRow kind={row.kind} item={row.item} language={language} searchQuery={query} active={track}
+            index={index}
             onSearchResultPress={inSearch ? saveQuery : undefined} />;
     };
 
@@ -328,7 +331,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     onScrollBeginDrag={releaseFocus}
                     initialScrollIndexParams={{ viewOffset: -topHeaderHeight }}
                     contentContainerStyle={{ ...listProps.contentContainerStyle, paddingTop: topHeaderHeight }}
-                    renderItem={({ item }) => renderRow(item, false)}
+                    renderItem={({ item, target, index }) => renderRow(item, false, target, index)}
                     accessibilityElementsHidden={searching} importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     scrollsToTop={!searching} showsVerticalScrollIndicator={!indicator}
                     automaticallyAdjustsScrollIndicatorInsets={false}
@@ -377,7 +380,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                             scrollIndicatorInsets={{ bottom: indicatorBottom, right: 1 }}
                             onScroll={event => onShowResultsReturn(event.nativeEvent.contentOffset.y > verticalScale(140))}
                             maintainVisibleContentPosition={{ disabled: true }}
-                            renderItem={({ item }) => renderRow(item, true)}
+                            renderItem={({ item, target, index }) => renderRow(item, true, target, index)}
                             ListEmptyComponent={loading ? <ActivityIndicator color={theme.themeColor} /> :
                                 <Text style={[styles.empty, { color: theme.black.third }]}>{t('沒有相關結果', { ns: 'home' })}</Text>} />
                     ) : null}

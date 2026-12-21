@@ -52,7 +52,7 @@ const ArkEvents = ({ route }) => {
                         {section.title}
                     </Text>
                 )}
-                renderItem={({ item }) => <ArkEventRow event={item} />}
+                renderItem={({ item, index }) => <ArkEventRow event={item} active={active} index={index} searching={Boolean(searchQuery)} />}
                 ListEmptyComponent={loading ? (
                     <PageState loading tone="orange" />
                 ) : searchQuery && !error ? (

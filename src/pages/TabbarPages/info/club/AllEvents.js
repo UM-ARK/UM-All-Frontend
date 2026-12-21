@@ -158,9 +158,10 @@ const AllEvents = (props) => {
                 numColumns={2}
                 columnWrapperStyle={{ justifyContent: 'center' }}
                 data={eventData}
-                renderItem={({ item }) => (
+                renderItem={({ item, index }) => (
                     <EventCard
                         data={item}
+                        index={index}
                         style={{
                             marginVertical: scale(8),
                             marginHorizontal: scale(4),

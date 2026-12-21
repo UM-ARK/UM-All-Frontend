@@ -20,6 +20,7 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import Skeleton from '../../../../components/Skeleton';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
 import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
+import { usePublicTopicStats } from '../../../../utils/contentStats';
 import { fetchHarborTopicList, harborTopicPrefetch, HARBOR_TOPIC_NOTIFICATION_LEVELS } from '../../../../utils/harbor/harborApi';
 import { readManualUnread, useManualUnread } from '../../../../utils/harbor/harborManualUnread';
 import {
@@ -178,6 +179,7 @@ const HarborTopicList = ({
     const [clock, setClock] = useState(() => Date.now());
     const sourceKey = getHarborTopicSourceKey(source);
     const isSessionReady = status !== 'restoring' && status !== 'authorizing';
+    const { onTopicClick, ...topicViewability } = usePublicTopicStats('harbor_list', isActive && isSessionReady);
     const supportsRecommendations =
         status === 'signedIn' &&
         source.view === 'latest' &&
@@ -714,6 +716,7 @@ const HarborTopicList = ({
 
     const handleTopicPress = useCallback(
         topic => {
+            onTopicClick(topic);
             const isWiki = isHarborWikiTopic(topic);
             // 摘要只用來顯示首屏，不作為可操作的帖子或寫入詳情快取。
             const initialPost = !isWiki ? {
@@ -737,7 +740,7 @@ const HarborTopicList = ({
                 initialPost,
             });
         },
-        [navigation, onTopicPress, sessionGeneration],
+        [navigation, onTopicPress, sessionGeneration, onTopicClick],
     );
 
     const handleAuthorPress = useCallback(
@@ -1049,6 +1052,7 @@ const HarborTopicList = ({
     const list = (
         <TideAnimatedFlashList
             data={displayItems}
+            {...topicViewability}
             scrollEnabled={scrollEnabled}
             numColumns={isTwoColumn ? 2 : 1}
             masonry={isTwoColumn}

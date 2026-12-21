@@ -47,6 +47,7 @@ const normalizeCampusHarborItems = items => {
             topicId,
             postId: item.postId ?? null,
             title: item.title || '',
+            isPublicTopic: item.topic?.isPublicTopic === true,
             excerpt: item.excerpt || '',
             author: item.author || null,
             replyCount: item.topic?.replyCount ?? 0,
