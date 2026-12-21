@@ -2279,6 +2279,7 @@
     "setting": {
         "Settings": "Settings",
         "搜尋設置": "Search settings",
+        "未能搜尋通知選項，輕觸重試": "Couldn’t search notification options. Tap to retry.",
         "Harbor 帳戶": "Harbor Account",
         "Appearance": "Appearance",
         "Theme": "Theme",

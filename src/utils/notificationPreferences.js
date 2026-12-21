@@ -73,6 +73,13 @@ export function preferenceTitle(title, language) {
     return fallback || '';
 }
 
+export const canEditNotification = (item, preferences) =>
+    !item.requiresLogin || preferences.current;
+
+export const needsNotificationTransfer = (preferences, pushStatus) =>
+    !CAMPUS_SANDBOX && !preferences?.multiDevice && preferences?.bound &&
+    !preferences.current && pushStatus !== 'needs_permission';
+
 export async function getNotificationPreferences() {
     if (!CAMPUS_SANDBOX) {
         return validateNotificationPreferences(await requestSchedulingWithAuth({

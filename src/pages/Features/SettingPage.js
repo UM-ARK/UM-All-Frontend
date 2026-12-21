@@ -1,6 +1,7 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
     View,
+    ActivityIndicator,
     StyleSheet,
     Linking,
     Alert,
@@ -13,7 +14,8 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, uiStyle } from '../../components/ThemeContext';
 import AppText from '../../components/AppText';
-import { nativeSearchBarOptions } from '../../components/nativeSearchBarOptions';
+import ScalePressable from '../../components/ScalePressable';
+import InfoSharedSearchBar from '../TabbarPages/info/components/InfoSharedSearchBar';
 import { saveLanguagePreference } from '../../i18n/i18n';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import { useHarborSession } from '../../contexts/HarborSessionContext';
@@ -49,6 +51,7 @@ import {
     SettingItem,
 } from './components/SettingPrimitives';
 import SettingReduceMotionItem from './components/SettingReduceMotionItem';
+import useSettingSearch from './useSettingSearch';
 
 const openSettingLink = (funcName, url) => {
     logToFirebase('funcUse', { funcName, source: 'settings' });
@@ -103,23 +106,16 @@ const SettingPage = ({ navigation }) => {
     const versionTaps = useRef({ startedAt: 0, count: 0 });
 
     const [query, setQuery] = useState('');
+    const { keyword, label, rowsFor, notifications } = useSettingSearch({
+        query, t, language: i18n.language, showNotifications, username: user?.username,
+    });
     const listRef = useRef(null);
     const saving = useRef(false);
 
-    useLayoutEffect(() => {
-        const search = text => {
-            setQuery(text);
-            listRef.current?.scrollToOffset({ offset: 0, animated: false });
-        };
-        navigation.setOptions({
-            headerSearchBarOptions: nativeSearchBarOptions(theme, {
-                placeholder: t('搜尋設置'),
-                onChangeText: event => search(event.nativeEvent.text ?? ''),
-                onCancelButtonPress: () => search(''),
-                onClose: () => search(''),
-            }),
-        });
-    }, [navigation, t, theme]);
+    const search = useCallback(text => {
+        setQuery(text);
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }, []);
 
     /**
      * 顯示 Harbor 操作錯誤
@@ -353,23 +349,22 @@ const SettingPage = ({ navigation }) => {
 
     const { green, pink, orange } = featureIconTones;
     const groups = [
-        ['Harbor', [
+        [{ title: 'Harbor' }, [
             status === 'signedIn' && user && {
                 id: 'account',
                 icon: 'user-circle',
                 iconColor: themeColor,
-                title: t('Harbor 帳戶'),
+                ...label('setting:Harbor 帳戶', '賬戶 account', 'my:帳戶設定'),
                 value: `@${user.username}`,
-                keywords: t('帳戶設定', { ns: 'my' }),
                 onPress: () => navigation.navigate('HarborAccountSettings'),
             },
         ]],
-        [t('setting:Appearance'), [
+        [label('setting:Appearance'), [
             {
                 id: 'theme',
                 icon: 'sun',
                 iconColor: orange.foreground,
-                title: t('setting:Theme'),
+                ...label('setting:Theme', '外觀 深色模式 淺色模式 夜間模式 dark mode light mode', 'setting:System', 'setting:Light', 'setting:Dark'),
                 ...choiceMenu(themeOptions, themeMode, async (_, index) => {
                     const result = await setThemeMode(index);
                     if (result !== 'ok') {
@@ -381,7 +376,7 @@ const SettingPage = ({ navigation }) => {
                 id: 'language',
                 icon: 'translate',
                 iconColor: themeColor,
-                title: t('setting:Language'),
+                ...label('setting:Language', '中文 英文 繁體中文 English Traditional Chinese'),
                 ...choiceMenu(languageOptions, languageIndex, async language => {
                     const result = await saveLanguagePreference(language);
                     if (result !== 'ok') {
@@ -392,41 +387,40 @@ const SettingPage = ({ navigation }) => {
             },
             {
                 id: 'motion',
-                title: t('減少動態效果'),
-                keywords: t('簡化粒子、縮放和轉場效果。關閉時跟隨系統設定。'),
+                ...label('setting:減少動態效果', '動畫 動效 animation', 'setting:簡化粒子、縮放和轉場效果。關閉時跟隨系統設定。'),
             },
         ]],
-        [t('setting:Courses'), [
+        [label('setting:Courses'), [
             {
                 id: 'programme',
                 icon: 'graduation-cap',
                 iconColor: themeColor,
-                title: t('setting:Programme Level'),
+                ...label('setting:Programme Level', '課程模式 programme level', 'setting:Undergraduate', 'setting:Postgraduate'),
                 ...choiceMenu(programmeLevelOptions, programmeLevelIndex, setProgrammeLevel),
             },
         ]],
-        [t(showNotifications ? '內容與通知' : '內容偏好', { ns: 'common' }), [
+        [label(showNotifications ? 'common:內容與通知' : 'common:內容偏好'), [
             {
                 id: 'content',
                 icon: 'funnel',
                 iconColor: green.foreground,
-                title: t('內容偏好', { ns: 'common' }),
+                ...label('common:內容偏好'),
                 onPress: () => navigation.navigate('ContentPreferences'),
             },
             showNotifications && {
                 id: 'notifications',
                 icon: 'bell',
                 iconColor: pink.foreground,
-                title: t('通知設定', { ns: 'common' }),
+                ...label('common:通知設定'),
                 onPress: () => navigation.navigate('NotificationSettings'),
             },
         ]],
-        [t('setting:Application'), [
+        [label('setting:Application'), [
             {
                 id: 'update',
                 icon: 'cloud-arrow-down',
                 iconColor: green.foreground,
-                title: t('setting:Check Update'),
+                ...label('setting:Check Update', '升級 upgrade'),
                 subtitle: hasUpdate && serverInfo?.app_version
                     ? `v${localVersion} → v${serverInfo.app_version}`
                     : undefined,
@@ -437,45 +431,44 @@ const SettingPage = ({ navigation }) => {
                 id: 'system',
                 icon: 'gear',
                 iconColor: black.third,
-                title: t('setting:App Settings'),
-                keywords: t('setting:App Settings Hint'),
+                ...label('setting:App Settings', '', 'setting:App Settings Hint'),
                 onPress: () => Linking.openSettings(),
             },
             {
                 id: 'browser',
                 icon: 'globe',
                 iconColor: themeColor,
-                title: t('setting:Browser Cache Help'),
-                keywords: t('setting:Browser Cache Help Hint'),
+                ...label('setting:Browser Cache Help', Platform.OS === 'android' ? 'Chrome 瀏覽器緩存' : 'Safari 瀏覽器緩存', 'setting:Browser Cache Help Hint'),
                 onPress: handleBrowserCacheHelp,
             },
             {
                 id: 'clear',
                 icon: 'trash',
                 iconColor: pink.foreground,
-                title: t('setting:Clear Cache'),
+                ...label('setting:Clear Cache', '清除本地數據 清除數據'),
                 onPress: handleClearCache,
             },
         ]],
-        [t('setting:About'), [
+        [label('setting:About'), [
             {
                 id: 'support',
                 icon: 'heart',
                 iconColor: pink.foreground,
-                title: t('支持我們', { ns: 'common' }),
+                ...label('common:支持我們'),
                 onPress: () => openSupportUs('setting'),
             },
             {
                 id: 'faq',
                 icon: 'help-circle',
                 iconColor: orange.foreground,
-                title: t('setting:Common Issues'),
+                ...label('setting:Common Issues', 'FAQ'),
                 onPress: () => openSettingLink('settings_faq', USUAL_Q),
             },
             {
                 id: 'about',
                 icon: 'info',
                 iconColor: themeColor,
+                ...label('common:ABOUT'),
                 title: `${t('common:ABOUT')} ARK ALL`,
                 onPress: () => openSettingLink('settings_about', ARK_WIKI_ABOUT_ARK),
             },
@@ -483,7 +476,7 @@ const SettingPage = ({ navigation }) => {
                 id: 'version',
                 icon: Platform.OS === 'android' ? 'android-logo' : 'apple-logo',
                 iconColor: black.main,
-                title: t('setting:Version'),
+                ...label('setting:Version'),
                 value: `v${localVersion}`,
                 showArrow: false,
                 onPress: showUpdateTester ? undefined : handleVersionPress,
@@ -492,37 +485,38 @@ const SettingPage = ({ navigation }) => {
                 id: 'activity',
                 icon: 'pulse',
                 iconColor: green.foreground,
-                title: t('setting:Activity'),
+                ...label('setting:Activity'),
                 onPress: () => openSettingLink('settings_activity', GITHUB_ACTIVITY),
             },
             {
                 id: 'source',
                 icon: 'github-logo',
                 iconColor: black.second,
-                title: t('setting:原始碼'),
+                ...label('setting:原始碼', '開源 GitHub open source'),
                 onPress: () => openSettingLink('settings_source', GITHUB_PAGE),
             },
             {
                 id: 'licences',
                 icon: 'file-text',
                 iconColor: themeColor,
-                title: t('setting:第三方授權'),
+                ...label('setting:第三方授權', 'license licence', 'setting:圖示與字體', 'setting:直接依賴', 'setting:間接依賴'),
                 onPress: () => navigation.navigate('ThirdPartyNotices'),
             },
             {
                 id: 'privacy',
                 icon: 'shield',
                 iconColor: green.foreground,
-                title: policies.enabled ? t('common:協議及確認紀錄') : t('setting:Privacy Policy'),
+                ...label(policies.enabled ? 'common:協議及確認紀錄' : 'setting:Privacy Policy',
+                    '私隱 隱私 privacy', 'setting:User Agreement'),
                 onPress: policies.enabled ? policies.open : () => openSettingLink('settings_privacy', USER_AGREE),
             },
         ]],
-        [t('setting:Contact'), [
+        [label('setting:Contact'), [
             {
                 id: 'feedback',
                 icon: 'message-circle',
                 iconColor: themeColor,
-                title: t('setting:Feedback'),
+                ...label('setting:Feedback', '', 'setting:Forum Feedback', 'setting:GitHub Issues'),
                 actions: [
                     {
                         id: 'harbor',
@@ -549,7 +543,7 @@ const SettingPage = ({ navigation }) => {
                 id: 'website',
                 icon: 'globe',
                 iconColor: themeColor,
-                title: t('setting:Official Website'),
+                ...label('setting:Official Website'),
                 value: BASE_HOST,
                 onPress: () => openSettingLink('settings_website', BASE_HOST),
             },
@@ -557,30 +551,14 @@ const SettingPage = ({ navigation }) => {
                 id: 'email',
                 icon: 'envelope',
                 iconColor: orange.foreground,
-                title: t('setting:Email'),
+                ...label('setting:Email', '電郵 email'),
                 value: MAIL,
                 onPress: () => openSettingLink('settings_email', 'mailto:' + MAIL),
             },
         ]],
     ];
 
-    // 搜尋後只保留有結果的分組，並按可見的首尾列套用圓角。
-    const keyword = query.trim().toLowerCase();
-    const rows = groups.flatMap(([heading, group]) => {
-        const visible = group.filter(item => item && (!keyword || [
-            heading, item.title, item.value, item.keywords, item.subtitle,
-            ...(item.actions?.map(action => action.title) ?? []),
-        ].some(text => text?.toLowerCase().includes(keyword))));
-        if (!visible.length) {
-            return [];
-        }
-        const items = visible.map((item, index) => ({
-            ...item,
-            first: index === 0,
-            last: index === visible.length - 1,
-        }));
-        return [{ id: `heading-${group[0].id}`, heading }, ...items];
-    });
+    const rows = rowsFor(groups);
 
     return (
         <View style={{ flex: 1, backgroundColor: bg_color }}>
@@ -601,12 +579,28 @@ const SettingPage = ({ navigation }) => {
                     paddingTop: isLiquidGlassSupported ? headerHeight : 0,
                     paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
                 }}
-                ListEmptyComponent={(
+                ListHeaderComponent={(
+                    <InfoSharedSearchBar
+                        placeholder={t('搜尋設置')}
+                        value={query}
+                        onChangeText={search}
+                        containerStyle={styles.search}
+                    />
+                )}
+                ListEmptyComponent={notifications.loading || notifications.failed ? null : (
                     <AppText style={[styles.empty, { color: black.third }]}>
                         {t('沒有符合的項目')}
                     </AppText>
                 )}
-                ListFooterComponent={showUpdateTester && !keyword ? (
+                ListFooterComponent={notifications.loading ? (
+                    <ActivityIndicator style={{ marginTop: scale(18) }} color={themeColor} />
+                ) : notifications.failed ? (
+                    <ScalePressable accessibilityRole="button" onPress={notifications.retry}>
+                        <AppText style={[styles.empty, { color: themeColor }]}>
+                            {t('未能搜尋通知選項，輕觸重試')}
+                        </AppText>
+                    </ScalePressable>
+                ) : showUpdateTester && !keyword ? (
                     <>
                         <SettingSection title={t('更新測試工具', { ns: 'common' })} />
 
@@ -672,6 +666,11 @@ const SettingPage = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
+    search: {
+        paddingHorizontal: scale(13),
+        paddingTop: verticalScale(12),
+        paddingBottom: 0,
+    },
     empty: {
         ...uiStyle.defaultText,
         textAlign: 'center',

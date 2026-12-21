@@ -18,7 +18,9 @@ import { uiStyle, useTheme } from '../../components/ThemeContext';
 import { usePushRegistration } from '../../contexts/PushRegistrationContext';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import {
+    canEditNotification,
     getNotificationPreferences,
+    needsNotificationTransfer,
     preferenceTitle,
     setNotificationPreference,
 } from '../../utils/notificationPreferences';
@@ -124,8 +126,7 @@ const NotificationSettingsPage = () => {
     );
 
     // 只供仍限制單一接收裝置的舊版伺服器使用。
-    const needsLegacyTransfer = !CAMPUS_SANDBOX && !preferences?.multiDevice &&
-        preferences?.bound && !preferences.current;
+    const needsLegacyTransfer = needsNotificationTransfer(preferences, pushStatus);
     const transferNotifications = async () => {
         if (savingRef.current) {return;}
         savingRef.current = true;
@@ -190,7 +191,7 @@ const NotificationSettingsPage = () => {
                         rightElement={
                             <Switch
                                 accessibilityLabel={title}
-                                disabled={savingId !== null || (item.requiresLogin && !preferences.current)}
+                                disabled={savingId !== null || !canEditNotification(item, preferences)}
                                 hitSlop={8}
                                 style={{ alignSelf: 'center', transform: [{ scale: 0.82 }] }}
                                 ios_backgroundColor={theme.disabled}
@@ -226,7 +227,7 @@ const NotificationSettingsPage = () => {
                             }]}>
                                 {pushNotice}
                             </Text>
-                            {needsLegacyTransfer && pushStatus !== 'needs_permission' ? (
+                            {needsLegacyTransfer ? (
                                 <SettingSectionCard style={{ marginTop: scale(7) }}>
                                     <SettingItem
                                         grouped
