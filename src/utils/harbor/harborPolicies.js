@@ -35,7 +35,7 @@ export async function fetchPolicies(credentials, language, signal) {
         !pendingIds.every(id => documents.some(doc => doc.id === id && doc.action !== 'notice'))) {
         throw new Error('協議內容不完整');
     }
-    return {documents, pendingIds, records};
+    return {documents, pendingIds, records, pushPaused: data.pushPaused === true};
 }
 
 export async function fetchPolicyDocument(id, signal) {

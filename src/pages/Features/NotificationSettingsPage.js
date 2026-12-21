@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
     Alert,
+    ScrollView,
     Switch,
     View,
 } from 'react-native';
@@ -15,6 +16,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import Text from '../../components/AppText';
 import PageState, { PageLoadError } from '../../components/PageState';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
+import { useHarborSession } from '../../contexts/HarborSessionContext';
 import { usePushRegistration } from '../../contexts/PushRegistrationContext';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import {
@@ -36,6 +38,7 @@ import {
     SettingSection,
     SettingSectionCard,
 } from './components/SettingPrimitives';
+import DeviceNotificationSettings from './components/DeviceNotificationSettings';
 
 const notificationIcons = new Map([
     ['um', ['calendar', 'blue']],
@@ -50,12 +53,81 @@ const notificationIcons = new Map([
     ['forum_review', ['shield', 'blue']],
 ]);
 
+// 帳戶未就緒或載入失敗時，仍可前往系統設定。
+const DeviceSettingsView = ({ contentInsets, children }) => {
+    const { theme } = useTheme();
+    const { isExpanded } = useWindowSizeClass();
+    return (
+        <ScrollView
+            style={{ flex: 1, backgroundColor: theme.bg_color }}
+            contentInsetAdjustmentBehavior="never"
+            contentContainerStyle={contentInsets}>
+            <View style={isExpanded && { width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center' }}>
+                <DeviceNotificationSettings />
+                {children}
+            </View>
+        </ScrollView>
+    );
+};
+
 const NotificationSettingsPage = () => {
+    const { status, user, login, policies } = useHarborSession();
+    const { t } = useTranslation('common');
+    const { theme } = useTheme();
+    const headerHeight = useHeaderHeight();
+    const insets = useSafeAreaInsets();
+    const contentInsets = {
+        paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+        paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
+    };
+
+    if (status === 'signedIn') {
+        return <NotificationPreferences key={user?.username} contentInsets={contentInsets} />;
+    }
+    const restoring = status === 'restoring' && (!policies.blocked || policies.loading);
+    const busy = restoring || status === 'authorizing';
+    let accountHint = t('未登入 Harbor 時，不會接收校園及論壇推送。');
+    if (policies.blocked) {
+        if (!policies.snapshot) {
+            accountHint = t('未能確認協議狀態，請重試。');
+        } else {
+            accountHint = policies.snapshot.pushPaused
+                ? t('協議待確認，校園及論壇推送已暫停。')
+                : t('請先確認協議，再管理校園及論壇通知。');
+        }
+    }
+
+    const handleLogin = async () => {
+        try {
+            await login({ routeName: 'NotificationSettings' });
+        } catch {
+            Alert.alert(t('harbor:Harbor 登入失敗'), t('harbor:暫時無法登入 Harbor，請稍後再試。'));
+        }
+    };
+
+    return (
+        <DeviceSettingsView contentInsets={contentInsets}>
+            <SettingSection title={t('帳戶訂閱')} />
+            {busy ? <PageState loading /> : (
+                <SettingSectionCard>
+                    <SettingItem
+                        grouped
+                        icon="user-circle"
+                        iconColor={theme.themeColor}
+                        title={policies.blocked ? t('查看協議更新') : t('my:登入 Harbor')}
+                        subtitle={accountHint}
+                        onPress={policies.blocked ? policies.open : handleLogin}
+                    />
+                </SettingSectionCard>
+            )}
+        </DeviceSettingsView>
+    );
+};
+
+const NotificationPreferences = ({ contentInsets }) => {
     const { theme } = useTheme();
     const { bg_color, black, themeColor } = theme;
     const { t, i18n } = useTranslation('common');
-    const headerHeight = useHeaderHeight();
-    const insets = useSafeAreaInsets();
     const { isExpanded } = useWindowSizeClass();
     const { harborDisplayStatus, harborState } = usePushRegistration();
     const pushStatus = CAMPUS_SANDBOX ? null : harborDisplayStatus;
@@ -156,15 +228,14 @@ const NotificationSettingsPage = () => {
             ? t('正在設定此裝置的推送通知…')
             : t('請在 Harbor 帳戶查看此裝置的推送設定。');
     }
-    const contentInsets = {
-        paddingTop: isLiquidGlassSupported ? headerHeight : 0,
-        paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
-    };
-    if (isLoading) {
-        return <PageState fullPage loading contentInsets={contentInsets} />;
-    }
-    if (loadFailed) {
-        return <PageLoadError fullPage contentInsets={contentInsets} title={t('未能載入通知設定')} onAction={loadPreferences} />;
+    if (isLoading || loadFailed) {
+        return (
+            <DeviceSettingsView contentInsets={contentInsets}>
+                {isLoading ? <PageState loading /> : (
+                    <PageLoadError title={t('未能載入通知設定')} onAction={loadPreferences} />
+                )}
+            </DeviceSettingsView>
+        );
     }
 
     const rows = (preferences?.groups || []).flatMap(group =>
@@ -219,14 +290,15 @@ const NotificationSettingsPage = () => {
                     extraData={savingId}
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={contentInsets}
-                    ListHeaderComponent={pushNotice ? (
+                    ListHeaderComponent={(
                         <>
-                            <Text style={[uiStyle.defaultText, {
+                            <DeviceNotificationSettings />
+                            {pushNotice && <Text style={[uiStyle.defaultText, {
                                 marginHorizontal: scale(28), marginTop: scale(18),
                                 fontSize: scale(12), lineHeight: scale(18), color: black.third,
                             }]}>
                                 {pushNotice}
-                            </Text>
+                            </Text>}
                             {needsLegacyTransfer ? (
                                 <SettingSectionCard style={{ marginTop: scale(7) }}>
                                     <SettingItem
@@ -239,7 +311,7 @@ const NotificationSettingsPage = () => {
                                 </SettingSectionCard>
                             ) : null}
                         </>
-                    ) : null}
+                    )}
                     ListEmptyComponent={(
                         <PageState icon={Bell} title={t('暫時沒有可設定的通知')} />
                     )}

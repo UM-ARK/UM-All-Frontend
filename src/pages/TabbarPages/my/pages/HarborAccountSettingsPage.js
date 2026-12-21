@@ -3,7 +3,6 @@ import {
     ActivityIndicator,
     Alert,
     Linking,
-    Platform,
     ScrollView,
     StyleSheet,
     View,
@@ -32,7 +31,7 @@ import {
 const HarborAccountSettingsPage = ({navigation}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('my');
-    const {user, login, logout} = useHarborSession();
+    const {user, logout} = useHarborSession();
     const {
         permission,
         harborState,
@@ -187,21 +186,10 @@ const HarborAccountSettingsPage = ({navigation}) => {
         }
     };
 
-    const handleReauthorize = async () => {
-        logToFirebase('harbor_account_setting', {action: 'reauthorize'});
-        try {
-            await login({
-                routeName: 'HarborAccountSettings',
-            });
-        } catch (error) {
-            showOperationError(error);
-        }
-    };
-
     const handleDisconnect = () => {
         Alert.alert(
-            t('解除 Harbor 連接？'),
-            t('此裝置將移除 Harbor 登入資料，你可以隨時重新連接。'),
+            t('要退出 Harbor 登錄嗎？'),
+            t('此裝置將移除 Harbor 登入資料，你可以隨時重新登入。'),
             [
                 {
                     text: t('取消'),
@@ -214,7 +202,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     },
                 },
                 {
-                    text: t('解除連接'),
+                    text: t('退出登錄'),
                     style: 'destructive',
                     onPress: async () => {
                         try {
@@ -332,15 +320,6 @@ const HarborAccountSettingsPage = ({navigation}) => {
                             }
                         />
                     ) : null}
-                    {Platform.OS !== 'web' ? (
-                        <SettingItem
-                            grouped
-                            icon="sliders-horizontal"
-                            iconColor={theme.themeColor}
-                            title={t('通知設定', {ns: 'common'})}
-                            onPress={() => navigation.navigate('NotificationSettings')}
-                        />
-                    ) : null}
                     {!CAMPUS_SANDBOX && harborDisplayStatus === 'silent' ? (
                         <SettingItem
                             grouped
@@ -369,16 +348,9 @@ const HarborAccountSettingsPage = ({navigation}) => {
                 <SettingSectionCard style={{marginTop: scale(18)}}>
                     <SettingItem
                         grouped
-                        icon="key"
-                        iconColor={theme.themeColor}
-                        title={t('重新授權')}
-                        onPress={handleReauthorize}
-                    />
-                    <SettingItem
-                        grouped
                         icon="link-break"
                         iconColor={theme.unread}
-                        title={t('解除連接')}
+                        title={t('退出登錄')}
                         onPress={handleDisconnect}
                     />
                 </SettingSectionCard>

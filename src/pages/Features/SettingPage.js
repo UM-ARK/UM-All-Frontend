@@ -34,7 +34,6 @@ import {
     GITHUB_UPDATE_PLAN,
     ARK_WIKI_ABOUT_ARK,
     GITHUB_ACTIVITY,
-    CAMPUS_SANDBOX,
     ARK_HARBOR_FEEDBACK_CATEGORY_ID,
     ARK_HARBOR_FEEDBACK_CATEGORY_SLUG,
 } from '../../utils/pathMap';
@@ -94,7 +93,7 @@ const SettingPage = ({ navigation }) => {
     const { bg_color, black, themeColor, featureIconTones } = theme;
     const { t, i18n } = useTranslation(['setting', 'about', 'common', 'my']);
     const { status, user, login, policies } = useHarborSession();
-    const showNotifications = CAMPUS_SANDBOX || (Platform.OS !== 'web' && status === 'signedIn');
+    const showNotifications = Platform.OS !== 'web';
     const { openSupportUs } = useSupportUs();
     const { programmeLevel, setProgrammeLevel } = useProgrammeLevel();
     const {
@@ -107,7 +106,8 @@ const SettingPage = ({ navigation }) => {
 
     const [query, setQuery] = useState('');
     const { keyword, label, rowsFor, notifications } = useSettingSearch({
-        query, t, language: i18n.language, showNotifications, username: user?.username,
+        query, t, language: i18n.language, username: user?.username,
+        canLoadNotifications: showNotifications && status === 'signedIn',
     });
     const listRef = useRef(null);
     const saving = useRef(false);
@@ -411,7 +411,7 @@ const SettingPage = ({ navigation }) => {
                 id: 'notifications',
                 icon: 'bell',
                 iconColor: pink.foreground,
-                ...label('common:通知設定'),
+                ...label('common:通知設定', '推送 推播 push'),
                 onPress: () => navigation.navigate('NotificationSettings'),
             },
         ]],

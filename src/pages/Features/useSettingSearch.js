@@ -39,12 +39,12 @@ function useSearchPreferences(active, username, pushStatus) {
     };
 }
 
-export default function useSettingSearch({ query, t, language, showNotifications, username }) {
+export default function useSettingSearch({ query, t, language, canLoadNotifications, username }) {
     const keyword = normalize(query);
     const terms = keyword.split(/\s+/);
     const { harborDisplayStatus } = usePushRegistration();
     const pushStatus = CAMPUS_SANDBOX ? null : harborDisplayStatus;
-    const notifications = useSearchPreferences(!!keyword && showNotifications, username, pushStatus);
+    const notifications = useSearchPreferences(!!keyword && canLoadNotifications, username, pushStatus);
     const { preferences } = notifications;
     const otherLanguage = language === 'en' ? 'tc' : 'en';
 
@@ -65,8 +65,7 @@ export default function useSettingSearch({ query, t, language, showNotifications
                 !CAMPUS_SANDBOX && label('my:推送通知', '推播'),
                 pushStatus === 'silent' && label('my:前往設定'),
                 label('my:站內及電郵通知', '郵件 郵箱'),
-                label('my:重新授權'),
-                label('my:解除連接', '登出 退出登入 logout sign out'),
+                label('my:退出登錄', '解除連接 登出 退出登入 logout sign out'),
             ].filter(Boolean);
         }
         if (id === 'content') {
@@ -75,7 +74,11 @@ export default function useSettingSearch({ query, t, language, showNotifications
                 label('common:顯示教職員公告', 'staff bulletin 教職工公告', 'common:澳大公告'),
             ];
         }
-        if (id !== 'notifications' || !preferences) {return [];}
+        if (id !== 'notifications') {return [];}
+        const deviceItems = [
+            label('common:系統通知設定', '權限 聲音 鎖屏 permission sound lock screen'),
+        ];
+        if (!preferences) {return deviceItems;}
         const items = preferences.groups.flatMap(group => group.items
             .filter(item => canEditNotification(item, preferences))
             .map(item => ({
@@ -86,7 +89,7 @@ export default function useSettingSearch({ query, t, language, showNotifications
         if (needsNotificationTransfer(preferences, pushStatus)) {
             items.unshift(label('common:改用此裝置接收校園通知'));
         }
-        return items;
+        return [...deviceItems, ...items];
     };
 
     const matches = text => terms.every(term => text.includes(term));

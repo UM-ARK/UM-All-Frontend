@@ -73,6 +73,7 @@ const PERMISSION_STATE_FIELDS = [
 ];
 
 let foregroundPermission = null;
+let canShowAccountNotifications = false;
 
 function arePermissionStatesEqual(current, next) {
     return (
@@ -91,7 +92,7 @@ Notifications.setNotificationHandler({
             data?.source === 'activity' &&
             data?.type === 'campus_digest';
         const isCampusEvent = data?.source === 'activity' && data.type === 'campus_event';
-        const isVisible = isHarbor || isCampusDigest || isCampusEvent;
+        const isVisible = canShowAccountNotifications && (isHarbor || isCampusDigest || isCampusEvent);
         return {
             shouldPlaySound:
                 isVisible && foregroundPermission?.allowsSound === true,
@@ -162,6 +163,11 @@ export const PushRegistrationProvider = ({children}) => {
         refreshChatUnreadCount,
     } = useHarborSession();
     const harborSessionStatus = ARK_HARBOR_LOCAL ? 'signedOut' : sessionStatus;
+    // 協議待確認時，HarborSession 會暫停提供已登入狀態。
+    useEffect(() => {
+        canShowAccountNotifications = sessionStatus === 'signedIn';
+        return () => {canShowAccountNotifications = false;};
+    }, [sessionStatus]);
     const [permission, setPermission] = useState(null);
     const [registration, setRegistration] = useState(
         DEFAULT_PUSH_REGISTRATION_STATE,
@@ -1044,6 +1050,7 @@ export const PushRegistrationProvider = ({children}) => {
     useEffect(() => {
         const receivedSubscription =
             Notifications.addNotificationReceivedListener(notification => {
+                if (!canShowAccountNotifications) {return;}
                 const data = notification?.request?.content?.data;
                 if (
                     data?.source === 'activity' &&
