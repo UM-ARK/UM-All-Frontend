@@ -99,6 +99,9 @@ export const HarborSessionProvider = ({ children }) => {
     const [reviewCount, setReviewCount] = useState(0);
     const [chatChannels, setChatChannels] = useState([]);
     const [pendingLoginIntent, setPendingLoginIntent] = useState(null);
+    const [loginReview, setLoginReview] = useState(null);
+    const loginRequestRef = useRef(null);
+    const loginChoicesRef = useRef(null);
     const [sessionGeneration, setSessionGeneration] = useState(0);
     const [sessionFromLogin, setSessionFromLogin] = useState(false);
     const credentialsRef = useRef(null);
@@ -119,7 +122,7 @@ export const HarborSessionProvider = ({ children }) => {
     const unreadForegroundLastRefreshAtRef = useRef(0);
     const badgeSyncQueueRef = useRef(Promise.resolve());
     const canClearBadgeRef = useRef(true);
-    const policies = useHarborPolicies(status, sessionGeneration, credentialsRef, sessionGenerationRef);
+    const policies = useHarborPolicies(status, sessionGeneration, credentialsRef, sessionGenerationRef, loginChoicesRef);
     // 暫停登入後的功能，保留憑證及排程會話，避免把「稍後」當成登出。
     const availableStatus = policies.blocked ? 'restoring' : status;
 
@@ -138,6 +141,7 @@ export const HarborSessionProvider = ({ children }) => {
         const nextSessionGeneration = sessionGenerationRef.current;
         canClearBadgeRef.current = canClearBadge;
         credentialsRef.current = null;
+        loginChoicesRef.current = null;
         lastValidationRef.current = 0;
         lastValidationAttemptRef.current = 0;
         validationInFlightRef.current = null;
@@ -163,10 +167,12 @@ export const HarborSessionProvider = ({ children }) => {
         }
     }, []);
 
-    const activateSession = useCallback((credentials, fromLogin) => {
+    const activateSession = useCallback((credentials, fromLogin, choices) => {
         sessionGenerationRef.current += 1;
         const nextSessionGeneration = sessionGenerationRef.current;
         credentialsRef.current = credentials;
+        // 只交給這次成功回跳的會話。取消、冷啟動或換帳號後不沿用未提交的選擇。
+        loginChoicesRef.current = choices?.length ? {generation: nextSessionGeneration, choices} : null;
         canClearBadgeRef.current = true;
         lastValidationRef.current = 0;
         lastValidationAttemptRef.current = 0;
@@ -641,6 +647,7 @@ export const HarborSessionProvider = ({ children }) => {
         restore();
         return () => {
             mountedRef.current = false;
+            loginRequestRef.current?.onCancel();
             setHarborCredentialRejectedHandler(null);
         };
     }, [
@@ -818,7 +825,7 @@ export const HarborSessionProvider = ({ children }) => {
         return () => subscription.remove();
     }, [activateCredentialsFromCallback]);
 
-    const login = useCallback(async (intent, authorizationOptions) => {
+    const authorize = useCallback(async (intent, authorizationOptions, choices) => {
         const startedAt = Date.now();
         logHarborAuthEvent('login.start');
         setStatus('authorizing');
@@ -855,8 +862,9 @@ export const HarborSessionProvider = ({ children }) => {
                 setAuthorizationPhase('finishing');
             }
             logHarborAuthEvent('login.credentials.ready');
-            const generation = activateSession(credentials, true);
+            const generation = activateSession(credentials, true, choices);
             await refreshProfile(credentials, generation);
+            if (!isCurrentSession(credentials, generation)) return false;
             logHarborAuthEvent('login.success', {
                 durationMs: Date.now() - startedAt,
             });
@@ -891,7 +899,34 @@ export const HarborSessionProvider = ({ children }) => {
                 setAuthorizationPhase(null);
             }
         }
-    }, [activateSession, refreshProfile, retryPendingRevocation]);
+    }, [activateSession, isCurrentSession, refreshProfile, retryPendingRevocation]);
+
+    // 裝置紀錄只用來略過重複的登入提示，登入後仍由本人紀錄決定哪些文件待確認。
+    const login = useCallback(async (intent, authorizationOptions) => {
+        if (loginRequestRef.current || !mountedRef.current) return false;
+        if (policies.blocked) {
+            await policies.open();
+            return false;
+        }
+        if (status === 'restoring' || status === 'authorizing') return false;
+        const generation = sessionGenerationRef.current;
+        const request = {onCancel: () => {}};
+        loginRequestRef.current = request;
+        try {
+            const skipReview = status === 'signedIn' || await policies.canSkipLoginReview();
+            if (!mountedRef.current || generation !== sessionGenerationRef.current) return false;
+            const choices = skipReview ? [] : await new Promise(resolve => {
+                request.onCancel = () => resolve(null);
+                setLoginReview({onCancel: request.onCancel, onConfirm: resolve});
+            });
+            if (!mountedRef.current) return false;
+            setLoginReview(null);
+            if (!choices || generation !== sessionGenerationRef.current) return false;
+            return await authorize(intent, authorizationOptions, choices);
+        } finally {
+            loginRequestRef.current = null;
+        }
+    }, [authorize, policies.blocked, policies.open, policies.canSkipLoginReview, status]);
 
     const logout = useCallback(async () => {
         const credentials = credentialsRef.current;
@@ -931,6 +966,7 @@ export const HarborSessionProvider = ({ children }) => {
         () => ({
             status: availableStatus,
             policies,
+            loginReview,
             authorizationPhase,
             user: policies.blocked ? null : user,
             error,
@@ -964,6 +1000,7 @@ export const HarborSessionProvider = ({ children }) => {
         [
             availableStatus,
             policies,
+            loginReview,
             authorizationPhase,
             consumeLoginIntent,
             chatUnreadCount,

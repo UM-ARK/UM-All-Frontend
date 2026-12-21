@@ -2,7 +2,7 @@ import {Platform} from 'react-native';
 import axios from 'axios';
 import {nativeApplicationVersion} from 'expo-application';
 
-import {HARBOR_POLICIES_URI} from '../pathMap';
+import {HARBOR_POLICIES_URI, PUBLIC_HARBOR_POLICIES_URI} from '../pathMap';
 
 const api = axios.create({timeout: 10000, headers: {Accept: 'application/json'}});
 
@@ -26,8 +26,9 @@ function readable(doc) {
 }
 
 export async function fetchPolicies(credentials, language, signal) {
+    const config = credentials ? options(credentials, signal) : {baseURL: PUBLIC_HARBOR_POLICIES_URI, signal};
     const {data} = await api.get(credentials ? 'me' : 'current', {
-        ...options(credentials, signal), params: {language},
+        ...config, params: {language},
     });
     const {documents, pendingIds = [], records = []} = data;
     if (!Array.isArray(documents) || !documents.every(readable) ||

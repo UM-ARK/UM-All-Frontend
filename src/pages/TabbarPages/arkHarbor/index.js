@@ -33,7 +33,6 @@ import {
     fetchHarborSiteCapabilities,
     getHarborTopicViews,
 } from '../../../utils/harbor/harborApi';
-import HarborLoginConsentModal from '../my/components/HarborLoginConsentModal';
 import HarborHeaderAction from './components/HarborHeaderAction';
 import HarborDrawerContent from './components/HarborDrawerContent';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
@@ -210,7 +209,6 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         latest: true,
         top: false,
     });
-    const [consentVisible, setConsentVisible] = useState(false);
 
     const loadCapabilities = useCallback(() => {
         capabilitiesControllerRef.current?.abort();
@@ -392,16 +390,8 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         pageScrollPosition,
     ]);
 
-    const handleSessionPress = useCallback(() => {
+    const handleSessionPress = useCallback(async () => {
         if (policies.blocked) return policies.open();
-        if (status === 'restoring' || status === 'authorizing') {
-            return;
-        }
-        setConsentVisible(true);
-    }, [policies.blocked, policies.open, status]);
-
-    const handleLoginConfirm = useCallback(async () => {
-        setConsentVisible(false);
         if (status === 'restoring' || status === 'authorizing') {
             return;
         }
@@ -417,7 +407,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                 [{ text: t('確定') }],
             );
         }
-    }, [login, status, t]);
+    }, [login, policies.blocked, policies.open, status, t]);
 
     const sessionLabel = policies.blocked ? t('common:查看協議更新') :
         status === 'restoring'
@@ -676,11 +666,6 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                     </View>
                 ) : null}
             </View>
-            <HarborLoginConsentModal
-                visible={consentVisible}
-                onCancel={() => setConsentVisible(false)}
-                onConfirm={handleLoginConfirm}
-            />
         </View>
     );
 };

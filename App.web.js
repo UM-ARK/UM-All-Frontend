@@ -17,6 +17,7 @@ import { scale } from 'react-native-size-matters';
 import Toast, { BaseToast, ErrorToast } from 'react-native-toast-message';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
+import HarborPolicyModal from './src/components/HarborPolicyModal';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
 import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
@@ -166,6 +167,7 @@ const App = () => {
                                                 <SupportUsProvider>
                                                     <Nav />
                                                 </SupportUsProvider>
+                                                <HarborPolicyModal />
                                             </AppUpdateProvider>
                                             <HarborAuthorizationLoadingOverlay />
                                         </ReducedMotionProvider>

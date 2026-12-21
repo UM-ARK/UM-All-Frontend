@@ -13,13 +13,11 @@ import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
-import HarborLoginConsentModal from './HarborLoginConsentModal';
 import HarborSectionHeader from './HarborSectionHeader';
 
 const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('my');
-    const [consentVisible, setConsentVisible] = React.useState(false);
     const features = [
         {
             key: 'teamSchedule',
@@ -96,7 +94,7 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                             action: 'entry_press',
                             source: 'my_guest',
                         });
-                        setConsentVisible(true);
+                        onLogin();
                     }}
                 />
                 <SheetActionButton
@@ -179,15 +177,6 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                     </View>
                 ))}
             </View>
-
-            <HarborLoginConsentModal
-                visible={consentVisible}
-                onCancel={() => setConsentVisible(false)}
-                onConfirm={() => {
-                    setConsentVisible(false);
-                    onLogin();
-                }}
-            />
         </View>
     );
 };

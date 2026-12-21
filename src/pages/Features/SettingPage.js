@@ -27,7 +27,6 @@ import { logToFirebase } from '../../utils/firebaseAnalytics';
 import { MenuView } from '@expo/ui/community/menu';
 import {
     USUAL_Q,
-    USER_AGREE,
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
@@ -506,9 +505,9 @@ const SettingPage = ({ navigation }) => {
                 id: 'privacy',
                 icon: 'shield',
                 iconColor: green.foreground,
-                ...label(policies.enabled ? 'common:協議及確認紀錄' : 'setting:Privacy Policy',
+                ...label('common:協議及確認紀錄',
                     '私隱 隱私 privacy', 'setting:User Agreement'),
-                onPress: policies.enabled ? policies.open : () => openSettingLink('settings_privacy', USER_AGREE),
+                onPress: policies.open,
             },
         ]],
         [label('setting:Contact'), [
