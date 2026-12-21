@@ -25,11 +25,7 @@
     "lint": "eslint .",
     "doctor:metro": "node scripts/metroRuntime.js",
     "start": "node scripts/runWithAndroidEmulatorMetro.js npx expo start",
-    "start:lan": "node scripts/startLan.js",
-    "start:lan:local": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 node scripts/startLan.js",
-    "start:local": "EXPO_PUBLIC_CAMPUS_SANDBOX=1 EXPO_PUBLIC_HARBOR_ENV=local EXPO_PUBLIC_FEED_ENV=local EXPO_PUBLIC_CAMPUS_FEED_ENABLED=0 node scripts/runWithAndroidEmulatorMetro.js npx expo start",
-    "start:lan:sandbox": "pnpm run start:lan:local",
-    "start:sandbox": "pnpm run start:local",
+    "start:local": "node scripts/startLan.js",
     "test": "jest",
     "test:course": "jest --watchman=false --runInBand \"src/pages/TabbarPages/course/|src/utils/__tests__/(reconcileCurrentCoursePlan|checkCoursesKits|course)|src/pages/TeamSchedule/__tests__/loadSavedCourseSlots\""
   },

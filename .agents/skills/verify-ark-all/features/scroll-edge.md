@@ -1,6 +1,6 @@
 # 捲動頂欄柔化
 
-只執行使用者明確要求的項目。接入方式見 [UI 規則](../../../rules/ui-layout-design.md)。涉及校園、組織或 Harbor 時使用 `pnpm start:sandbox` 和本機測試資料。
+只執行使用者明確要求的項目。接入方式見 [UI 規則](../../../rules/ui-layout-design.md)。涉及校園、組織或 Harbor 時使用 `pnpm start:local` 和本機測試資料。
 
 ## 自動化
 

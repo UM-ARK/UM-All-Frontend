@@ -118,21 +118,21 @@ pnpm install
 
 App 和 Web 毋須配置澳大 Open Data 金鑰。新聞、活動、車位和部門名錄由 ARK 後端提供，歷史班別和學分由課程服務提供。只有後端同步工作需要校方憑證，切勿放在前端環境變數、EAS 建置設定或 Web 產物。詳見[資料使用政策](./DATA_POLICY.md)。
 
-在 UM-All-Backend 執行 `sh dev.sh`，由後端用本機憑證定期同步澳大新聞及原圖連結、車位和部門名錄。活動沿用本機資料庫。模擬器使用 `pnpm start:local`，真機使用 `pnpm start:lan:local`。歷史課表另用 course-data-parse 的本機 Worker（8787），匯入方式見該專案的 `docs/course-snapshots.md`。這些資料使用獨立的沙盒快取。
+在 UM-All-Backend 執行 `sh dev.sh`，由後端用本機憑證定期同步澳大新聞及原圖連結、車位和部門名錄。活動沿用本機資料庫。模擬器和真機均使用 `pnpm start:local`。歷史課表另用 course-data-parse 的本機 Worker（8787），匯入方式見該專案的 `docs/course-snapshots.md`。這些資料使用獨立的沙盒快取。
 
 發版前先準備後端快照和課程服務。舊版仍可能直連校方，須另行安排舊金鑰的停用時間。
 
 #### 真機連接本機 Harbor 和活動後端
 
-在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。在 UM-All-Backend 根目錄執行 `sh dev.sh` 啟動本機後端（8019），並啟動本機 Harbor（4200）。在前端目錄執行 `pnpm start:lan:local`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。
+在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。在 UM-All-Backend 根目錄執行 `sh dev.sh` 啟動本機後端（8019），並啟動本機 Harbor（4200）。在前端目錄執行 `pnpm start:local`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。
 
-指令自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和後端的局域網入口。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:lan:local` 指定本機地址，此覆寫亦適用於模擬器。
+即使只用模擬器，指令也會自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和後端的局域網入口。未能自動選取地址時，只有模擬器可用。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:local` 指定本機地址，此覆寫亦適用於模擬器。
 
 局域網入口使用 HTTP，同網絡的其他裝置也可能存取，請只用本機測試帳號，避免在校園或公共 Wi-Fi 開啟。按 Ctrl+C 會關閉 Metro 和局域網入口，保留原有本機服務。局域網代理只提供活動、推薦、組織和討論等指定路由。通知偏好、控制檯和組隊等請用模擬器。一般 `pnpm start` 不會開放這些入口。
 
 #### Harbor 本機測試
 
-未設定本機開關時，`pnpm start` 連接正式站 `https://harbor.umall.one`。本機聯測用 `pnpm start:local`，真機用 `pnpm start:lan:local`。兩者均使用本機後端 8019 和 Harbor 4200，毋須改動 `.env.local`。舊指令 `pnpm start:sandbox` 和 `pnpm start:lan:sandbox` 仍可使用。
+未設定本機開關時，`pnpm start` 連接正式站 `https://harbor.umall.one`。模擬器和真機均用 `pnpm start:local` 連接本機後端 8019 和 Harbor 4200，毋須改動 `.env.local`。
 
 1. 啟動本機 Harbor（`http://localhost:4200`），讓站台接受 `one.umall://auth/discourse` 回調及 read、write 授權。活動後端須配置本機建立話題的 system 金鑰，切勿放到 App 或 Expo 環境變數。
 2. 在 iOS 模擬器用 ARK ALL 開發版開啟澳大活動，點「發起首則討論」，用本機普通帳號登入及授權。App 自動完成密鑰交換，本機與正式站分開保存憑證。本機不申請推送權限或使用 Harbor 憑證換取正式排課登入。

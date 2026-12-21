@@ -7,6 +7,7 @@ const {resolve} = require('node:path');
 const {parseEnv} = require('node:util');
 const {isLanAddress} = require('../src/utils/localNetwork');
 const {prepareMetro} = require('./metroRuntime');
+const {watchEmulators} = require('./runWithAndroidEmulatorMetro');
 
 const root = resolve(__dirname, '..');
 const interfaces = networkInterfaces();
@@ -20,7 +21,11 @@ function selectAddress() {
     const override = (process.env.EXPO_PUBLIC_LOCAL_HOST ??
         (existsSync(file) ? parseEnv(readFileSync(file, 'utf8')).EXPO_PUBLIC_LOCAL_HOST : ''))?.trim();
     if (override) {
-        return addresses.find(entry => entry.address === override)?.address;
+        if (!addresses.some(entry => entry.address === override)) {
+            console.error('EXPO_PUBLIC_LOCAL_HOST 必須是本機可用的私人 IPv4。');
+            process.exit(1);
+        }
+        return override;
     }
     if (process.platform === 'darwin') {
         try {
@@ -39,10 +44,6 @@ function selectAddress() {
 }
 
 const host = selectAddress();
-if (!host) {
-    console.error('無法選擇局域網地址，請連接 Wi-Fi 或用 EXPO_PUBLIC_LOCAL_HOST 指定本機私人 IPv4。');
-    process.exit(1);
-}
 
 process.env.EXPO_PUBLIC_CAMPUS_SANDBOX = '1';
 const port = '8019';
@@ -70,25 +71,31 @@ function start(command, args, cwd, env = process.env) {
         children.delete(child);
         stop(code ?? 1);
     });
+    return child;
 }
 
 process.on('SIGINT', () => stop(0));
 process.on('SIGTERM', () => stop(0));
-const args = ['start', '--lan', '--dev-client', ...process.argv.slice(2)];
-prepareMetro(args, {lan: true}).then(() => {
+const args = ['start', host ? '--lan' : '--localhost', '--dev-client', ...process.argv.slice(2)];
+prepareMetro(args, {lan: Boolean(host)}).then(metro => {
     if (stopping) {return;}
-    console.log(`局域網測試使用 ${host}，開放 Harbor 4200 及後端 ${port}。只限可信網絡，按 Ctrl+C 關閉。`);
-    start('bash', ['scripts/sandbox/lan.sh', host], resolve(root, '../harbor-local'));
-    start('sh', ['api/um_events/lan.sh', host, port], resolve(root, '../UM-All-Backend'));
-    start('expo', args, root, {
+    if (host) {
+        console.log(`局域網測試使用 ${host}，開放 Harbor 4200 及後端 ${port}。只限可信網絡，按 Ctrl+C 關閉。`);
+        start('bash', ['scripts/sandbox/lan.sh', host], resolve(root, '../harbor-local'));
+        start('sh', ['api/um_events/lan.sh', host, port], resolve(root, '../UM-All-Backend'));
+    } else {
+        console.log('未能選取局域網地址，僅供模擬器使用。真機請連接私人 Wi-Fi 或指定 EXPO_PUBLIC_LOCAL_HOST。');
+    }
+    const child = start('expo', args, root, {
         ...process.env,
-        REACT_NATIVE_PACKAGER_HOSTNAME: host,
-        EXPO_PUBLIC_METRO_LAN_HOST: host,
+        REACT_NATIVE_PACKAGER_HOSTNAME: host || '127.0.0.1',
+        EXPO_PUBLIC_METRO_LAN_HOST: host || '',
         EXPO_PUBLIC_HARBOR_ENV: 'local',
         EXPO_PUBLIC_FEED_ENV: 'local',
         EXPO_PUBLIC_CAMPUS_FEED_ENABLED: '0',
         EXPO_PUBLIC_CAMPUS_SANDBOX: '1',
     });
+    watchEmulators(child, metro);
 }).catch(error => {
     console.error(error.message);
     stop(1);
