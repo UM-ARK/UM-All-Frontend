@@ -14,7 +14,7 @@ export const LANE_MIN_WIDTH = 440;
 export const MAX_LANE_COUNT = 4;
 
 const SHORT_COURSE_TITLE_MAX_LENGTH = 20;
-const MEDIUM_COURSE_TITLE_MAX_LENGTH = 36;
+const MEDIUM_COURSE_TITLE_MAX_LENGTH = 48;
 
 export const getLaneCount = availableWidth => Math.min(
     MAX_LANE_COUNT,
