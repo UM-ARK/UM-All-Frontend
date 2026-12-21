@@ -46,7 +46,7 @@ describe('Harbor 消息中心', () => {
                 value => `t:${value}`,
             ),
         ).toEqual({
-            icon: 'happy-outline',
+            icon: 'smiley',
             isAdmin: false,
             label: 't:反應',
             title: '測試話題',
@@ -63,7 +63,7 @@ describe('Harbor 消息中心', () => {
                 value => `t:${value}`,
             ),
         ).toEqual({
-            icon: 'happy-outline',
+            icon: 'smiley',
             isAdmin: false,
             label: 't:反應 · t:你的首帖',
             title: '測試話題',
@@ -115,7 +115,7 @@ describe('Harbor 消息中心', () => {
                 value => `t:${value}`,
             ),
         ).toEqual({
-            icon: 'time-outline',
+            icon: 'clock',
             isAdmin: true,
             label: 't:內容更新',
             title: 't:內容更新',

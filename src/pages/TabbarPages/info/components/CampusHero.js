@@ -2,10 +2,11 @@ import React, { memo, useContext, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
+import useFeedImageRatio from './useFeedImageRatio';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -14,13 +15,15 @@ import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 
-const HERO_BODY_HEIGHT = verticalScale(158);
-const HERO_FADE_HEIGHT = verticalScale(52);
+const HERO_BODY_HEIGHT = verticalScale(118);
+const HERO_FADE_HEIGHT = verticalScale(20);
+const needsFullImage = ratio => ratio > 0 && (ratio < 1.2 || ratio > 2.25);
 
-const CampusHero = ({ news }) => {
+const CampusHero = ({ news, active }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
-    const { bg_color, black, accentForeground, imagePlaceholder } = theme;
+    const { trueBlack, trueWhite, imagePlaceholder } = theme;
+    const reducedMotion = useAppReducedMotion();
     const { t, i18n } = useTranslation('common');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
 
@@ -35,6 +38,9 @@ const CampusHero = ({ news }) => {
             ? firstUrl.replace('http:', 'https:')
             : null;
     }, [news?.common?.imageUrls]);
+
+    const { originalRatio, onLoad } = useFeedImageRatio(heroImage);
+    const showFullImage = needsFullImage(originalRatio);
 
     const dateLabel = useMemo(() => {
         const publishDate = news?.common?.publishDate;
@@ -53,92 +59,103 @@ const CampusHero = ({ news }) => {
     const styles = useMemo(() => StyleSheet.create({
         container: {
             overflow: 'hidden',
-            backgroundColor: bg_color,
+            backgroundColor: trueBlack,
+            marginHorizontal: scale(10),
+            marginTop: verticalScale(6),
+            marginBottom: verticalScale(8),
+            borderRadius: scale(18),
         },
-        photo: { height: HERO_BODY_HEIGHT },
-        overlay: {
-            marginTop: -verticalScale(16),
-            paddingHorizontal: scale(16),
-            paddingBottom: verticalScale(2),
-        },
-        chromeFade: {
+        fullImage: {
             position: 'absolute',
-            top: 0,
             left: 0,
             right: 0,
+            top: verticalScale(6),
+            height: HERO_BODY_HEIGHT - verticalScale(6),
+            zIndex: 1,
         },
+        overlay: {
+            marginTop: HERO_BODY_HEIGHT,
+            paddingTop: verticalScale(6),
+            paddingHorizontal: scale(12),
+            paddingBottom: verticalScale(10),
+        },
+        // 同一層漸變延伸到卡片底部，避免與標題底色拼接時出現亮線。
         fade: {
             position: 'absolute',
             left: 0,
             right: 0,
+            top: HERO_BODY_HEIGHT - HERO_FADE_HEIGHT,
             bottom: 0,
-            height: HERO_FADE_HEIGHT,
         },
         title: {
             ...uiStyle.defaultText,
-            color: black.main,
-            fontWeight: 'bold',
-            fontSize: verticalScale(17),
-            lineHeight: verticalScale(23),
+            color: trueWhite,
+            fontWeight: '600',
+            fontSize: scale(15.5),
+            lineHeight: scale(20),
         },
         eyebrow: {
             ...uiStyle.defaultText,
-            color: accentForeground,
+            color: trueWhite,
             fontWeight: '600',
-            fontSize: verticalScale(12),
-            lineHeight: verticalScale(16),
+            fontSize: scale(11),
+            lineHeight: scale(15),
             marginBottom: verticalScale(2),
         },
-    }), [accentForeground, bg_color, black.main]);
+    }), [trueBlack, trueWhite]);
 
     if (!news?._id) {
         return null;
     }
 
     return (
-        <View style={styles.container}>
-            <ScalePressable
+        <View>
+            <ContentListPressable
+                kind="news"
+                contentId={news._id}
+                content={news}
+                entry="campus_hero"
+                index={0}
+                active={active}
+                style={styles.container}
                 accessibilityRole="button"
                 accessibilityLabel={[t('澳大焦點'), title].filter(Boolean).join(' ')}
                 onPress={() => {
-                    trigger();
                     navigation.navigate('NewsDetail', { data: news });
                 }}>
-                <View pointerEvents="none" style={styles.photo}>
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    {showFullImage ? (
+                        <Image
+                            source={heroImage}
+                            style={StyleSheet.absoluteFill}
+                            contentFit="cover"
+                            blurRadius={32}
+                            recyclingKey={news._id}
+                        />
+                    ) : null}
                     <Image
                         source={heroImage ? { uri: heroImage } : null}
-                        style={StyleSheet.absoluteFill}
-                        contentFit="cover"
+                        style={showFullImage ? styles.fullImage : StyleSheet.absoluteFill}
+                        contentFit={showFullImage ? 'contain' : 'cover'}
                         contentPosition="center"
                         cachePolicy="memory-disk"
                         recyclingKey={news._id}
                         placeholder={imagePlaceholder}
                         placeholderContentFit="cover"
-                        transition={200}
+                        transition={reducedMotion ? 0 : 200}
+                        onLoad={onLoad}
                         priority="high"
                     />
                     <LinearGradient
-                        colors={[bg_color, `${bg_color}F5`, `${bg_color}C2`, `${bg_color}73`, `${bg_color}29`, `${bg_color}00`]}
-                        locations={[0, 0.07, 0.23, 0.45, 0.72, 1]}
-                        style={[styles.chromeFade, { height: verticalScale(23) }]}
-                    />
-                    <LinearGradient
-                        colors={[
-                            `${bg_color}00`,
-                            `${bg_color}1A`,
-                            `${bg_color}59`,
-                            `${bg_color}B8`,
-                            `${bg_color}EB`,
-                            `${bg_color}FA`,
-                            bg_color,
-                        ]}
-                        locations={[0, 0.2, 0.4, 0.58, 0.74, 0.88, 1]}
+                        colors={[`${trueBlack}00`, `${trueBlack}28`, `${trueBlack}91`, `${trueBlack}A3`]}
+                        locations={[0, 0.1, 0.25, 1]}
                         style={styles.fade}
                     />
                 </View>
                 <View style={styles.overlay}>
                     <Text style={styles.eyebrow}>
-                        {[t('澳大焦點'), dateLabel].filter(Boolean).join(' · ')}
+                        {t('澳大焦點')}
+                        {dateLabel ? <Text style={{ fontWeight: '400', opacity: 0.85 }}>{` · ${dateLabel}`}</Text> : null}
                     </Text>
                     <View>
                         {title.length > 0 ? (
@@ -153,7 +170,8 @@ const CampusHero = ({ news }) => {
                                 numberOfLines={1}
                                 style={{
                                     ...uiStyle.defaultText,
-                                    color: black.third,
+                                    color: trueWhite,
+                                    opacity: 0.85,
                                     fontSize: verticalScale(13),
                                     lineHeight: verticalScale(18),
                                     marginTop: verticalScale(4),
@@ -163,7 +181,7 @@ const CampusHero = ({ news }) => {
                         ) : null}
                     </View>
                 </View>
-            </ScalePressable>
+            </ContentListPressable>
         </View>
     );
 };

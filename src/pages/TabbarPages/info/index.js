@@ -17,12 +17,13 @@ import {
 import PagerView from 'react-native-pager-view';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
+import { nativeSearchBarOptions } from '../../../components/nativeSearchBarOptions';
 import ScrollToTopButton from '../../../components/ScrollToTopButton';
 import ScalePressable from '../../../components/ScalePressable';
 import { SEARCH_FIELD_MIN_HEIGHT } from '../../../components/searchFieldStyles';
@@ -35,7 +36,6 @@ import { CAMPUS_DIGEST_EVENT_NAME, hasPendingDigest, isCampusDigestEnabled } fro
 import { useForeground } from '../../../utils/useForeground';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { INFO_SUBTAB_SCREEN_NAMES } from '../../../utils/navigationAnalytics';
-import { trigger } from '../../../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../../../utils/windowSizeClass';
 
 import InfoSearchOverlay from './components/InfoSearchOverlay';
@@ -53,7 +53,7 @@ const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
 const DEFAULT_ANDROID_SEGMENT_BAR_HEIGHT =
     Math.max(SEGMENTED_TAB_CONTROL_HEIGHT, SEARCH_FIELD_MIN_HEIGHT) + verticalScale(6) * 2;
-const CUSTOM_SEARCH_ICON_BUTTON_WIDTH = Math.max(44, scale(36));
+const SEARCH_BUTTON_SIZE = Math.max(44, SEGMENTED_TAB_CONTROL_HEIGHT);
 
 const InfoNativeSegmentTitle = ({
     values,
@@ -74,7 +74,7 @@ const InfoNativeSegmentTitle = ({
 
 export default function NewsScreen() {
     const { theme } = useTheme();
-    const { bg_color, black, themeColor } = theme;
+    const { bg_color } = theme;
     const { t } = useTranslation(['common', 'club', 'features']);
     const navigation = useNavigation();
     const isFocused = useIsFocused();
@@ -101,7 +101,7 @@ export default function NewsScreen() {
     const pageScrollPosition = useRef(new Animated.Value(INITIAL_TAB_INDEX)).current;
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
 
-    const [campusAway, setCampusAway] = useState(false);
+    const [campusReturnDirection, setCampusReturnDirection] = useState('up');
     const [resultsAway, setResultsAway] = useState(false);
     const [campusSearching, setCampusSearching] = useState(false);
     const [pageIndex, setPageIndex] = useState(INITIAL_TAB_INDEX);
@@ -206,7 +206,6 @@ export default function NewsScreen() {
             setHomeSearching(true);
             logToFirebase('funcUse', { funcName: 'home_search_entry' });
         }
-        trigger();
     }, []);
 
     const handleSearchChangeText = useCallback(text => {
@@ -324,29 +323,19 @@ export default function NewsScreen() {
             headerStyle: { backgroundColor: headerTransparent ? 'transparent' : bg_color },
             headerRight: undefined,
             contentStyle: { backgroundColor: bg_color },
-            headerSearchBarOptions: {
+            headerSearchBarOptions: nativeSearchBarOptions(theme, {
                 ref: nativeSearchBarRef,
                 placeholder: activeSearchPlaceholder,
-                hideWhenScrolling: false,
-                hideNavigationBar: false,
-                obscureBackground: false,
-                placement: 'integratedButton',
-                allowToolbarIntegration: false,
-                tintColor: themeColor,
-                textColor: black.main,
-                hintTextColor: black.third,
                 onFocus: handleSearchFocus,
                 onChangeText: handleNativeSearchChangeText,
                 onCancelButtonPress: handleSearchCancel,
                 onSearchButtonPress: submitSearch,
-            },
+            }),
         });
     }, [
         activeSearchPlaceholder,
         activeTabKey,
         bg_color,
-        black.main,
-        black.third,
         handleSearchCancel,
         submitSearch,
         handleNativeSearchChangeText,
@@ -358,7 +347,7 @@ export default function NewsScreen() {
         segmentOptions,
         segmentValues,
         tabPosition,
-        themeColor,
+        theme,
         useNativeHeader,
     ]);
 
@@ -395,7 +384,7 @@ export default function NewsScreen() {
     const listTopChromeHeight = useNativeHeader ? nativeHeaderHeight : androidChromeHeight;
 
     const showSharedScrollTop = activeTabKey === 'campus'
-        ? (searchingCampus ? !!searchQueries.campus?.trim() && resultsAway : campusAway)
+        ? (!searchingCampus || (!!searchQueries.campus?.trim() && resultsAway))
         : activeTabKey === 'home' && !homeSearching;
 
     return (
@@ -435,32 +424,35 @@ export default function NewsScreen() {
                         ) : (
                             <View style={styles.androidSegmentRow}>
                                 <View
-                                    style={styles.customSearchSide}
+                                    style={styles.segmentSpacer}
                                     accessibilityElementsHidden
                                     importantForAccessibility="no-hide-descendants"
                                 />
-                                <View style={styles.androidSegmentCenter}>
-                                    <View style={styles.androidSegmentWrap}>
-                                        <SegmentedTabControl
-                                            options={segmentOptions}
-                                            selectedIndex={pageIndex}
-                                            position={tabPosition}
-                                            onChange={onSegmentPress}
-                                            fullWidth
-                                        />
-                                    </View>
-                                </View>
-                                <ScalePressable
-                                    onPress={handleOpenCustomSearch}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={t('搜索', { ns: 'common' })}
-                                    style={styles.customSearchSide}>
-                                    <Ionicons
-                                        name="search"
-                                        size={scale(20)}
-                                        color={themeColor}
+                                <View style={styles.androidSegmentWrap}>
+                                    <SegmentedTabControl
+                                        options={segmentOptions}
+                                        selectedIndex={pageIndex}
+                                        position={tabPosition}
+                                        onChange={onSegmentPress}
+                                        fullWidth
                                     />
-                                </ScalePressable>
+                                </View>
+                                <View style={styles.customSearchSide}>
+                                    <ScalePressable
+                                        onPress={handleOpenCustomSearch}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={t('搜索', { ns: 'common' })}
+                                        style={styles.searchButton}>
+                                        <View style={[styles.searchCircle, { backgroundColor: theme.white }, theme.viewShadow]}>
+                                            <PhosphorFeatureIcon
+                                                weight="regular"
+                                                name="search"
+                                                size={scale(20)}
+                                                color={theme.black.main}
+                                            />
+                                        </View>
+                                    </ScalePressable>
+                                </View>
                             </View>
                         )}
                     </View>
@@ -480,7 +472,6 @@ export default function NewsScreen() {
                         <ClubPage
                             active={foreground && activeTabKey === 'club'}
                             topChromeHeight={listTopChromeHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             searchQuery={searchQueries.club}
                         />
                     ) : null}
@@ -497,13 +488,13 @@ export default function NewsScreen() {
                                 ref={homePageRef}
                                 navigation={navigation}
                                 topChromeHeight={listTopChromeHeight}
-                                useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             />
                         </View>
                     ) : null}
                     {homeSearching ? (
                         <InfoSearchOverlay topHeaderHeight={listTopChromeHeight}>
                             <SearchScreen
+                                active={foreground && activeTabKey === 'home'}
                                 navigation={navigation}
                                 searchQuery={searchQueries.home}
                                 onSelectQuery={selectSearchQuery}
@@ -518,11 +509,10 @@ export default function NewsScreen() {
                             ref={campusPageRef}
                             active={foreground && activeTabKey === 'campus'}
                             topHeaderHeight={listTopChromeHeight}
-                            useNativeLiquidGlassHeader={useNativeLiquidGlassHeader}
                             searchQuery={searchQueries.campus}
                             onSelectQuery={selectSearchQuery}
                             searching={searchingCampus}
-                            onShowReturn={setCampusAway}
+                            onReturnDirectionChange={setCampusReturnDirection}
                             onShowResultsReturn={setResultsAway}
                         />
                     ) : null}
@@ -534,6 +524,7 @@ export default function NewsScreen() {
                     viewport={viewport}
                     topInset={listTopChromeHeight}
                     visible={showSharedScrollTop}
+                    direction={activeTabKey === 'campus' && !searchingCampus ? campusReturnDirection : 'up'}
                     onScrollToTop={onScrollToTopPress}
                     style={styles.scrollTopButton}
                 />
@@ -565,20 +556,30 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         width: '100%',
     },
+    segmentSpacer: {
+        flex: 1,
+    },
     customSearchSide: {
-        width: CUSTOM_SEARCH_ICON_BUTTON_WIDTH,
-        height: SEARCH_FIELD_MIN_HEIGHT,
+        flex: 1,
+        minWidth: SEARCH_BUTTON_SIZE + scale(6),
+        alignItems: 'flex-end',
+    },
+    searchButton: {
+        width: SEARCH_BUTTON_SIZE,
+        height: SEARCH_BUTTON_SIZE,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    androidSegmentCenter: {
-        flex: 1,
-        minWidth: 0,
+    searchCircle: {
+        width: SEGMENTED_TAB_CONTROL_HEIGHT,
+        height: SEGMENTED_TAB_CONTROL_HEIGHT,
+        borderRadius: SEGMENTED_TAB_CONTROL_HEIGHT / 2,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     androidSegmentWrap: {
-        width: '100%',
-        maxWidth: scale(258),
+        width: scale(258),
+        flexShrink: 1,
     },
     pager: {
         flex: 1,

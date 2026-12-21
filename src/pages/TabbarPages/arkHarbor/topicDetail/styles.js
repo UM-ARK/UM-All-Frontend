@@ -8,11 +8,16 @@ const styles = StyleSheet.create({
     page: {
         flex: 1,
     },
+    floatingReadingBar: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        zIndex: 2,
+    },
     centeredPage: {
-        flex: 1,
-        alignItems: 'center',
+        flexGrow: 1,
         justifyContent: 'center',
-        paddingHorizontal: scale(28),
+        paddingBottom: verticalScale(24),
     },
     topicHeader: {
         paddingHorizontal: scale(16),
@@ -199,9 +204,6 @@ const styles = StyleSheet.create({
         flex: 1,
         marginLeft: scale(8),
         minWidth: 0,
-    },
-    replyPressable: {
-        borderRadius: scale(10),
     },
     replyHeader: {
         flexDirection: 'row',
@@ -624,14 +626,6 @@ const styles = StyleSheet.create({
         lineHeight: scale(16),
         marginTop: verticalScale(1),
     },
-    oneboxCopyButton: {
-        width: scale(34),
-        height: scale(34),
-        borderRadius: scale(9),
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-    },
     oneboxDescription: {
         ...uiStyle.defaultText,
         fontSize: scale(12),
@@ -817,9 +811,6 @@ const styles = StyleSheet.create({
         ...uiStyle.defaultText,
         fontSize: scale(10),
         marginLeft: scale(3),
-    },
-    skeletonBlock: {
-        borderRadius: scale(4),
     },
     skeletonContent: {
         flex: 1,
@@ -1183,53 +1174,6 @@ const styles = StyleSheet.create({
         fontSize: scale(10),
         lineHeight: scale(14),
         marginTop: verticalScale(2),
-    },
-    errorIcon: {
-        width: scale(64),
-        height: scale(64),
-        borderRadius: scale(32),
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: verticalScale(14),
-    },
-    errorTitle: {
-        ...uiStyle.defaultText,
-        fontSize: scale(18),
-        fontWeight: '700',
-        textAlign: 'center',
-    },
-    errorDescription: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        lineHeight: scale(19),
-        textAlign: 'center',
-        marginTop: verticalScale(6),
-    },
-    primaryButton: {
-        minWidth: scale(150),
-        alignItems: 'center',
-        borderRadius: scale(11),
-        marginTop: verticalScale(18),
-        paddingHorizontal: scale(18),
-        paddingVertical: verticalScale(10),
-    },
-    primaryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
-    },
-    secondaryButton: {
-        minWidth: scale(150),
-        alignItems: 'center',
-        borderRadius: scale(11),
-        marginTop: verticalScale(8),
-        paddingHorizontal: scale(18),
-        paddingVertical: verticalScale(10),
-    },
-    secondaryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '600',
     },
     courseMentionSingleWrap: {
         marginTop: verticalScale(10),

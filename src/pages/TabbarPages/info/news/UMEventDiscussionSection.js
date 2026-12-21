@@ -20,6 +20,7 @@ import {
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import {
     uiStyle,
     useTheme,
@@ -41,7 +42,6 @@ import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { UM_EVENT_DISCUSSION_ENV_MISMATCH } from '../../../../utils/pathMap';
 import { useTranslation } from 'react-i18next';
 import { isClubEventId } from '../../../../utils/eventDiscussionId';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 // 24 小時內顯示相對時間，其餘顯示日期。
@@ -304,7 +304,6 @@ export function useEventDiscussionActions({
                 outcome: 'no_target',
                 ...discussionStateParams,
             });
-            trigger('warning');
             Toast.show('此活動暫時無法建立討論，請稍後再試');
         }
     }, [actionEvent, arkEventId, eventTopicTitle, harborLogin, harborStatus, hasReplies, navigation, refreshMeta, t, topicId]);
@@ -413,18 +412,6 @@ const staticStyles = StyleSheet.create({
     separator: {
         height: StyleSheet.hairlineWidth,
     },
-    ctaButton: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: verticalScale(12),
-        paddingVertical: verticalScale(11),
-        borderRadius: scale(12),
-    },
-    ctaText: {
-        ...uiStyle.defaultText,
-        fontSize: moderateScale(14),
-        fontWeight: '700',
-    },
     emptyTitle: {
         ...uiStyle.defaultText,
         textAlign: 'center',
@@ -503,7 +490,6 @@ const UMEventDiscussionSection = ({
                         accessibilityLabel="查看全部討論"
                         hitSlop={scale(8)}
                         onPress={() => {
-                            trigger();
                             onOpenTopic?.('section_open_all');
                         }}
                         style={staticStyles.openAll}>
@@ -571,25 +557,13 @@ const UMEventDiscussionSection = ({
                             </View>
                         </View>
                     ))}
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel="進入 Harbor 查看全部討論"
-                        onPress={() => {
-                            trigger();
-                            onOpenTopic?.('section_cta_all');
-                        }}
-                        style={[
-                            staticStyles.ctaButton,
-                            { backgroundColor: theme.tonal.primary15 },
-                        ]}>
-                        <Text
-                            style={[
-                                staticStyles.ctaText,
-                                { color: theme.themeColor },
-                            ]}>
-                            進入 Harbor 查看全部討論
-                        </Text>
-                    </ScalePressable>
+                    <SheetActionButton
+                        style={{ marginTop: verticalScale(12) }}
+                        variant="tonal"
+                        label="進入 Harbor 查看全部討論"
+                        leadingIcon={<PhosphorFeatureIcon name="chat-circle" size={scale(17)} color={theme.accentForeground} />}
+                        onPress={() => onOpenTopic?.('section_cta_all')}
+                    />
                 </View>
             ) : (
                 <View>
@@ -609,25 +583,13 @@ const UMEventDiscussionSection = ({
                         ]}>
                         約同學一齊去、問下細節，或者活動後分享筆記
                     </Text>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel="發起首則討論"
-                        onPress={() => {
-                            trigger();
-                            onPrimaryAction?.('section_cta');
-                        }}
-                        style={[
-                            staticStyles.ctaButton,
-                            { backgroundColor: theme.tonal.primary15 },
-                        ]}>
-                        <Text
-                            style={[
-                                staticStyles.ctaText,
-                                { color: theme.themeColor },
-                            ]}>
-                            {hasTopic || discussion ? '發起討論' : '發起首則討論'}
-                        </Text>
-                    </ScalePressable>
+                    <SheetActionButton
+                        style={{ marginTop: verticalScale(12) }}
+                        variant="tonal"
+                        label={hasTopic || discussion ? '發起討論' : '發起首則討論'}
+                        leadingIcon={<PhosphorFeatureIcon name="chat-circle" size={scale(17)} color={theme.accentForeground} />}
+                        onPress={() => onPrimaryAction?.('section_cta')}
+                    />
                 </View>
             )}
         </View>
@@ -712,7 +674,6 @@ export const UMEventDiscussionBar = ({
                 accessibilityRole="button"
                 accessibilityLabel="參與活動討論"
                 onPress={() => {
-                    trigger();
                     onCompose?.('bar_input');
                 }}
                 style={[
@@ -741,7 +702,6 @@ export const UMEventDiscussionBar = ({
                     accessibilityRole="button"
                     accessibilityLabel="查看全部討論"
                     onPress={() => {
-                        trigger();
                         onOpenTopic?.('bar_count');
                     }}
                     style={[
@@ -767,7 +727,6 @@ export const UMEventDiscussionBar = ({
                     accessibilityRole="button"
                     accessibilityLabel="查看同學討論"
                     onPress={() => {
-                        trigger();
                         onScrollToDiscussion?.();
                     }}
                     style={[

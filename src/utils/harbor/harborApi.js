@@ -1,6 +1,7 @@
 import axios from 'axios';
 import qs from 'qs';
 
+import { createPressPrefetch } from '../pressPrefetch';
 import {
     ARK_HARBOR,
     ARK_HARBOR_ABSOLUTE_URL,
@@ -28,6 +29,7 @@ import {
     readHarborQueryCache,
     resetHarborQueryCache,
     setHarborQueryNamespaceLimit,
+    shouldPrefetchHarborQuery,
 } from './harborQueryCache';
 import { normalizeHarborWikiMeta } from './harborWiki';
 
@@ -187,6 +189,7 @@ export function setActiveHarborCredentials(credentials) {
         sessionValidationError = null;
         clearHarborDiscoveryCache();
         clearHarborComposerMetadataCache();
+        harborTopicPrefetch.clear();
         resetHarborQueryCache();
     }
 }
@@ -481,6 +484,9 @@ function normalizeCategory(category) {
         postCount: toCount(category.post_count),
         position: toNumberOrNull(category.position),
         readRestricted: Boolean(category.read_restricted),
+        // 缺少權限欄位時不能把分類當成公開。搜尋結果有時會再整理已正規化的分類。
+        publicRead: category.read_restricted === false ||
+            (category.read_restricted == null && category.publicRead === true && !category.readRestricted),
         notificationLevel: toNumberOrNull(category.notification_level),
         canCreateTopic: Boolean(category.can_create_topic),
         minimumRequiredTags: toCount(category.minimum_required_tags),
@@ -696,6 +702,10 @@ function normalizeTopicSummary(topic, context) {
     );
     const category =
         context.categoriesById.get(categoryId) || inlineCategory || null;
+    const isPublicTopic = topic?.archetype === 'regular' && topic.visible === true &&
+        !topic.deleted && !topic.deleted_at && !topic.unlisted && !topic.read_restricted &&
+        categoryId != null && category?.id === categoryId && category.publicRead === true &&
+        !inlineCategory?.readRestricted;
     const people = resolveTopicPeople(topic, context.users);
     const highestPostNumber = toNumberOrNull(topic?.highest_post_number);
     const lastReadPostNumber = toNumberOrNull(topic?.last_read_post_number);
@@ -742,6 +752,7 @@ function normalizeTopicSummary(topic, context) {
         liked: Boolean(topic?.liked),
         createdAt: topic?.created_at || '',
         lastPostedAt: topic?.last_posted_at || '',
+        wiki: Boolean(topic?.wiki),
         arkWikiMeta: normalizeHarborWikiMeta(topic?.ark_wiki_meta),
         activityAt:
             topic?.bumped_at ||
@@ -757,6 +768,11 @@ function normalizeTopicSummary(topic, context) {
         pinnedGlobally: statuses.pinnedGlobally,
         closed: statuses.closed,
         archived: statuses.archived,
+        notificationLevel: toNumberOrNull(topic?.notification_level),
+        visible: topic?.visible,
+        isPublicTopic,
+        hasBookmarks: Boolean(topic?.bookmarked),
+        firstPostId: toNumberOrNull(topic?.first_post_id),
         muted: statuses.muted,
         solved: statuses.solved,
         statuses,
@@ -1167,6 +1183,7 @@ function normalizeBookmark(bookmark, index) {
     return {
         id: String(bookmark.id || `bookmark-${index}`),
         kind: 'bookmark',
+        bookmarkableType: bookmark.bookmarkable_type,
         title: bookmark.name || bookmark.title || '',
         excerpt: stripHtml(bookmark.excerpt || bookmark.cooked),
         createdAt: bookmark.created_at || bookmark.updated_at || '',
@@ -1527,9 +1544,14 @@ function normalizeProfile(
         avatarUrl: avatarTemplate
             ? ARK_HARBOR_AVATAR_TEMPLATE(avatarTemplate)
             : matchingPreviousUser?.avatarUrl || null,
+        profileAvatarUrl: avatarTemplate
+            ? ARK_HARBOR_AVATAR_TEMPLATE(avatarTemplate, 480)
+            : matchingPreviousUser?.profileAvatarUrl || null,
         canChat:
             profile.can_chat !== false &&
             profile.has_chat_enabled !== false,
+        // can_chat_user 只表示目前帳號能否與此人聊天，與自己的 Chat 資格分開。
+        canChatUser: profile.can_chat_user,
         isUMer,
         groups,
         profile: {
@@ -1689,6 +1711,8 @@ async function buildNormalizedTopicListResult(data, page) {
 
 export async function fetchHarborTopicList({
     view = 'latest',
+    filter,
+    topicIds,
     page = 0,
     period,
     categoryId,
@@ -1706,6 +1730,8 @@ export async function fetchHarborTopicList({
     const response = await harborApi.get(path, {
         params: {
             page: normalizedPage,
+            ...(filter === 'watching' ? {state: 'watching'} : {}),
+            ...(topicIds?.length ? {topic_ids: topicIds.join(',')} : {}),
             ...(view === 'top' && period ? {period} : {}),
         },
         signal,
@@ -1775,10 +1801,15 @@ export async function fetchHarborUploadUrls(shortUrls, { signal } = {}) {
     if (!Array.isArray(response.data)) {
         throw new Error('Invalid Harbor upload lookup response');
     }
-    return response.data.map((upload, index) => ({
-        shortUrl: normalizedShortUrls[index],
-        url: ARK_HARBOR_UPLOAD_URL(upload?.url),
-    }));
+    // Harbor 會略過已刪除或無權查看的圖片，不能讓後面的圖片補到前面。
+    const complete = response.data.length === normalizedShortUrls.length;
+    return response.data.flatMap((upload, index) => {
+        const shortUrl = upload?.short_url || (complete && normalizedShortUrls[index]);
+        const url = ARK_HARBOR_UPLOAD_URL(upload?.url);
+        return normalizedShortUrls.includes(shortUrl) && /^https?:\/\//i.test(url)
+            ? [{shortUrl, url}]
+            : [];
+    });
 }
 
 export async function fetchHarborSearch({
@@ -2896,9 +2927,21 @@ export async function markHarborChatChannelRead(channelId, messageId) {
     );
 }
 
+export const HARBOR_TOPIC_FRESH_MS = 60 * 1000;
+
+// /n 會記錄瀏覽，按下時只取 /t 的 JSON，亦不帶 track_visit。
+export const harborTopicPrefetch = createPressPrefetch(
+    (id, signal) => harborApi.get(`/t/${id}.json`, {
+        params: { forceLoad: true },
+        signal,
+    }),
+    id => Number.isInteger(id) && id > 0 &&
+        shouldPrefetchHarborQuery(['topic', id], HARBOR_TOPIC_FRESH_MS),
+);
+
 export async function fetchHarborTopic(
     topicId,
-    { postNumber, signal, trackPageView = false } = {},
+    { postNumber, signal, trackPageView = false, usePrefetch = false, onFirstPost } = {},
 ) {
     const encodedTopicId = encodeURIComponent(topicId);
     const normalizedPostNumber = Number(postNumber);
@@ -2906,7 +2949,7 @@ export async function fetchHarborTopic(
         Number.isInteger(normalizedPostNumber) && normalizedPostNumber > 0
             ? `/t/${encodedTopicId}/${normalizedPostNumber}.json`
             : `/t/${encodedTopicId}.json`;
-    const topicResponse = await harborApi.get(topicPath, {
+    const visitOptions = {
         params: {
             track_visit: true,
             forceLoad: true,
@@ -2920,7 +2963,9 @@ export async function fetchHarborTopic(
             }
             : {}),
         signal,
-    });
+    };
+    const prefetched = usePrefetch && !postNumber && harborTopicPrefetch.take(topicId, signal);
+    const topicResponse = await (prefetched || harborApi.get(topicPath, visitOptions));
     let topic = topicResponse.data;
     const stream = topic?.post_stream?.stream;
     const initialPosts = topic?.post_stream?.posts;
@@ -2929,10 +2974,24 @@ export async function fetchHarborTopic(
         throw new Error('Invalid Harbor topic response');
     }
 
+    // 詳情頁才記錄瀏覽。普通帖子用 HEAD 免重傳正文，樓中樓沿用 /n 的記錄。
+    if (prefetched && !topic.is_nested_view && !signal?.aborted) {
+        void harborApi.head(topicPath, visitOptions).catch(() => {});
+    }
+
+    // /t 已有首帖，毋須等 /n 的回覆樹和分類資料才顯示正文。
+    if (onFirstPost && !signal?.aborted) {
+        const first = initialPosts.find(post => Number(post?.post_number) === 1);
+        if (first?.id && first.cooked && !first.wiki) {
+            onFirstPost(first);
+        }
+    }
+
     if (topic.is_nested_view) {
         const nestedResponse = await fetchHarborNestedTopicRoots(topicId, {
             signal,
             trackVisit: true,
+            ...(prefetched && trackPageView ? { headers: visitOptions.headers } : {}),
         });
         const nestedTopic = nestedResponse.topic;
         const opPost = nestedResponse.op_post;
@@ -2983,7 +3042,7 @@ export async function fetchHarborTopic(
 
 export async function fetchHarborNestedTopicRoots(
     topicId,
-    { page = 0, signal, sort = 'old', trackVisit = false } = {},
+    { page = 0, signal, sort = 'old', trackVisit = false, headers } = {},
 ) {
     const encodedTopicId = encodeURIComponent(topicId);
     const response = await harborApi.get(
@@ -2994,6 +3053,7 @@ export async function fetchHarborNestedTopicRoots(
                 sort,
                 ...(trackVisit ? { track_visit: true } : {}),
             },
+            ...(headers ? { headers } : {}),
             signal,
         },
     );
@@ -3294,6 +3354,8 @@ export async function createHarborPost({
     topicId,
     replyToPostNumber,
     draftKey,
+    typingDurationMs,
+    composerOpenDurationMs,
     signal,
 } = {}) {
     const payload = {
@@ -3342,6 +3404,12 @@ export async function createHarborPost({
             draftKey,
             'draft key',
         );
+    }
+    if (typingDurationMs != null) {
+        payload.typing_duration_msecs = typingDurationMs;
+    }
+    if (composerOpenDurationMs != null) {
+        payload.composer_open_duration_msecs = composerOpenDurationMs;
     }
 
     const response = await harborApi.post('/posts.json', payload, { signal });
@@ -3689,6 +3757,16 @@ export async function toggleHarborPostReaction(postId, reaction) {
     return response.data;
 }
 
+// 列表的 bookmarked 包括回覆，操作前只取首帖，避免誤刪其他樓層的收藏。
+export async function fetchHarborFirstPost(topicId, {signal} = {}) {
+    const id = normalizeHarborMutationId(topicId, 'topic id');
+    const {data} = await harborApi.get(`/posts/by_number/${id}/1.json`, {signal});
+    if (!data?.id || Number(data.topic_id) !== id || Number(data.post_number) !== 1) {
+        throw new Error('Invalid Harbor first post');
+    }
+    return data;
+}
+
 export async function createHarborPostBookmark(postId, fields = {}) {
     const id = normalizeHarborMutationId(postId, 'post id');
     const response = await harborApi.post('/bookmarks.json', {
@@ -3787,7 +3865,10 @@ export async function fetchCurrentHarborUser(credentials, previousUser = null) {
             availability,
             previousUser,
         ),
-        ...getHarborSessionChatCapability(currentUser),
+        ...getHarborSessionChatCapability(
+            currentUser,
+            profileResult.value?.data?.user,
+        ),
     };
 }
 

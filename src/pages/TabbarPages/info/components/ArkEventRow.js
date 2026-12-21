@@ -2,20 +2,22 @@ import React, { memo, useCallback, useContext, useEffect, useMemo, useState } fr
 import { StyleSheet, View } from 'react-native';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { BASE_HOST } from '../../../../utils/pathMap';
 import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
+import useHomeCardTransition from '../home/useHomeCardTransition';
+import { arkEventPrefetch } from '../utils/arkEventDetail';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import moment from 'moment-timezone';
 import { useTranslation } from 'react-i18next';
 import { moderateScale, scale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const THUMBNAIL_SIZE = scale(60);
 
@@ -68,7 +70,7 @@ const resolveCoverUri = uri => {
     return uri.startsWith('/') ? BASE_HOST + uri : `${BASE_HOST}/${uri}`;
 };
 
-const ArkEventRow = ({ event }) => {
+const ArkEventRow = ({ event, inPreview = false, transitionCopy = false, active = true, index, searching }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
     const { t } = useTranslation('common');
@@ -78,6 +80,11 @@ const ArkEventRow = ({ event }) => {
     const phase = event?.phase;
     const type = event?.type;
     const link = event?.link;
+    const reducedMotion = useAppReducedMotion();
+    const { cardRef, openDetail } = useHomeCardTransition(
+        navigation, event, !transitionCopy && !reducedMotion && !(type === 'WEBSITE' && link),
+        inPreview ? 'arkPreview' : 'arkRow',
+    );
     const title = event?.title || '';
     const clubName = event?.club_name || '';
     const coverUri = useMemo(
@@ -124,25 +131,34 @@ const ArkEventRow = ({ event }) => {
     const titleColor = isEnded ? black.third : black.second;
 
     const handlePress = useCallback(() => {
-        trigger();
         if (type === 'WEBSITE' && link) {
             logToFirebase('funcUse', { funcName: 'ark_event_website' });
             openLink(link);
             return;
         }
-        navigateAfterDismissingModals(navigation, 'EventDetail', { data: event });
-    }, [event, link, navigation, type]);
+        if (openDetail) {
+            openDetail('EventDetail', { data: event });
+        } else {
+            navigateAfterDismissingModals(navigation, 'EventDetail', { data: event });
+        }
+    }, [event, link, navigation, openDetail, type]);
 
     if (!event) {
         return null;
     }
 
-    return (
-        <ScalePressable
+    const row = (
+        <ContentListPressable
+            kind={type === 'WEBSITE' ? 'website' : 'ark'}
+            contentId={event._id}
+            content={event}
+            entry={searching ? 'ark_search' : inPreview ? 'ark_preview' : 'ark_list'}
+            index={index}
+            active={active && !transitionCopy}
             accessibilityRole="button"
             accessibilityLabel={[status.text, dateText, title, clubName].filter(Boolean).join(' ')}
             style={staticStyles.row}
-            onPress={handlePress}>
+            {...arkEventPrefetch.handlers(transitionCopy || (type === 'WEBSITE' && link) ? null : event._id, handlePress)}>
             <View style={staticStyles.textColumn}>
                 <View style={staticStyles.metaRow}>
                     <View style={[staticStyles.statusBadge, { borderColor: status.color }]}>
@@ -200,7 +216,7 @@ const ArkEventRow = ({ event }) => {
                             {clubName}
                         </Text>
                         {type === 'WEBSITE' && link ? (
-                            <Ionicons name="link" size={scale(12)} color={black.third} />
+                            <PhosphorFeatureIcon weight="regular" name="link" size={scale(12)} color={black.third} />
                         ) : null}
                     </View>
                 )}
@@ -214,13 +230,16 @@ const ArkEventRow = ({ event }) => {
                         recyclingKey={coverUri}
                         placeholder={imagePlaceholder}
                         placeholderContentFit="cover"
-                        transition={200}
+                        transition={transitionCopy ? 0 : 200}
                         onError={() => setImageError(true)}
                     />
                 </View>
             ) : null}
-        </ScalePressable>
+        </ContentListPressable>
     );
+    return openDetail ? (
+        <View ref={cardRef} collapsable={false}>{row}</View>
+    ) : row;
 };
 
 export default memo(ArkEventRow);

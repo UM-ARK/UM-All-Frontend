@@ -1,6 +1,7 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -23,9 +24,9 @@ import {
     saveLocalHarborDraft,
 } from '../../../../utils/harbor/harborDrafts';
 import {deleteHarborDraftImageFiles} from '../../../../utils/harbor/harborDraftImages';
-import {trigger} from '../../../../utils/trigger';
 import {buildHarborComposerRaw} from '../harborComposerText';
 import {prepareHarborEditBody} from './harborProEditorUtils';
+import {useHarborComposerTiming} from './useHarborComposerTiming';
 
 const AUTOSAVE_DELAY = 1200;
 
@@ -81,6 +82,9 @@ export function useHarborDraft({
     editMetadata,
     images,
     initialEditImages,
+    initialReplyDraft,
+    inlineReplyParams,
+    restoreReplyTarget,
     isComposerLoading,
     isEditingBlocked,
     isEditingFirstPost,
@@ -115,6 +119,7 @@ export function useHarborDraft({
         });
     const loadControllerRef = useRef(null);
     const draftRef = useRef(null);
+    const pendingWritesRef = useRef(0);
     const savedSignatureRef = useRef('');
     const restoredDraftLoggedRef = useRef(null);
     const draftSaveFailedRef = useRef(false);
@@ -130,6 +135,29 @@ export function useHarborDraft({
         sessionStatus === 'signedIn' && Boolean(draftKey),
     );
     const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+    // 同一話題切換回覆對象時只更新保存目標，不重新載入草稿覆蓋輸入。
+    const replyParams = inlineReplyParams ?? route.params;
+    const editParams = mode === 'edit' ? route.params : null;
+    const [previewOnly, setPreviewOnly] = useState(Boolean(initialReplyDraft));
+    const previewRef = useRef(null);
+    const replyNumber = replyParams?.replyToPostNumber;
+    useLayoutEffect(() => {
+        if (!previewOnly || isDraftLoading || !hasRestoredDraft) {
+            return;
+        }
+        // 以還原後的狀態為準，單純閱讀不應重寫圖片資料、更新時間或提示已保存。
+        const preview = previewRef.current;
+        if (!preview) {
+            previewRef.current = {raw, images, replyNumber};
+        } else if (
+            raw !== preview.raw ||
+            images !== preview.images ||
+            replyNumber !== preview.replyNumber
+        ) {
+            previewRef.current = null;
+            setPreviewOnly(false);
+        }
+    }, [hasRestoredDraft, images, isDraftLoading, previewOnly, raw, replyNumber]);
 
     const composedRaw = supportsImages
         ? buildHarborComposerRaw(raw, images)
@@ -166,8 +194,14 @@ export function useHarborDraft({
         .filter(Boolean)
         .sort()
         .join('\n');
-    const isReady = sessionStatus === 'signedIn' &&
+    const editorReady = sessionStatus === 'signedIn' &&
         !isEditingBlocked && !isComposerLoading && !isDraftLoading;
+    const isReady = !previewOnly && editorReady;
+    const timing = useHarborComposerTiming({
+        accountId,
+        draftKey,
+        enabled: editorReady && mode !== 'edit',
+    });
     // 比較時沿用編輯器的拆圖及換行規則，提交及衝突判定仍保留伺服器原文。
     const initialBody = useMemo(() => {
         if (mode !== 'edit') {
@@ -176,10 +210,10 @@ export function useHarborDraft({
         const body = prepareHarborEditBody(
             String(editMetadata.raw ?? originalText ?? ''),
             editMetadata,
-            route.params,
+            editParams,
         );
         return buildHarborComposerRaw(body.text, body.images);
-    }, [editMetadata, mode, originalText, route.params]);
+    }, [editMetadata, mode, originalText, editParams]);
     const hasDraftContent = !isReady
         ? false
         : mode === 'edit'
@@ -213,7 +247,7 @@ export function useHarborDraft({
                 topicTitle: route.params?.topicTitle || '',
                 postNumber: Number(route.params?.postNumber) || null,
                 replyToPostNumber:
-                    Number(route.params?.replyToPostNumber) || null,
+                    Number(replyParams?.replyToPostNumber) || null,
             },
         };
         if (mode === 'newTopic') {
@@ -226,9 +260,9 @@ export function useHarborDraft({
         }
         if (mode === 'reply') {
             data.categoryId = categoryId;
-            if (route.params?.replyToPostNumber) {
+            if (replyParams?.replyToPostNumber) {
                 data.reply_to_post_number = Number(
-                    route.params.replyToPostNumber,
+                    replyParams.replyToPostNumber,
                 );
             }
         }
@@ -259,6 +293,7 @@ export function useHarborDraft({
             syncStatus: 'local',
         };
     }, [
+        replyParams,
         categoryId,
         composedRaw,
         draftKey,
@@ -300,11 +335,17 @@ export function useHarborDraft({
         const record = buildDraftRecord();
         const signature = JSON.stringify(record.data);
         if (
+            pendingWritesRef.current === 0 &&
             signature === savedSignatureRef.current &&
             draftRef.current
         ) {
             return draftRef.current;
         }
+        // 開啟時間會隨閱讀增加，不納入草稿內容的變更判斷。
+        if (mode !== 'edit') {
+            record.data.appTiming = timing.snapshot();
+        }
+        pendingWritesRef.current += 1;
         try {
             const localDraft = await saveLocalHarborDraft(accountId, record, () => {
                 logToFirebase('harbor_draft', {action: 'first_save', mode});
@@ -320,6 +361,8 @@ export function useHarborDraft({
                 logHarborOperation('draft_save', 'failure', {mode, error, stage: 'local_storage'});
             }
             throw error;
+        } finally {
+            pendingWritesRef.current -= 1;
         }
     }, [
         accountId,
@@ -327,11 +370,17 @@ export function useHarborDraft({
         draftKey,
         hasDraftContent,
         mode,
+        timing,
     ]);
 
     const discardCurrentDraft = useCallback(async () => {
         if (accountId && draftKey) {
-            await deleteHarborComposerDraft(accountId, draftKey);
+            pendingWritesRef.current += 1;
+            try {
+                await deleteHarborComposerDraft(accountId, draftKey);
+            } finally {
+                pendingWritesRef.current -= 1;
+            }
         }
         draftGenerationRef.current += 1;
         savedSignatureRef.current = '';
@@ -374,7 +423,10 @@ export function useHarborDraft({
         setRestoredSignature(null);
         setHasRestoredDraft(false);
 
-        loadHarborComposerDraft(accountId, draftKey)
+        const draftRequest = initialReplyDraft?.draftKey === draftKey && !draftRef.current
+            ? Promise.resolve(initialReplyDraft)
+            : loadHarborComposerDraft(accountId, draftKey);
+        draftRequest
             .then(draft => {
                 if (
                     controller.signal.aborted ||
@@ -383,10 +435,13 @@ export function useHarborDraft({
                 ) {
                     return;
                 }
-                const data = draft.data;
+                const {appTiming, ...data} = draft.data;
                 draftRef.current = draft;
                 savedSignatureRef.current = JSON.stringify(data);
                 const restoreDraft = () => {
+                    timing.restore(appTiming);
+                    // 舊草稿只恢復回覆對象及使用者編寫的內容。
+                    restoreReplyTarget?.(data);
                     const draftText =
                         typeof data.appText === 'string'
                             ? data.appText
@@ -405,7 +460,7 @@ export function useHarborDraft({
                         const body = prepareHarborEditBody(
                             fullText,
                             editMetadata,
-                            route.params,
+                            editParams,
                             {existingImages: [...initialEditImages, ...draftImages]},
                         );
                         setRequiresWebImageEditing(body.inline);
@@ -505,7 +560,6 @@ export function useHarborDraft({
                                 {
                                     text: t('保留 App 草稿'),
                                     onPress: () => {
-                                        trigger();
                                         restoreDraft();
                                         resolve();
                                     },
@@ -514,7 +568,6 @@ export function useHarborDraft({
                                     text: t('以 Web 為準'),
                                     style: 'destructive',
                                     onPress: async () => {
-                                        trigger();
                                         try {
                                             const deleted =
                                                 await deleteHarborComposerDraft(
@@ -566,7 +619,8 @@ export function useHarborDraft({
         draftKey,
         editMetadata,
         initialEditImages,
-        route.params,
+        initialReplyDraft,
+        editParams,
         isComposerLoading,
         isEditingBlocked,
         isEditingFirstPost,
@@ -578,6 +632,7 @@ export function useHarborDraft({
         originalTitle,
         requiresCategory,
         restoreDraftImages,
+        restoreReplyTarget,
         sessionStatus,
         setCategoryId,
         setRaw,
@@ -586,6 +641,7 @@ export function useHarborDraft({
         setTitle,
         t,
         tags,
+        timing,
     ]);
 
     useEffect(() => {
@@ -597,7 +653,7 @@ export function useHarborDraft({
             return;
         }
         if (!hasDraftContent) {
-            if (draftRef.current?.data) {
+            if (draftRef.current?.data || pendingWritesRef.current > 0) {
                 autosaveTimerRef.current = setTimeout(() => {
                     discardCurrentDraft().catch(() => null);
                 }, AUTOSAVE_DELAY);
@@ -642,9 +698,39 @@ export function useHarborDraft({
         return () => subscription.remove();
     }, [hasDraftContent, saveCurrentDraft]);
 
-    // 原生返回按鈕及側滑都要在頁面移除前攔截。
+    // 詳情頁返回和分欄換帖都會卸載回覆欄。先將最後一次變更排入本機儲存，
+    // 讓草稿箱重新取得焦點時讀到最新內容，毋須中斷原生返回動畫。
+    const flushInlineDraftRef = useRef(null);
+    useLayoutEffect(() => {
+        if (!inlineReplyParams || !isReady) {
+            flushInlineDraftRef.current = null;
+            return;
+        }
+        flushInlineDraftRef.current = async () => {
+            try {
+                if (hasDraftContent) {
+                    const saved = await saveCurrentDraft();
+                    if (saved?.data && !navigation.isFocused()) {
+                        Toast.show(t('草稿已自動保存。'));
+                    }
+                } else if (draftRef.current?.data || pendingWritesRef.current > 0) {
+                    await discardCurrentDraft();
+                }
+            } catch {
+                Toast.show(t('草稿保存失敗，請稍後再試。'));
+            }
+        };
+    }, [discardCurrentDraft, hasDraftContent, inlineReplyParams, isReady, navigation, saveCurrentDraft, t]);
+    useLayoutEffect(() => () => {
+        if (flushInlineDraftRef.current && !completedRef.current) {
+            clearTimeout(autosaveTimerRef.current);
+            flushInlineDraftRef.current();
+        }
+    }, []);
+
+    // 只有獨立編輯頁需要攔截返回，等候保存或確認修改。
     usePreventRemove(
-        isReady && (hasDraftContent || Boolean(draftRef.current?.data)),
+        !inlineReplyParams && isReady && (hasDraftContent || Boolean(draftRef.current?.data)),
         ({data}) => {
             const unchangedRestoredEdit = editSignature != null &&
                 editSignature === restoredSignature &&
@@ -704,14 +790,12 @@ export function useHarborDraft({
                             text: t('繼續編輯'),
                             style: 'cancel',
                             onPress: () => {
-                                trigger();
                                 leavingRef.current = false;
                             },
                         },
                         {
                             text: t('保存草稿並退出'),
                             onPress: () => {
-                                trigger();
                                 saveAndLeave();
                             },
                         },
@@ -755,6 +839,7 @@ export function useHarborDraft({
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
+            timing,
         }),
         [
             clearDraftAfterPublish,
@@ -763,6 +848,7 @@ export function useHarborDraft({
             hasDraftContent,
             hasRestoredDraft,
             isDraftLoading,
+            timing,
         ],
     );
 }

@@ -1,7 +1,6 @@
 import React from 'react';
 
 import SegmentedTabControl from '../../../components/SegmentedTabControl';
-import { trigger } from '../../../utils/trigger';
 
 /**
  * 設置列右側分段切換器（Android／Web／舊版 iOS）：
@@ -17,7 +16,6 @@ export default function SettingSegmentControl({
             options={options}
             selectedIndex={selectedIndex}
             onChange={index => {
-                trigger('selection');
                 onChange(index);
             }}
             compact

@@ -13,22 +13,22 @@ import {StyleSheet, View} from 'react-native';
 
 import {useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
+import Skeleton from '../../../components/Skeleton';
 import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {openTeamInviteDetail} from '../../../utils/scheduling/teamInviteLink';
-import {trigger} from '../../../utils/trigger';
 import {myCardStyles} from '../../TabbarPages/my/components/myCardStyles';
 import {useTeamEvents} from '../hooks/useTeamEvents';
 import JoinTeamSheet from './JoinTeamSheet';
 import TeamScheduleEventRow from './TeamScheduleEventRow';
 import TeamScheduleIntroSheet from './TeamScheduleIntroSheet';
 import {
+    teamLoadErrorMessage,
     TeamScheduleEventSkeleton,
     TeamScheduleInlineError,
 } from './TeamScheduleStateView';
@@ -82,20 +82,16 @@ const TeamSchedulePreviewSection = forwardRef(
         );
 
         const openList = useCallback(() => {
-            trigger();
             logToFirebase('team_schedule_feature_view', {entry: 'list'});
             navigation.navigate('TeamScheduleList');
         }, [navigation]);
 
         const openIntro = useCallback(() => {
-            trigger();
             logToFirebase('team_schedule_intro_view', {});
             setIntroSheetVisible(true);
         }, []);
 
         const openCreate = useCallback(() => {
-            trigger();
-            // 讓觸覺回饋先送出，避免同步掛載重型週視圖拖慢震動時機
             requestAnimationFrame(() => {
                 logToFirebase('team_schedule_feature_view', {entry: 'create'});
                 navigation.navigate('TeamScheduleCreate');
@@ -103,7 +99,6 @@ const TeamSchedulePreviewSection = forwardRef(
         }, [navigation]);
 
         const openJoin = useCallback(() => {
-            trigger();
             logToFirebase('team_schedule_feature_view', {entry: 'join'});
             setJoinSheetVisible(true);
         }, []);
@@ -162,8 +157,9 @@ const TeamSchedulePreviewSection = forwardRef(
                         accessibilityLabel={t('了解組隊約時間')}
                         onPress={openIntro}
                         style={styles.infoButton}>
-                        <Ionicons
-                            name="information-circle-outline"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="info"
                             size={scale(16)}
                             color={theme.black.third}
                         />
@@ -230,17 +226,15 @@ const TeamSchedulePreviewSection = forwardRef(
                         {borderTopColor: theme.disabled},
                     ]}>
                     {showSkeleton ? (
-                        <View style={styles.listInner}>
-                            <TeamScheduleEventSkeleton />
-                        </View>
+                        <Skeleton>
+                            <TeamScheduleEventSkeleton iconColumn={myCardStyles.iconColumn} />
+                        </Skeleton>
                     ) : null}
 
                     {showError || showSoftError ? (
                         <View style={styles.listInner}>
                             <TeamScheduleInlineError
-                                message={
-                                    error?.message || t('無法載入')
-                                }
+                                message={teamLoadErrorMessage(error, t)}
                                 actionLabel={t('重試')}
                                 onRetry={handleRetry}
                             />

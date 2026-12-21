@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../../../components/ThemeContext';
+import Skeleton, { SkeletonBone } from '../../../../components/Skeleton';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
 import { agendaRowStyles } from './EventAgendaRow';
 import { NewsRowSeparator, newsRowStyles } from './NewsCard';
@@ -10,130 +11,55 @@ import { NewsRowSeparator, newsRowStyles } from './NewsCard';
 const DEFAULT_ROW_COUNT = 6;
 
 /** 活動行程列骨架，佈局對齊 EventAgendaRow */
-const AgendaRowSkeleton = memo(function AgendaRowSkeleton({ tonal }) {
+const AgendaRowSkeleton = memo(function AgendaRowSkeleton() {
     return (
         <View style={agendaRowStyles.row}>
             <View style={agendaRowStyles.timeColumn}>
-                <View
-                    style={[
-                        styles.timeLine,
-                        { backgroundColor: tonal.primary15 },
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.timeLineShort,
-                        { backgroundColor: tonal.primary08 },
-                    ]}
-                />
+                <SkeletonBone style={styles.timeLine} />
+                <SkeletonBone muted style={styles.timeLineShort} />
             </View>
             <View style={agendaRowStyles.textColumn}>
-                <View
-                    style={[
-                        styles.titleLine,
-                        { width: '92%', backgroundColor: tonal.primary15 },
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.titleLine,
-                        { width: '70%', backgroundColor: tonal.primary08 },
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.dateLine,
-                        { backgroundColor: tonal.primary08 },
-                    ]}
-                />
+                <SkeletonBone width="92%" style={styles.titleLine} />
+                <SkeletonBone muted width="70%" style={styles.titleLine} />
+                <SkeletonBone muted style={styles.dateLine} />
             </View>
-            <View
-                style={[
-                    agendaRowStyles.thumbnail,
-                    { backgroundColor: tonal.primary15 },
-                ]}
-            />
+            <SkeletonBone style={agendaRowStyles.thumbnail} />
         </View>
     );
 });
 
-/** 單列新聞／活動骨架，佈局對齊 NewsCard */
-const NewsRowSkeleton = memo(function NewsRowSkeleton({
-    tonal,
-    titleWidths,
-}) {
+/** 單列新聞骨架，沿用 NewsCard 的兩行標題和縮圖 */
+const NewsRowSkeleton = memo(function NewsRowSkeleton({ titleWidths }) {
     return (
         <View style={newsRowStyles.row}>
             <View style={newsRowStyles.textColumn}>
                 {titleWidths.map((width, index) => (
-                    <View
-                        key={`title-${index}`}
-                        style={[
-                            styles.titleLine,
-                            {
-                                width,
-                                backgroundColor:
-                                    index === 0
-                                        ? tonal.primary15
-                                        : tonal.primary08,
-                            },
-                        ]}
-                    />
+                    <SkeletonBone key={index} muted={index > 0} width={width} style={styles.titleLine} />
                 ))}
-                <View
-                    style={[
-                        styles.dateLine,
-                        { backgroundColor: tonal.primary08 },
-                    ]}
-                />
+                <SkeletonBone muted style={styles.dateLine} />
             </View>
-            <View
-                style={[
-                    newsRowStyles.thumbnail,
-                    { backgroundColor: tonal.primary15 },
-                ]}
-            />
+            <SkeletonBone style={newsRowStyles.thumbnail} />
         </View>
     );
 });
 
 /** 新聞頁頭條大圖骨架 */
-const TopNewsSkeleton = memo(function TopNewsSkeleton({ bg_color, tonal, height, fadeHeight }) {
+const TopNewsSkeleton = memo(function TopNewsSkeleton({ bg_color, height, fadeHeight }) {
     return (
         <View
             style={[
                 styles.topNews,
                 { height, backgroundColor: bg_color },
             ]}>
-            <View
-                style={[
-                    styles.topNewsFill,
-                    { backgroundColor: tonal.primary15 },
-                ]}
-            />
+            <SkeletonBone style={styles.topNewsFill} />
             <LinearGradient
                 colors={[`${bg_color}00`, bg_color]}
                 style={[styles.topNewsFade, { height: fadeHeight }]}
             />
             <View style={[styles.topNewsOverlay, { paddingBottom: verticalScale(14) }]}>
-                <View
-                    style={[
-                        styles.topNewsBadge,
-                        { backgroundColor: tonal.primary08 },
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.topNewsTitle,
-                        { backgroundColor: tonal.primary08 },
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.topNewsTitleShort,
-                        { backgroundColor: tonal.primary08 },
-                    ]}
-                />
+                <SkeletonBone muted style={styles.topNewsBadge} />
+                <SkeletonBone muted style={styles.topNewsTitle} />
+                <SkeletonBone muted style={styles.topNewsTitleShort} />
             </View>
         </View>
     );
@@ -155,18 +81,18 @@ const NewsListSkeleton = ({
     variant = 'news',
 }) => {
     const { theme } = useTheme();
-    const { bg_color, tonal } = theme;
+    const { bg_color } = theme;
     const titleWidthSets = [
-        ['92%', '78%', '54%'],
+        ['92%', '78%'],
         ['84%', '48%'],
-        ['90%', '82%', '46%'],
+        ['90%', '82%'],
         ['78%', '56%'],
-        ['94%', '70%', '42%'],
+        ['94%', '70%'],
         ['86%', '62%'],
     ];
 
     return (
-        <View
+        <Skeleton
             style={[
                 styles.container,
                 { paddingTop: topNewsHeight ? 0 : contentTopInset + verticalScale(5) },
@@ -174,19 +100,19 @@ const NewsListSkeleton = ({
             {topNewsHeight ? (
                 <TopNewsSkeleton
                     bg_color={bg_color}
-                    tonal={tonal}
                     height={topNewsHeight}
                     fadeHeight={topNewsFadeHeight}
                 />
             ) : null}
             {Array.from({ length: count }, (_, index) => (
                 <React.Fragment key={`news-skeleton-${index}`}>
-                    {index > 0 && <NewsRowSeparator />}
+                    {variant === 'agenda' && index % 3 === 0 ? (
+                        <SkeletonBone width="26%" height={scale(17)} style={styles.dayHeader} />
+                    ) : index > 0 && <NewsRowSeparator />}
                     {variant === 'agenda' ? (
-                        <AgendaRowSkeleton tonal={tonal} />
+                        <AgendaRowSkeleton />
                     ) : (
                         <NewsRowSkeleton
-                            tonal={tonal}
                             titleWidths={
                                 titleWidthSets[index % titleWidthSets.length]
                             }
@@ -194,7 +120,7 @@ const NewsListSkeleton = ({
                     )}
                 </React.Fragment>
             ))}
-        </View>
+        </Skeleton>
     );
 };
 
@@ -203,6 +129,11 @@ const styles = StyleSheet.create({
         flex: 1,
         width: '100%',
         alignSelf: 'stretch',
+    },
+    dayHeader: {
+        marginHorizontal: scale(16),
+        marginTop: verticalScale(14),
+        marginBottom: verticalScale(2),
     },
     titleLine: {
         height: moderateScale(15),

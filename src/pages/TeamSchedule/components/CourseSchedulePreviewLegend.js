@@ -4,7 +4,7 @@
 import React, {memo} from 'react';
 import {StyleSheet, View} from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 
@@ -21,8 +21,9 @@ const CourseSchedulePreviewLegend = ({error = null}) => {
 
     return (
         <View style={styles.wrap}>
-            <Ionicons
-                name="calendar-outline"
+            <PhosphorFeatureIcon
+                weight="regular"
+                name="calendar"
                 size={scale(18)}
                 color={theme.themeColor}
             />

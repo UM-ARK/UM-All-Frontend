@@ -13,9 +13,10 @@ import { useProgrammeLevel } from '../../contexts/ProgrammeLevelContext';
 import { useSupportUs } from '../../contexts/SupportUsContext';
 import { PROGRAMME_LEVELS } from '../../utils/courseProgramme';
 import { openLink } from '../../utils/browser';
+import { logToFirebase } from '../../utils/firebaseAnalytics';
 import {
     USUAL_Q,
-    USER_AGREE,
+    HARBOR_POLICY_LINKS,
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
@@ -38,7 +39,7 @@ import appConfig from '../../../app.json';
 /** 設置列表在寬屏下的最大寬度：單欄列表拉太寬會讓左側圖標與右側控件離得太遠 */
 const SETTINGS_CONTENT_MAX_WIDTH = 720;
 
-const SettingPage = () => {
+const SettingPage = ({ navigation }) => {
     const { theme, themeMode, setThemeMode } = useTheme();
     const { bg_color, black, themeColor, featureIconTones } = theme;
     const { t, i18n } = useTranslation(['setting', 'common']);
@@ -223,8 +224,15 @@ const SettingPage = () => {
                         grouped
                         icon="github-logo"
                         iconColor={black.second}
-                        title={t('setting:Open Source')}
+                        title={t('setting:原始碼')}
                         onPress={() => openLink(GITHUB_PAGE)}
+                    />
+                    <SettingItem
+                        grouped
+                        icon="file-text"
+                        iconColor={featureIconTones.blue.foreground}
+                        title={t('setting:第三方授權')}
+                        onPress={() => navigation.navigate('ThirdPartyNotices')}
                     />
                     <SettingItem
                         grouped
@@ -238,7 +246,10 @@ const SettingPage = () => {
                         icon="shield"
                         iconColor={featureIconTones.blue.foreground}
                         title={t('setting:Privacy Policy')}
-                        onPress={() => openLink(USER_AGREE)}
+                        onPress={() => {
+                            logToFirebase('funcUse', { funcName: 'settings_privacy', source: 'settings' });
+                            openLink(HARBOR_POLICY_LINKS.privacy + (i18n.language === 'en' ? '?language=en-US' : ''));
+                        }}
                     />
                     <SettingItem
                         grouped

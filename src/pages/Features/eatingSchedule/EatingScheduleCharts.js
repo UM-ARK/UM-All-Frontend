@@ -70,14 +70,14 @@ export const TimeChart = ({
     const sampleCount = samples.length;
     const gesture = useMemo(() => {
         const enabled = plotWidth > 0 && sampleCount > 0;
-        const selectAt = (position, feedback) => {
+        const selectAt = (position, initial) => {
             'worklet';
             const offset = (position - AXIS_LEFT) / plotWidth * span;
             const index = Math.max(0, Math.min(sampleCount - 1, Math.round(offset / SAMPLE_MINUTES)));
             const minute = startMinute + index * SAMPLE_MINUTES;
-            if (!feedback && minute === lastScrubbedMinute.get()) return;
+            if (!initial && minute === lastScrubbedMinute.get()) return;
             lastScrubbedMinute.set(minute);
-            scheduleOnRN(onSelect, minute, feedback);
+            scheduleOnRN(onSelect, minute);
         };
 
         const pan = Gesture.Pan()

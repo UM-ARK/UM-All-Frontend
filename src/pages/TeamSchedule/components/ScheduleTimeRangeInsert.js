@@ -4,7 +4,7 @@
 import React, {useCallback, useMemo, useState} from 'react';
 import {Alert, Pressable, StyleSheet, View} from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {MenuView} from '@react-native-menu/menu';
 import {useTranslation} from 'react-i18next';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
@@ -13,7 +13,6 @@ import {scale, verticalScale} from 'react-native-size-matters';
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
 import {
     WEEKDAY_SHORT_LABELS,
     formatMinuteOfDay,
@@ -47,13 +46,11 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
     );
 
     const openPicker = useCallback(target => {
-        trigger();
         setPickerTarget(target);
     }, []);
 
     const handleTimeConfirm = useCallback(
         date => {
-            trigger();
             let minute = date.getHours() * 60 + date.getMinutes();
             setPickerTarget(null);
             if (pickerTarget === 'start') {
@@ -72,7 +69,6 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
     );
 
     const handleInsert = useCallback(() => {
-        trigger();
         if (endMinute <= startMinute) {
             Alert.alert(t('無法插入'), t('結束時間須晚於開始時間。'));
             return;
@@ -88,7 +84,6 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
     }, [emptyRangeMessage, endMinute, onInsert, startMinute, t, weekday]);
 
     const handleClear = useCallback(() => {
-        trigger();
         if (endMinute <= startMinute) {
             Alert.alert(t('無法清除'), t('結束時間須晚於開始時間。'));
             return;
@@ -117,7 +112,6 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
             <MenuView
                 actions={weekdayActions}
                 onPressAction={({nativeEvent}) => {
-                    trigger();
                     setWeekday(Number(nativeEvent.event));
                 }}
                 shouldOpenOnLongPress={false}
@@ -125,7 +119,6 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('選擇星期')}
-                    onPress={() => trigger()}
                     style={({pressed}) => [
                         styles.weekdayButton,
                         pressed && {opacity: 0.7},
@@ -133,8 +126,9 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
                     <Text style={[styles.valueText, {color: theme.black.main}]}>
                         {getWeekdayShortLabel(weekday, t)}
                     </Text>
-                    <Ionicons
-                        name="chevron-down"
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="caret-down"
                         size={scale(13)}
                         color={theme.black.third}
                     />
@@ -211,7 +205,6 @@ const ScheduleTimeRangeInsert = ({onClear, onInsert, emptyRangeMessage}) => {
                 is24Hour
                 onConfirm={handleTimeConfirm}
                 onCancel={() => {
-                    trigger();
                     setPickerTarget(null);
                 }}
                 confirmTextIOS={t('確定')}

@@ -12,6 +12,7 @@ import {
 import {
     COURSE_CATALOG_STORAGE_KEYS,
     POSTGRADUATE_CATALOG_STORAGE_KEYS,
+    createCourseCatalogSession,
     getCourseCatalog,
     getCourseCatalogs,
     getPostgraduateCatalog,
@@ -198,6 +199,22 @@ describe('課程目錄跨模組同步', () => {
         await expectPlanSlots(undergraduate, catalogA.adddrop.Courses);
         await expectPlanSlots(postgraduate, catalogA.postgraduate.Courses);
         expect(axios.get).not.toHaveBeenCalled();
+    });
+
+    test('其他入口完成更新後，選課頁不會繼續使用六小時內的舊目錄', async () => {
+        await cacheCatalogs(catalogA);
+        const session = createCourseCatalogSession(undergraduate);
+        serveCatalogs(catalogA);
+        const first = await session.refresh({ force: true });
+        expect(first.adddropCatalog.revision).toBe(catalogA.adddrop.revision);
+        expect((await session.read()).adddropCatalog).toBe(first.adddropCatalog);
+        serveCatalogs(catalogB);
+        await refreshCourseCatalogs({ force: true });
+        const latest = await session.refresh();
+        expect(latest.adddropCatalog.revision).toBe(catalogB.adddrop.revision);
+        expect(latest.adddropCatalog).toEqual(catalogB.adddrop);
+        expect(latest.preenrollCatalog).toEqual(catalogB.preenroll);
+        expect(axios.get).toHaveBeenCalledTimes(4);
     });
 
     test('雲端新版立即更新教師、上課時間及新增的本科與研究生課程', async () => {

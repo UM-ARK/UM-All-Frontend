@@ -5,7 +5,7 @@ import {Platform} from 'react-native';
 import SupportUsSheet from '../SupportUsSheet';
 import {openLink} from '../../utils/browser';
 import {logToFirebase} from '../../utils/firebaseAnalytics';
-import {AFD_UMACARK, GITHUB_DONATE} from '../../utils/pathMap';
+import {GITHUB_DONATE} from '../../utils/pathMap';
 import {trigger} from '../../utils/trigger';
 
 const {createRoot} = require(require.resolve('test-renderer', {
@@ -75,13 +75,6 @@ jest.mock('../../pages/TabbarPages/info/home/search/components/PhosphorFeatureIc
     };
 });
 
-jest.mock('@react-native-vector-icons/ionicons', () => {
-    const ReactLib = require('react');
-    return function MockIonicons(props) {
-        return ReactLib.createElement('Ionicons', props);
-    };
-});
-
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({t: key => key}),
 }));
@@ -134,7 +127,7 @@ describe('SupportUsSheet', () => {
         global.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
     });
 
-    it('原生端選擇愛發電時先收起 Sheet，待 onClose 後才開啟連結並上報埋點', async () => {
+    it('原生端從首頁選擇 GitHub 捐贈頁時先收起 Sheet，待 onClose 後才開啟連結並上報埋點', async () => {
         await act(async () => {
             root.render(
                 <SupportUsSheet
@@ -145,14 +138,15 @@ describe('SupportUsSheet', () => {
             );
         });
 
-        const afdianButton = findButtonByLabel('愛發電');
-        expect(afdianButton).toBeDefined();
+        expect(findButtonByLabel('愛發電')).toBeUndefined();
+        const githubButton = findButtonByLabel('GitHub 捐贈頁');
+        expect(githubButton).toBeDefined();
 
         await act(async () => {
-            afdianButton.onPress();
+            githubButton.onPress();
         });
 
-        expect(trigger).toHaveBeenCalledTimes(1);
+        expect(trigger).not.toHaveBeenCalled();
         expect(mockSheetHide).toHaveBeenCalledTimes(1);
         expect(openLink).not.toHaveBeenCalled();
         expect(logToFirebase).not.toHaveBeenCalled();
@@ -163,11 +157,11 @@ describe('SupportUsSheet', () => {
 
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(logToFirebase).toHaveBeenCalledWith('funcUse', {
-            funcName: 'donate_afdian',
+            funcName: 'donate_github',
             source: 'home',
         });
         expect(openLink).toHaveBeenCalledWith({
-            URL: AFD_UMACARK,
+            URL: GITHUB_DONATE,
             mode: 'fullScreen',
         });
     });
@@ -219,17 +213,18 @@ describe('SupportUsSheet', () => {
             );
         });
 
-        const afdianButton = findButtonByLabel('愛發電');
+        expect(findButtonByLabel('愛發電')).toBeUndefined();
+        const githubButton = findButtonByLabel('GitHub 捐贈頁');
         await act(async () => {
-            afdianButton.onPress();
+            githubButton.onPress();
         });
 
         expect(openLink).toHaveBeenCalledWith({
-            URL: AFD_UMACARK,
+            URL: GITHUB_DONATE,
             mode: 'fullScreen',
         });
         expect(logToFirebase).toHaveBeenCalledWith('funcUse', {
-            funcName: 'donate_afdian',
+            funcName: 'donate_github',
             source: 'setting',
         });
         expect(mockSheetHide).toHaveBeenCalledTimes(1);

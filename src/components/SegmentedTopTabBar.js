@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import SegmentedTabControl, { SEGMENTED_TAB_CONTROL_HEIGHT } from './SegmentedTabControl';
-import { trigger } from '../utils/trigger';
 import { TOP_TAB_STRIP_MAX_WIDTH } from '../utils/windowSizeClass';
 
 const TAB_BAR_PADDING_TOP = verticalScale(4);
@@ -25,10 +24,7 @@ export default function SegmentedTopTabBar({ state, descriptors, navigation, pos
             canPreventDefault: true,
         });
         if (!isFocused && !event.defaultPrevented) {
-            trigger('selection');
             navigation.navigate(route.name, route.params);
-        } else if (isFocused) {
-            trigger();
         }
     };
 

@@ -3,20 +3,17 @@ import {
     ActivityIndicator,
     Animated,
     Alert,
-    Pressable,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
 
-import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
+import {useFocusEffect} from '@react-navigation/native';
+import {TideFlashList} from '../../../../components/TideRefresh';
 import PagerView from 'react-native-pager-view';
-import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
 import Toast from 'react-native-simple-toast';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -37,6 +34,7 @@ import {
     markHarborNotificationRead,
     markHarborNotificationsReadAll,
 } from '../../../../utils/harbor/harborApi';
+import {getHarborChatAccessReason} from '../../../../utils/harbor/harborChat';
 import {
     fetchHarborInboxFirstPage,
     patchHarborInboxMessageRead,
@@ -45,77 +43,18 @@ import {
     readHarborInboxFirstPage,
 } from '../../../../utils/harbor/harborInboxQueries';
 import {ARK_HARBOR_ABSOLUTE_URL, ARK_HARBOR_AVATAR} from '../../../../utils/pathMap';
-import {trigger} from '../../../../utils/trigger';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
-import {HarborReactionIcon} from '../../arkHarbor/topicDetail/HarborReactionControl';
-import HarborEmptyState from '../components/HarborEmptyState';
 import {
-    formatRelativeTime,
+    HarborBubbleListState,
+    HarborListAvatar,
+    HarborListBackground,
+    HarborListBubble,
+} from '../../arkHarbor/components/HarborBubbleList';
+import {
     getHarborInboxActor,
     getHarborNotificationPresentation,
     getHarborNotificationTarget,
 } from '../utils/harborUi';
-
-const ListSeparator = () => <View style={styles.separator} />;
-
-const HarborInboxLeading = ({
-    avatarUrl,
-    accentColor,
-    fallbackIcon,
-    reactionValue,
-    unread,
-    theme,
-}) => {
-    const [failed, setFailed] = React.useState(false);
-    React.useEffect(() => {
-        setFailed(false);
-    }, [avatarUrl]);
-    const leading =
-        avatarUrl && !failed ? (
-            <Image
-                source={{uri: avatarUrl}}
-                style={[
-                    styles.avatar,
-                    {backgroundColor: theme.trueWhite},
-                ]}
-                contentFit="cover"
-                placeholder={theme.imagePlaceholder}
-                placeholderContentFit="cover"
-                transition={200}
-                onError={() => setFailed(true)}
-            />
-        ) : (
-            <View
-                style={[
-                    styles.iconWrap,
-                    {
-                        backgroundColor: unread
-                            ? theme.tonal.primary30
-                            : theme.tonal.primary15,
-                    },
-                ]}>
-                <Ionicons
-                    name={fallbackIcon}
-                    size={scale(20)}
-                    color={accentColor}
-                />
-            </View>
-        );
-
-    return (
-        <View style={styles.leadingWrap}>
-            {leading}
-            {reactionValue ? (
-                <View style={styles.reactionBadge}>
-                    <HarborReactionIcon
-                        name={reactionValue}
-                        size={verticalScale(20)}
-                    />
-                </View>
-            ) : null}
-        </View>
-    );
-};
 
 const sortInboxItems = items => {
     return [...items].sort((a, b) => {
@@ -128,20 +67,20 @@ const HarborInboxMarkAllButton = ({
     onPress,
     themeColor,
 }) => (
-    <Pressable
+    <ScalePressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={() => {
-            trigger();
             onPress();
         }}
         style={styles.headerButton}>
-        <Ionicons
-            name="checkmark-done-outline"
+        <PhosphorFeatureIcon
+            weight="regular"
+            name="checks"
             size={scale(22)}
             color={themeColor}
         />
-    </Pressable>
+    </ScalePressable>
 );
 
 const createHarborInboxMarkAllButton = props => () => (
@@ -172,6 +111,7 @@ const useInboxList = ({
         Boolean(initialCachedPage?.hasMore),
     );
     const controllerRef = React.useRef(null);
+    const loadedUsernameRef = React.useRef(null);
     const nextPageRef = React.useRef(initialCachedPage?.nextPage ?? null);
     const loadItems = React.useCallback(
         async ({refresh = false, append = false} = {}) => {
@@ -312,6 +252,7 @@ const useInboxList = ({
                     if (!applyPage(payload)) {
                         return;
                     }
+                    loadedUsernameRef.current = username;
                     partialError = payload.partialError;
                     nextItems = payload.items;
                     const canPublishUnreadCount =
@@ -349,12 +290,14 @@ const useInboxList = ({
                             ])
                             : nextItems,
                     );
+                    return !partialError;
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
                     logHarborOperation('inbox_load', 'failure', {stage, error});
                     setLoadError(true);
                 }
+                return false;
             } finally {
                 if (!controller.signal.aborted) {
                     setIsLoading(false);
@@ -371,22 +314,27 @@ const useInboxList = ({
         ],
     );
 
-    React.useEffect(() => {
+    useFocusEffect(React.useCallback(() => {
         if (!username || !active) {
             return undefined;
         }
-        loadItems();
+        // 從審核頁返回時重新取已失效的首頁，普通返回則保留已載入的分頁。
+        if (loadedUsernameRef.current !== username ||
+            !readHarborInboxFirstPage(username, notificationFilter)) {
+            loadItems();
+        }
         return () => {
             controllerRef.current?.abort();
             controllerRef.current = null;
+            setIsLoadingMore(false);
+            setIsRefreshing(false);
         };
-    }, [active, loadItems, username]);
+    }, [active, loadItems, notificationFilter, username]));
 
     React.useEffect(() => {
         if (!active) {
+            loadedUsernameRef.current = null;
             listRef.current?.scrollToOffset({offset: 0, animated: false});
-            setIsLoadingMore(false);
-            setIsRefreshing(false);
         }
     }, [active]);
 
@@ -406,7 +354,7 @@ const HarborInboxPage = ({
     onScroll,
 }) => {
     const {theme} = useTheme();
-    const {t, i18n} = useTranslation('my');
+    const {t} = useTranslation('my');
     const {
         user,
         inboxUnreadCount,
@@ -434,11 +382,11 @@ const HarborInboxPage = ({
                 inboxUnreadCount > 0 ? (
                     <View
                         pointerEvents="none"
-                        style={[
-                            styles.filterDot,
-                            {backgroundColor: theme.unread},
-                        ]}
-                    />
+                        style={[styles.filterBadge, {backgroundColor: theme.themeColor}]}>
+                        <Text style={[styles.filterCount, {color: theme.trueWhite}]}>
+                            {inboxUnreadCount > 99 ? '99+' : inboxUnreadCount}
+                        </Text>
+                    </View>
                 ) : null,
         },
     ];
@@ -532,12 +480,10 @@ const HarborInboxPage = ({
                 {
                     text: t('取消'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('全部已讀'),
                     onPress: () => {
-                        trigger();
                         markAllNotificationsRead();
                     },
                 },
@@ -555,33 +501,12 @@ const HarborInboxPage = ({
         navigation.setOptions({
             headerTitle: t('消息中心'),
             headerRight: canMarkAllRead
-                ? isLiquidGlassSupported
-                    ? undefined
-                    : createHarborInboxMarkAllButton({
-                        accessibilityLabel: t('全部已讀'),
-                        onPress: handleMarkAllRead,
-                        themeColor: theme.black.main,
-                    })
+                ? createHarborInboxMarkAllButton({
+                    accessibilityLabel: t('全部已讀'),
+                    onPress: handleMarkAllRead,
+                    themeColor: theme.black.main,
+                })
                 : undefined,
-            unstable_headerRightItems:
-                canMarkAllRead && isLiquidGlassSupported
-                    ? () => [
-                        {
-                            type: 'button',
-                            label: t('全部已讀'),
-                            accessibilityLabel: t('全部已讀'),
-                            icon: {
-                                type: 'sfSymbol',
-                                name: 'checkmark.circle',
-                            },
-                            tintColor: theme.black.main,
-                            onPress: () => {
-                                trigger();
-                                handleMarkAllRead();
-                            },
-                        },
-                    ]
-                    : undefined,
         });
     }, [
         canMarkAllRead,
@@ -598,7 +523,6 @@ const HarborInboxPage = ({
     };
 
     const handlePress = async item => {
-        trigger();
         const isNotification = item.inboxType === 'notification';
         const presentation = isNotification
             ? getHarborNotificationPresentation(item, t)
@@ -694,6 +618,10 @@ const HarborInboxPage = ({
         } else if (target.kind === 'search') {
             navigation.navigate('HarborSearch', {query: target.query});
         } else if (target.kind === 'chat') {
+            if (getHarborChatAccessReason(user)) {
+                navigation.navigate('HarborChatList');
+                return;
+            }
             try {
                 const result = await fetchHarborChatChannels();
                 const channel = result.items.find(
@@ -710,7 +638,12 @@ const HarborInboxPage = ({
                     });
                     return;
                 }
-            } catch {}
+            } catch (error) {
+                if ([401, 403].includes(error?.response?.status)) {
+                    navigation.navigate('HarborChatList');
+                    return;
+                }
+            }
             openLink({
                 URL: ARK_HARBOR_ABSOLUTE_URL(
                     `/chat/c/-/${target.channelId}` +
@@ -730,129 +663,84 @@ const HarborInboxPage = ({
         }
     };
 
-    const renderItem = ({item}) => {
+    const renderItem = ({item, index, extraData}) => {
         const isNotification = item.inboxType === 'notification';
         const presentation = isNotification
             ? getHarborNotificationPresentation(item, t)
             : null;
-        const unread = isNotification ? !item.isRead : item.unreadCount > 0;
-        const fallbackExcerpt =
-            !isNotification
-                ? t('點擊開啟私人對話')
-                : presentation.excerpt;
-        const accentColor =
-            isNotification && presentation.isAdmin
-                ? theme.warning
-                : theme.themeColor;
-        const avatarActor = getHarborInboxActor(item);
-        const avatarUrl =
-            avatarActor.avatarUrl ||
-            (avatarActor.username
-                ? ARK_HARBOR_AVATAR(avatarActor.username)
-                : '');
+        const isUnread = isNotification ? !item.isRead : item.unreadCount > 0;
+        const actor = getHarborInboxActor(item);
+        const avatarUrl = actor.avatarUrl ||
+            (actor.username ? ARK_HARBOR_AVATAR(actor.username) : '');
+        const title = presentation?.title || item.title || t('Harbor 通知');
+        const label = presentation?.label || t('私人訊息');
+        const sender = item.actingUsername || item.data?.group_name;
+        const context = [
+            sender && sender !== title ? sender : '',
+            presentation?.isAdmin ? t('管理員') : '',
+            label,
+        ].filter(Boolean).join(' · ');
+        const excerpt = isNotification
+            ? presentation.excerpt
+            : item.excerpt || t('點擊開啟私人對話');
+        const showExcerpt = excerpt && excerpt !== sender && excerpt !== title &&
+            !label.endsWith(` · ${excerpt}`);
+        const avatar = (
+            <HarborListAvatar
+                avatarUrl={avatarUrl}
+                username={actor.username || (item.typeName === 'review' ? sender : '')}
+                icon={presentation?.icon || 'envelope'}
+                color={presentation?.isAdmin ? theme.warning : theme.themeColor}
+                reaction={isNotification ? item.reactionValue : ''}
+            />
+        );
         return (
-            <ScalePressable
-                accessibilityRole="button"
-                style={[
-                    styles.row,
-                    {
-                        backgroundColor: theme.white,
-                        borderColor: theme.themeColorUltraLight,
-                    },
-                    unread && {borderColor: theme.themeColor},
-                ]}
-                onPress={() => handlePress(item)}>
-                <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel={avatarActor.username}
-                    disabled={!avatarActor.username}
-                    onPress={event => {
-                        event.stopPropagation?.();
-                        trigger();
-                        navigation.navigate('HarborProfile', {
-                            username: avatarActor.username,
-                            mode: 'preview',
-                        });
-                    }}
-                    style={({pressed}) => [
-                        pressed && styles.avatarPressed,
-                    ]}>
-                    <HarborInboxLeading
-                        avatarUrl={avatarUrl}
-                        accentColor={accentColor}
-                        fallbackIcon={
-                            isNotification
-                                ? presentation.icon
-                                : 'mail-outline'
-                        }
-                        reactionValue={
-                            isNotification ? item.reactionValue : ''
-                        }
-                        unread={unread}
-                        theme={theme}
-                    />
-                </Pressable>
-                <View style={styles.rowContent}>
-                    <View style={styles.rowHeader}>
-                        <Text
-                            numberOfLines={1}
-                            style={[
-                                styles.rowTitle,
-                                {color: theme.black.main},
-                                unread && styles.unreadTitle,
-                            ]}>
-                            {isNotification
-                                ? presentation.title
-                                : item.title || t('Harbor 通知')}
-                        </Text>
-                        <Text
-                            style={[
-                                styles.rowTime,
-                                {color: theme.black.third},
-                            ]}>
-                            {formatRelativeTime(item.createdAt, i18n.language)}
-                        </Text>
-                    </View>
+            <HarborListBubble
+                item={item}
+                previous={extraData[index - 1]}
+                onPress={() => handlePress(item)}
+                leading={actor.username ? (
+                    <ScalePressable
+                        accessibilityRole="link"
+                        accessibilityLabel={actor.username}
+                        onPress={event => {
+                            event.stopPropagation?.();
+                            navigation.navigate('HarborProfile', {
+                                username: actor.username,
+                                mode: 'preview',
+                            });
+                        }}>
+                        {avatar}
+                    </ScalePressable>
+                ) : avatar}>
+                <View style={styles.rowHeader}>
                     <Text
-                        numberOfLines={1}
+                        numberOfLines={2}
                         style={[
-                            styles.rowType,
-                            {color: accentColor},
+                            styles.rowTitle,
+                            {color: theme.black.main},
+                            isUnread && styles.unreadTitle,
                         ]}>
-                        {isNotification
-                            ? presentation.isAdmin
-                                ? `${t('管理員')} · ${presentation.label}`
-                                : presentation.label
-                            : t('私人訊息')}
+                        {title}
                     </Text>
-                    {isNotification && !presentation.excerpt ? null : (
-                        <Text
-                            numberOfLines={2}
-                            style={[
-                                styles.rowExcerpt,
-                                {color: theme.black.third},
-                            ]}>
-                            {isNotification
-                                ? presentation.excerpt
-                                : item.excerpt || fallbackExcerpt}
-                        </Text>
-                    )}
+                    {isUnread ? (
+                        <View style={[styles.unreadDot, {backgroundColor: theme.themeColor}]} />
+                    ) : null}
                 </View>
-                {unread ? (
-                    <View
-                        style={[
-                            styles.unreadDot,
-                            {backgroundColor: theme.unread},
-                        ]}
-                    />
-                ) : (
-                    <Ionicons
-                        name="chevron-forward"
-                        size={scale(17)}
-                        color={theme.black.third}
-                    />
-                )}
-            </ScalePressable>
+                <Text
+                    numberOfLines={2}
+                    style={[
+                        styles.rowType,
+                        {color: isUnread ? theme.accentForeground : theme.black.third},
+                    ]}>
+                    {context}
+                </Text>
+                {showExcerpt ? (
+                    <Text numberOfLines={2} style={[styles.rowExcerpt, {color: theme.black.third}]}>
+                        {excerpt}
+                    </Text>
+                ) : null}
+            </HarborListBubble>
         );
     };
 
@@ -863,9 +751,9 @@ const HarborInboxPage = ({
         } = list;
         const active = index === notificationFilterIndex;
         const handleRefresh = () => {
-            trigger();
-            loadItems({refresh: true});
+            const request = loadItems({refresh: true});
             onProfileRefresh?.();
+            return request;
         };
         const handleLoadMore = () => {
             if (active && hasMore && !isLoadingMore && !isRefreshing) {
@@ -878,31 +766,21 @@ const HarborInboxPage = ({
                 <ActivityIndicator size="large" color={theme.themeColor} />
             </View>
         ) : (
-            <FlashList
+            <TideFlashList
                 ref={listRef}
                 data={items}
+                extraData={items}
                 scrollsToTop={active}
                 maintainVisibleContentPosition={{disabled: true}}
                 keyExtractor={item => item.listId || item.id}
-                contentInsetAdjustmentBehavior={
-                    embedded || isLiquidGlassSupported
-                        ? 'never'
-                        : 'automatic'
-                }
-                contentContainerStyle={[
-                    styles.content,
-                    {
-                        paddingBottom: contentBottomInset,
-                        paddingTop: 0,
-                    },
-                ]}
+                contentInsetAdjustmentBehavior="never"
+                contentContainerStyle={{paddingBottom: contentBottomInset}}
                 showsVerticalScrollIndicator={false}
                 onScroll={active ? onScroll : undefined}
                 scrollEventThrottle={16}
                 onEndReached={handleLoadMore}
                 onEndReachedThreshold={0.35}
                 renderItem={renderItem}
-                ItemSeparatorComponent={ListSeparator}
                 ListHeaderComponent={
                     loadError && items.length > 0 ? (
                         <HarborInlineRetry
@@ -913,11 +791,11 @@ const HarborInboxPage = ({
                     ) : null
                 }
                 ListEmptyComponent={
-                    <HarborEmptyState
+                    <HarborBubbleListState
                         icon={
                             loadError
-                                ? 'cloud-offline-outline'
-                                : 'notifications-off-outline'
+                                ? 'cloud-slash'
+                                : 'bell-slash'
                         }
                         title={
                             loadError
@@ -941,14 +819,8 @@ const HarborInboxPage = ({
                         }
                     />
                 }
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        onRefresh={handleRefresh}
-                    />
-                }
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}
                 ListFooterComponent={
                     isLoadingMore ? (
                         <ActivityIndicator
@@ -965,7 +837,6 @@ const HarborInboxPage = ({
         if (index === notificationFilterIndex) {
             return;
         }
-        trigger('selection');
         logToFirebase('harbor_inbox_action', {
             action: 'filter_change',
             filter: index === 1 ? 'unread' : 'all',
@@ -975,7 +846,6 @@ const HarborInboxPage = ({
 
     const handleFilterPress = index => {
         if (index === notificationFilterIndex) {
-            trigger('tap');
             return;
         }
         if (reducedMotion) {
@@ -986,17 +856,8 @@ const HarborInboxPage = ({
     };
 
     return (
-        <View
-            style={[
-                styles.container,
-                {
-                    backgroundColor: embedded
-                        ? theme.white
-                        : theme.bg_color,
-                },
-                !embedded &&
-                isLiquidGlassSupported && {paddingTop: headerHeight},
-            ]}>
+        <View style={[styles.container, !embedded && {paddingTop: headerHeight}]}>
+            <HarborListBackground headerHeight={embedded ? 0 : headerHeight} />
             <View style={[styles.listHeader, {paddingTop: contentTopInset + verticalScale(8)}]}>
                 <SegmentedTabControl
                     options={filterOptions}
@@ -1033,10 +894,17 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingBottom: verticalScale(8),
     },
-    filterDot: {
-        width: scale(5),
-        height: scale(5),
-        borderRadius: scale(2.5),
+    filterBadge: {
+        minWidth: scale(16),
+        paddingHorizontal: scale(4),
+        borderRadius: scale(9),
+        alignItems: 'center',
+    },
+    filterCount: {
+        ...uiStyle.defaultText,
+        fontSize: scale(10),
+        lineHeight: scale(16),
+        fontWeight: '600',
     },
     loading: {
         flex: 1,
@@ -1050,54 +918,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    content: {
-        paddingHorizontal: scale(14),
-        paddingTop: verticalScale(8),
-        paddingBottom: verticalScale(32),
-    },
-    row: {
-        minHeight: verticalScale(68),
-        borderRadius: scale(16),
-        borderWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: scale(10),
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(9),
-    },
-    leadingWrap: {
-        width: scale(38),
-        height: scale(38),
-    },
-    iconWrap: {
-        width: scale(38),
-        height: scale(38),
-        borderRadius: scale(12),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    avatar: {
-        width: scale(38),
-        height: scale(38),
-        borderRadius: scale(19),
-    },
-    reactionBadge: {
-        position: 'absolute',
-        right: scale(-6),
-        bottom: verticalScale(-6),
-        width: scale(22),
-        height: scale(22),
-        borderRadius: scale(11),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    avatarPressed: {
-        opacity: 0.65,
-    },
-    rowContent: {
-        flex: 1,
-        minWidth: 0,
-    },
     rowHeader: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1106,35 +926,29 @@ const styles = StyleSheet.create({
     rowTitle: {
         ...uiStyle.defaultText,
         flex: 1,
-        fontSize: scale(13),
+        fontSize: scale(14),
+        lineHeight: scale(18),
         fontWeight: '600',
     },
     unreadTitle: {
         fontWeight: '760',
     },
-    rowTime: {
-        ...uiStyle.defaultText,
-        fontSize: scale(9),
-    },
     rowType: {
         ...uiStyle.defaultText,
-        fontSize: scale(9),
-        fontWeight: '600',
-        marginTop: verticalScale(4),
+        fontSize: scale(12),
+        lineHeight: scale(16),
+        marginTop: scale(3),
     },
     rowExcerpt: {
         ...uiStyle.defaultText,
-        fontSize: scale(11),
-        lineHeight: verticalScale(16),
-        marginTop: verticalScale(2),
+        fontSize: scale(12),
+        lineHeight: scale(17),
+        marginTop: scale(2),
     },
     unreadDot: {
         width: scale(8),
         height: scale(8),
         borderRadius: scale(4),
-    },
-    separator: {
-        height: verticalScale(4),
     },
     loadingMore: {
         paddingVertical: verticalScale(16),

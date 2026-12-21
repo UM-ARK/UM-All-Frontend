@@ -194,15 +194,13 @@ export function recordCampusRead(kind, id, postNumber) {
     const isFirstRead = !reads.has(key);
     remember(key, postNumber);
     if (isFirstRead) {
-        const contentType = kind === 'um'
-            ? 'um_event'
-            : kind === 'news'
-                ? 'um_news'
-                : kind === 'ark'
-                    ? 'ark_event'
-                    : kind === 'harbor'
-                        ? 'harbor_topic'
-                        : 'other';
+        const contentType = {
+            um: 'um_event',
+            um_bulletin: 'um_bulletin',
+            news: 'um_news',
+            ark: 'ark_event',
+            harbor: 'harbor_topic',
+        }[kind] || 'other';
         logToFirebase('campus_feed_read', { content_type: contentType });
     }
     notify();

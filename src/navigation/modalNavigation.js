@@ -20,6 +20,9 @@ export function isModalPresentationRoute(route) {
     if (!route?.name) {
         return false;
     }
+    if (route.name === 'LocalCourseSheet') {
+        return true;
+    }
     if (
         route.name === 'HarborComposer' &&
         route.params?.mode === 'reply'
@@ -58,8 +61,24 @@ export function getTrailingModalPopCount(state) {
 }
 
 const getNavigationState = navigation => (
-    navigation?.getState?.() ?? navigation?.getRootState?.() ?? null
+    navigation?.getRootState?.() ?? navigation?.getState?.() ?? null
 );
+
+// 只沿當前分頁往下找。根層面板關閉後，底下的分頁仍可能有回覆彈窗。
+const getModalDismissals = state => {
+    const dismissals = [];
+    let current = state;
+    while (current?.routes?.length) {
+        const stack = !current.type || current.type === 'stack';
+        const index = current.index ?? (stack ? current.routes.length - 1 : 0);
+        const count = stack ? getTrailingModalPopCount(current) : 0;
+        if (count > 0) {
+            dismissals.push({ target: current.key, count });
+        }
+        current = current.routes[index - count]?.state;
+    }
+    return dismissals;
+};
 
 /**
  * 若目前 Stack 頂端有 Modal 頁且目標非 Modal 頁，先退掉所有頂端 Modal 再執行導航回調。
@@ -88,18 +107,10 @@ export function dismissModalsAndRun(
         return false;
     }
 
-    const popCount = getTrailingModalPopCount(getNavigationState(navigation));
-    if (popCount <= 0) {
+    const dismissals = getModalDismissals(getNavigationState(navigation));
+    if (!dismissals.length) {
         callback();
         return false;
-    }
-
-    if (typeof navigation.dispatch === 'function') {
-        navigation.dispatch(StackActions.pop(popCount));
-    } else if (typeof navigation.pop === 'function') {
-        navigation.pop(popCount);
-    } else if (typeof navigation.goBack === 'function') {
-        navigation.goBack();
     }
 
     const resolvedDelay = typeof delayMs === 'number'
@@ -108,11 +119,27 @@ export function dismissModalsAndRun(
             ? IOS_MODAL_DISMISS_DELAY_MS
             : ANDROID_MODAL_DISMISS_DELAY_MS;
 
-    if (resolvedDelay <= 0) {
-        callback();
-    } else {
-        setTimeout(callback, resolvedDelay);
-    }
+    const dismissNext = () => {
+        const next = dismissals.shift();
+        if (!next) {
+            callback();
+            return;
+        }
+        if (typeof navigation.dispatch === 'function') {
+            const action = StackActions.pop(next.count);
+            navigation.dispatch(next.target ? { ...action, target: next.target } : action);
+        } else if (typeof navigation.pop === 'function') {
+            navigation.pop(next.count);
+        } else {
+            navigation.goBack?.();
+        }
+        if (resolvedDelay <= 0) {
+            dismissNext();
+        } else {
+            setTimeout(dismissNext, resolvedDelay);
+        }
+    };
+    dismissNext();
     return true;
 }
 

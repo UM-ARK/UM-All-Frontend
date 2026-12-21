@@ -1,13 +1,16 @@
 import React from 'react';
-import { ActivityIndicator, SectionList, View } from 'react-native';
+import { View } from 'react-native';
+import { Calendar } from 'phosphor-react-native/src/icons/Calendar';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
 import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
 import Text from '../../../components/AppText';
-import ScalePressable from '../../../components/ScalePressable';
+import { TideSectionList } from '../../../components/TideRefresh';
+import PageState from '../../../components/PageState';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
-import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import ArkEventRow from './components/ArkEventRow';
+import { arkEventPrefetch } from './utils/arkEventDetail';
 import { useArkEvents } from './useArkEvents';
 import { useIsFocused } from '@react-navigation/native';
 import { useForeground } from '../../../utils/useForeground';
@@ -26,7 +29,7 @@ const ArkEvents = ({ route }) => {
 
     return (
         <View style={{ flex: 1, backgroundColor: theme.bg_color }}>
-            <SectionList
+            <TideSectionList
                 style={{ width: '100%', maxWidth: WIDE_CONTENT_MAX_WIDTH, alignSelf: 'center' }}
                 contentContainerStyle={{ paddingHorizontal: scale(12), paddingBottom: scale(36) }}
                 contentInsetAdjustmentBehavior="automatic"
@@ -39,6 +42,7 @@ const ArkEvents = ({ route }) => {
                 keyExtractor={item => item._id}
                 refreshing={loading && sections.length > 0}
                 onRefresh={refresh}
+                onScrollBeginDrag={arkEventPrefetch.cancelUnconfirmed}
                 stickySectionHeadersEnabled={false}
                 renderSectionHeader={({ section }) => (
                     <Text style={[uiStyle.defaultText, {
@@ -48,24 +52,22 @@ const ArkEvents = ({ route }) => {
                         {section.title}
                     </Text>
                 )}
-                renderItem={({ item }) => <ArkEventRow event={item} />}
-                ListEmptyComponent={loading
-                    ? <ActivityIndicator style={{ marginTop: scale(30) }} color={theme.themeColor} />
-                    : <View style={{ alignItems: 'center', marginTop: scale(30) }}>
-                        <Text style={[uiStyle.defaultText, { color: theme.black.main }]}>
-                            {error ? t('活動資料載入失敗，請檢查網絡後再試') : searchQuery ? t('沒有相關結果', { ns: 'home' }) : t('暫無活動')}
-                        </Text>
-                        {error && (
-                            <ScalePressable accessibilityRole="button" onPress={() => {
-                                trigger('tap');
-                                refresh();
-                            }}>
-                                <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>
-                                    {t('重試')}
-                                </Text>
-                            </ScalePressable>
-                        )}
-                    </View>}
+                renderItem={({ item, index }) => <ArkEventRow event={item} active={active} index={index} searching={Boolean(searchQuery)} />}
+                ListEmptyComponent={loading ? (
+                    <PageState loading tone="orange" />
+                ) : searchQuery && !error ? (
+                    <Text style={[uiStyle.defaultText, { textAlign: 'center', marginTop: scale(30), color: theme.black.third }]}>
+                        {t('沒有相關結果', { ns: 'home' })}
+                    </Text>
+                ) : (
+                    <PageState
+                        tone="orange"
+                        icon={error ? CloudSlash : Calendar}
+                        title={error ? t('活動資料載入失敗，請檢查網絡後再試') : t('暫無活動')}
+                        actionLabel={t('重試')}
+                        onAction={error ? refresh : undefined}
+                    />
+                )}
             />
         </View>
     );

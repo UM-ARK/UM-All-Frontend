@@ -10,12 +10,14 @@ import Nav from './src/Nav';
 import { uiStyle, ThemeProvider, themes } from './src/components/ThemeContext';
 import { refreshActiveCourseCatalogs } from './src/utils/checkCoursesKits';
 import { getLocalStorage } from './src/utils/storageKits';
+import { preloadFrequentFeatures } from './src/utils/customFrequentFeatures';
 
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { scale } from 'react-native-size-matters';
 import Toast, { BaseToast, ErrorToast } from 'react-native-toast-message';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
+import HarborPolicyModal from './src/components/HarborPolicyModal';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
 import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
@@ -60,6 +62,7 @@ const App = () => {
         };
 
         loadSavedTheme();
+        preloadFrequentFeatures();
     }, []);
 
     // 初始化：課程目錄檢查，並啟用與 App 同一套 GA4 的 Web Analytics（client=web）
@@ -164,6 +167,7 @@ const App = () => {
                                                 <SupportUsProvider>
                                                     <Nav />
                                                 </SupportUsProvider>
+                                                <HarborPolicyModal />
                                             </AppUpdateProvider>
                                             <HarborAuthorizationLoadingOverlay />
                                         </ReducedMotionProvider>

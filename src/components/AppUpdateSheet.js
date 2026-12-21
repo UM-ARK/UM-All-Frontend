@@ -1,8 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Platform, StyleSheet, View, useWindowDimensions} from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
-import ActionSheet, {ScrollView, SheetGestureBlocker} from './ControlledActionSheet';
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
+import ActionSheet, {BlockedScrollView as ScrollView, SheetGestureBlocker} from './ControlledActionSheet';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -16,9 +16,10 @@ import {
     isHuaweiLikeDevice,
     parseAppUpdateSections,
 } from '../utils/appUpdateKits';
-import {trigger} from '../utils/trigger';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
+import SheetActionButton from './SheetActionButton';
+import AnimatedActionIcon from './AnimatedActionIcon';
 import {uiStyle, useTheme} from './ThemeContext';
 
 const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = false, onDismissLater, onPressUpdate}) => {
@@ -67,7 +68,6 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
     }, [visible]);
 
     const hideSheet = afterClose => {
-        trigger();
         closeActionRef.current = afterClose;
         sheetRef.current?.hide();
     };
@@ -109,7 +109,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
             <View style={[styles.sheet, compactHeight && styles.compactSheet]}>
                 <View style={styles.header}>
                     <View style={[styles.badge, {backgroundColor: theme.tonal.primary15}]}>
-                        <Ionicons name="sparkles" size={scale(22)} color={theme.themeColor} accessible={false} />
+                        <PhosphorFeatureIcon weight="fill" name="sparkles" size={scale(22)} color={theme.themeColor} accessible={false} />
                     </View>
                     <View style={styles.headerText}>
                         <Text accessibilityRole="header" style={[styles.title, {color: theme.black.main}]}>
@@ -127,7 +127,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                         hitSlop={6}
                         onPress={() => hideSheet(onDismissLater)}
                         style={[styles.closeButton, {backgroundColor: theme.tonal.primary08}]}>
-                        <Ionicons name="close" size={scale(22)} color={theme.black.second} accessible={false} />
+                        <PhosphorFeatureIcon weight="regular" name="x" size={scale(22)} color={theme.black.second} accessible={false} />
                     </ScalePressable>
                 </View>
 
@@ -164,7 +164,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                                     {section.items.map((item, itemIndex) => (
                                         <View key={`${sectionIndex}-${itemIndex}-${item.text}`} style={styles.highlightRow}>
                                             {item.isBullet ? (
-                                                <Ionicons name="checkmark-circle" size={scale(15)} color={theme.themeColor} accessible={false} style={styles.highlightIcon} />
+                                                <PhosphorFeatureIcon weight="fill" name="check-circle" size={scale(15)} color={theme.themeColor} accessible={false} style={styles.highlightIcon} />
                                             ) : null}
                                             <Text style={[styles.body, styles.highlightText, {color: theme.black.second}]}>
                                                 {item.heading ? (
@@ -188,26 +188,24 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
 
                 <View style={[styles.footer, {paddingBottom: insets.bottom + verticalScale(12)}]}>
                     <View style={[styles.updateActions, compactHeight && styles.compactUpdateActions]}>
-                        <ScalePressable
-                            accessibilityRole="button"
+                        <SheetActionButton
+                            label={primaryLabel}
+                            compact={compactHeight}
+                            style={compactHeight && styles.compactUpdateButton}
+                            leadingIcon={isAndroid ? <PhosphorFeatureIcon weight="regular" name={googlePlayAvailable ? 'google-play-logo' : 'globe'} size={scale(18)} color={theme.trueWhite} accessible={false} /> : null}
+                            trailingIcon={!isAndroid ? <AnimatedActionIcon name="open" size={scale(17)} color={theme.trueWhite} /> : null}
                             onPress={() => handlePressUpdate(primaryUrl)}
-                            style={[styles.button, styles.updateButton, compactHeight && styles.compactUpdateButton, {backgroundColor: theme.themeColor}]}>
-                            {isAndroid ? (
-                                <Ionicons name={googlePlayAvailable ? 'logo-google-playstore' : 'globe-outline'} size={scale(18)} color={theme.trueWhite} accessible={false} />
-                            ) : null}
-                            <Text style={[styles.buttonText, {color: theme.trueWhite}]}>{primaryLabel}</Text>
-                        </ScalePressable>
+                        />
 
                         {secondaryChannel ? (
-                            <ScalePressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                variant="tonal"
+                                label={googlePlayAvailable ? t('前往官網下載更新') : t('前往 GitHub 下載 APK')}
+                                compact={compactHeight}
+                                style={compactHeight && styles.compactUpdateButton}
+                                leadingIcon={<PhosphorFeatureIcon weight="regular" name={secondaryChannel.icon} size={scale(18)} color={theme.accentForeground} accessible={false} />}
                                 onPress={() => handlePressUpdate(secondaryChannel.url)}
-                                style={[styles.button, styles.updateButton, compactHeight && styles.compactUpdateButton, {backgroundColor: theme.tonal.primary15}]}>
-                                <Ionicons name={secondaryChannel.icon} size={scale(18)} color={theme.themeColor} accessible={false} />
-                                <Text style={[styles.buttonText, {color: theme.themeColor}]}>
-                                    {googlePlayAvailable ? t('前往官網下載更新') : t('前往 GitHub 下載 APK')}
-                                </Text>
-                            </ScalePressable>
+                            />
                         ) : null}
                     </View>
 
@@ -221,7 +219,7 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                                             accessibilityRole="link"
                                             onPress={() => handlePressUpdate(channel.url)}
                                             style={styles.channel}>
-                                            <Ionicons name={channel.icon} size={scale(15)} color={theme.themeColor} accessible={false} />
+                                            <PhosphorFeatureIcon weight="regular" name={channel.icon} size={scale(15)} color={theme.themeColor} accessible={false} />
                                             <Text style={[styles.detail, styles.channelLabel, {color: theme.themeColor}]}>{t(channel.label)}</Text>
                                         </ScalePressable>
                                     ))}
@@ -231,9 +229,11 @@ const AppUpdateSheet = ({visible, serverInfo, localVersion, isPreviewMode = fals
                         </View>
                     ) : null}
 
-                    <ScalePressable accessibilityRole="button" onPress={() => hideSheet(onDismissLater)} style={styles.button}>
-                        <Text style={[styles.body, styles.center, {color: theme.black.third}]}>{t('稍後再說')}</Text>
-                    </ScalePressable>
+                    <SheetActionButton
+                        variant="text"
+                        label={t('稍後再說')}
+                        onPress={() => hideSheet(onDismissLater)}
+                    />
                     {isPreviewMode ? (
                         <Text style={[styles.detail, styles.center, {color: theme.black.third}]}>
                             {t('目前為測試預覽模式，可於設定頁隨時關閉。')}
@@ -271,12 +271,9 @@ const styles = StyleSheet.create({
     highlightText: {flex: 1, lineHeight: scale(18)},
     body: {...uiStyle.defaultText, fontSize: scale(13)},
     detail: {...uiStyle.defaultText, fontSize: scale(11)},
-    button: {alignItems: 'center', borderRadius: scale(12), justifyContent: 'center', minHeight: tapHeight, paddingHorizontal: scale(12), paddingVertical: verticalScale(6)},
-    updateButton: {flexDirection: 'row', gap: scale(8)},
     updateActions: {gap: verticalScale(8)},
     compactUpdateActions: {flexDirection: 'row'},
     compactUpdateButton: {flex: 1},
-    buttonText: {...uiStyle.defaultText, flexShrink: 1, fontSize: scale(14), fontWeight: '700', textAlign: 'center'},
     footer: {gap: verticalScale(8)},
     downloadOptions: {gap: verticalScale(2)},
     channelRow: {flexDirection: 'row', flexWrap: 'wrap', gap: scale(8), justifyContent: 'center'},

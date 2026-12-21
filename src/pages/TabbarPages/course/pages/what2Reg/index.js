@@ -6,24 +6,22 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import { Alert, Animated, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Animated, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 import { useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
-import { t } from 'i18next';
+import i18n, { t } from 'i18next';
 import lodash from 'lodash';
 
 import Text from '../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
-import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../../utils/trigger';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { openLink } from '../../../../../utils/browser';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
-import { USER_AGREE, getOfficialCourseSearchUrl, WHAT_2_REG } from '../../../../../utils/pathMap';
+import { HARBOR_POLICY_LINKS, getOfficialCourseSearchUrl, WHAT_2_REG } from '../../../../../utils/pathMap';
 import { COURSE_TIMETABLE_SEGMENT } from '../../../../../utils/courseNavigation';
 import {
     WINDOW_BREAKPOINTS,
@@ -32,24 +30,25 @@ import {
 import { useCourseChrome } from '../../context/CourseChromeContext';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import PlanCapsule from '../../components/PlanCapsule';
-import TopScrollEdgeBackdrop, {
-    SCROLL_EDGE_FADE_HEIGHT,
-} from '../../../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../../../components/AndroidScrollIndicator';
+import { isLiquidGlassSupported } from '../../../../../utils/glassEffect';
 
 import CourseCard from './components/CourseCard';
+import LocalCourseSheet from './components/LocalCourseSheet';
+import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
+import { openLocalCourse } from '../../utils/courseInfoMenu';
 import useCourseFiltering, {
     getSectionFilterStatus,
 } from './hooks/useCourseFiltering';
 import useCourseFilterStorage from './hooks/useCourseFilterStorage';
 import useCourseSearch from './hooks/useCourseSearch';
-import useFirstLetterNav from './hooks/useFirstLetterNav';
 import FilterPanel from './components/FilterPanel';
 import SearchBarSection from './components/SearchBarSection';
 import {
     SEARCH_FIELD_MIN_HEIGHT,
     TOP_SEGMENT_SEARCH_GAP,
 } from '../../../../../components/searchFieldStyles';
-import FirstLetterNav from './components/FirstLetterNav';
 import { unitMap, depaMap, geClassMap } from './constants/maps';
 import { adpeMap, CMGEList, dayList, defaultFilterOptions, defaultTimeFilter, modeENStr } from './constants/options';
 import {
@@ -64,19 +63,16 @@ import {
     PROGRAMME_LEVELS,
 } from '../../../../../utils/courseProgramme';
 
-const COURSE_CARD_GAP = scale(10);
+const COURSE_CARD_GAP = scale(7);
+const COURSE_HEADER_GAP = scale(10);
 const COURSE_GRID_HORIZONTAL_PADDING = scale(10);
-/** 捲動探測線：卡片頂端越過「浮層底邊 + 此距離」即視為已捲到該字母 */
-const LETTER_PROBE_MARGIN = scale(24);
-/** 點字母觸發的程式捲動期間鎖住 scroll-spy，避免高亮被中途區段覆寫 */
-const PROGRAMMATIC_SCROLL_LOCK_MS = 700;
 /** 寬屏左欄寬度：固定一台手機的寬度，讓篩選面板沿用手機排版 */
 const FILTER_PANE_WIDTH = 360;
 
 const CourseRowSeparator = () => <View style={{ height: COURSE_CARD_GAP }} />;
 const getRowKey = entries => entries[0].key;
 
-// Expo MenuView 的 SwiftUI Host 無法隨 Flexbox 拉伸，同行卡片仍須對齊最高的一張。
+// 同行卡片對齊最高的一張。
 const CourseCardRow = ({
     entries,
     availableWidth,
@@ -87,27 +83,11 @@ const CourseCardRow = ({
     sectionInfoByCode,
     facultyFilter,
     onResultClick,
-    letterShakeTarget,
 }) => {
-    const [measuredHeights, setMeasuredHeights] = useState({});
-    const isRowMeasured = entries.every(entry => measuredHeights[entry.key] > 0);
-    const rowHeight = isRowMeasured
-        ? Math.max(...entries.map(entry => measuredHeights[entry.key]))
-        : undefined;
-
-    const handleMeasureHeight = useCallback((key, height) => {
-        setMeasuredHeights(currentHeights => {
-            if (Math.abs((currentHeights[key] || 0) - height) <= 0.5) {
-                return currentHeights;
-            }
-            return { ...currentHeights, [key]: height };
-        });
-    }, []);
-
     return (
         <View style={{
             flexDirection: 'row',
-            alignItems: 'flex-start',
+            alignItems: 'stretch',
             columnGap: COURSE_CARD_GAP,
             paddingHorizontal: COURSE_GRID_HORIZONTAL_PADDING,
         }}>
@@ -122,16 +102,9 @@ const CourseCardRow = ({
                         courseMode={courseMode}
                         historicalPeriod={historicalPeriod}
                         cardWidth={getCourseCardWidth(entry.span, availableWidth, COURSE_CARD_GAP, columnCount)}
-                        cardHeight={rowHeight}
-                        onMeasureHeight={height => handleMeasureHeight(entry.key, height)}
                         sectionInfo={sectionInfoByCode.get(courseCode)}
                         facultyFilter={facultyFilter}
                         onResultClick={onResultClick}
-                        shakeNonce={
-                            letterShakeTarget?.courseCode === courseCode
-                                ? letterShakeTarget.nonce
-                                : undefined
-                        }
                     />
                 );
             })}
@@ -166,20 +139,10 @@ const What2Reg = ({ isSplitPane = false }) => {
     const [courseGridWidth, setCourseGridWidth] = useState(0);
     // 可用寬度每 440px 開一條「車道」，卡片仍維持手機上的 1/3、1/2、全寬三檔
     const courseGridColumnCount = getLaneCount(courseGridWidth) * LANE_COLUMN_COUNT;
-    // 右側首字母跳轉後，讓該字母第一張課程卡短抖一次（nonce 可重複點同一字母）
-    const [letterShakeTarget, setLetterShakeTarget] = useState(null);
-    const letterShakeTimerRef = useRef(null);
 
     const textInputRef = useRef(null);
-    const reducedMotion = useAppReducedMotion();
-    const courseListRef = useRef(null);
     const scrollY = useRef(new Animated.Value(0)).current;
     const rightScrollY = useRef(new Animated.Value(0)).current;
-    // 側邊字母導航的 scroll-spy：字母高亮跟住捲動走
-    const [activeLetter, setActiveLetter] = useState(null);
-    const activeLetterRef = useRef(null);
-    const isProgrammaticScrollRef = useRef(false);
-    const programmaticScrollTimerRef = useRef(null);
     const [searchHeaderHeight, setSearchHeaderHeight] = useState(SEARCH_FIELD_MIN_HEIGHT + TOP_SEGMENT_SEARCH_GAP);
     const { topChromeHeight, useNativeLiquidGlassHeader } = useCourseChrome();
     const totalSearchHeaderHeight = topChromeHeight + searchHeaderHeight;
@@ -191,7 +154,7 @@ const What2Reg = ({ isSplitPane = false }) => {
     // iOS 原生 Tab 疊在場景上（含非液態玻璃）；Android JS Tab 已把內容推到 Tab 上方
     const tabBarOverlay = overlayTabBarOffset(tabBarHeight);
     const floatingBottom = tabBarOverlay + verticalScale(10);
-    const scrollIndicatorBottom = tabBarOverlay ? floatingBottom : 0;
+    const scrollIndicatorBottom = isLiquidGlassSupported ? tabBarHeight : 0;
     // 頂部安全區與切換欄浮於頁面之上，實際預留高度由 CourseChromeContext 的 topChromeHeight 提供
 
     // 課程資料、模擬課表與衝突狀態一律取自容器的 CoursePlanProvider，
@@ -200,12 +163,11 @@ const What2Reg = ({ isSplitPane = false }) => {
         programmeLevel,
         courseMode,
         setCourseMode,
-        planScope,
         preenrollCatalog,
         adddropCourseList,
         postgraduateCourseList,
         activeCourseList,
-        courseTimeList,
+        sectionsByCourseCode,
         catalogMetadata,
         coursePeriodOptions,
         activeCoursePeriod,
@@ -244,7 +206,7 @@ const What2Reg = ({ isSplitPane = false }) => {
         adddropCourseList,
         postgraduateCourseList,
         filterOptions,
-        courseTimeList,
+        sectionsByCourseCode,
         timeFilter,
         recommendationOnly,
         planCourseCodes,
@@ -254,13 +216,14 @@ const What2Reg = ({ isSplitPane = false }) => {
     const {
         inputText,
         inputOK,
+        canSearch: meetsSearchThreshold,
         setInputText,
         clearInput,
         searchFilterCourse,
     } = useCourseSearch({
         offerCourseList,
-        adddropCourses: courseTimeList,
-        adddropCourseList: activeCourseList,
+        sectionsByCourseCode,
+        activeCourseList,
     });
 
     // 搜尋時隱藏篩選面板，不套用星期／時段及推薦篩選。
@@ -275,7 +238,7 @@ const What2Reg = ({ isSplitPane = false }) => {
         pendingSearch.current = null;
         logToFirebase('course_search');
     }, []);
-    const canSearch = searchFilterCourse != null && inputText.trim().length > 0;
+    const canSearch = meetsSearchThreshold && inputText.trim().length > 0;
     useEffect(() => {
         if (!canSearch) {
             return;
@@ -293,14 +256,33 @@ const What2Reg = ({ isSplitPane = false }) => {
         hasManualFilter.current = true;
         logToFirebase('course_filter', { filter_type: filterType });
     }, []);
-    const onResultClick = useCallback(fromSearch => {
+    const inspector = useLocalCourseInspector();
+    const [detailParams, setDetailParams] = useState(null);
+    const closeDetail = useCallback(() => setDetailParams(null), []);
+    const onResultClick = useCallback((fromSearch, params) => {
         if (fromSearch) {
             flushSearch();
         }
         logToFirebase('course_result_click', {
             result_source: fromSearch ? 'search' : hasManualFilter.current ? 'filter' : 'default',
         });
-    }, [flushSearch]);
+        // 預選搜尋亦可能命中只在增退選開設的課程。
+        const detail = fromSearch && params.catalogSource === 'preenroll' &&
+            !preenrollCatalog?.Courses?.some(item => item['Course Code'] === params.courseCode)
+            ? { ...params, catalogSource: 'adddrop' }
+            : params;
+        if (detail.catalogSource !== 'preenroll') {
+            logToFirebase('checkCourse', { courseCode: params.courseCode, action: 'section' });
+        }
+        if (Platform.OS === 'web') {
+            openLocalCourse({ navigation, inspector, params: detail });
+            return;
+        }
+        Keyboard.dismiss();
+        // 詳情會列出全部班別，同一班的多個上課時段只計一次。
+        const slots = detail.catalogSource === 'preenroll' ? [] : slotsByCourseCode[detail.courseCode] || [];
+        setDetailParams({ ...detail, sectionCount: new Set(slots.map(slot => slot.Section)).size });
+    }, [flushSearch, inspector, navigation, preenrollCatalog, slotsByCourseCode]);
 
     const visibleCourseList = hasSearchResult ? searchFilterCourse : filterCourseList;
     const showSectionStatuses = !hasSearchResult && (isTimeFilterActive || isRecommendationFilterActive);
@@ -365,65 +347,9 @@ const What2Reg = ({ isSplitPane = false }) => {
     const rows = useMemo(() => (
         gridReady ? groupCourseCardsByRow(visibleCourseList || [], courseGridColumnCount) : []
     ), [courseGridColumnCount, gridReady, visibleCourseList]);
-    const { firstLetterList, letterTargets } = useFirstLetterNav(rows);
     const headerInset = isExpanded ? topChromeHeight : totalSearchHeaderHeight;
-
-    const updateActiveLetter = useCallback(offsetY => {
-        const list = courseListRef.current;
-        if (!list || isProgrammaticScrollRef.current || firstLetterList.length === 0) {
-            return;
-        }
-
-        // FlashList 的行座標由第一行起計，須扣除頂部留白及窄屏篩選面板。
-        const probeY = offsetY + headerInset + LETTER_PROBE_MARGIN - list.getFirstItemOffset();
-        let nextLetter = firstLetterList[0];
-        for (const letter of firstLetterList) {
-            const layout = list.getLayout(letterTargets.get(letter).rowIndex);
-            if (!layout || layout.y > probeY) {
-                break;
-            }
-            nextLetter = letter;
-        }
-
-        if (nextLetter !== activeLetterRef.current) {
-            activeLetterRef.current = nextLetter;
-            setActiveLetter(nextLetter);
-        }
-    }, [firstLetterList, headerInset, letterTargets]);
-
-    const refreshActiveLetter = useCallback(() => {
-        updateActiveLetter(courseListRef.current?.getAbsoluteLastScrollOffset() ?? 0);
-    }, [updateActiveLetter]);
-
-    const finishProgrammaticScroll = useCallback(() => {
-        if (programmaticScrollTimerRef.current) {
-            clearTimeout(programmaticScrollTimerRef.current);
-            programmaticScrollTimerRef.current = null;
-        }
-        isProgrammaticScrollRef.current = false;
-    }, []);
-
-    const armProgrammaticScroll = useCallback(() => {
-        isProgrammaticScrollRef.current = true;
-        if (programmaticScrollTimerRef.current) {
-            clearTimeout(programmaticScrollTimerRef.current);
-        }
-        // 部分平台 animated scrollTo 未必觸發 momentum end，逾時後恢復 scroll-spy
-        programmaticScrollTimerRef.current = setTimeout(
-            finishProgrammaticScroll,
-            PROGRAMMATIC_SCROLL_LOCK_MS,
-        );
-    }, [finishProgrammaticScroll]);
-
-    useEffect(() => {
-        refreshActiveLetter();
-    }, [refreshActiveLetter]);
-
-    useEffect(() => () => {
-        if (programmaticScrollTimerRef.current) {
-            clearTimeout(programmaticScrollTimerRef.current);
-        }
-    }, []);
+    const { indicator: gridIndicator, updateIndicator: updateGrid } = useAndroidScrollIndicator(headerInset);
+    const { indicator: filterIndicator, updateIndicator: updateFilter } = useAndroidScrollIndicator(totalSearchHeaderHeight);
 
     /**
      * 更新篩選選項並同步到本地緩存
@@ -469,7 +395,6 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, [courseMode, isPostgraduate]);
 
     const onPressSearchAction = useCallback(eventId => {
-        trigger();
         const normalizedCode = inputText.trim().toUpperCase();
         const catalogCourse = [activeCourseList, preenrollCatalog?.Courses]
             .some(rows => rows?.some(item =>
@@ -503,20 +428,18 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, [activeCourseList, inputText, isPostgraduate, navigation, preenrollCatalog, searchHost]);
 
     const onClearInput = useCallback(() => {
-        trigger();
         clearInput();
         setTimeout(() => {
             textInputRef.current?.focus();
         }, 0);
     }, [clearInput]);
 
-    const handleUserAgreePress = useCallback(() => {
-        trigger();
-        openLink(USER_AGREE);
+    const handleUserAgreePress = useCallback(kind => {
+        logToFirebase('funcUse', { funcName: kind === 'terms' ? 'course_terms' : 'course_privacy', source: 'what2reg' });
+        openLink(HARBOR_POLICY_LINKS[kind] + (i18n.language === 'en' ? '?language=en-US' : ''));
     }, []);
 
     const handleOpenTimetable = useCallback(() => {
-        trigger();
         navigation.navigate(COURSE_TIMETABLE_SEGMENT);
     }, [navigation]);
 
@@ -534,38 +457,6 @@ const What2Reg = ({ isSplitPane = false }) => {
         }
     }, [activeCoursePeriod, selectCoursePeriod, trackFilter]);
 
-    useEffect(() => () => {
-        if (letterShakeTimerRef.current) {
-            clearTimeout(letterShakeTimerRef.current);
-        }
-    }, []);
-
-    const onScrollToLetter = useCallback(letter => {
-        const target = letterTargets.get(letter);
-        if (!target) {
-            return;
-        }
-        trigger();
-        const { rowIndex, courseCode } = target;
-        // 先高亮目標字母，並鎖住 scroll-spy，避免捲動途中被中途區段覆寫
-        activeLetterRef.current = letter;
-        setActiveLetter(letter);
-        armProgrammaticScroll();
-        courseListRef.current?.scrollToIndex({
-            index: rowIndex,
-            viewOffset: -headerInset,
-            animated: !reducedMotion,
-        });
-        // 等滾動動畫大致到位後再抖，避免動畫在螢幕外播完
-        if (letterShakeTimerRef.current) {
-            clearTimeout(letterShakeTimerRef.current);
-        }
-        letterShakeTimerRef.current = setTimeout(() => {
-            letterShakeTimerRef.current = null;
-            setLetterShakeTarget({ courseCode, nonce: Date.now() });
-        }, 320);
-    }, [armProgrammaticScroll, headerInset, letterTargets, reducedMotion]);
-
     const handleGridLayout = useCallback(({ nativeEvent }) => {
         const availableWidth = nativeEvent.layout.width - COURSE_GRID_HORIZONTAL_PADDING * 2;
         setCourseGridWidth(currentWidth => (
@@ -574,14 +465,8 @@ const What2Reg = ({ isSplitPane = false }) => {
     }, []);
 
     const renderCourseRow = useCallback(({ item: entries }) => {
-        // 摘要換行會影響自然高度，只有該行顯示內容改變時才重新量度。
-        const rowKey = entries.map(entry => {
-            const info = sectionInfoByCode.get(entry.item['Course Code'] || entry.item.New_code);
-            return [entry.key, entry.span, info?.planned, info?.matches, info?.total].join(':');
-        }).join('_');
         return (
             <CourseCardRow
-                key={`${planScope}-${courseMode}-${entries[0].item.searchMatch?.query || ''}-${Math.round(courseGridWidth)}-${facultyFilter?.depaName}-${rowKey}`}
                 entries={entries}
                 availableWidth={courseGridWidth}
                 columnCount={courseGridColumnCount}
@@ -591,26 +476,20 @@ const What2Reg = ({ isSplitPane = false }) => {
                 sectionInfoByCode={sectionInfoByCode}
                 facultyFilter={facultyFilter}
                 onResultClick={onResultClick}
-                letterShakeTarget={letterShakeTarget}
             />
         );
-    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, letterShakeTarget, onResultClick, planScope, programmeLevel, sectionInfoByCode, facultyFilter]);
+    }, [activeCoursePeriod, courseGridColumnCount, courseGridWidth, courseMode, isHistoricalPeriod, onResultClick, programmeLevel, sectionInfoByCode, facultyFilter]);
 
     const handleSearchChromeScroll = useCallback(event => {
-        const offsetY = event.nativeEvent.contentOffset.y;
-        scrollY.setValue(offsetY);
-        // 寬屏時呢個 handler 掛在左欄篩選面板上，唔係課程網格，唔參與 scroll-spy
-        if (isExpanded) {
-            return;
-        }
-        updateActiveLetter(offsetY);
-    }, [isExpanded, scrollY, updateActiveLetter]);
+        scrollY.setValue(event.nativeEvent.contentOffset.y);
+        updateFilter(event.nativeEvent);
+    }, [scrollY, updateFilter]);
 
-    const handleRightGridScroll = useCallback(event => {
-        const offsetY = event.nativeEvent.contentOffset.y;
-        rightScrollY.setValue(offsetY);
-        updateActiveLetter(offsetY);
-    }, [rightScrollY, updateActiveLetter]);
+    const handleGridScroll = useCallback(event => {
+        const offset = isExpanded ? rightScrollY : scrollY;
+        offset.setValue(event.nativeEvent.contentOffset.y);
+        updateGrid(event.nativeEvent);
+    }, [isExpanded, rightScrollY, scrollY, updateGrid]);
 
     const handleSearchHeaderLayout = useCallback(event => {
         const nextHeight = event.nativeEvent.layout.height;
@@ -631,13 +510,6 @@ const What2Reg = ({ isSplitPane = false }) => {
                 zIndex: 2,
             }}
         >
-            {useNativeLiquidGlassHeader ? null : (
-                <TopScrollEdgeBackdrop
-                    headerHeight={totalSearchHeaderHeight}
-                    fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                    scrollY={scrollY}
-                />
-            )}
             <View
                 pointerEvents="box-none"
                 style={{ paddingTop: topChromeHeight, zIndex: 2 }}
@@ -652,7 +524,6 @@ const What2Reg = ({ isSplitPane = false }) => {
                         onClear={onClearInput}
                         onPressAction={onPressSearchAction}
                         liquidGlass={useNativeLiquidGlassHeader}
-                        trigger={trigger}
                     />
                 </View>
             </View>
@@ -700,7 +571,6 @@ const What2Reg = ({ isSplitPane = false }) => {
             onPressProgrammeLevel={() => {
                 navigation.navigate('SettingPage');
             }}
-            trigger={trigger}
         />
     );
 
@@ -754,17 +624,20 @@ const What2Reg = ({ isSplitPane = false }) => {
                 </Text>
             </View>
 
-            <TouchableScale style={{ marginTop: scale(10), alignItems: 'center' }} onPress={handleUserAgreePress}>
-                <Text style={{ ...uiStyle.defaultText, color: themeColor, fontSize: scale(10) }}>
-                    ARK ALL 隱私政策 & 用戶協議
-                </Text>
-            </TouchableScale>
+            <View style={{ marginTop: scale(10), flexDirection: 'row', justifyContent: 'center', gap: scale(12) }}>
+                {['privacy', 'terms'].map(kind => (
+                    <TouchableScale key={kind} onPress={() => handleUserAgreePress(kind)}>
+                        <Text style={{ ...uiStyle.defaultText, color: themeColor, fontSize: scale(10) }}>
+                            {t(kind === 'privacy' ? 'ARK ALL 私隱政策' : 'ARK ALL 服務條款', { ns: 'common' })}
+                        </Text>
+                    </TouchableScale>
+                ))}
+            </View>
         </>
     );
 
     const courseGrid = (
         <FlashList
-            ref={courseListRef}
             data={rows}
             keyExtractor={getRowKey}
             renderItem={renderCourseRow}
@@ -777,15 +650,15 @@ const What2Reg = ({ isSplitPane = false }) => {
             bottomOffset={50}
             keyboardDismissMode="on-drag"
             contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={{ top: headerInset, bottom: scrollIndicatorBottom }}
+            automaticallyAdjustsScrollIndicatorInsets={false}
+            showsVerticalScrollIndicator={!gridIndicator}
+            scrollIndicatorInsets={{ top: headerInset, bottom: scrollIndicatorBottom, right: 1 }}
             contentContainerStyle={{
-                paddingTop: headerInset + COURSE_CARD_GAP,
+                paddingTop: headerInset + COURSE_HEADER_GAP,
                 paddingBottom: floatingBottom + verticalScale(50),
             }}
             scrollEventThrottle={16}
-            onScroll={isExpanded ? handleRightGridScroll : handleSearchChromeScroll}
-            onScrollBeginDrag={finishProgrammaticScroll}
-            onContentSizeChange={refreshActiveLetter}
+            onScroll={handleGridScroll}
         />
     );
 
@@ -808,14 +681,19 @@ const What2Reg = ({ isSplitPane = false }) => {
                             borderRightWidth: StyleSheet.hairlineWidth,
                             borderRightColor: black.third + '33',
                         }}>
+                        <ScrollEdgeContent headerHeight={totalSearchHeaderHeight} scrollY={scrollY}>
                         <ScrollView
                             style={{ flex: 1 }}
+                            contentInsetAdjustmentBehavior="never"
+                            automaticallyAdjustsScrollIndicatorInsets={false}
+                            showsVerticalScrollIndicator={!filterIndicator}
                             scrollIndicatorInsets={{
                                 top: totalSearchHeaderHeight,
                                 bottom: scrollIndicatorBottom,
+                                right: 1,
                             }}
                             contentContainerStyle={{
-                                paddingTop: totalSearchHeaderHeight + COURSE_CARD_GAP,
+                                paddingTop: totalSearchHeaderHeight + COURSE_HEADER_GAP,
                                 paddingBottom: floatingBottom + verticalScale(20),
                             }}
                             keyboardDismissMode="on-drag"
@@ -823,37 +701,37 @@ const What2Reg = ({ isSplitPane = false }) => {
                             onScroll={handleSearchChromeScroll}>
                             {filterOrHint}
                         </ScrollView>
+                        {filterIndicator}
+                        </ScrollEdgeContent>
                         {searchBar}
                     </View>
                     <View style={{ flex: 1 }} onLayout={handleGridLayout}>
-                        {courseGrid}
-                        {useNativeLiquidGlassHeader ? null : (
-                            <TopScrollEdgeBackdrop
-                                headerHeight={topChromeHeight}
-                                fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                                scrollY={rightScrollY}
-                                zIndex={2}
-                            />
-                        )}
+                        <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={rightScrollY} zIndex={2}>
+                            {courseGrid}
+                            {gridIndicator}
+                        </ScrollEdgeContent>
                     </View>
                 </View>
             ) : (
                 <View style={{ width: '100%', flex: 1 }} onLayout={handleGridLayout}>
-                    {courseGrid}
+                    <ScrollEdgeContent headerHeight={totalSearchHeaderHeight} scrollY={scrollY}>
+                        {courseGrid}
+                        {gridIndicator}
+                    </ScrollEdgeContent>
                     {searchBar}
                 </View>
             )}
 
             <KeyboardToolbar />
 
-            <FirstLetterNav
-                firstLetterList={firstLetterList}
-                activeLetter={activeLetter}
-                theme={theme}
-                onScrollTo={onScrollToLetter}
-                topInset={totalSearchHeaderHeight}
-                bottom={floatingBottom}
-            />
+            {detailParams ? (
+                <LocalCourseSheet
+                    params={detailParams}
+                    isSplitPane={isSplitPane}
+                    navigation={navigation}
+                    onClose={closeDetail}
+                />
+            ) : null}
 
             {/* 已排課程數與衝突提示，點擊切到課表段落；分屏時課表就在右欄，不需要 */}
             {isSplitPane ? null : (

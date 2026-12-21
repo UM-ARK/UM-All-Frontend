@@ -1,3 +1,4 @@
+import { getActionFromState } from '@react-navigation/native';
 import {
     APP_LINKING,
     parseArkAppLink,
@@ -13,21 +14,30 @@ import {
 jest.mock('expo/virtual/env', () => ({env: {}}));
 
 describe('ARK ALL 深度連結', () => {
-    it('設定四種內容路由並保留 Tabbar 返回頁', () => {
-        expect(APP_LINKING.config).toEqual(
-            expect.objectContaining({
-                initialRouteName: 'Tabbar',
-                screens: expect.objectContaining({
-                    Tabbar: '',
-                    LocalCourse: 'course/:courseCode',
-                    ClubDetail: 'club/:clubNum',
-                    EventDetail: 'event/:eventId',
-                    HarborTopicDetail: expect.objectContaining({
-                        path: 'harbor/topic/:topicId/:postNumber?',
-                    }),
-                }),
-            }),
-        );
+    it('冷啟動在選課首頁上開啟課程面板，已開啟時只導航至面板', () => {
+        const state = APP_LINKING.getStateFromPath('course/eelc1012?focusSection=003', APP_LINKING.config);
+        const params = { courseCode: 'EELC1012', focusSection: '003' };
+        expect(state.routes).toEqual([
+            { name: 'Tabbar', state: { routes: [{ name: 'CourseTab' }] } },
+            expect.objectContaining({ name: 'LocalCourseSheet', params }),
+        ]);
+        expect(getActionFromState(state, APP_LINKING.config)).toMatchObject({
+            type: 'NAVIGATE',
+            payload: { name: 'LocalCourseSheet', params },
+        });
+    });
+
+    it.each([
+        ['club/12', 'NewsTabbar', 'NewsHome', 'ClubDetail'],
+        ['event/42', 'NewsTabbar', 'NewsHome', 'EventDetail'],
+        ['harbor/topic/123/5', 'ForumTabbar', 'HarborFeedHome', 'HarborTopicDetail'],
+        ['team/42', 'MyTabbar', 'MyHome', 'TeamScheduleDetail'],
+    ])('從 %s 開啟詳情時保留來源分頁首頁', (path, tab, home, detail) => {
+        const state = APP_LINKING.getStateFromPath(path, APP_LINKING.config);
+        expect(state.routes.map(route => route.name)).toEqual(['Tabbar']);
+        const activeTab = state.routes[0].state.routes.at(-1);
+        expect(activeTab.name).toBe(tab);
+        expect(activeTab.state.routes.map(route => route.name)).toEqual([home, detail]);
     });
 
     it('建立可分享的 HTTPS 連結', () => {
@@ -50,9 +60,15 @@ describe('ARK ALL 深度連結', () => {
             'https://umall.one/app/course/COMP%201000',
         )).toEqual(expect.objectContaining({
             type: 'course',
-            routeName: 'LocalCourse',
+            routeName: 'LocalCourseSheet',
             params: {courseCode: 'COMP 1000'},
         }));
+        expect(parseArkAppLink(
+            'one.umall://app/course/EELC1012?focusSection=003',
+        )).toMatchObject({
+            routeName: 'LocalCourseSheet',
+            params: {courseCode: 'EELC1012', focusSection: '003'},
+        });
         expect(parseArkAppLink(
             'https://umall.one/app/club/12',
         )).toEqual(expect.objectContaining({

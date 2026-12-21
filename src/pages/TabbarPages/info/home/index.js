@@ -4,38 +4,30 @@ import {
     ScrollView,
     View,
     TouchableOpacity,
-    RefreshControl,
     Platform,
 } from 'react-native';
+import { SharedTransitionBoundary } from 'react-native-reanimated';
 
 // 本地工具
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import {
-    BASE_URI,
-    CAMPUS_SANDBOX,
-    GET,
-} from '../../../../utils/pathMap.js';
+import { CAMPUS_SANDBOX } from '../../../../utils/pathMap.js';
 import EventPage from './EventPage.js';
 import ModalBottom from '../../../../components/ModalBottom.js';
-import { setAPPInfo, handleLogout } from '../../../../utils/storageKits.js';
+import { setAPPInfo } from '../../../../utils/storageKits.js';
 import { useAppUpdate } from '../../../../contexts/AppUpdateContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
-import { trigger } from '../../../../utils/trigger.js';
+import { navigateToTabHome } from '../../../../navigation/tabRoutes';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import axios from 'axios';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
-import TopScrollEdgeBackdrop from '../../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../../components/AndroidScrollIndicator';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './search/components/PhosphorFeatureIcon';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-const MIN_REFRESH_DURATION = 800;
-const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
 
 const HomeScreen = forwardRef(function HomeScreen({
     active,
@@ -43,14 +35,13 @@ const HomeScreen = forwardRef(function HomeScreen({
     digestVersion,
     navigation,
     topChromeHeight,
-    useNativeLiquidGlassHeader = false,
 }, ref) {
     const { theme } = useTheme();
     const { status, user } = useHarborSession();
     const feedOwner = Platform.OS === 'web' ? 'web' : status === 'signedIn' ? user?.id : status;
     const { white, bg_color, black, themeColor, viewShadow } = theme;
     const { t } = useTranslation(['common', 'home']);
-    const { hasUpdate, isPreviewMode, serverInfo, summaryLine, syncServerInfo, openUpdateSheet } = useAppUpdate();
+    const { hasUpdate, isPreviewMode, serverInfo, summaryLine, checkForUpdate, openUpdateSheet } = useAppUpdate();
     const [scrollY] = useState(() => new Animated.Value(0));
 
     // 狀態
@@ -90,53 +81,12 @@ const HomeScreen = forwardRef(function HomeScreen({
         }
     }, [active, focused]);
 
-    const getAppData = async (isLogin) => {
+    const getAppData = async (force) => {
         if (CAMPUS_SANDBOX) {return;}
-        let URL = BASE_URI + GET.APP_INFO;
-        await axios
-            .get(URL)
-            .then(res => {
-                let json = res.data;
-                if (json.message == 'success') {
-                    checkInfo(json.content, isLogin);
-                }
-            })
-            .catch(err => {
-                if (err.code == 'ERR_NETWORK' || err.code == 'ECONNABORTED') {
-                    setNetworkError(true);
-                }
-            });
-    };
-
-    const checkInfo = async (serverInfo, isLogin) => {
-        try {
-            const strAppInfo = await AsyncStorage.getItem('appInfo');
-            if (strAppInfo == null) {
-                setAPPInfo(serverInfo);
-            } else {
-                const appInfo = strAppInfo ? JSON.parse(strAppInfo) : {};
-                // 服務器API更新，需要重新登錄
-                if (
-                    appInfo.API_version &&
-                    appInfo.API_version != serverInfo.API_version
-                ) {
-                    if (isLogin) {
-                        alert('服務器API更新，需要重新登錄');
-                        handleLogout();
-                    } else {
-                        setAPPInfo(serverInfo);
-                    }
-                } else {
-                    setAPPInfo(serverInfo);
-                }
-            }
-
-            await syncServerInfo(serverInfo);
-        } catch (e) {
-            // console.error(e);
-        }
-        finally {
-            setNetworkError(false);
+        const result = await checkForUpdate({ force });
+        setNetworkError(!result.ok && result.reason === 'network');
+        if (result.ok && result.serverInfo) {
+            await setAPPInfo(result.serverInfo);
         }
     };
 
@@ -154,11 +104,9 @@ const HomeScreen = forwardRef(function HomeScreen({
         setIsRefreshing(true);
 
         try {
-            await Promise.allSettled([
-                onRefresh(),
-                getAppData(),
-                wait(MIN_REFRESH_DURATION),
-            ]);
+            // 版本檢查在背景完成，刷新指示只跟隨推薦請求。
+            void getAppData(true).catch(() => setNetworkError(true));
+            return await onRefresh();
         } finally {
             refreshingRef.current = false;
             setIsRefreshing(false);
@@ -168,11 +116,15 @@ const HomeScreen = forwardRef(function HomeScreen({
     // 打開/關閉底部Modal
     const tiggerModalBottom = () => setIsShowModal(!isShowModal);
 
-    // 捲動偏移只供頂部遮罩使用，分頁交由列表的 onEndReached 處理。
+    // 保留頂部遮罩的原生驅動，只有 Android 需要額外更新指示器。
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(topChromeHeight);
     const handleScroll = React.useMemo(() => Animated.event(
         [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-        { useNativeDriver: Platform.OS !== 'web' },
-    ), [scrollY]);
+        {
+            useNativeDriver: Platform.OS !== 'web',
+            listener: Platform.OS === 'android' ? event => updateIndicator(event.nativeEvent) : undefined,
+        },
+    ), [scrollY, updateIndicator]);
 
     const updateTitle = hasUpdate && serverInfo
         ? t('ARK v{{version}} 現已推出', { ns: 'common', version: serverInfo.app_version })
@@ -182,6 +134,8 @@ const HomeScreen = forwardRef(function HomeScreen({
     return (
         <View
             style={{ flex: 1, backgroundColor: bg_color, alignItems: 'center', justifyContent: 'center' }}>
+            <SharedTransitionBoundary isActive={focused}>
+            <ScrollEdgeContent headerHeight={topChromeHeight} scrollY={scrollY}>
             <EventPage
                 key={feedOwner}
                 active={active && feedOwner !== 'restoring' && feedOwner !== 'authorizing'}
@@ -190,19 +144,14 @@ const HomeScreen = forwardRef(function HomeScreen({
                 listRef={listRef}
                 contentInsetAdjustmentBehavior="never"
                 automaticallyAdjustsScrollIndicatorInsets={false}
-                scrollIndicatorInsets={{ top: topChromeHeight, bottom: tabBarHeight, right: 1 }}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        refreshing={isRefreshing}
-                        progressViewOffset={topChromeHeight}
-                        onRefresh={handleRefresh}
-                    />
-                }
+                scrollIndicatorInsets={{ top: topChromeHeight, bottom: isLiquidGlassSupported ? tabBarHeight : 0, right: 1 }}
+                scrollIndicator={indicator}
+                refreshing={isRefreshing}
+                progressViewOffset={topChromeHeight}
+                onRefresh={handleRefresh}
                 alwaysBounceHorizontal={false}
-                showsVerticalScrollIndicator={true}
-                onScroll={useNativeLiquidGlassHeader ? undefined : handleScroll}
+                showsVerticalScrollIndicator={!indicator}
+                onScroll={handleScroll}
                 scrollEventThrottle={16}
                 keyboardDismissMode={Platform.OS === 'android' ? 'none' : 'on-drag'}
                 keyboardShouldPersistTaps={Platform.OS === 'android' ? 'always' : 'handled'}
@@ -224,7 +173,6 @@ const HomeScreen = forwardRef(function HomeScreen({
                             accessibilityLabel={updateTitle}
                             accessibilityHint={t('查看', { ns: 'common' })}
                             onPress={() => {
-                                trigger();
                                 openUpdateSheet();
                             }}
                             style={{
@@ -247,7 +195,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                                 justifyContent: 'center',
                                 alignItems: 'center',
                             }}>
-                                <Ionicons name="sparkles" size={scale(19)} color={themeColor} />
+                                <PhosphorFeatureIcon weight="fill" name="sparkles" size={scale(19)} color={themeColor} />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(5) }}>
@@ -272,7 +220,7 @@ const HomeScreen = forwardRef(function HomeScreen({
                                     {summaryLine}
                                 </Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={scale(16)} color={themeColor} />
+                            <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(16)} color={themeColor} />
                         </ScalePressable>
                     </View>
                 ) : null}
@@ -282,9 +230,8 @@ const HomeScreen = forwardRef(function HomeScreen({
                     <Text style={{ alignSelf: 'center', marginTop: verticalScale(3), ...uiStyle.defaultText, color: black.third }}>網絡錯誤，請手動刷新！</Text>
                 ) : null}
             </EventPage>
-            {useNativeLiquidGlassHeader ? null : (
-                <TopScrollEdgeBackdrop headerHeight={topChromeHeight} scrollY={scrollY} />
-            )}
+            </ScrollEdgeContent>
+            </SharedTransitionBoundary>
 
             {/* Modal */}
             {isShowModal && (
@@ -325,11 +272,8 @@ const HomeScreen = forwardRef(function HomeScreen({
                                     alignSelf: 'center',
                                 }}
                                 onPress={() => {
-                                    trigger();
                                     setIsShowModal(false);
-                                    navigation.jumpTo(
-                                        'MeTabbar',
-                                    );
+                                    navigateToTabHome(navigation, 'MyTabbar');
                                 }}>
                                 <Text
                                     style={{

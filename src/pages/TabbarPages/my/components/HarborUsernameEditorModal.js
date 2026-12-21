@@ -10,17 +10,17 @@ import {
     View,
 } from 'react-native';
 
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import TextInput from '../../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {checkHarborUsername} from '../../../../utils/harbor/harborApi';
-import {trigger} from '../../../../utils/trigger';
 
 const getCheckError = result => {
     const errors = result?.errors;
@@ -137,7 +137,6 @@ const HarborUsernameEditorModal = ({
         if (isSubmitting) {
             return;
         }
-        trigger();
         onClose();
     };
 
@@ -145,7 +144,6 @@ const HarborUsernameEditorModal = ({
         if (checkStatus !== 'available' || isSubmitting) {
             return;
         }
-        trigger();
         const normalizedUsername = newUsername.trim();
         Alert.alert(
             t('確認修改使用者名稱？'),
@@ -158,7 +156,6 @@ const HarborUsernameEditorModal = ({
                 {
                     text: t('確認修改'),
                     onPress: () => {
-                        trigger();
                         onSubmit(normalizedUsername);
                     },
                 },
@@ -219,9 +216,10 @@ const HarborUsernameEditorModal = ({
                             hitSlop={scale(8)}
                             onPress={handleClose}
                             style={styles.closeButton}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 color={theme.black.second}
-                                name="close"
+                                name="x"
                                 size={scale(22)}
                             />
                         </ScalePressable>
@@ -252,7 +250,6 @@ const HarborUsernameEditorModal = ({
                             editable={!isSubmitting}
                             maxLength={maxLength}
                             onChangeText={setNewUsername}
-                            onFocus={() => trigger()}
                             returnKeyType="done"
                             selectionColor={theme.themeColor}
                             style={[
@@ -270,7 +267,8 @@ const HarborUsernameEditorModal = ({
                     </View>
                     {checkMessage ? (
                         <View style={styles.validationRow}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 color={
                                     checkStatus === 'available'
                                         ? theme.themeColor
@@ -278,8 +276,8 @@ const HarborUsernameEditorModal = ({
                                 }
                                 name={
                                     checkStatus === 'available'
-                                        ? 'checkmark-circle-outline'
-                                        : 'alert-circle-outline'
+                                        ? 'check-circle'
+                                        : 'warning-circle'
                                 }
                                 size={scale(15)}
                             />
@@ -299,51 +297,20 @@ const HarborUsernameEditorModal = ({
                     ) : null}
 
                     <View style={styles.actions}>
-                        <Pressable
-                            accessibilityRole="button"
+                        <SheetActionButton
+                            style={{flex: 1}}
+                            variant="secondary"
+                            label={t('取消')}
                             disabled={isSubmitting}
                             onPress={handleClose}
-                            style={({pressed}) => [
-                                styles.actionButton,
-                                {backgroundColor: theme.tonal.primary08},
-                                pressed && {opacity: 0.78},
-                            ]}>
-                            <Text
-                                style={[
-                                    styles.actionText,
-                                    {color: theme.black.second},
-                                ]}>
-                                {t('取消')}
-                            </Text>
-                        </Pressable>
-                        <Pressable
-                            accessibilityRole="button"
+                        />
+                        <SheetActionButton
+                            style={{flex: 1}}
+                            label={t('修改')}
                             disabled={!canSubmit}
+                            busy={isSubmitting}
                             onPress={handleSubmit}
-                            style={({pressed}) => [
-                                styles.actionButton,
-                                {
-                                    backgroundColor: canSubmit
-                                        ? theme.themeColor
-                                        : theme.disabled,
-                                },
-                                pressed && canSubmit && {opacity: 0.78},
-                            ]}>
-                            {isSubmitting ? (
-                                <ActivityIndicator
-                                    color={theme.trueWhite}
-                                    size="small"
-                                />
-                            ) : (
-                                <Text
-                                    style={[
-                                        styles.actionText,
-                                        {color: theme.trueWhite},
-                                    ]}>
-                                    {t('修改')}
-                                </Text>
-                            )}
-                        </Pressable>
+                        />
                     </View>
                 </View>
             </KeyboardAvoidingView>
@@ -431,19 +398,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: scale(10),
         marginTop: verticalScale(14),
-    },
-    actionButton: {
-        flex: 1,
-        minHeight: verticalScale(44),
-        borderRadius: scale(10),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(12),
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
 });
 

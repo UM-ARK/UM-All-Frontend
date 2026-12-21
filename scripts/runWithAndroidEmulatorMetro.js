@@ -82,8 +82,16 @@ const main = async () => {
         });
         return;
     }
-    const {port, key} = metro;
+    watchEmulators(child, metro);
+    child.on('exit', (code, signal) => {
+        process.exit(signal ? 1 : code ?? 0);
+    });
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+        process.on(signal, () => child.kill(signal));
+    }
+};
 
+function watchEmulators(child, {port, key}) {
     const opened = new Set();
     let stopping = false;
     let ticking = false;
@@ -119,25 +127,20 @@ const main = async () => {
             });
     }, 2000);
 
-    const shutdown = code => {
+    const shutdown = () => {
         stopping = true;
         clearInterval(timer);
-        process.exit(code);
     };
 
-    child.on('exit', (code, signal) => {
-        shutdown(signal ? 1 : code ?? 0);
+    child.once('exit', shutdown);
+    child.once('error', shutdown);
+}
+
+module.exports = {watchEmulators};
+
+if (require.main === module) {
+    main().catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
     });
-
-    for (const signal of ['SIGINT', 'SIGTERM']) {
-        process.on(signal, () => {
-            stopping = true;
-            child.kill(signal);
-        });
-    }
-};
-
-main().catch(error => {
-    console.error(error.message);
-    process.exitCode = 1;
-});
+}

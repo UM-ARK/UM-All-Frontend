@@ -1,8 +1,10 @@
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
-const impact = style => Haptics.impactAsync(style);
+const lightImpact = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 const notification = type => Haptics.notificationAsync(type);
+const tickIntervals = { menuTick: 60, snap: 80, indexTick: 100 };
+const lastTickAt = new Map();
 
 async function androidFeedback(type, fallback) {
     try {
@@ -12,39 +14,42 @@ async function androidFeedback(type, fallback) {
     }
 }
 
+function playTick(method) {
+    // 只播放當下的刻度，快速跨過的選項不排隊，放手後不補震。
+    const now = Date.now();
+    const last = lastTickAt.get(method);
+    if (last != null && now >= last && now - last < tickIntervals[method]) return;
+    lastTickAt.set(method, now);
+
+    if (Platform.OS === 'ios') {
+        return method === 'snap'
+            ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)
+            : Haptics.selectionAsync();
+    }
+    if (Platform.OS !== 'android') return;
+    // Android 14 才有分段刻度。舊版略過密集索引，避免連續使用較強的震感。
+    if (Platform.Version < 34) {
+        if (method === 'indexTick') return;
+        return Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Clock_Tick);
+    }
+    return Haptics.performAndroidHapticsAsync(method === 'indexTick'
+        ? Haptics.AndroidHaptics.Segment_Frequent_Tick
+        : Haptics.AndroidHaptics.Segment_Tick);
+}
+
 const feedback = {
-    tap: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Virtual_Key, () => impact(Haptics.ImpactFeedbackStyle.Soft))
-        : impact(Haptics.ImpactFeedbackStyle.Soft),
-    soft: () => impact(Haptics.ImpactFeedbackStyle.Soft),
-    rigid: () => impact(Haptics.ImpactFeedbackStyle.Rigid),
-    selection: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Segment_Tick, Haptics.selectionAsync)
-        : Haptics.selectionAsync(),
-    tick: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Segment_Frequent_Tick, Haptics.selectionAsync)
-        : Haptics.selectionAsync(),
-    context: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Context_Click, () => impact(Haptics.ImpactFeedbackStyle.Rigid))
-        : impact(Haptics.ImpactFeedbackStyle.Rigid),
+    menuTick: () => playTick('menuTick'),
+    snap: () => playTick('snap'),
+    indexTick: () => playTick('indexTick'),
     longPress: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Long_Press, () => impact(Haptics.ImpactFeedbackStyle.Rigid))
-        : impact(Haptics.ImpactFeedbackStyle.Rigid),
+        ? androidFeedback(Haptics.AndroidHaptics.Long_Press, lightImpact)
+        : lightImpact(),
     dragStart: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Drag_Start, () => impact(Haptics.ImpactFeedbackStyle.Medium))
-        : impact(Haptics.ImpactFeedbackStyle.Medium),
-    gestureStart: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Gesture_Start, () => impact(Haptics.ImpactFeedbackStyle.Light))
-        : impact(Haptics.ImpactFeedbackStyle.Light),
-    gestureEnd: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Gesture_End, () => impact(Haptics.ImpactFeedbackStyle.Soft))
-        : impact(Haptics.ImpactFeedbackStyle.Soft),
-    toggleOn: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Toggle_On, Haptics.selectionAsync)
-        : Haptics.selectionAsync(),
-    toggleOff: () => Platform.OS === 'android'
-        ? androidFeedback(Haptics.AndroidHaptics.Toggle_Off, Haptics.selectionAsync)
-        : Haptics.selectionAsync(),
+        ? androidFeedback(Haptics.AndroidHaptics.Drag_Start, lightImpact)
+        : lightImpact(),
+    preview: () => Platform.OS === 'android'
+        ? androidFeedback(Haptics.AndroidHaptics.Context_Click, lightImpact)
+        : lightImpact(),
     success: () => Platform.OS === 'android'
         ? androidFeedback(Haptics.AndroidHaptics.Confirm, () => notification(Haptics.NotificationFeedbackType.Success))
         : notification(Haptics.NotificationFeedbackType.Success),
@@ -54,10 +59,10 @@ const feedback = {
         : notification(Haptics.NotificationFeedbackType.Error),
 };
 
-export function trigger(method = 'tap') {
-    const play = feedback[method] || feedback.tap;
+export function trigger(method) {
+    if (!Object.prototype.hasOwnProperty.call(feedback, method)) return Promise.resolve();
     try {
-        return Promise.resolve(play()).catch(() => {});
+        return Promise.resolve(feedback[method]()).catch(() => {});
     } catch {
         return Promise.resolve();
     }

@@ -1,30 +1,36 @@
 import React from 'react';
 import {
     ActivityIndicator,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
 
 import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
+import {TideFlashList} from '../../../../components/TideRefresh';
 import {useTranslation} from 'react-i18next';
+import Toast from 'react-native-simple-toast';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import {useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
+import {deleteHarborBookmark} from '../../../../utils/harbor/harborApi';
 import {
     fetchHarborActivityQuery,
+    getHarborActivityQueryKey,
     readHarborActivityQuery,
 } from '../../../../utils/harbor/harborPageQueries';
-import {trigger} from '../../../../utils/trigger';
+import {invalidateHarborQueryCache} from '../../../../utils/harbor/harborQueryCache';
+import {publishHarborTopicUpdate} from '../../../../utils/harbor/harborTopicUpdates';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
+import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
 import HarborTopicCard from '../../arkHarbor/components/HarborTopicCard';
+import { isHarborWikiTopic } from '../../../../utils/harbor/harborWiki';
 import HarborActivityRow from '../components/HarborActivityRow';
-import HarborEmptyState from '../components/HarborEmptyState';
 
 const ListSeparator = () => <View style={styles.separator} />;
+
+export const isBubbleActivity = kind => kind === 'bookmarks' || kind === 'likes';
 
 const HarborActivityPage = ({
     route,
@@ -39,10 +45,11 @@ const HarborActivityPage = ({
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('my');
-    const {user} = useHarborSession();
+    const {user, status} = useHarborSession();
     const headerHeight = React.useContext(HeaderHeightContext) || 0;
     const kind = embeddedKind || route?.params?.kind || 'all';
     const isTopicsKind = kind === 'topics';
+    const showBubbles = !embedded && isBubbleActivity(kind);
     const title = embeddedTitle || route?.params?.title || t('所有活動');
     // 可從 route 指定用戶名（個人資料頁查看他人活動）；否則用當前登入用戶
     const username =
@@ -51,6 +58,11 @@ const HarborActivityPage = ({
         user?.username ||
         '';
     const controllerRef = React.useRef(null);
+    const activeSwipe = React.useRef(null);
+    const pendingBookmarks = React.useRef(new Set());
+    const removedBookmarks = React.useRef(new Set());
+    const canRemoveBookmark = showBubbles && kind === 'bookmarks' &&
+        status === 'signedIn' && username === user?.username;
     const loadingMoreRef = React.useRef(false);
     const requestGenerationRef = React.useRef(0);
     const initialResult = React.useMemo(
@@ -115,16 +127,20 @@ const HarborActivityPage = ({
                 if (controller.signal.aborted) {
                     return;
                 }
-                setItems(result.items);
+                setItems(kind === 'bookmarks'
+                    ? result.items.filter(item => !removedBookmarks.current.has(item.id))
+                    : result.items);
                 setHasMore(result.hasMore);
                 setNextCursor(
                     isTopicsKind ? result.nextPage : result.nextOffset,
                 );
                 setLoadMoreError(false);
+                return true;
             } catch (error) {
                 if (!controller.signal.aborted) {
                     setLoadError(true);
                 }
+                return false;
             } finally {
                 if (!controller.signal.aborted) {
                     setIsLoading(false);
@@ -143,6 +159,7 @@ const HarborActivityPage = ({
         }
         const cachedResult = readHarborActivityQuery(username, kind, 0);
         requestGenerationRef.current += 1;
+        removedBookmarks.current.clear();
         loadingMoreRef.current = false;
         setIsLoadingMore(false);
         setItems(cachedResult?.items || []);
@@ -173,6 +190,7 @@ const HarborActivityPage = ({
             }
             loadingMoreRef.current = true;
             const requestGeneration = requestGenerationRef.current;
+            const removedCount = removedBookmarks.current.size;
             setIsLoadingMore(true);
             setLoadMoreError(false);
             try {
@@ -183,6 +201,10 @@ const HarborActivityPage = ({
                     {force},
                 );
                 if (requestGeneration !== requestGenerationRef.current) {
+                    return;
+                }
+                if (removedCount !== removedBookmarks.current.size) {
+                    // 取消收藏後分頁位置已改變，沿用更新後的游標。
                     return;
                 }
                 setItems(currentItems => {
@@ -239,6 +261,7 @@ const HarborActivityPage = ({
             navigation.navigate('HarborTopicDetail', {
                 topicId: topic.id,
                 topicTitle: topic.title,
+                isWiki: isHarborWikiTopic(topic),
             });
         },
         [navigation],
@@ -257,32 +280,66 @@ const HarborActivityPage = ({
         [navigation],
     );
 
-    const handleCategoryPress = React.useCallback(
-        category => {
-            navigation.navigate('HarborCategoryTopics', {
-                categoryId: category.id,
-                categorySlug: category.slug,
-                categoryName: category.name,
-            });
-        },
-        [navigation],
-    );
-
     const handleRefresh = React.useCallback(() => {
-        trigger();
-        loadFirstPage({refresh: true});
+        activeSwipe.current?.close();
+        const request = loadFirstPage({refresh: true});
         onProfileRefresh?.();
+        return request;
     }, [loadFirstPage, onProfileRefresh]);
 
+    const removeBookmark = React.useCallback(async item => {
+        if (!canRemoveBookmark || pendingBookmarks.current.has(item.id) || removedBookmarks.current.has(item.id)) {
+            return;
+        }
+        const generation = requestGenerationRef.current;
+        pendingBookmarks.current.add(item.id);
+        try {
+            await deleteHarborBookmark(item.id);
+            invalidateHarborQueryCache(getHarborActivityQueryKey(username, 'bookmarks').slice(0, 3), {prefix: true});
+            if (item.topicId) {
+                publishHarborTopicUpdate(item.topicId, {
+                    invalidateDetail: true,
+                    ...(item.postNumber === 1 && item.bookmarkableType !== 'Topic' ? {firstBookmarkId: null} : {}),
+                });
+            }
+            if (generation !== requestGenerationRef.current) {
+                return;
+            }
+            removedBookmarks.current.add(item.id);
+            setItems(current => current.filter(entry => entry.id !== item.id));
+            // 後面的收藏會往前補位，下一次重取上一頁並沿用列表的 ID 去重。
+            setNextCursor(cursor => cursor == null ? null : Math.max(0, cursor - 1));
+            Toast.show(t('已取消收藏', {ns: 'harbor'}));
+        } catch {
+            Toast.show(t('未能取消收藏，請稍後再試。', {ns: 'harbor'}));
+        } finally {
+            pendingBookmarks.current.delete(item.id);
+        }
+    }, [canRemoveBookmark, t, username]);
+
     const renderItem = React.useCallback(
-        ({item}) => {
+        ({item, index, extraData}) => {
+            if (showBubbles) {
+                return (
+                    <HarborActivityRow
+                        item={item}
+                        previous={extraData[index - 1]}
+                        onPress={handleItemPress}
+                        swipeAction={canRemoveBookmark && Number(item.id) > 0 ? {
+                            activeRow: activeSwipe,
+                            label: t('取消收藏', {ns: 'harbor'}),
+                            onPress: () => removeBookmark(item),
+                        } : undefined}
+                        bubble
+                    />
+                );
+            }
             if (isTopicsKind) {
                 return (
                     <HarborTopicCard
                         topic={item}
                         onPress={handleTopicPress}
                         onAuthorPress={handleAuthorPress}
-                        onCategoryPress={handleCategoryPress}
                     />
                 );
             }
@@ -302,10 +359,13 @@ const HarborActivityPage = ({
             );
         },
         [
-            handleCategoryPress,
             handleAuthorPress,
             handleItemPress,
             handleTopicPress,
+            canRemoveBookmark,
+            removeBookmark,
+            t,
+            showBubbles,
             isTopicsKind,
             theme.viewShadow,
             theme.white,
@@ -323,29 +383,37 @@ const HarborActivityPage = ({
                             : theme.bg_color,
                     },
                 ]}>
+                {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
                 <ActivityIndicator size="large" color={theme.themeColor} />
             </View>
         );
     }
 
+    const emptyIcon = kind === 'likes' || kind === 'likesReceived' ? 'heart'
+        : kind === 'bookmarks' ? 'bookmark'
+        : kind === 'replies' ? 'arrow-bend-up-left'
+        : isTopicsKind ? 'messages-square' : 'sparkles';
     return (
         <View
             style={[
                 styles.container,
+                showBubbles && {paddingTop: headerHeight},
                 {
                     backgroundColor: embedded
                         ? theme.white
                         : theme.bg_color,
                 },
             ]}>
-            <FlashList
+            {!embedded && (showBubbles || !items.length) ? <HarborListBackground headerHeight={headerHeight} /> : null}
+            <TideFlashList
                 data={items}
+                extraData={showBubbles ? items : undefined}
                 keyExtractor={item => String(item.id)}
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? {top: headerHeight} : undefined
+                    isLiquidGlassSupported && !showBubbles ? {top: headerHeight} : undefined
                 }
                 contentInsetAdjustmentBehavior={
-                    embedded || isLiquidGlassSupported ? 'never' : 'automatic'
+                    embedded || showBubbles || isLiquidGlassSupported ? 'never' : 'automatic'
                 }
                 contentContainerStyle={[
                     styles.content,
@@ -357,13 +425,15 @@ const HarborActivityPage = ({
                     !embedded && isLiquidGlassSupported && {
                         paddingTop: headerHeight + verticalScale(12),
                     },
+                    showBubbles && styles.bubbleContent,
                 ]}
                 showsVerticalScrollIndicator={false}
                 onScroll={onScroll}
+                onScrollBeginDrag={() => activeSwipe.current?.close()}
                 scrollEventThrottle={16}
                 renderItem={renderItem}
                 ItemSeparatorComponent={
-                    isTopicsKind ? undefined : ListSeparator
+                    isTopicsKind || showBubbles ? undefined : ListSeparator
                 }
                 ListHeaderComponent={
                     loadError && items.length > 0 ? (
@@ -377,12 +447,9 @@ const HarborActivityPage = ({
                     ) : null
                 }
                 ListEmptyComponent={
-                    <HarborEmptyState
-                        icon={
-                            loadError
-                                ? 'cloud-offline-outline'
-                                : 'sparkles-outline'
-                        }
+                    <HarborBubbleListState
+                        compact={embedded}
+                        icon={loadError ? 'cloud-slash' : emptyIcon}
                         title={
                             loadError
                                 ? t('活動載入失敗')
@@ -393,8 +460,12 @@ const HarborActivityPage = ({
                                 ? t(
                                     '無法取得 Harbor 活動，請檢查網絡後再試。',
                                 )
-                                : t(
-                                    isTopicsKind
+                                : username !== user?.username ? undefined : t(
+                                    kind === 'likes'
+                                        ? '你讚好的帖子會顯示在這裡。'
+                                        : kind === 'bookmarks'
+                                        ? '你收藏的帖子會顯示在這裡。'
+                                        : isTopicsKind
                                         ? '你建立的話題會顯示在這裡。'
                                         : kind === 'likesReceived'
                                           ? '別人給你的讚會顯示在這裡。'
@@ -421,15 +492,13 @@ const HarborActivityPage = ({
                         />
                     ) : null
                 }
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        progressViewOffset={contentTopInset}
-                        onRefresh={handleRefresh}
-                    />
+                refreshing={isRefreshing}
+                progressViewOffset={
+                    !embedded && !showBubbles && isLiquidGlassSupported
+                        ? headerHeight
+                        : contentTopInset
                 }
+                onRefresh={handleRefresh}
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.35}
             />
@@ -453,6 +522,10 @@ const styles = StyleSheet.create({
     },
     topicsContent: {
         paddingHorizontal: scale(6),
+    },
+    bubbleContent: {
+        paddingHorizontal: 0,
+        paddingTop: verticalScale(6),
     },
     rowCard: {
         borderRadius: scale(18),

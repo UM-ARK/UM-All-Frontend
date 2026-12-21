@@ -29,7 +29,6 @@ import searchFieldStyles, {
 } from '../../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import CustomBottomSheet from '../../../../utils/BottomSheet';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
 const HarborTagPickerSheet = React.forwardRef(
@@ -98,7 +97,6 @@ const HarborTagPickerSheet = React.forwardRef(
         }, [maximumTagCount, onChange, selectedTags, t]);
 
         const handleClearSearch = useCallback(() => {
-            trigger();
             setSearchQuery('');
         }, []);
 
@@ -126,7 +124,6 @@ const HarborTagPickerSheet = React.forwardRef(
                         accessibilityLabel={t('完成')}
                         accessibilityRole="button"
                         onPress={() => {
-                            trigger();
                             sheetRef.current?.close();
                         }}
                         style={[
@@ -247,7 +244,6 @@ const HarborTagPickerSheet = React.forwardRef(
                                         accessibilityRole="button"
                                         accessibilityState={{selected}}
                                         onPress={() => {
-                                            trigger();
                                             handleToggleTag(item);
                                         }}
                                         style={[

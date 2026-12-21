@@ -8,7 +8,6 @@ import React, {
 import {
     Linking,
     Platform,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -17,8 +16,7 @@ import axios from 'axios';
 import moment from 'moment-timezone';
 import Toast from 'react-native-simple-toast';
 import { useTranslation } from 'react-i18next';
-import Animated, {
-    FadeInUp,
+import {
     useAnimatedScrollHandler,
     useSharedValue,
 } from 'react-native-reanimated';
@@ -28,7 +26,11 @@ import {
     verticalScale,
 } from 'react-native-size-matters';
 
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { LinkBreak } from 'phosphor-react-native/src/icons/LinkBreak';
 import Text from '../../../../components/AppText';
+import PageState from '../../../../components/PageState';
+import { TideScrollView } from '../../../../components/TideRefresh';
 import ARKImageView from '../../../../components/ARKImageView';
 import DialogDIY from '../../../../components/DialogDIY';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -42,6 +44,7 @@ import UMEventDiscussionSection, {
     useEventDiscussionActions,
 } from '../news/UMEventDiscussionSection';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
+import { fetchArkEventDetail } from '../utils/arkEventDetail';
 import {
     ARK_EVENT_SHARE_URL,
     BASE_URI,
@@ -50,7 +53,6 @@ import {
     LOCAL_FEED_URL,
     MAIL,
 } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../utils/windowSizeClass';
 import {
     DetailHeroSection,
@@ -67,6 +69,14 @@ import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const PHOTO_GAP = scale(8);
 const PHOTO_COLUMNS = 3;
+
+const normalizeEvent = raw => ({
+    ...raw,
+    cover_image_url: resolveDetailMediaUrl(raw.cover_image_url),
+    relate_image_url: Array.isArray(raw.relate_image_url)
+        ? raw.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
+        : [],
+});
 
 const createStyles = theme => {
     const {
@@ -217,33 +227,6 @@ const createStyles = theme => {
             width: '100%',
             height: '100%',
         },
-        errorCard: {
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: scale(24),
-            backgroundColor: theme.bg_color,
-        },
-        errorText: {
-            ...uiStyle.defaultText,
-            color: black.second,
-            fontSize: moderateScale(14),
-            textAlign: 'center',
-            marginTop: verticalScale(10),
-            marginBottom: verticalScale(14),
-        },
-        retryButton: {
-            paddingHorizontal: scale(18),
-            paddingVertical: verticalScale(9),
-            borderRadius: scale(12),
-            backgroundColor: tonal.primary15,
-        },
-        retryButtonText: {
-            ...uiStyle.defaultText,
-            color: themeColor,
-            fontSize: moderateScale(14),
-            fontWeight: '700',
-        },
         bottomSpacer: {
             height: verticalScale(40),
         },
@@ -304,7 +287,7 @@ const EventDetailContent = ({ navigation, route }) => {
     const scrollY = useSharedValue(0);
     const imageScrollViewer = useRef(null);
 
-    const [eventData, setEventData] = useState(undefined);
+    const [loadedEvent, setLoadedEvent] = useState(undefined);
     const [clubData, setClubData] = useState(undefined);
     const [viewerImages, setViewerImages] = useState('');
     const [isLoading, setIsLoading] = useState(true);
@@ -314,9 +297,16 @@ const EventDetailContent = ({ navigation, route }) => {
     const [photoGridWidth, setPhotoGridWidth] = useState(0);
 
     const routeEventData = route.params?.data;
+    const coverTransitionTag = route.params?.coverTransitionTag;
+    // 展開時直接顯示卡片已有的資料，背景更新毋須等候主辦方回應。
+    const cardData = useMemo(() => (
+        routeEventData && (route.params?.fromHomeCard || coverTransitionTag)
+            ? normalizeEvent(routeEventData) : undefined
+    ), [routeEventData, route.params?.fromHomeCard, coverTransitionTag]);
+    const eventData = loadedEvent ?? (isLoading ? cardData : undefined);
     const eventId = route.params?.eventId ?? routeEventData?._id;
     const eventTitle = eventData?.title || routeEventData?.title || '';
-    const loadedEventId = eventData?._id;
+    const loadedEventId = loadedEvent?._id;
     const scrollViewRef = useRef(null);
     const canDiscuss = Platform.OS !== 'web' && isClubEventId(eventId);
     const {
@@ -340,15 +330,23 @@ const EventDetailContent = ({ navigation, route }) => {
 
     const shareEvent = useCallback(() => {
         const url = ARK_EVENT_SHARE_URL(eventId);
+        const schedule = formatScheduleValues(eventData?.startdatetime, eventData?.enddatetime);
         openShare({
             title: eventTitle,
+            summary: [
+                schedule.dateText !== '—' && schedule.dateText + ' ' + schedule.timeText,
+                eventData?.location,
+                clubData?.name || eventData?.club_name,
+                eventData?.introduction,
+            ].filter(Boolean).join(' · '),
             url,
         });
-    }, [eventId, eventTitle, openShare]);
+    }, [clubData?.name, eventData, eventId, eventTitle, openShare]);
 
+    const feedCoverUrl = cardData?.cover_image_url;
     const coverImgUrl = eventData?.cover_image_url || '';
     const eventLayout = useEventHeroLayout(coverImgUrl);
-    const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
+    const { refreshOffset, topFadeHeight } = useImmersiveHeroChrome({
         canShare: Boolean(eventId && eventTitle),
         clearPosterTop: eventLayout.clearPosterTop,
         heroHeight: eventLayout.heroHeight,
@@ -399,22 +397,16 @@ const EventDetailContent = ({ navigation, route }) => {
                 }
             }
             if (card?._id === targetId) {
-                const coverUrl = resolveDetailMediaUrl(card.cover_image_url);
-                setEventData({
-                    ...card,
-                    cover_image_url: coverUrl,
-                    relate_image_url: Array.isArray(card.relate_image_url)
-                        ? card.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
-                        : [],
-                });
-                setViewerImages(coverUrl);
+                const normalizedEvent = cardData ?? normalizeEvent(card);
+                setLoadedEvent(normalizedEvent);
+                setViewerImages(normalizedEvent.cover_image_url);
                 setLoadError(false);
             } else {
                 setLoadError(true);
             }
             setIsLoading(false);
             setIsRefreshing(false);
-            return;
+            return card?._id === targetId;
         }
 
         if (refreshing) {
@@ -425,30 +417,24 @@ const EventDetailContent = ({ navigation, route }) => {
         setLoadError(false);
 
         try {
-            const res = await axios.get(BASE_URI + GET.EVENT_INFO_EVENT_ID + targetId);
+            const res = await fetchArkEventDetail(targetId, refreshing);
             const json = res.data;
             if (json.message === 'success' && json.content) {
                 const raw = json.content;
-                const normalizedEvent = {
-                    ...raw,
-                    cover_image_url: resolveDetailMediaUrl(raw.cover_image_url),
-                    relate_image_url: Array.isArray(raw.relate_image_url)
-                        ? raw.relate_image_url.map(resolveDetailMediaUrl).filter(Boolean)
-                        : [],
-                };
-                const fetchedClub = await getClubData(raw.created_by);
-                setEventData(normalizedEvent);
-                setClubData(fetchedClub);
+                const normalizedEvent = normalizeEvent(raw);
+                setLoadedEvent(normalizedEvent);
                 setViewerImages(normalizedEvent.cover_image_url);
                 setLoadError(false);
+                setClubData(await getClubData(raw.created_by));
+                return true;
             } else {
                 throw new Error(json.message || 'Load failed');
             }
         } catch (err) {
             console.log('err', err);
             if (refreshing) {
-                trigger('error');
                 Toast.show(t('活動資料載入失敗，請檢查網絡後再試'));
+                return false;
             } else {
                 setLoadError(true);
             }
@@ -456,7 +442,7 @@ const EventDetailContent = ({ navigation, route }) => {
             setIsLoading(false);
             setIsRefreshing(false);
         }
-    }, [getClubData, routeEventData, t]);
+    }, [cardData, getClubData, routeEventData, t]);
 
     useEffect(() => {
         if (eventId) {
@@ -469,7 +455,7 @@ const EventDetailContent = ({ navigation, route }) => {
 
     const handleRefresh = useCallback(() => {
         if (!eventId) { return; }
-        getEventData(eventId, { refreshing: true });
+        return getEventData(eventId, { refreshing: true });
     }, [eventId, getEventData]);
 
     const scrollHandler = useAnimatedScrollHandler({
@@ -479,20 +465,18 @@ const EventDetailContent = ({ navigation, route }) => {
     });
 
     const relateImgUrl = useMemo(
-        () => (Array.isArray(eventData?.relate_image_url) ? eventData.relate_image_url : []),
+        () => eventData?.relate_image_url ?? [],
         [eventData?.relate_image_url],
     );
 
-    const handleOpenCover = useCallback(() => {
+    const handleOpenCover = useCallback(options => {
         if (!coverImgUrl) { return; }
-        trigger();
         setViewerImages(coverImgUrl);
-        imageScrollViewer.current?.handleOpenImage(0);
+        imageScrollViewer.current?.handleOpenImage(0, options);
     }, [coverImgUrl]);
 
     const handleOpenRelatedPhoto = useCallback(index => {
         if (!relateImgUrl.length) { return; }
-        trigger();
         setViewerImages(relateImgUrl);
         imageScrollViewer.current?.handleOpenImage(index);
     }, [relateImgUrl]);
@@ -543,6 +527,7 @@ const EventDetailContent = ({ navigation, route }) => {
         [eventData?.enddatetime, eventData?.startdatetime],
     );
 
+    const organizerName = clubData?.name || eventData?.club_name;
     const detailRows = useMemo(() => {
         if (!eventData) { return []; }
         const rows = [];
@@ -553,15 +538,6 @@ const EventDetailContent = ({ navigation, route }) => {
                 label: t('地點'),
                 value: eventData.location,
                 hyperlink: true,
-            });
-        }
-        if (!clubData && eventData.club_name) {
-            rows.push({
-                key: 'organiser',
-                icon: 'building',
-                label: t('主辦方'),
-                value: eventData.club_name,
-                hyperlink: false,
             });
         }
         if (eventData.introduction) {
@@ -575,51 +551,33 @@ const EventDetailContent = ({ navigation, route }) => {
             });
         }
         return rows;
-    }, [clubData, eventData, t]);
+    }, [eventData, t]);
 
     const photoTileWidth = photoGridWidth > 0
         ? Math.floor((photoGridWidth - PHOTO_GAP * (PHOTO_COLUMNS - 1)) / PHOTO_COLUMNS)
         : undefined;
 
-    const enterAnimation = delay => (
-        reducedMotion ? undefined : FadeInUp.delay(delay).duration(350)
-    );
-
     if (isLoading && !eventData) {
-        return <EventDetailSkeleton />;
+        return <EventDetailSkeleton heroHeight={eventLayout.heroHeight} />;
     }
 
     if (loadError && !eventData) {
         return (
-            <View style={styles.errorCard}>
-                <PhosphorFeatureIcon
-                    color={theme.black.third}
-                    name="cloud-slash"
-                    size={scale(36)}
-                />
-                <Text style={styles.errorText}>
-                    {eventId
-                        ? t('活動資料載入失敗，請檢查網絡後再試')
-                        : t('無效的活動連結')}
-                </Text>
-                {eventId ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            trigger();
-                            getEventData(eventId);
-                        }}
-                        style={styles.retryButton}>
-                        <Text style={styles.retryButtonText}>{t('重試')}</Text>
-                    </ScalePressable>
-                ) : null}
-            </View>
+            <PageState
+                fullPage
+                tone="orange"
+                icon={eventId ? CloudSlash : LinkBreak}
+                title={eventId
+                    ? t('活動資料載入失敗，請檢查網絡後再試')
+                    : t('無效的活動連結')}
+                actionLabel={t('重試')}
+                onAction={eventId ? () => getEventData(eventId) : undefined}
+            />
         );
     }
-
     return (
         <View style={styles.page}>
-            <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages} />
+            <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages || coverImgUrl} />
 
             <DialogDIY
                 showDialog={reportChoice}
@@ -631,7 +589,7 @@ const EventDetailContent = ({ navigation, route }) => {
                 handleCancel={() => setReportChoice(false)}
             />
 
-            <Animated.ScrollView
+            <TideScrollView
                 ref={scrollViewRef}
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 contentInsetAdjustmentBehavior={
@@ -641,19 +599,15 @@ const EventDetailContent = ({ navigation, route }) => {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 alwaysBounceHorizontal={false}
-                refreshControl={
-                    <RefreshControl
-                        colors={[theme.themeColor]}
-                        progressViewOffset={androidRefreshOffset}
-                        tintColor={theme.themeColor}
-                        refreshing={isRefreshing}
-                        onRefresh={handleRefresh}
-                    />
-                }>
+                progressViewOffset={refreshOffset}
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}>
                 <DetailHeroSection
                     accessibilityLabel={t('查看活動海報大圖')}
+                    coverTransitionTag={coverImgUrl === feedCoverUrl ? coverTransitionTag : undefined}
                     eventLayout={eventLayout}
                     heroHeight={eventLayout.heroHeight}
+                    imageTransition={0}
                     imageUrl={coverImgUrl}
                     onImagePress={handleOpenCover}
                     reducedMotion={reducedMotion}
@@ -662,7 +616,7 @@ const EventDetailContent = ({ navigation, route }) => {
                 />
 
                 <View style={styles.contentWrapper}>
-                    <Animated.View entering={enterAnimation(80)}>
+                    <View>
                         <DetailSurfaceCard style={styles.titleCard}>
                             <View style={styles.titleTopRow}>
                                 <Text style={styles.eyebrow}>
@@ -688,9 +642,9 @@ const EventDetailContent = ({ navigation, route }) => {
                                 {eventData.title}
                             </Text>
                         </DetailSurfaceCard>
-                    </Animated.View>
+                    </View>
 
-                    <Animated.View entering={enterAnimation(140)}>
+                    <View>
                         <DetailSurfaceCard style={styles.scheduleCard}>
                             <View style={styles.scheduleItem}>
                                 <View style={styles.scheduleIcon}>
@@ -728,27 +682,33 @@ const EventDetailContent = ({ navigation, route }) => {
                                 </View>
                             </View>
                         </DetailSurfaceCard>
-                    </Animated.View>
+                    </View>
 
-                    {clubData ? (
-                        <Animated.View entering={enterAnimation(180)}>
+                    {organizerName ? (
+                        <View>
                             <DetailSurfaceCard style={styles.organizerCard}>
                                 <ScalePressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`${t('主辦方')} ${clubData.name}`}
+                                    accessibilityRole={clubData ? 'button' : 'text'}
+                                    accessibilityLabel={`${t('主辦方')} ${organizerName}`}
+                                    disabled={!clubData}
                                     onPress={() => {
-                                        trigger();
                                         navigation.navigate('ClubDetail', { data: clubData });
                                     }}
                                     style={styles.organizerPressable}>
-                                    <Image
-                                        source={clubData.logo_url}
-                                        style={styles.organizerAvatar}
-                                        contentFit="contain"
-                                        placeholder={theme.imagePlaceholder}
-                                        placeholderContentFit="contain"
-                                        transition={200}
-                                    />
+                                    {clubData?.logo_url ? (
+                                        <Image
+                                            source={clubData.logo_url}
+                                            style={styles.organizerAvatar}
+                                            contentFit="contain"
+                                            placeholder={theme.imagePlaceholder}
+                                            placeholderContentFit="contain"
+                                            transition={0}
+                                        />
+                                    ) : (
+                                        <View style={[styles.organizerAvatar, { alignItems: 'center', justifyContent: 'center' }]}>
+                                            <PhosphorFeatureIcon color={theme.themeColor} name="building" size={scale(22)} />
+                                        </View>
+                                    )}
                                     <View style={styles.organizerInfo}>
                                         <Text style={styles.organizerLabel}>
                                             {t('主辦方')}
@@ -756,25 +716,26 @@ const EventDetailContent = ({ navigation, route }) => {
                                         <Text
                                             numberOfLines={1}
                                             style={styles.organizerName}>
-                                            {clubData.name}
+                                            {organizerName}
                                         </Text>
                                     </View>
-                                    <PhosphorFeatureIcon
-                                        color={theme.black.third}
-                                        name="caret-right"
-                                        size={scale(18)}
-                                        weight="regular"
-                                    />
+                                    {clubData ? (
+                                        <PhosphorFeatureIcon
+                                            color={theme.black.third}
+                                            name="caret-right"
+                                            size={scale(18)}
+                                            weight="regular"
+                                        />
+                                    ) : null}
                                 </ScalePressable>
                             </DetailSurfaceCard>
-                        </Animated.View>
+                        </View>
                     ) : null}
 
                     {detailRows.length > 0 ? (
                         <DetailSectionCard
-                            delay={220}
                             icon="list"
-                            reducedMotion={reducedMotion}
+                            reducedMotion
                             title={t('活動詳情')}>
                             {detailRows.map((row, index) => (
                                 <DetailInfoRow
@@ -793,9 +754,8 @@ const EventDetailContent = ({ navigation, route }) => {
 
                     {relateImgUrl.length > 0 ? (
                         <DetailSectionCard
-                            delay={280}
                             icon="images"
-                            reducedMotion={reducedMotion}
+                            reducedMotion
                             title={t('相關照片')}>
                             <View
                                 onLayout={e => setPhotoGridWidth(e.nativeEvent.layout.width)}
@@ -818,7 +778,7 @@ const EventDetailContent = ({ navigation, route }) => {
                                             contentFit="cover"
                                             placeholder={theme.imagePlaceholder}
                                             placeholderContentFit="cover"
-                                            transition={200}
+                                            transition={0}
                                         />
                                     </ScalePressable>
                                 ))}
@@ -848,7 +808,7 @@ const EventDetailContent = ({ navigation, route }) => {
                         },
                     ]} />
                 </View>
-            </Animated.ScrollView>
+            </TideScrollView>
             {canDiscuss ? (
                 <UMEventDiscussionBar
                     hasTopic={topicId > 0}

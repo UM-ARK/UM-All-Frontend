@@ -14,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborLikeFeedback, {
     useHarborLikeFeedback,
@@ -61,6 +60,7 @@ const HarborTopicActionBar = memo(
         reactionPending,
         reactions,
         reactionsEnabled,
+        replyDraft,
     }) => {
         const { theme } = useTheme();
         const { t } = useTranslation('harbor');
@@ -73,16 +73,20 @@ const HarborTopicActionBar = memo(
             white,
         } = theme;
 
+        const draftText = replyDraft && String(replyDraft.appText ?? replyDraft.reply ?? '').trim();
+        const draftPreview = replyDraft && canReply
+            ? `${t('回覆草稿')} · ${draftText || t('只有圖片內容')}`
+            : '';
         const composePlaceholder = archived
             ? t('已封存，無法回覆')
             : closed
                 ? t('已關閉，無法回覆')
-                : t('說點什麼...');
+                : draftPreview || t('說點什麼...');
         const composeAccessibilityLabel = archived
             ? t('此話題已封存，暫時無法發布回覆。')
             : closed
                 ? t('此話題已關閉，暫時無法發布回覆。')
-                : t('回覆話題');
+                : draftPreview || t('回覆話題');
         const composeIconName = archived
             ? 'archive'
             : closed
@@ -160,7 +164,6 @@ const HarborTopicActionBar = memo(
                     accessibilityLabel={composeAccessibilityLabel}
                     disabled={!canReply}
                     onPress={() => {
-                        trigger();
                         onPressCompose?.();
                     }}
                     style={[
@@ -180,7 +183,7 @@ const HarborTopicActionBar = memo(
                         numberOfLines={1}
                         style={[
                             styles.topicActionComposeText,
-                            { color: black.third },
+                            { color: draftPreview ? theme.accentForeground : black.third },
                         ]}>
                         {composePlaceholder}
                     </Text>
@@ -216,7 +219,6 @@ const HarborTopicActionBar = memo(
                             disabled={reactionPending}
                             onPress={() => {
                                 likeFeedback.release();
-                                trigger();
                                 onPressLike?.(likeFeedback.playBurst);
                             }}
                             onPressIn={likeFeedback.pressIn}
@@ -232,7 +234,6 @@ const HarborTopicActionBar = memo(
                         }
                         disabled={bookmarkPending}
                         onPress={() => {
-                            trigger();
                             onPressBookmark?.();
                         }}
                         style={styles.topicActionIconButton}>
@@ -257,7 +258,6 @@ const HarborTopicActionBar = memo(
                         accessibilityRole="button"
                         accessibilityLabel={t('評論')}
                         onPress={() => {
-                            trigger();
                             onJumpToComments?.();
                         }}
                         style={styles.topicActionIconButton}>

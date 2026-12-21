@@ -7,7 +7,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     ScrollView,
     StyleSheet,
     useWindowDimensions,
@@ -22,10 +21,11 @@ import {useTranslation} from 'react-i18next';
 import ARKImageView from '../../../components/ARKImageView';
 import Text from '../../../components/AppText';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {openLink} from '../../../utils/browser';
+import {useOpenHarborContentLink} from '../../../navigation/useOpenAppLink';
 import {fetchHarborUploadUrls} from '../../../utils/harbor/harborApi';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborPostContent from './topicDetail/HarborPostContent';
+import {HarborFullState} from './components/HarborListStates';
 
 const getPendingUploadUrls = raw =>
     String(raw || '').match(/upload:\/\/[^\s)"']+/g) || [];
@@ -131,9 +131,7 @@ const HarborPendingPostDetailPage = ({navigation, route}) => {
         return () => controller.abort();
     }, [pendingPost?.raw]);
 
-    const handlePressLink = useCallback(url => {
-        openLink({URL: url, mode: 'fullScreen'});
-    }, []);
+    const handlePressLink = useOpenHarborContentLink(navigation);
 
     const handleOpenImage = useCallback(imageIndex => {
         imageViewerRef.current?.handleOpenImage(imageIndex);
@@ -204,12 +202,7 @@ const HarborPendingPostDetailPage = ({navigation, route}) => {
                             {backgroundColor: theme.disabled},
                         ]}
                     />
-                    {isPreviewLoading ? (
-                        <ActivityIndicator
-                            color={theme.themeColor}
-                            size="small"
-                        />
-                    ) : cooked ? (
+                    {!isPreviewLoading && cooked ? (
                         <HarborPostContent
                             contentWidth={contentWidth}
                             cooked={cooked}
@@ -218,13 +211,12 @@ const HarborPendingPostDetailPage = ({navigation, route}) => {
                             onPressLink={handlePressLink}
                         />
                     ) : (
-                        <Text
-                            style={[
-                                styles.emptyContent,
-                                {color: theme.black.third},
-                            ]}>
-                            {t('此案件沒有可在 App 內顯示的內容。')}
-                        </Text>
+                        <HarborFullState
+                            inline
+                            loading={isPreviewLoading}
+                            icon="file-text"
+                            description={isPreviewLoading ? undefined : t('此案件沒有可在 App 內顯示的內容。')}
+                        />
                     )}
                 </View>
             </ScrollView>
@@ -247,12 +239,6 @@ const styles = StyleSheet.create({
     divider: {
         height: StyleSheet.hairlineWidth,
         marginVertical: verticalScale(14),
-    },
-    emptyContent: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        lineHeight: scale(20),
-        textAlign: 'center',
     },
     page: {
         flex: 1,

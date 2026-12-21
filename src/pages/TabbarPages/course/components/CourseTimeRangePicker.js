@@ -19,10 +19,9 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {t} from 'i18next';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import {useTheme, uiStyle} from '../../../../components/ThemeContext';
 import TouchableScale from '../../../../components/TouchableScale';
-import {trigger} from '../../../../utils/trigger';
 import {
     DEFAULT_TIME_FROM,
     DEFAULT_TIME_TO,
@@ -232,7 +231,7 @@ const CourseTimeRangePicker = ({
     onCancel,
 }) => {
     const {theme} = useTheme();
-    const {themeColor, black, white, bg_color, trueBlack, tonal} = theme;
+    const {themeColor, black, bg_color, trueBlack, tonal} = theme;
     const insets = useSafeAreaInsets();
 
     // 自管掛載與透明度動畫，避開 react-native-modal 關閉時的黑白閃
@@ -318,7 +317,6 @@ const CourseTimeRangePicker = ({
     const currentTo = joinTime(toHour, toMinute, {asEnd: true});
 
     const applyPreset = preset => {
-        trigger();
         const isActive =
             currentFrom === preset.from && currentTo === preset.to;
         animateClose({
@@ -331,7 +329,6 @@ const CourseTimeRangePicker = ({
     };
 
     const handleConfirm = () => {
-        trigger();
         if (currentFrom >= currentTo) {
             Alert.alert(
                 t('開始時間不能晚於結束時間！', {ns: 'timetable'}),
@@ -345,7 +342,6 @@ const CourseTimeRangePicker = ({
     };
 
     const handleCancel = () => {
-        trigger();
         animateClose({type: 'cancel'});
     };
 
@@ -463,23 +459,20 @@ const CourseTimeRangePicker = ({
                                         borderRadius: scale(10),
                                         marginHorizontal: scale(4),
                                         marginBottom: verticalScale(6),
-                                        backgroundColor: isActive
-                                            ? tonal.primary30
-                                            : tonal.primary15,
+                                        backgroundColor: isActive ? tonal.primary15 : null,
                                     }}
                                     onPress={() => applyPreset(preset)}
                                     accessibilityRole="button"
+                                    accessibilityState={{selected: isActive}}
                                     accessibilityLabel={`${t(preset.labelKey, {
                                         ns: 'timetable',
                                     })} ${preset.from}-${preset.to}`}>
                                     <Text
                                         style={{
                                             ...uiStyle.defaultText,
-                                            color: themeColor,
+                                            color: isActive ? themeColor : black.third,
                                             fontSize: scale(13),
-                                            fontWeight: isActive
-                                                ? '800'
-                                                : '600',
+                                            fontWeight: isActive ? '600' : 'normal',
                                             textAlign: 'center',
                                         }}>
                                         {t(preset.labelKey, {ns: 'timetable'})}
@@ -558,49 +551,17 @@ const CourseTimeRangePicker = ({
                             justifyContent: 'space-between',
                             gap: scale(10),
                         }}>
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('取消', {ns: 'timetable'})}
+                        <SheetActionButton
+                            variant="secondary"
+                            style={{flex: 1}}
+                            label={t('取消', {ns: 'timetable'})}
                             onPress={handleCancel}
-                            style={{
-                                flex: 1,
-                                alignItems: 'center',
-                                paddingVertical: verticalScale(12),
-                                borderRadius: scale(12),
-                                backgroundColor: tonal.primary15,
-                            }}>
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: black.second,
-                                    fontSize: scale(15),
-                                    fontWeight: '600',
-                                }}>
-                                {t('取消', {ns: 'timetable'})}
-                            </Text>
-                        </ScalePressable>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('確認', {ns: 'timetable'})}
+                        />
+                        <SheetActionButton
+                            style={{flex: 1}}
+                            label={t('確認', {ns: 'timetable'})}
                             onPress={handleConfirm}
-                            style={({pressed}) => ({
-                                flex: 1,
-                                alignItems: 'center',
-                                paddingVertical: verticalScale(12),
-                                borderRadius: scale(12),
-                                backgroundColor: themeColor,
-                                opacity: pressed ? 0.85 : 1,
-                            })}>
-                            <Text
-                                style={{
-                                    ...uiStyle.defaultText,
-                                    color: white,
-                                    fontSize: scale(15),
-                                    fontWeight: '700',
-                                }}>
-                                {t('確認', {ns: 'timetable'})}
-                            </Text>
-                        </Pressable>
+                        />
                     </View>
                 </Animated.View>
             </View>

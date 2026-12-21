@@ -9,7 +9,6 @@ import ControlledActionSheet, { ScrollView } from '../../../../../components/Con
 import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../../utils/trigger';
 
 function getSummary(history, rows, t) {
     if (!history) return '';
@@ -81,7 +80,6 @@ export default function StudyPlanOfferingHistory({ code, history, rows, selected
                 style={styles.cell}
                 onPress={() => {
                     if (pendingPeriod.current) return;
-                    trigger();
                     pendingPeriod.current = selected ? 'selected' : offering.id;
                     sheet.current?.hide();
                 }}>

@@ -1,11 +1,15 @@
 ---
 name: verify-ark-all
-description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與分頁、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒、通知設定及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
+description: 在 iOS 或 Android 驗收 ARK ALL 行動端的啟動與分頁、卡片轉場與頂部安全區、觸覺回饋與滑選刻度、ActionSheet 捲動及下拉手勢、搵課與課表、課程分享連結、Harbor／方舟百科帖子、校巴、更新提醒、通知設定及埋點。當使用者要求跑特定流程、檢查改動或取證時使用。
 ---
 
 # 驗收 ARK ALL 行動端
 
 先讀 [流程索引](features/README.md)，只執行這次獲授權的流程。端到端測試操作已安裝的 `one.umall`。純資料與邏輯邊界沿用 Jest。
+
+長按、滑選、拖曳排序或 Wiki 索引的震動調整，按[觸覺回饋與滑選刻度](features/haptics.md)分別記錄程式觸發、畫面落點和真機手感。
+
+列表抓手位置、懸浮頂欄或底欄間距變動時，按[捲動指示器](features/scroll-indicator.md)分別檢查真正的頂端與底端。
 
 選課、學期切換、課程目錄或排課儲存的驗收從[選課三分頁與升級回歸](features/course-plan.md)開始。分開記錄舊資料升級、寫入失敗及裝置重開的結果。全新安裝加課成功無法涵蓋升級流程。
 
@@ -20,7 +24,7 @@ description: 在 iOS 或 Android 模擬器驗收 ARK ALL 行動端的啟動與�
 
 - 若經 T3 Code Device 面板操作，先呼叫 `device_open` 取得綁定裝置的 `agent-device` 指令；手動指定時，iOS 用 `agent-device open one.umall --platform ios --udid "$sim_udid"`，Android 用 `--platform android` 指定裝置（目前版本不設 `--foreground` 旗標）。
 - **特定頁面直達優先**：若驗收目標是指定頁面內部互動（而非從首頁／搜尋點擊進入的導覽路徑本身），優先用 `agent-device open "one.umall://app/..."` 直達，不經 Tabbar 或搜尋逐層點擊：
-  - 課程詳情：`one.umall://app/course/<課號>`
+  - 課程詳情：`one.umall://app/course/<課號>`。驗收[底部面板手勢](features/action-sheet.md)時從搵課卡片進入，連結可能開啟獨立頁。
   - 社團詳情：`one.umall://app/club/<社團編號>`
   - 活動詳情：`one.umall://app/event/<eventId>`
   - Harbor／方舟百科帖子：`one.umall://app/harbor/topic/<topicId>`（可附 `/<postNumber>`）

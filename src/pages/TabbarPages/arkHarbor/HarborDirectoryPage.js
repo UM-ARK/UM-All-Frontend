@@ -6,7 +6,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -18,8 +17,10 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import { TideFlashList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
+import Skeleton, { SkeletonBone } from '../../../components/Skeleton';
 import {
     fetchHarborCategories,
     fetchHarborTags,
@@ -30,16 +31,32 @@ import {
     buildHarborCategoryRows,
     getHarborCategoryKey,
 } from '../../../utils/harbor/harborCategories';
-import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {
     HarborFullState,
     HarborInlineRetry,
-    HarborTopicSkeleton,
 } from './components/HarborListStates';
 import HarborCategoryIcon from './components/HarborCategoryIcon';
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 
 const SKELETON_ITEMS = ['one', 'two', 'three', 'four'];
+
+const DirectorySkeleton = ({ isCategory }) => {
+    const { theme } = useTheme();
+    return (
+        <View style={[styles.directoryRow, { backgroundColor: theme.white, borderColor: theme.pressOverlay }]}>
+            <SkeletonBone style={styles.directoryIcon} />
+            <View style={styles.directoryText}>
+                <SkeletonBone width={isCategory ? '54%' : '38%'} height={scale(14)} />
+                {isCategory ? (
+                    <SkeletonBone muted width="84%" height={scale(10)} style={{ marginTop: verticalScale(6) }} />
+                ) : null}
+                <SkeletonBone muted width="26%" height={scale(10)} style={{ marginTop: verticalScale(6) }} />
+            </View>
+            <SkeletonBone muted width={scale(12)} height={scale(12)} />
+        </View>
+    );
+};
 
 const CategoryHierarchy = ({ item, color }) => {
     if (item.depth <= 0) {
@@ -103,7 +120,6 @@ const CategoryRow = ({ item, onPress, onToggle, isPressAllowed }) => {
                 if (isPressAllowed && !isPressAllowed()) {
                     return;
                 }
-                trigger();
                 onPress(item);
             }}
             style={[
@@ -197,7 +213,6 @@ const CategoryRow = ({ item, onPress, onToggle, isPressAllowed }) => {
                         if (isPressAllowed && !isPressAllowed()) {
                             return;
                         }
-                        trigger();
                         onToggle(item);
                     }}
                     style={styles.categoryToggle}>
@@ -234,7 +249,6 @@ const TagRow = ({ item, onPress, isPressAllowed }) => {
                 if (isPressAllowed && !isPressAllowed()) {
                     return;
                 }
-                trigger();
                 onPress(item);
             }}
             style={[
@@ -343,10 +357,12 @@ const HarborDirectoryPane = ({
                             .filter(tag => !tag.pmOnly)
                             .sort((a, b) => b.topicCount - a.topicCount),
                 );
+                return true;
             } catch (error) {
                 if (!controller.signal.aborted) {
                     setLoadError(error);
                 }
+                return false;
             } finally {
                 if (requestGeneration === requestGenerationRef.current) {
                     setIsLoading(false);
@@ -422,24 +438,26 @@ const HarborDirectoryPane = ({
 
     if (isLoading && items.length === 0) {
         return (
-            <View style={[styles.page, { backgroundColor: theme.bg_color }]}>
+            <Skeleton fullPage style={{ backgroundColor: theme.bg_color }}>
                 <FlashList
                     data={SKELETON_ITEMS}
                     keyExtractor={item => `harbor-directory-skeleton-${item}`}
-                    renderItem={() => <HarborTopicSkeleton />}
+                    renderItem={() => <DirectorySkeleton isCategory={isCategory} />}
                     contentContainerStyle={contentContainerStyle}
                     contentInsetAdjustmentBehavior={
                         contentInsetAdjustmentBehavior
                     }
+                    automaticallyAdjustsScrollIndicatorInsets={!scrollIndicatorInsets}
                     scrollIndicatorInsets={scrollIndicatorInsets}
                 />
-            </View>
+            </Skeleton>
         );
     }
 
     return (
         <View style={[styles.page, { backgroundColor: theme.bg_color }]}>
-            <FlashList
+            {!visibleItems.length ? <HarborBubbleBackground /> : null}
+            <TideFlashList
                 data={visibleItems}
                 keyExtractor={item =>
                     `harbor-${isCategory ? 'category' : 'tag'}-${item.id || item.slug}`
@@ -449,7 +467,6 @@ const HarborDirectoryPane = ({
                 contentInsetAdjustmentBehavior={
                     contentInsetAdjustmentBehavior
                 }
-                scrollIndicatorInsets={scrollIndicatorInsets}
                 showsVerticalScrollIndicator={false}
                 ListHeaderComponent={
                     loadError && items.length > 0 ? (
@@ -463,6 +480,7 @@ const HarborDirectoryPane = ({
                 ListEmptyComponent={
                     loadError ? (
                         <HarborFullState
+                            fillList
                             icon="warning-circle"
                             title={t('探索內容載入失敗')}
                             description={t('請檢查網絡後再試。')}
@@ -471,6 +489,7 @@ const HarborDirectoryPane = ({
                         />
                     ) : (
                         <HarborFullState
+                            fillList
                             icon={isCategory ? 'folder' : 'tag'}
                             title={
                                 isCategory
@@ -480,17 +499,9 @@ const HarborDirectoryPane = ({
                         />
                     )
                 }
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        onRefresh={() => {
-                            trigger();
-                            loadDirectory({ refresh: true });
-                        }}
-                    />
-                }
+                refreshing={isRefreshing}
+                progressViewOffset={scrollIndicatorInsets?.top}
+                onRefresh={() => loadDirectory({ refresh: true })}
             />
         </View>
     );
@@ -528,7 +539,7 @@ const HarborDirectoryPage = ({ type, navigation }) => {
                     isLiquidGlassSupported ? 'never' : 'automatic'
                 }
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    isLiquidGlassSupported ? { top: headerHeight, right: 1 } : undefined
                 }
             />
         </View>

@@ -1,6 +1,7 @@
 import React, {
     useCallback,
     useEffect,
+    useImperativeHandle,
     useMemo,
     useRef,
     useState,
@@ -12,107 +13,150 @@ import {
 } from 'react-native';
 
 import {isLiquidGlassSupported} from '../../../utils/glassEffect';
-import {useHeaderHeight} from '@react-navigation/elements';
+import {HeaderHeightContext} from '@react-navigation/elements';
+import {BottomTabBarHeightContext} from '@react-navigation/bottom-tabs';
+import {overlayTabBarOffset} from '../../../utils/tabBarLayout';
 import {useTranslation} from 'react-i18next';
 
 import {useTheme} from '../../../components/ThemeContext';
 import {openHarborComposer} from '../../../utils/harbor/harborNavigation';
-import {trigger} from '../../../utils/trigger';
+import InfoSharedSearchBar from '../info/components/InfoSharedSearchBar';
+import useHarborSearchBar from './search/useHarborSearchBar';
 import HarborSearchPanel from './search/HarborSearchPanel';
 import HarborSearchResults from './search/HarborSearchResults';
-import SearchOptionModal from './search/SearchOptionModal';
 import useHarborSearch from './search/useHarborSearch';
+import {isHarborWikiTopic} from '../../../utils/harbor/harborWiki';
 
-const HarborSearchPage = ({route, navigation}) => {
+const HarborSearchPage = props => props.searchBar
+    ? <HarborSearchContent {...props} embedded />
+    : <HarborSearchScreen {...props} />;
+
+const HarborSearchScreen = ({route, navigation}) => {
+    const searchBar = useHarborSearchBar({
+        navigation,
+        native: isLiquidGlassSupported,
+        initialQuery: route.params?.query,
+    });
+    return <HarborSearchContent route={route} navigation={navigation} searchBar={searchBar} />;
+};
+
+const HarborSearchContent = ({route, navigation, searchBar, embedded = false, onTopicPress}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
-    const headerHeight = useHeaderHeight();
-    const searchPanelRef = useRef(null);
+    const {nativeRef, fallbackRef, events, text, dismiss, setText} = searchBar;
+    const headerHeight = React.useContext(HeaderHeightContext) ?? 0;
+    const tabBarHeight = React.useContext(BottomTabBarHeightContext) ?? 0;
+    const params = route?.params;
+    const entryText = useRef(text.current).current;
     const initialSearchStartedRef = useRef(false);
-    const [optionModal, setOptionModal] = useState(null);
-    const [isSearchFocused, setIsSearchFocused] = useState(false);
-    const [filtersExpanded, setFiltersExpanded] = useState(false);
+    const [isSearchFocused, setIsSearchFocused] = useState(embedded);
 
     useEffect(() => {
-        navigation.setOptions({headerTitle: t('Harbor 搜尋')});
-    }, [navigation, t]);
+        if (!embedded) {
+            navigation.setOptions({headerTitle: t('Harbor 搜尋')});
+        }
+    }, [embedded, navigation, t]);
 
     const collapseSearchFocus = useCallback(() => {
-        searchPanelRef.current?.collapseSearchFocus();
-    }, []);
+        dismiss();
+        setIsSearchFocused(false);
+    }, [dismiss]);
+
+    const handleSearchStart = useCallback(value => {
+        if (value !== text.current) {
+            setText(value);
+        }
+        collapseSearchFocus();
+    }, [collapseSearchFocus, setText, text]);
 
     const search = useHarborSearch({
-        initialQuery: route.params?.query,
-        onSearchStart: collapseSearchFocus,
+        initialQuery: entryText,
+        onSearchStart: handleSearchStart,
     });
     const {criteria, options, results, history, actions} = search;
-    const {category, tag, resultTab} = criteria;
+    const {category, query, resultTab} = criteria;
     const {categories, tags} = options;
     const {
-        setCategory,
-        setTag,
+        handleQueryChange,
         selectResultTab,
         runSearch,
-        invalidateSearchResults,
         clearHistory,
         cancelSearch,
         trackResultOpen,
     } = actions;
 
-    useEffect(() => {
-        if (
-            route.params?.resultTab === 'users' ||
-            route.params?.resultTab === 'wiki'
-        ) {
-            selectResultTab(route.params.resultTab);
-        }
-    }, [route.params?.resultTab, selectResultTab]);
+    useImperativeHandle(events, () => ({
+        change: handleQueryChange,
+        focus: () => setIsSearchFocused(true),
+        blur: () => setIsSearchFocused(false),
+        submit: value => runSearch({queryOverride: value}),
+    }), [handleQueryChange, runSearch]);
 
     useEffect(() => {
+        if (
+            params?.resultTab === 'users' ||
+            params?.resultTab === 'wiki'
+        ) {
+            selectResultTab(params.resultTab);
+        }
+    }, [params?.resultTab, selectResultTab]);
+
+    useEffect(() => {
+        if (embedded) {
+            return cancelSearch;
+        }
         const transitionSubscription = navigation.addListener(
             'transitionEnd',
             event => {
                 if (event.data?.closing) {
                     return;
                 }
-                searchPanelRef.current?.focusSearch();
+                setText(text.current);
+                (nativeRef.current ?? fallbackRef.current)?.focus();
             },
         );
         return () => {
             transitionSubscription();
             cancelSearch();
         };
-    }, [cancelSearch, navigation]);
+    }, [cancelSearch, embedded, fallbackRef, nativeRef, navigation, setText, text]);
 
     useEffect(() => {
         const initialQuery =
-            typeof route.params?.query === 'string'
-                ? route.params.query.trim()
+            typeof entryText === 'string'
+                ? entryText.trim()
                 : '';
         if (initialQuery && !initialSearchStartedRef.current) {
             initialSearchStartedRef.current = true;
             runSearch({
                 queryOverride: initialQuery,
                 source: 'entry',
-                ...(route.params?.resultTab === 'wiki' ||
-                route.params?.resultTab === 'users'
-                    ? {resultTabOverride: route.params.resultTab}
+                ...(params?.resultTab === 'wiki' ||
+                params?.resultTab === 'users'
+                    ? {resultTabOverride: params.resultTab}
                     : {}),
             });
         }
-    }, [route.params?.query, route.params?.resultTab, runSearch]);
+    }, [entryText, params?.resultTab, runSearch]);
 
     const handleResultPress = useCallback(
-        item => {
+        (item, searchHighlight) => {
             collapseSearchFocus();
             trackResultOpen(item);
+            if (onTopicPress) {
+                onTopicPress({...item.topic, postNumber: item.postNumber || 1, searchHighlight});
+                return;
+            }
             navigation.navigate('HarborTopicDetail', {
                 topicId: item.topicId,
                 postNumber: item.postNumber || 1,
                 topicTitle: item.title,
+                initialReplyCount: item.topic?.replyCount,
+                searchHighlight,
+                isWiki: isHarborWikiTopic(item.topic),
             });
         },
-        [collapseSearchFocus, navigation, trackResultOpen],
+        [collapseSearchFocus, navigation, onTopicPress, trackResultOpen],
     );
 
     const handleAuthorPress = useCallback(
@@ -124,7 +168,6 @@ const HarborSearchPage = ({route, navigation}) => {
             trackResultOpen({kind: 'user'});
             // 切回話題分頁，清空關鍵字並以作者篩選列出貼文
             selectResultTab('topics');
-            searchPanelRef.current?.expandFilters();
             runSearch({
                 queryOverride: '',
                 authorOverride: username,
@@ -151,30 +194,16 @@ const HarborSearchPage = ({route, navigation}) => {
         [navigation, trackResultOpen],
     );
 
-    const handleCategoryPress = useCallback(
-        selectedCategory => {
-            collapseSearchFocus();
-            navigation.navigate('HarborCategoryTopics', {
-                categoryId: selectedCategory.id,
-                categorySlug: selectedCategory.slug,
-                categoryName: selectedCategory.name,
-            });
-        },
-        [collapseSearchFocus, navigation],
-    );
-
     const handleClearHistory = useCallback(() => {
         Alert.alert(t('清除最近搜尋？'), t('清除後將無法復原。'), [
             {
                 text: t('取消'),
                 style: 'cancel',
-                onPress: () => trigger(),
             },
             {
                 text: t('清除'),
                 style: 'destructive',
                 onPress: async () => {
-                    trigger();
                     await clearHistory();
                 },
             },
@@ -183,23 +212,28 @@ const HarborSearchPage = ({route, navigation}) => {
 
     const handleComposePress = useCallback(() => {
         collapseSearchFocus();
+        const keyword = query.trim();
+        // 搜尋指令和作者篩選不適合作為新話題標題。
+        const useKeyword = keyword && !/(?:^|\s)(?:[@#]|[a-z_]+:)/i.test(keyword);
         openHarborComposer(navigation, {
             mode: 'newTopic',
+            ...(useKeyword ? {topicTitle: keyword} : {}),
             ...(Number.isFinite(category?.id) && category.id > 0
                 ? {categoryId: category.id}
                 : {}),
         });
-    }, [category, collapseSearchFocus, navigation]);
+    }, [category, collapseSearchFocus, navigation, query]);
 
     const pageStyle = useMemo(
         () => [
             styles.page,
             {
                 backgroundColor: theme.bg_color,
-                paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+                paddingTop: !embedded && isLiquidGlassSupported ? headerHeight : 0,
+                paddingBottom: embedded ? overlayTabBarOffset(tabBarHeight) : 0,
             },
         ],
-        [headerHeight, theme.bg_color],
+        [embedded, headerHeight, tabBarHeight, theme.bg_color],
     );
 
     const categoryOptions = useMemo(
@@ -224,15 +258,21 @@ const HarborSearchPage = ({route, navigation}) => {
 
     return (
         <View style={pageStyle}>
+            {!embedded && !isLiquidGlassSupported ? (
+                <InfoSharedSearchBar
+                    ref={fallbackRef}
+                    {...searchBar.fallbackProps}
+                    containerStyle={styles.searchField}
+                />
+            ) : null}
             <HarborSearchPanel
-                ref={searchPanelRef}
+                onCollapseSearch={collapseSearchFocus}
                 criteria={criteria}
                 options={options}
                 results={results}
                 actions={actions}
-                onOpenOption={setOptionModal}
-                onSearchFocusChange={setIsSearchFocused}
-                onFiltersExpandedChange={setFiltersExpanded}
+                categoryOptions={categoryOptions}
+                tagOptions={tagOptions}
             />
             <HarborSearchResults
                 results={results}
@@ -240,52 +280,24 @@ const HarborSearchPage = ({route, navigation}) => {
                 actions={actions}
                 options={options}
                 resultTab={resultTab}
-                query={criteria.query}
+                query={query}
+                order={criteria.order}
                 isSearchFocused={isSearchFocused}
-                filtersExpanded={filtersExpanded}
-                headerHeight={headerHeight}
                 onCollapseSearch={collapseSearchFocus}
                 onResultPress={handleResultPress}
                 onAuthorPress={handleAuthorPress}
                 onProfilePress={handleProfilePress}
-                onCategoryPress={handleCategoryPress}
                 onClearHistory={handleClearHistory}
                 onComposePress={handleComposePress}
-            />
-            <SearchOptionModal
-                visible={optionModal === 'category'}
-                title={t('選擇分類')}
-                options={categoryOptions}
-                hierarchical
-                selectedKey={category ? String(category.id ?? category.slug) : ''}
-                emptyLabel={t('所有分類')}
-                onSelect={value => {
-                    collapseSearchFocus();
-                    invalidateSearchResults();
-                    setCategory(value);
-                    setOptionModal(null);
-                }}
-                onClose={() => setOptionModal(null)}
-            />
-            <SearchOptionModal
-                visible={optionModal === 'tag'}
-                title={t('選擇標籤')}
-                options={tagOptions}
-                selectedKey={tag ? String(tag.id ?? tag.name) : ''}
-                emptyLabel={t('所有標籤')}
-                onSelect={value => {
-                    collapseSearchFocus();
-                    invalidateSearchResults();
-                    setTag(value);
-                    setOptionModal(null);
-                }}
-                onClose={() => setOptionModal(null)}
             />
         </View>
     );
 };
 
 const styles = StyleSheet.create({
+    searchField: {
+        paddingHorizontal: 16,
+    },
     page: {
         flex: 1,
     },

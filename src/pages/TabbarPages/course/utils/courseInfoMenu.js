@@ -8,14 +8,14 @@ import {getOfficialCourseSearchUrl, WHAT_2_REG} from '../../../../utils/pathMap'
 import {PROGRAMME_LEVELS} from '../../../../utils/courseProgramme';
 import {normalizeLocalCourseParams} from '../context/LocalCourseInspectorContext';
 
-/** 網頁有懸浮窗時開 inspector，其餘平台維持 stack 全頁。 */
+/** 手機與外部課程連結共用課程面板，網頁優先使用懸浮窗。 */
 export function openLocalCourse({navigation, params, inspector}) {
     const nextParams = normalizeLocalCourseParams(params);
     if (Platform.OS === 'web' && typeof inspector?.open === 'function') {
         inspector.open(nextParams);
         return true;
     }
-    navigation.navigate('LocalCourse', nextParams);
+    navigation.navigate(Platform.OS === 'web' ? 'LocalCourse' : 'LocalCourseSheet', nextParams);
     return true;
 }
 
@@ -82,6 +82,7 @@ export function handleCourseInfoMenuAction({
     programmeLevel,
     activeCoursePeriod,
     previousCoursePeriod,
+    sectionsByCourseCode,
     course,
     navigation,
     inspector,
@@ -125,12 +126,15 @@ export function handleCourseInfoMenuAction({
                     referenceOnly: true,
                 },
             });
-        case 'section':
+        case 'section': {
+            // 面板會列出所選學期的全部班別，包括平替篩選後隱藏的班別。
+            const slots = sectionsByCourseCode?.[courseCode];
             return openLocalCourse({
                 navigation,
                 inspector,
                 params: {
                     courseCode,
+                    ...(slots?.length ? {sectionCount: new Set(slots.map(slot => slot.Section)).size} : {}),
                     ...(entrySource && {entrySource}),
                     ...(programmeLevel ? {programmeLevel} : {}),
                     ...(activeCoursePeriod?.isHistorical
@@ -138,6 +142,7 @@ export function handleCourseInfoMenuAction({
                         : {}),
                 },
             });
+        }
         default:
             return false;
     }

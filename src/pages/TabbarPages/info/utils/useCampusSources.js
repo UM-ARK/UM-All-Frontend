@@ -1,29 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import axios from 'axios';
-
-import { LOCAL_AGENDA_URL, UM_API_EVENT, UM_API_NEWS, UM_API_TOKEN } from '../../../../utils/pathMap';
-import {
-    readUMOpenDataCache,
-    UM_EVENT_CACHE_KEY,
-    UM_NEWS_CACHE_KEY,
-    writeUMOpenDataCache,
-} from '../../../../utils/umOpenDataCache';
+import { CAMPUS_SANDBOX } from '../../../../utils/pathMap';
+import { readUMOpenDataCache } from '../../../../utils/umOpenDataCache';
+import { EVENT_CACHE_KEY, NEWS_CACHE_KEY, fetchUMPublicData } from '../../../../utils/umPublicData';
 import { loadBulletins, readCachedBulletins } from './umBulletins';
 
-// 本機日程快取與線上隔離，與 UMEventPage 相同；正式未切換前沿用線上 key
-const LOCAL_UM_EVENT_CACHE_KEY = 'ARK_UM_OPEN_DATA_EVENT_CACHE_LOCAL_V1';
-// LOCAL_AGENDA_URL 開啟時為完整 URL 否則 null；本機不帶校方 token
-const USE_LOCAL_AGENDA = Boolean(LOCAL_AGENDA_URL);
-const EVENT_URL = USE_LOCAL_AGENDA ? LOCAL_AGENDA_URL : UM_API_EVENT;
-const EVENT_CACHE_KEY = USE_LOCAL_AGENDA ? LOCAL_UM_EVENT_CACHE_KEY : UM_EVENT_CACHE_KEY;
 const SOURCE_ORDER = ['event', 'news', 'bulletin'];
-
-const isObjectPayload = value =>
-    value && typeof value === 'object' && !Array.isArray(value);
 
 export function useCampusSources(active) {
     const [events, setEvents] = useState([]);
     const [news, setNews] = useState([]);
+    const [newsSavedAt, setNewsSavedAt] = useState(null);
     const [bulletins, setBulletins] = useState([]);
     const [meta, setMeta] = useState(null);
     const [errors, setErrors] = useState([]);
@@ -66,25 +52,15 @@ export function useCampusSources(active) {
         const canApply = () => mountedRef.current && requestId === requestIdRef.current.event;
         setSourcePending('event', true);
         try {
-            const res = await axios.get(EVENT_URL, {
-                timeout: 15000,
-                headers: USE_LOCAL_AGENDA
-                    ? { Accept: 'application/json' }
-                    : { Accept: 'application/json', Authorization: UM_API_TOKEN },
-            });
-            const result = res.data?._embedded;
-            if (!Array.isArray(result)) {
-                throw new Error('Invalid UM event response');
-            }
+            const result = await fetchUMPublicData('agenda');
             if (!canApply()) {
                 return;
             }
             hasVisibleDataRef.current.event = true;
-            setEvents(result);
-            const metaPayload = res.data?.ark_meta;
-            setMeta(isObjectPayload(metaPayload) ? metaPayload : null);
+            setEvents(result.items);
+            setMeta(result.meta || null);
             setSourceError('event', false);
-            writeUMOpenDataCache(EVENT_CACHE_KEY, result);
+            return true;
         } catch (error) {
             if (canApply()) {
                 setSourceError('event', true);
@@ -101,24 +77,15 @@ export function useCampusSources(active) {
         const canApply = () => mountedRef.current && requestId === requestIdRef.current.news;
         setSourcePending('news', true);
         try {
-            const res = await axios.get(UM_API_NEWS, {
-                timeout: 15000,
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
-            });
-            const result = res.data?._embedded;
-            if (!Array.isArray(result)) {
-                throw new Error('Invalid UM news response');
-            }
+            const result = await fetchUMPublicData('news');
             if (!canApply()) {
                 return;
             }
             hasVisibleDataRef.current.news = true;
-            setNews(result);
+            setNews(result.items);
+            setNewsSavedAt(Date.now());
             setSourceError('news', false);
-            writeUMOpenDataCache(UM_NEWS_CACHE_KEY, result);
+            return true;
         } catch (error) {
             if (canApply()) {
                 setSourceError('news', true);
@@ -145,6 +112,7 @@ export function useCampusSources(active) {
             hasVisibleDataRef.current.bulletin = true;
             setBulletins(result);
             setSourceError('bulletin', false);
+            return true;
         } catch (error) {
             if (canApply()) {
                 setSourceError('bulletin', true);
@@ -160,7 +128,8 @@ export function useCampusSources(active) {
         const refreshId = ++refreshIdRef.current;
         setRefreshing(true);
         try {
-            await Promise.all([fetchEvents(), fetchNews(), fetchBulletins({ force: true })]);
+            const results = await Promise.all([fetchEvents(), fetchNews(), fetchBulletins({ force: true })]);
+            return refreshId === refreshIdRef.current && results.every(Boolean);
         } finally {
             if (mountedRef.current && refreshId === refreshIdRef.current) {
                 setRefreshing(false);
@@ -188,8 +157,9 @@ export function useCampusSources(active) {
                 if (cached) {
                     hasVisibleDataRef.current.event = true;
                     setEvents(cached.items);
+                    setMeta(cached.meta || null);
                     syncLoading();
-                    if (cached.isFresh && !USE_LOCAL_AGENDA) {
+                    if (cached.isFresh && !CAMPUS_SANDBOX) {
                         return;
                     }
                 }
@@ -205,15 +175,16 @@ export function useCampusSources(active) {
             const requestId = ++requestIdRef.current.news;
             setSourcePending('news', true);
             try {
-                const cached = await readUMOpenDataCache(UM_NEWS_CACHE_KEY);
+                const cached = await readUMOpenDataCache(NEWS_CACHE_KEY);
                 if (cancelled || requestId !== requestIdRef.current.news) {
                     return;
                 }
                 if (cached) {
                     hasVisibleDataRef.current.news = true;
                     setNews(cached.items);
+                    setNewsSavedAt(cached.cachedAt);
                     syncLoading();
-                    if (cached.isFresh) {
+                    if (cached.isFresh && !CAMPUS_SANDBOX) {
                         return;
                     }
                 }
@@ -264,5 +235,5 @@ export function useCampusSources(active) {
         mountedRef.current = false;
     }, []);
 
-    return { events, news, bulletins, meta, loading, bulletinsLoading, refreshing, refresh, errors };
+    return { events, news, newsSavedAt, bulletins, meta, loading, bulletinsLoading, refreshing, refresh, errors };
 }

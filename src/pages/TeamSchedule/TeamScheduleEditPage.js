@@ -3,7 +3,6 @@
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-    ActivityIndicator,
     Alert,
     StyleSheet,
     View,
@@ -23,6 +22,7 @@ import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
+import SheetActionButton from '../../components/SheetActionButton';
 import TextInput from '../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
 import {logToFirebase} from '../../utils/firebaseAnalytics';
@@ -114,13 +114,11 @@ const TeamScheduleEditPage = ({navigation, route}) => {
             {
                 text: t('繼續編輯'),
                 style: 'cancel',
-                onPress: () => trigger(),
             },
             {
                 text: t('放棄修改'),
                 style: 'destructive',
                 onPress: () => {
-                    trigger();
                     allowLeaveRef.current = true;
                     navigation.dispatch(data.action);
                 },
@@ -150,7 +148,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
     }, [responseDeadlineAt, timezone]);
 
     const handleSave = useCallback(async () => {
-        trigger();
         if (submittingRef.current || !eventId) {
             return;
         }
@@ -182,7 +179,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
             };
             clearTeamEventsCache();
             allowLeaveRef.current = true;
-            trigger('success');
             navigation.navigate({
                 name: 'TeamScheduleDetail',
                 params: {
@@ -281,7 +277,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                 <View style={styles.deadlineRow}>
                     <ScalePressable
                         onPress={() => {
-                            trigger();
                             setDeadlinePickerVisible(true);
                         }}
                         style={[
@@ -301,7 +296,6 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                     {responseDeadlineAt ? (
                         <ScalePressable
                             onPress={() => {
-                                trigger();
                                 setResponseDeadlineAt(null);
                             }}
                             style={[
@@ -321,28 +315,12 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                     ) : null}
                 </View>
 
-                <ScalePressable
-                    disabled={isSubmitting}
+                <SheetActionButton
+                    style={{marginTop: verticalScale(24)}}
+                    label={t('儲存')}
+                    busy={isSubmitting}
                     onPress={handleSave}
-                    style={[
-                        styles.submitButton,
-                        {
-                            backgroundColor: theme.themeColor,
-                            opacity: isSubmitting ? 0.7 : 1,
-                        },
-                    ]}>
-                    {isSubmitting ? (
-                        <ActivityIndicator color={theme.trueWhite} />
-                    ) : (
-                        <Text
-                            style={[
-                                styles.submitButtonText,
-                                {color: theme.trueWhite},
-                            ]}>
-                            {t('儲存')}
-                        </Text>
-                    )}
-                </ScalePressable>
+                />
             </KeyboardAwareScrollView>
             <KeyboardToolbar />
 
@@ -353,14 +331,12 @@ const TeamScheduleEditPage = ({navigation, route}) => {
                 minimumDate={new Date()}
                 maximumDate={moment().add(EVENT_EXPIRY_DAYS, 'days').toDate()}
                 onConfirm={date => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                     setResponseDeadlineAt(
                         wallClockDateToOffsetIso(date, timezone),
                     );
                 }}
                 onCancel={() => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                 }}
                 confirmTextIOS={t('確定')}
@@ -432,19 +408,6 @@ const styles = StyleSheet.create({
         ...uiStyle.defaultText,
         fontSize: scale(13),
         fontWeight: '600',
-    },
-    submitButton: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        justifyContent: 'center',
-        marginTop: verticalScale(24),
-        minHeight: verticalScale(48),
-        paddingVertical: verticalScale(12),
-    },
-    submitButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(15),
-        fontWeight: '700',
     },
 });
 

@@ -3,14 +3,13 @@ import {ScrollView, StyleSheet, View} from 'react-native';
 
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {ARK_HARBOR_AVATAR_TEMPLATE} from '../../../utils/pathMap';
-import {trigger} from '../../../utils/trigger';
 
 function memberName(member, t) {
     return member?.username || t('成員');
@@ -32,7 +31,6 @@ const SharedTimetableMemberSelector = ({
                 accessibilityRole="tab"
                 accessibilityState={{selected: selectedId === 'all'}}
                 onPress={() => {
-                    trigger();
                     onSelectAll();
                 }}
                 style={[
@@ -46,9 +44,10 @@ const SharedTimetableMemberSelector = ({
                             : theme.themeColorUltraLight,
                     },
                 ]}>
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="regular"
                     color={theme.themeColor}
-                    name="people-outline"
+                    name="users"
                     size={scale(19)}
                 />
                 <Text style={[styles.fixedLabel, {color: theme.themeColor}]}>
@@ -74,7 +73,6 @@ const SharedTimetableMemberSelector = ({
                             accessibilityRole="tab"
                             accessibilityState={{selected}}
                             onPress={() => {
-                                trigger();
                                 onSelectMember(member);
                             }}
                             style={[
@@ -122,7 +120,6 @@ const SharedTimetableMemberSelector = ({
                 accessibilityLabel={t('搜尋成員')}
                 accessibilityRole="button"
                 onPress={() => {
-                    trigger();
                     onOpenSearch();
                 }}
                 style={[
@@ -132,7 +129,8 @@ const SharedTimetableMemberSelector = ({
                         borderColor: theme.themeColorUltraLight,
                     },
                 ]}>
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="regular"
                     color={theme.themeColor}
                     name="search"
                     size={scale(20)}

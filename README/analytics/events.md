@@ -31,6 +31,9 @@
 | `course_detail_view` | 檢視課程詳情 |
 | `course_section_view` | 檢視課程分班資訊 |
 | `course_timetable_add` | 加入模擬課表 |
+| `course_timetable_action` | 課表按鈕點擊。`entry_source` 為 `empty`（`import`、`add`、`replay`）、`fab`（`add`、`search`）或 `import`／`reimport`（`siweb`、`siapp`、`paste`、`confirm`、`close`），括號內為 `action`，不代表操作成功 |
+| `course_timetable_action`（`manual`） | 手動加課，`entry_source` 為 `manual`，`action` 為 `available_only`、`show_all` 或 `drop`（點擊 Drop，尚未確認移除） |
+| `course_more_menu_open` / `course_more_menu_action` | 打開選課選單及點擊操作，保留 `entry_source` 及原有 `action`，新增 `add`、`import`、`search` |
 | `course_timetable_share_open` | 開啟課表分享面板 |
 | `course_timetable_export` | 匯出課表 |
 | `checkCourseReplacement` / `replaceCourse` | 課程替換相關互動 |

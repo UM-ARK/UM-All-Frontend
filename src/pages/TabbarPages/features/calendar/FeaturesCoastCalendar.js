@@ -1,7 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
-import { useForeground } from '../../../../utils/useForeground';
+import { useCalendarActivity } from './useCalendarActivity';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     Easing,
@@ -31,7 +30,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { themes, uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { getWeekLiteral } from '../../../../static/UMCalendar/CalendarConst';
-import { trigger } from '../../../../utils/trigger';
 import { COAST_WAVE_EDGE, COAST_WAVE_VIEW_BOX } from '../../info/home/components/coastWave';
 import {
     buildMonthGrid,
@@ -125,7 +123,7 @@ function settlePagerIndex(startIndex, translationX, velocityX, width, count) {
     return Math.max(0, Math.min(count - 1, startIndex + shift));
 }
 
-const TidalShoreline = ({ phase, shallow, beach, wetSand, foam }) => {
+const TidalShoreline = ({ phase, shallow, wetSand, foam }) => {
     const water = useAnimatedStyle(() => {
         const reach = (1 - Math.cos(phase.get() * Math.PI * 2)) / 2;
         return { transform: [{ translateY: reach * TIDE_REACH }] };
@@ -139,7 +137,7 @@ const TidalShoreline = ({ phase, shallow, beach, wetSand, foam }) => {
     });
 
     return (
-        <View style={[styles.tidalShoreline, { backgroundColor: beach }]}>
+        <View style={styles.tidalShoreline}>
             <Animated.View pointerEvents="none" style={[styles.tideStrip, wet]}>
                 <Svg width="100%" height="100%" viewBox={COAST_WAVE_VIEW_BOX} preserveAspectRatio="none">
                     <Path d={WATER_FILL} fill={wetSand} />
@@ -266,7 +264,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
     const theme = coast.moon ? themes.dark : appTheme;
     const { coastCalendar, black, accentForeground, themeColor, themeColorLight, trueWhite, sand, disabled } = theme;
     const { t, i18n } = useTranslation('features');
-    const active = useForeground(useIsFocused());
     const reducedMotion = useAppReducedMotion();
     const isTc = i18n.language === 'tc';
 
@@ -300,13 +297,16 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         reducedMotionSV.set(reducedMotion);
     }, [reducedMotion, reducedMotionSV]);
 
-    useEffect(() => {
+    useCalendarActivity(useCallback(() => {
         phase.set(0);
-        if (active && !reducedMotion) {
+        if (!reducedMotion) {
             phase.set(withRepeat(withTiming(1, { duration: 8000, easing: Easing.linear }), -1));
         }
-        return () => cancelAnimation(phase);
-    }, [active, phase, reducedMotion]);
+        return () => {
+            cancelAnimation(phase);
+            phase.set(0);
+        };
+    }, [phase, reducedMotion]));
 
     const pageMonths = useMemo(() => listYearMonths(minYM, maxYM), [minYM, maxYM]);
     const pageIndex = Math.max(0, pageMonths.indexOf(viewYM));
@@ -475,7 +475,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         if (!ym || ym === viewYMRef.current) {
             return;
         }
-        trigger('selection');
         setViewYM(ym);
     }, []);
 
@@ -491,7 +490,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
             return;
         }
         selectedDateRef.current = dateKey;
-        trigger('selection');
         setSelectedDate(dateKey);
     }, [animateToMonth, maxYM, minYM]);
 
@@ -503,7 +501,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         if (clamped === viewYMRef.current) {
             return;
         }
-        trigger('tap');
         animateToMonth(clamped);
     }, [animateToMonth, maxYM, minYM]);
     const goToday = useCallback(() => {
@@ -513,7 +510,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         setViewYM(ym);
         selectedDateRef.current = target;
         setSelectedDate(target);
-        trigger('tap');
     }, [events, movePagerToYM, todayKey]);
     const showTodayPill = viewYM !== todayKey.slice(0, 7) || selectedDate !== todayKey;
     const springConfig = useCallback(velocity => ({
@@ -534,7 +530,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
         } else {
             expandProgress.set(withSpring(1, springConfig(0)));
         }
-        trigger('selection');
     }, [expandProgress, onExpandedChange, springConfig]);
 
     const collapse = useCallback(() => {
@@ -565,7 +560,6 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
             } else {
                 expandProgress.set(withSpring(1, springConfig(0)));
             }
-            trigger('selection');
         },
         expand,
         collapse,
@@ -600,12 +594,10 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
     const handleSnapJS = useCallback(open => {
         setExpanded(open);
         onExpandedChange?.(open);
-        trigger('selection');
     }, [onExpandedChange]);
     const handleToggleJS = useCallback(open => {
         setExpanded(open);
         onExpandedChange?.(open);
-        trigger('tap');
     }, [onExpandedChange]);
 
     const panGesture = useMemo(() => {
@@ -949,8 +941,9 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
                     </View>
                 </Animated.View>
             </Animated.View>
+            {/* 海面和沙灘各自共用底色，避免裁切邊緣露出頁面底色。 */}
             <GestureDetector gesture={handleTapGesture}>
-                <View>
+                <View style={{ backgroundColor: coast.shallow }}>
                     <View style={[styles.waveCrest, { backgroundColor: coast.sky }]}>
                         <CoastSky coast={coast} progress={progress} width={containerWidth} waveHeight={WATER_HEIGHT} />
                         <Animated.View style={[styles.swell, waterStyle]}>
@@ -984,7 +977,7 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
                             </Animated.View>
                         </Animated.View>
                     </View>
-                    <View style={[styles.summaryBand, { backgroundColor: coast.shallow }]}>
+                    <View style={styles.summaryBand}>
                         <View style={styles.summaryRow}>
                             {primaryEvent && primaryEvent.mark === 'beacon' ? (
                                 <LighthouseBeaconIcon size={scale(16)} color={coastCalendar.beacon} coreColor={trueWhite} />
@@ -1021,19 +1014,20 @@ const FeaturesCoastCalendar = forwardRef(function FeaturesCoastCalendar({ coast,
                             </View>
                         ))}
                     </View>
-                    <TidalShoreline
-                        phase={phase}
-                        shallow={coast.shallow}
-                        beach={coast.beach}
-                        wetSand={coast.wetSand}
-                        foam={theme.isLight ? trueWhite : themeColorLight}
-                    />
-                    <View style={[styles.grabberWrap, { backgroundColor: coast.beach }]}>
-                        <View style={[styles.grabber, {
-                            backgroundColor: coastCalendar.grabber,
-                            borderTopColor: coastCalendar.grabberShade,
-                            borderBottomColor: coastCalendar.grabberRim,
-                        }]} />
+                    <View style={{ backgroundColor: coast.beach }}>
+                        <TidalShoreline
+                            phase={phase}
+                            shallow={coast.shallow}
+                            wetSand={coast.wetSand}
+                            foam={theme.isLight ? trueWhite : themeColorLight}
+                        />
+                        <View style={styles.grabberWrap}>
+                            <View style={[styles.grabber, {
+                                backgroundColor: coastCalendar.grabber,
+                                borderTopColor: coastCalendar.grabberShade,
+                                borderBottomColor: coastCalendar.grabberRim,
+                            }]} />
+                        </View>
                     </View>
                 </View>
             </GestureDetector>

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 import moment from 'moment';
 
@@ -36,9 +36,9 @@ function usable(data, current) {
 
 export function useImportantDates() {
     const [data, setData] = useState(bundled);
-    const focused = useIsFocused();
-    useEffect(() => {
-        if (!focused) {
+    const checkedAt = useRef(0);
+    useFocusEffect(useCallback(() => {
+        if (Date.now() - checkedAt.current < 24 * 60 * 60 * 1000) {
             return;
         }
         let active = true;
@@ -50,6 +50,7 @@ export function useImportantDates() {
             }
             setData(local.data);
             if (Date.now() - local.checkedAt < 24 * 60 * 60 * 1000) {
+                checkedAt.current = local.checkedAt;
                 return;
             }
             const response = await axios.get(IMPORTANT_DATES_API, {
@@ -62,12 +63,13 @@ export function useImportantDates() {
             }
             const record = response.status === 304 ? local : { data: response.data, etag: response.headers?.etag };
             setData(record.data);
-            await setLocalStorageSilently(cacheKey, { ...record, checkedAt: Date.now() });
+            checkedAt.current = Date.now();
+            await setLocalStorageSilently(cacheKey, { ...record, checkedAt: checkedAt.current });
         };
         // 背景更新失敗時繼續使用已載入的校曆。
         refresh().catch(() => {});
         return () => { active = false; };
-    }, [focused]);
+    }, []));
     return data;
 }
 

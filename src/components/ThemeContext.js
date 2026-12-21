@@ -13,29 +13,28 @@ export const THEME_MODE = {
     DARK: 2,    // 強制深色
 };
 
+const parseHex = hex => {
+    const normalized = hex.length === 4
+        ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+        : hex;
+    return [
+        parseInt(normalized.slice(1, 3), 16),
+        parseInt(normalized.slice(3, 5), 16),
+        parseInt(normalized.slice(5, 7), 16),
+    ];
+};
+
 // 將色值混合至底色，用於生成與其他頁面一致的 Tonal 課卡底色
 const mixHex = (baseHex, tintHex, ratio) => {
-    const parse = hex => {
-        const normalized = hex.length === 4
-            ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
-            : hex;
-        return [
-            parseInt(normalized.slice(1, 3), 16),
-            parseInt(normalized.slice(3, 5), 16),
-            parseInt(normalized.slice(5, 7), 16),
-        ];
-    };
-    const [r1, g1, b1] = parse(baseHex);
-    const [r2, g2, b2] = parse(tintHex);
+    const [r1, g1, b1] = parseHex(baseHex);
+    const [r2, g2, b2] = parseHex(tintHex);
     const toHex = n => Math.round(n).toString(16).padStart(2, '0');
     return `#${toHex(r1 + (r2 - r1) * ratio)}${toHex(g1 + (g2 - g1) * ratio)}${toHex(b1 + (b2 - b1) * ratio)}`;
 };
 
 // rgba 輔助函數：將 hex 顏色轉為帶透明度的 rgba 字串
 const rgba = (hex, opacity) => {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
+    const [r, g, b] = parseHex(hex);
     return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 };
 
@@ -77,6 +76,7 @@ const getColorDiy = (isLight) => {
     return {
         isLight: isLight,
         themeColor: themeColorValue,
+        sheetAction: '#1376d4',
         themeColorLight: isLight ? '#7ca8cc' : '#2d5f87',
         themeColorUltraLight: isLight ? '#c9e1f5' : '#23323d',
         accentForeground: isLight ? '#195985' : '#83C7F7',
@@ -150,6 +150,7 @@ const getColorDiy = (isLight) => {
             dawn: {
                 sky: isLight ? '#FFE0BD' : '#674554',
                 shallow: isLight ? '#D9EEFF' : '#203D59',
+                deep: isLight ? '#97C7EB' : '#2D5373',
                 beach: isLight ? '#F8DCBA' : '#59443C',
                 wetSand: isLight ? '#E7BA8B' : '#805B47',
                 sun: '#FFAD50',
@@ -157,6 +158,7 @@ const getColorDiy = (isLight) => {
             day: {
                 sky: isLight ? '#7AC0F9' : '#275D88',
                 shallow: isLight ? '#D2EEFF' : '#193E60',
+                deep: isLight ? '#74C4EF' : '#18517B',
                 beach: isLight ? '#FFDB99' : '#5B452B',
                 wetSand: isLight ? '#E6AB52' : '#846034',
                 sun: '#FFE072',
@@ -164,6 +166,7 @@ const getColorDiy = (isLight) => {
             dusk: {
                 sky: isLight ? '#FFC49F' : '#714052',
                 shallow: isLight ? '#E2E7FA' : '#2A3356',
+                deep: isLight ? '#9EADDF' : '#414B73',
                 beach: isLight ? '#F6CAA1' : '#593C37',
                 wetSand: isLight ? '#E8A169' : '#8A5140',
                 sun: '#FF8245',
@@ -171,6 +174,7 @@ const getColorDiy = (isLight) => {
             night: {
                 sky: isLight ? '#305D92' : '#223F70',
                 shallow: isLight ? '#204574' : '#162E50',
+                deep: isLight ? '#376390' : '#20406A',
                 beach: isLight ? '#695546' : '#403631',
                 wetSand: isLight ? '#947557' : '#65503E',
                 moon: '#FFF4C8',
@@ -262,6 +266,29 @@ const getColorDiy = (isLight) => {
 
         // Harbor頁面配色
         harbor_bg_color: isLight ? '#fbfbfb' : '#111111',
+        harborOutgoingBubble: isLight ? '#FFF0CC' : '#4C3B24',
+        harborWallpaper: {
+            topLeft: isLight ? '#E4EFFC' : '#345883',
+            right: isLight ? '#BAD8F4' : '#1E355E',
+            bottomLeft: isLight ? '#A8CBEF' : '#162B47',
+            bottomRight: isLight ? '#DAE6FB' : '#3B4981',
+            ink: rgba(isLight ? '#2A6397' : '#C2DCFF', 0.21),
+        },
+        harborChat: {
+            accent: isLight ? '#AA4B2C' : '#FFAC90',
+            action: '#D46646',
+            outgoing: isLight ? '#B95132' : '#A6472D',
+            outgoingTime: rgba(trueWhite, 0.86),
+            surface: isLight ? '#FFEFE7' : '#492F2B',
+            date: rgba(isLight ? '#80412F' : '#441D17', 0.72),
+            wallpaper: {
+                topLeft: isLight ? '#FFF3E4' : '#482C2C',
+                right: isLight ? '#FFD8CC' : '#372228',
+                bottomLeft: isLight ? '#F8C7BC' : '#241D27',
+                bottomRight: isLight ? '#FFE6C8' : '#57352F',
+                ink: rgba(isLight ? '#B66550' : '#FFC4AB', 0.18),
+            },
+        },
         harborSearch: {
             background: isLight ? '#EDF0F2' : whiteColor,
             foreground: isLight ? '#666666' : '#A8A8AC',
@@ -377,11 +404,15 @@ export const ThemeProvider = ({ children }) => {
 
     // 設置主題模式
     const setThemeModeWithStorage = useCallback(async (mode) => {
+        const result = await setLocalStorage('themePreference', mode);
+        if (result !== 'ok') {
+            return result;
+        }
         setThemeMode(mode);
         const effectiveTheme = getEffectiveTheme(mode, Appearance.getColorScheme());
         setTheme(effectiveTheme);
         setIsLightMode(getIsLight(mode, Appearance.getColorScheme()));
-        await setLocalStorage('themePreference', mode);
+        return result;
     }, []);
 
     const themeContextValue = {

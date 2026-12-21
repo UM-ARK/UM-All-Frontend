@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import { Clock } from 'phosphor-react-native/src/icons/Clock';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment-timezone';
@@ -10,8 +10,7 @@ import Text from '../../components/AppText';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
 import ScalePressable from '../../components/ScalePressable';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
-import { getCourseCatalog } from '../../utils/checkCoursesKits';
-import { trigger } from '../../utils/trigger';
+import { getCourseCatalog, getCourseCatalogUpdateVersion } from '../../utils/checkCoursesKits';
 import { useWindowSizeClass } from '../../utils/windowSizeClass';
 import { adddropCatalog } from '../../static/UMCourses/courseCatalogs';
 import { BuildingChart, TimeChart } from './eatingSchedule/EatingScheduleCharts';
@@ -19,6 +18,12 @@ import { SAMPLE_MINUTES, WEEKDAYS, buildSchedule, formatTime, formatWindow, getB
 
 const DAY_LABELS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
 const EMPTY_EVENTS = [];
+const LOADING_SCHEDULE = buildSchedule([]);
+let cachedSchedule;
+
+const getInitialSchedule = () => cachedSchedule?.version === getCourseCatalogUpdateVersion()
+    ? cachedSchedule.schedule
+    : LOADING_SCHEDULE;
 
 /**
  * 根據本科課表統計每日上、下課 Section 數量，
@@ -31,7 +36,7 @@ const EatingSchedule = () => {
     const { isExpanded } = useWindowSizeClass();
     const styles = useMemo(() => getStyles(theme), [theme]);
 
-    const [courses, setCourses] = useState(adddropCatalog?.Courses || []);
+    const [schedule, setSchedule] = useState(getInitialSchedule);
     const [statMode, setStatMode] = useState('end');
     const [now, setNow] = useState(() => moment.tz('Asia/Macau'));
     const [selectedDay, setSelectedDay] = useState(null);
@@ -50,19 +55,24 @@ const EatingSchedule = () => {
     useEffect(() => {
         let isMounted = true;
 
-        const loadScheduleCourses = async () => {
-            const courseData = await getCourseCatalog('adddrop');
-            if (isMounted) {
-                setCourses(
-                    courseData?.Courses ||
-                    adddropCatalog?.Courses ||
-                    [],
-                );
+        const loadSchedule = async () => {
+            const version = getCourseCatalogUpdateVersion();
+            if (cachedSchedule?.version === version) {
+                setSchedule(cachedSchedule.schedule);
+                return;
             }
+            // 先顯示頁面，讀到本機目錄後才統計，避免首屏重複計算內置及快取課表。
+            const catalog = await getCourseCatalog('adddrop').catch(() => null);
+            if (!isMounted) return;
+            const next = buildSchedule(catalog?.Courses || adddropCatalog?.Courses || []);
+            if (catalog?.Courses && version === getCourseCatalogUpdateVersion()) {
+                cachedSchedule = { version, schedule: next };
+            }
+            setSchedule(next);
         };
 
         if (isFocused) {
-            loadScheduleCourses();
+            loadSchedule();
         }
 
         return () => {
@@ -94,7 +104,6 @@ const EatingSchedule = () => {
         };
     }, [isFocused]);
 
-    const schedule = useMemo(() => buildSchedule(courses), [courses]);
     const todayIndex = now.isoWeekday() - 1;
     const today = WEEKDAYS[todayIndex];
     const modeDays = schedule.days[statMode];
@@ -118,11 +127,6 @@ const EatingSchedule = () => {
         count: activeSample.count,
     });
 
-    const selectMinute = useCallback((minute, feedback = true) => {
-        if (feedback) trigger('selection');
-        setSelectedMinute(minute);
-    }, []);
-
     return (
         <View style={styles.container}>
             <ScrollView
@@ -132,7 +136,7 @@ const EatingSchedule = () => {
                 <View style={styles.scheduleCard}>
                     <View style={styles.summary}>
                         <View style={styles.summaryIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                            <MaterialCommunityIcons name="clock-time-four-outline" size={scale(22)} color={theme.accentForeground} />
+                            <Clock weight="duotone" size={scale(22)} color={theme.accentForeground} />
                         </View>
                         <Text style={styles.description}>{t('展示現在上課的 section 數')}</Text>
                     </View>
@@ -143,12 +147,13 @@ const EatingSchedule = () => {
                             onChange={index => {
                                 const nextMode = statOptions[index].key;
                                 if (statMode === nextMode) return;
-                                trigger('selection');
                                 setStatMode(nextMode);
                             }}
                         />
                     </View>
-                    {daySchedule ? (
+                    {schedule === LOADING_SCHEDULE ? (
+                        <ActivityIndicator color={theme.themeColor} />
+                    ) : daySchedule ? (
                         <>
                             <View style={styles.dayList}>
                                 {visibleDays.map(weekday => {
@@ -163,7 +168,6 @@ const EatingSchedule = () => {
                                             accessibilityLabel={isToday ? t('今日，{{day}}', { day: label }) : label}
                                             onPress={() => {
                                                 if (isSelected) return;
-                                                trigger('selection');
                                                 setSelectedDay(isToday ? null : weekday);
                                             }}
                                             style={[styles.dayButton, isSelected && styles.selectedDay]}>
@@ -188,7 +192,7 @@ const EatingSchedule = () => {
                                 nowMinute={nowMinute}
                                 nowLabel={nowMinute === null ? '' : t('現在 {{time}}', { time: formatTime(nowMinute) })}
                                 selectedSample={selectedSample}
-                                onSelect={selectMinute}
+                                onSelect={setSelectedMinute}
                                 accessibilityLabel={t('全日 Section 分布')}
                                 accessibilityHint={t('調整時間以查看建築物分布')}
                                 accessibilityValue={timeDetail}
@@ -205,7 +209,6 @@ const EatingSchedule = () => {
                                         <ScalePressable
                                             accessibilityRole="button"
                                             onPress={() => {
-                                                trigger('selection');
                                                 setSelectedMinute(null);
                                             }}
                                             style={styles.nowButton}>

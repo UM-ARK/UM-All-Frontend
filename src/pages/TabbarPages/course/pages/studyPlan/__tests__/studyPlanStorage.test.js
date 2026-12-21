@@ -27,6 +27,7 @@ jest.mock('../../../../../../components/ThemeContext', () => ({
     useTheme: () => ({ theme: { black: {}, tonal: {}, featureIconTones: { orange: {} } } }),
 }));
 jest.mock('../../../../../../components/AppText', () => 'Text');
+jest.mock('../../../../../../components/SheetActionButton', () => 'SheetButton');
 jest.mock('../../../../../../components/ScalePressable', () => props => {
     if (props.children.props?.children === '重試') mockRetry = props.onPress;
     return props.children;
@@ -71,6 +72,24 @@ afterEach(async () => {
     await act(async () => root.unmount());
     global.IS_REACT_ACT_ENVIRONMENT = originalAct;
     jest.restoreAllMocks();
+});
+
+test('澳門時間每半分鐘更新，課節不變時沿用集合，結束時移除上課標記', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-21T01:00:00Z') });
+    try {
+        mockCoursePlan.planSlots = [{
+            'Course Code': 'CISC1000', Day: 'MON', 'Time From': '09:00', 'Time To': '09:01',
+        }];
+        await render();
+        const current = mockTree.currentCodes;
+        expect([...current]).toEqual(['CISC1000']);
+        await act(async () => { jest.advanceTimersByTime(30000); });
+        expect(mockTree.currentCodes).toBe(current);
+        await act(async () => { jest.advanceTimersByTime(30000); });
+        expect(mockTree.currentCodes.size).toBe(0);
+    } finally {
+        jest.useRealTimers();
+    }
 });
 
 test('讀取失敗禁止首次匯入覆蓋舊記錄，重試後可讀回', async () => {

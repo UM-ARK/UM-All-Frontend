@@ -6,27 +6,25 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     StyleSheet,
     View,
 } from 'react-native';
 
 import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {HeaderHeightContext} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
 import {useFocusEffect} from '@react-navigation/native';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import {TideFlashList} from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {fetchHarborPendingPosts} from '../../../utils/harbor/harborApi';
-import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
-import {HarborFullState} from './components/HarborListStates';
-
+import {HarborFullState, HarborInlineRetry} from './components/HarborListStates';
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 const getPendingExcerpt = raw =>
     String(raw || '')
         .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
@@ -79,11 +77,13 @@ const HarborPendingPostsPage = ({navigation}) => {
             });
             if (!controller.signal.aborted) {
                 setPendingPosts(result);
+                return true;
             }
         } catch {
             if (!controller.signal.aborted) {
                 setLoadError(t('待審內容載入失敗，請稍後再試。'));
             }
+            return false;
         } finally {
             if (!controller.signal.aborted) {
                 setIsLoading(false);
@@ -103,7 +103,6 @@ const HarborPendingPostsPage = ({navigation}) => {
 
     const openPendingPost = useCallback(
         pendingPost => {
-            trigger();
             navigation.navigate('HarborPendingPostDetail', {pendingPost});
         },
         [navigation],
@@ -188,26 +187,19 @@ const HarborPendingPostsPage = ({navigation}) => {
 
     if (isLoading) {
         return (
-            <View
-                style={[
-                    styles.centered,
-                    {backgroundColor: theme.bg_color},
-                ]}>
-                <ActivityIndicator size="large" color={theme.themeColor} />
-                <Text
-                    style={[
-                        styles.stateText,
-                        {color: theme.black.third},
-                    ]}>
-                    {t('正在載入待審內容…')}
-                </Text>
+            <View style={[pageStyle, styles.stateContainer]}>
+                <HarborBubbleBackground />
+                <HarborFullState
+                    loading
+                    description={t('正在載入待審內容…')}
+                />
             </View>
         );
     }
-
     if (loadError && pendingPosts.length === 0) {
         return (
             <View style={[pageStyle, styles.stateContainer]}>
+                <HarborBubbleBackground />
                 <HarborFullState
                     actionLabel={t('重試')}
                     description={loadError}
@@ -221,7 +213,8 @@ const HarborPendingPostsPage = ({navigation}) => {
 
     return (
         <View style={pageStyle}>
-            <FlashList
+            {!pendingPosts.length ? <HarborBubbleBackground /> : null}
+            <TideFlashList
                 contentContainerStyle={styles.listContent}
                 contentInsetAdjustmentBehavior={
                     isLiquidGlassSupported ? 'never' : 'automatic'
@@ -230,35 +223,24 @@ const HarborPendingPostsPage = ({navigation}) => {
                 keyExtractor={(item, index) =>
                     String(item.id ?? `pending-${index}`)
                 }
-                onRefresh={() => {
-                    trigger();
-                    loadPendingPosts({refreshing: true});
-                }}
+                onRefresh={() => loadPendingPosts({refreshing: true})}
                 refreshing={isRefreshing}
                 renderItem={renderPendingPost}
                 showsVerticalScrollIndicator={false}
+                ListHeaderComponent={loadError ? (
+                    <HarborInlineRetry
+                        message={loadError}
+                        actionLabel={t('重試')}
+                        onRetry={() => loadPendingPosts({refreshing: true})}
+                    />
+                ) : null}
                 ListEmptyComponent={
-                    <View style={styles.emptyState}>
-                        <PhosphorFeatureIcon
-                            name="check-circle"
-                            size={scale(44)}
-                            color={theme.themeColor}
-                        />
-                        <Text
-                            style={[
-                                styles.stateTitle,
-                                {color: theme.black.main},
-                            ]}>
-                            {t('目前沒有審核中的內容')}
-                        </Text>
-                        <Text
-                            style={[
-                                styles.stateText,
-                                {color: theme.black.third},
-                            ]}>
-                            {t('送交審核的話題或回覆會顯示在這裡。')}
-                        </Text>
-                    </View>
+                    <HarborFullState
+                        fillList
+                        icon="check-circle"
+                        title={t('目前沒有審核中的內容')}
+                        description={t('送交審核的話題或回覆會顯示在這裡。')}
+                    />
                 }
             />
         </View>
@@ -275,20 +257,8 @@ const styles = StyleSheet.create({
         flex: 1,
         gap: verticalScale(3),
     },
-    centered: {
-        alignItems: 'center',
-        flex: 1,
-        justifyContent: 'center',
-        paddingHorizontal: scale(28),
-    },
     container: {
         flex: 1,
-    },
-    emptyState: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: verticalScale(360),
-        paddingHorizontal: scale(28),
     },
     listContent: {
         paddingBottom: verticalScale(40),
@@ -330,20 +300,6 @@ const styles = StyleSheet.create({
     },
     stateContainer: {
         justifyContent: 'center',
-    },
-    stateText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        lineHeight: scale(20),
-        marginTop: verticalScale(10),
-        textAlign: 'center',
-    },
-    stateTitle: {
-        ...uiStyle.defaultText,
-        fontSize: scale(18),
-        fontWeight: '700',
-        marginTop: verticalScale(14),
-        textAlign: 'center',
     },
 });
 

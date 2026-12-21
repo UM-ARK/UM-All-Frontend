@@ -1,12 +1,11 @@
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import {trigger} from '../../../../utils/trigger';
 
 const HarborSectionHeader = ({
     title,
@@ -17,8 +16,9 @@ const HarborSectionHeader = ({
     const {theme} = useTheme();
     const hasAction = Boolean(onAction || showAction);
     const actionIcon = (
-        <Ionicons
-            name="chevron-forward"
+        <PhosphorFeatureIcon
+            weight="regular"
+            name="caret-right"
             size={scale(14)}
             color={theme.black.third}
         />
@@ -36,7 +36,6 @@ const HarborSectionHeader = ({
                     hitSlop={scale(8)}
                     style={styles.action}
                     onPress={() => {
-                        trigger();
                         onAction();
                     }}>
                     {actionIcon}

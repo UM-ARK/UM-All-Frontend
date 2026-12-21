@@ -9,11 +9,14 @@ import {
     ActivityIndicator,
     Alert,
     Keyboard,
+    ScrollView,
     StyleSheet,
     View,
 } from 'react-native';
 
 import Toast from 'react-native-simple-toast';
+import {useHeaderHeight} from '@react-navigation/elements';
+import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {useFocusEffect} from '@react-navigation/native';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
@@ -36,8 +39,8 @@ import {
     ARK_HARBOR_TOPIC_URL,
     MARKDOWN_BASIC_SYNTAX_URL,
 } from '../../../utils/pathMap';
-import {trigger} from '../../../utils/trigger';
-import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import {HarborFullState} from './components/HarborListStates';
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 import HarborComposerForm from './composer/HarborComposerForm';
 import HarborProEditorForm from './composer/HarborProEditorForm';
 import HarborReplyComposerForm, {
@@ -51,6 +54,7 @@ import {useHarborComposerSubmit} from './composer/useHarborComposerSubmit';
 
 const HarborComposerPage = ({route, navigation}) => {
     const {theme} = useTheme();
+    const headerHeight = useHeaderHeight();
     const {t} = useTranslation('harbor');
     const categorySheetRef = useRef(null);
     const tagSheetRef = useRef(null);
@@ -185,6 +189,7 @@ const HarborComposerPage = ({route, navigation}) => {
         hasDraftContent,
         hasRestoredDraft,
         isDraftLoading,
+        timing,
     } = useHarborDraft({
         categories,
         categoryId,
@@ -216,7 +221,6 @@ const HarborComposerPage = ({route, navigation}) => {
     });
 
     const handleDiscard = useCallback(() => {
-        trigger();
         Alert.alert(
             t('捨棄這次修改？'),
             t('這次修改不會保存。'),
@@ -224,13 +228,11 @@ const HarborComposerPage = ({route, navigation}) => {
                 {
                     text: t('取消'),
                     style: 'cancel',
-                    onPress: trigger,
                 },
                 {
                     text: t('捨棄'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         try {
                             await discardDraftAndExit();
                             logToFirebase('harbor_draft', {action: 'discard', mode});
@@ -248,7 +250,6 @@ const HarborComposerPage = ({route, navigation}) => {
     }, [discardDraftAndExit, mode, t]);
 
     const handleOpenWebComposer = useCallback(() => {
-        trigger();
         const topicId = Number(
             editMetadata.topicId ??
             editMetadata.topic_id ??
@@ -277,7 +278,6 @@ const HarborComposerPage = ({route, navigation}) => {
     ]);
 
     const handleOpenMarkdownGuide = useCallback(() => {
-        trigger();
         openLink({
             URL: MARKDOWN_BASIC_SYNTAX_URL,
             mode: 'fullScreen',
@@ -285,13 +285,11 @@ const HarborComposerPage = ({route, navigation}) => {
     }, []);
 
     const handleOpenPendingPosts = useCallback(() => {
-        trigger();
         navigateAfterDismissingModals(navigation, 'HarborPendingPosts');
     }, [navigation]);
 
     // 點擊回覆／編輯上下文：從話題詳情進入則返回；從草稿箱進入則跳到對應樓層
     const handlePressContext = useCallback(() => {
-        trigger();
         if (!route.params?.fromDraftBox) {
             if (navigation.canGoBack()) {
                 navigation.goBack();
@@ -334,7 +332,6 @@ const HarborComposerPage = ({route, navigation}) => {
     ]);
 
     const handleLogin = useCallback(async () => {
-        trigger();
         setLoadError('');
         try {
             await login({
@@ -388,7 +385,6 @@ const HarborComposerPage = ({route, navigation}) => {
     }, [navigation]);
 
     const handleDeletePost = useCallback(() => {
-        trigger();
         const postNumber = Number(
             editMetadata.postNumber ??
             editMetadata.post_number ??
@@ -411,13 +407,11 @@ const HarborComposerPage = ({route, navigation}) => {
                 {
                     text: t('取消'),
                     style: 'cancel',
-                    onPress: trigger,
                 },
                 {
                     text: t('刪除'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         if (deletingRef.current) {
                             return;
                         }
@@ -512,12 +506,10 @@ const HarborComposerPage = ({route, navigation}) => {
     ]);
 
     const handleReloadLatest = useCallback(() => {
-        trigger();
         loadComposerData({forceRefresh: true});
     }, [loadComposerData]);
 
     const handleSwitchToProEditor = useCallback(() => {
-        trigger();
         // 輕量編輯器的附件原本排在文末，切換後也要看得到。
         const attachments = images.filter(image => !image.inlineUrl);
         if (attachments.length) {
@@ -620,6 +612,7 @@ const HarborComposerPage = ({route, navigation}) => {
         sessionStatus,
         supportsImages,
         t,
+        timing,
         title,
         titleLength,
         uploadImages,
@@ -724,244 +717,90 @@ const HarborComposerPage = ({route, navigation}) => {
     }, [setCategoryId]);
 
     const openCategorySheet = useCallback(() => {
-        trigger();
         Keyboard.dismiss();
         categorySheetRef.current?.expand();
     }, []);
 
     const openTagSheet = useCallback(() => {
-        trigger();
         Keyboard.dismiss();
         tagSheetRef.current?.expand();
     }, []);
 
     const closeReplyComposer = useCallback(() => {
-        trigger();
         Keyboard.dismiss();
         navigation.goBack();
     }, [navigation]);
 
-    if (
-        sessionStatus === 'restoring' ||
-        sessionStatus === 'authorizing'
-    ) {
+    let state;
+    if (sessionStatus === 'restoring' || sessionStatus === 'authorizing') {
+        state = {
+            description: t('正在確認 Harbor 登入狀態…'),
+            loading: true,
+        };
+    } else if (sessionStatus !== 'signedIn') {
+        const hint = t('登入後可建立話題、回覆及編輯自己的貼文。');
+        state = {
+            icon: 'lock',
+            title: t('登入後即可發帖與編輯'),
+            description: isReply && loadError ? loadError : hint,
+            actionLabel: t('登入 Harbor'),
+            onAction: handleLogin,
+        };
+    } else if (isLoading || isDraftLoading) {
+        state = {
+            description: isEdit ? t('正在載入貼文…') : t('正在準備編輯器…'),
+            loading: true,
+        };
+    } else if (loadError) {
+        state = {
+            icon: 'warning-circle',
+            title: t('編輯器載入失敗'),
+            description: loadError,
+            actionLabel: t('重試'),
+            onAction: () => loadComposerData(),
+            actionDisabled: isRetryBlocked,
+        };
+    }
+
+    if (state) {
         if (isReply) {
             return (
                 <HarborReplyComposerState
-                    description={t('正在確認 Harbor 登入狀態…')}
-                    isLoading
+                    {...state}
                     onClose={closeReplyComposer}
                 />
             );
         }
         return (
-            <View
-                style={[
-                    styles.centeredState,
-                    {backgroundColor: theme.bg_color},
-                ]}>
-                <ActivityIndicator size="large" color={theme.themeColor} />
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {t('正在確認 Harbor 登入狀態…')}
-                </Text>
+            <View style={{flex: 1, backgroundColor: theme.harborWallpaper.right}}>
+                <HarborBubbleBackground />
+                <ScrollView
+                    contentContainerStyle={[
+                        styles.centeredState,
+                        isLiquidGlassSupported && {paddingTop: headerHeight},
+                    ]}
+                    contentInsetAdjustmentBehavior="never">
+                    <HarborFullState {...state}>
+                        {sessionStatus !== 'signedIn' && !state.loading && loadError ? (
+                            <Text style={[styles.inlineErrorText, {color: theme.unread}]}>
+                                {loadError}
+                            </Text>
+                        ) : null}
+                    </HarborFullState>
+                </ScrollView>
             </View>
         );
     }
-
-    if (sessionStatus !== 'signedIn') {
-        if (isReply) {
-            return (
-                <HarborReplyComposerState
-                    actionLabel={t('登入 Harbor')}
-                    description={
-                        loadError ||
-                        t('登入後可建立話題、回覆及編輯自己的貼文。')
-                    }
-                    icon="account-lock-outline"
-                    onAction={handleLogin}
-                    onClose={closeReplyComposer}
-                    title={t('登入後即可發帖與編輯')}
-                />
-            );
-        }
-        return (
-            <View
-                style={[
-                    styles.centeredState,
-                    {backgroundColor: theme.bg_color},
-                ]}>
-                <PhosphorFeatureIcon
-                    name="lock"
-                    size={scale(42)}
-                    color={theme.themeColor}
-                />
-                <Text
-                    style={[
-                        styles.stateTitle,
-                        {color: theme.black.main},
-                    ]}>
-                    {t('登入後即可發帖與編輯')}
-                </Text>
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {t('登入後可建立話題、回覆及編輯自己的貼文。')}
-                </Text>
-                {loadError ? (
-                    <Text
-                        style={[
-                            styles.inlineErrorText,
-                            {color: theme.unread},
-                        ]}>
-                        {loadError}
-                    </Text>
-                ) : null}
-                <ScalePressable
-                    accessibilityRole="button"
-                    onPress={handleLogin}
-                    style={[
-                        styles.primaryButton,
-                        {
-                            backgroundColor: theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.primaryButtonText,
-                            {color: theme.trueWhite},
-                        ]}>
-                        {t('登入 Harbor')}
-                    </Text>
-                </ScalePressable>
-            </View>
-        );
-    }
-
-    if (isLoading || isDraftLoading) {
-        if (isReply) {
-            return (
-                <HarborReplyComposerState
-                    description={t('正在準備編輯器…')}
-                    isLoading
-                    onClose={closeReplyComposer}
-                />
-            );
-        }
-        return (
-            <View
-                style={[
-                    styles.centeredState,
-                    {backgroundColor: theme.bg_color},
-                ]}>
-                <ActivityIndicator size="large" color={theme.themeColor} />
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {isEdit
-                        ? t('正在載入貼文…')
-                        : t('正在準備編輯器…')}
-                </Text>
-            </View>
-        );
-    }
-
-    if (loadError) {
-        if (isReply) {
-            return (
-                <HarborReplyComposerState
-                    actionLabel={t('重試')}
-                    description={loadError}
-                    icon="warning-circle"
-                    onAction={() => {
-                        trigger();
-                        loadComposerData();
-                    }}
-                    onClose={closeReplyComposer}
-                    title={t('編輯器載入失敗')}
-                />
-            );
-        }
-        return (
-            <View
-                style={[
-                    styles.centeredState,
-                    {backgroundColor: theme.bg_color},
-                ]}>
-                <PhosphorFeatureIcon
-                    name="warning-circle"
-                    size={scale(42)}
-                    color={theme.unread}
-                />
-                <Text
-                    style={[
-                        styles.stateTitle,
-                        {color: theme.black.main},
-                    ]}>
-                    {t('編輯器載入失敗')}
-                </Text>
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {loadError}
-                </Text>
-                <ScalePressable
-                    accessibilityRole="button"
-                    disabled={isRetryBlocked}
-                    onPress={() => {
-                        trigger();
-                        loadComposerData();
-                    }}
-                    style={[
-                        styles.secondaryButton,
-                        {
-                            backgroundColor: theme.tonal.primary15,
-                            opacity: isRetryBlocked ? 0.5 : 1,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.secondaryButtonText,
-                            {color: theme.themeColor},
-                        ]}>
-                        {t('重試')}
-                    </Text>
-                </ScalePressable>
-            </View>
-        );
-    }
-
-    if (isReply && isSubmitting) {
-        return (
-            <HarborReplyComposerState
-                description={
-                    route.params?.arkEventId
-                        ? t('正在發布，即將前往討論…')
-                        : t('正在提交…')
-                }
-                isLoading
-            />
-        );
-    }
-
     if (isReply) {
         return (
             <HarborReplyComposerForm
                 composer={{
-                    composerSettings,
                     maximumPostLength,
+                    minimumPostLength,
+                    onTyping: timing.recordTyping,
+                    publishRestriction,
                     raw,
                     setRaw,
-                    visibleTextLength,
                 }}
                 imagesState={{
                     handleAddImages,
@@ -974,6 +813,11 @@ const HarborComposerPage = ({route, navigation}) => {
                     isUploadingImages,
                 }}
                 onClose={closeReplyComposer}
+                onClearTarget={() => navigation.setParams({
+                    replyToPostNumber: undefined,
+                    replyToUsername: undefined,
+                    replyPreview: undefined,
+                })}
                 onOpenPendingPosts={handleOpenPendingPosts}
                 pendingPostCount={pendingPostCount}
                 route={route}
@@ -982,7 +826,6 @@ const HarborComposerPage = ({route, navigation}) => {
                     isPostLengthValid,
                     isSubmitDisabled,
                     isSubmitting,
-                    submitError,
                 }}
             />
         );
@@ -1005,6 +848,7 @@ const HarborComposerPage = ({route, navigation}) => {
                     maximumPostLength,
                     maximumTagCount,
                     maximumTitleLength,
+                    onTyping: isEdit ? undefined : timing.recordTyping,
                     raw,
                     routePostNumber,
                     selectedCategory,
@@ -1070,6 +914,7 @@ const HarborComposerPage = ({route, navigation}) => {
                 maximumPostLength,
                 maximumTagCount,
                 maximumTitleLength,
+                onTyping: isEdit ? undefined : timing.recordTyping,
                 raw,
                 routePostNumber,
                 selectedCategory,
@@ -1118,10 +963,9 @@ const HarborComposerPage = ({route, navigation}) => {
 
 const styles = StyleSheet.create({
     centeredState: {
-        alignItems: 'center',
-        flex: 1,
+        flexGrow: 1,
         justifyContent: 'center',
-        paddingHorizontal: scale(28),
+        paddingBottom: verticalScale(24),
     },
     headerActionButton: {
         paddingHorizontal: scale(6),
@@ -1137,41 +981,8 @@ const styles = StyleSheet.create({
         gap: scale(2),
     },
     inlineErrorText: {
-        flex: 1,
         fontSize: scale(12),
         lineHeight: scale(18),
-        textAlign: 'center',
-    },
-    primaryButton: {
-        borderRadius: scale(12),
-        marginTop: verticalScale(20),
-        paddingHorizontal: scale(26),
-        paddingVertical: verticalScale(12),
-    },
-    primaryButtonText: {
-        fontSize: scale(14),
-        fontWeight: '700',
-    },
-    secondaryButton: {
-        borderRadius: scale(12),
-        marginTop: verticalScale(16),
-        paddingHorizontal: scale(24),
-        paddingVertical: verticalScale(11),
-    },
-    secondaryButtonText: {
-        fontSize: scale(14),
-        fontWeight: '600',
-    },
-    stateDescription: {
-        fontSize: scale(13),
-        lineHeight: scale(20),
-        marginTop: verticalScale(10),
-        textAlign: 'center',
-    },
-    stateTitle: {
-        fontSize: scale(18),
-        fontWeight: '700',
-        marginTop: verticalScale(14),
         textAlign: 'center',
     },
 });

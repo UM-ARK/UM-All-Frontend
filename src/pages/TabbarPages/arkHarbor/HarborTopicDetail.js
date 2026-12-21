@@ -10,25 +10,35 @@ import { isClubEventId } from '../../../utils/eventDiscussionId';
 import {
     ActivityIndicator,
     Alert,
+    Keyboard,
     Pressable,
-    RefreshControl,
+    ScrollView,
     View,
 } from 'react-native';
 
 import * as Clipboard from 'expo-clipboard';
-import { FlashList } from '@shopify/flash-list';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useLiftScrollLock } from 'react-native-lift';
+import Animated, { Easing, FadeIn } from 'react-native-reanimated';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useFocusEffect } from '@react-navigation/native';
 import Toast from 'react-native-simple-toast';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../components/AppText';
+import { TideFlashList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { useTheme } from '../../../components/ThemeContext';
+import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
+import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import { useAppShare } from '../../../contexts/AppShareContext';
+import { harborShareExcerpt } from '../../../utils/shareText';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
-import { parseArkAppLink } from '../../../utils/appLinks';
+import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
+import { useOpenHarborContentLink } from '../../../navigation/useOpenAppLink';
+import { openLocalCourse } from '../course/utils/courseInfoMenu';
 import { openLink } from '../../../utils/browser';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
 import {
@@ -36,31 +46,56 @@ import {
     stripHtml,
 } from '../../../utils/harbor/harborApi';
 import {
+    getHarborComposerDraftKey,
+    getHarborDraftAccountId,
+    loadHarborComposerDraft,
+} from '../../../utils/harbor/harborDrafts';
+import { subscribeHarborTopicUpdates } from '../../../utils/harbor/harborTopicUpdates';
+import { setManualUnread } from '../../../utils/harbor/harborManualUnread';
+import {
     openHarborComposer,
-    parseHarborUrl,
 } from '../../../utils/harbor/harborNavigation';
 import {
     fetchUmEventMeta,
     parseArkEventExternalId,
 } from '../../../utils/umEventDiscussion';
 import {
-    ARK_HARBOR,
     ARK_HARBOR_TOPIC_SHARE_URL,
     ARK_HARBOR_TOPIC_URL,
 } from '../../../utils/pathMap';
-import { trigger } from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {
     findHarborWikiIndexSection,
     getHarborWikiIndexTopicId,
     isHarborEncyclopediaFirstPost,
+    isHarborWikiTopic,
 } from '../../../utils/harbor/harborWiki';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
+import { harborTopicMoreItems } from './components/HarborHeaderAction';
 import HarborWikiNavigation, { WikiTitle } from './topicDetail/HarborWikiNavigation';
 import { sectionPath } from './topicDetail/wikiSections';
 import useWikiSections from './topicDetail/useWikiSections';
 import HarborPostCard from './topicDetail/HarborPostCard';
-import HarborPostMoreSheet from './topicDetail/HarborPostMoreSheet';
+import { HarborBubbleLabel } from './topicDetail/HarborReplyBubble';
+import { HarborFullState } from './components/HarborListStates';
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
+import {
+    HarborBubbleActionBar,
+    HarborReadingBanner,
+} from './topicDetail/HarborBubbleChrome';
+import {
+    bubbleBodyWidth,
+    bubbleLikeCount,
+    bubbleLikeDisabled,
+    bubbleReplyParams,
+    buildBubbleRows,
+    usesHarborBubbles,
+} from './topicDetail/harborBubbleLayout';
+import useHarborBubbleReading, {
+    HarborBubbleTitle,
+    HarborReadingProgress,
+} from './topicDetail/useHarborBubbleReading';
+import { HarborPostMenuButton, postHeaderMenuItems } from './topicDetail/HarborPostMenu';
 import HarborRelatedTopics from './topicDetail/HarborRelatedTopics';
 import HarborTopicActionBar from './topicDetail/HarborTopicActionBar';
 import HarborTopicDetailOverlays from './topicDetail/HarborTopicDetailOverlays';
@@ -82,6 +117,16 @@ import useHarborTopicData from './topicDetail/useHarborTopicData';
 
 // 列表即帖子序列（話題標題已併入 1 樓）
 const LIST_POST_INDEX_OFFSET = 0;
+const firstPostFade = FadeIn.duration(200).easing(Easing.out(Easing.quad));
+const getReplyTarget = (posts, postNumber) => {
+    const number = Number(postNumber);
+    if (!Number.isInteger(number) || number <= 0) {
+        return null;
+    }
+    const post = posts.find(item => Number(item.post_number) === number);
+    return post ? bubbleReplyParams(post) : { postNumber: number, username: '' };
+};
+
 const TOPIC_VIEWABILITY_CONFIG = {
     // 保留所有仍在畫面的樓層，再以標題下緣判斷目前閱讀樓層
     itemVisiblePercentThreshold: 1,
@@ -120,25 +165,27 @@ const TOPIC_NOTIFICATION_OPTIONS = [
     },
 ];
 
-const HarborTopicMoreButton = ({ accessibilityLabel, onPress, themeColor }) => (
-    <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        hitSlop={scale(8)}
-        onPress={onPress}
-        style={styles.headerMoreButton}>
-        <PhosphorFeatureIcon
-            name="dots-three"
-            size={scale(22)}
-            color={themeColor}
-            weight="bold"
-        />
-    </ScalePressable>
+const createHarborTopicMoreButton = (actions, onAction) => () => (
+    <HarborPostMenuButton actions={actions} onAction={onAction} style={styles.headerMoreButton} />
 );
 
-const createHarborTopicMoreButton = props => () => (
-    <HarborTopicMoreButton {...props} />
-);
+const SlowTopicIndicator = ({ color }) => {
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setVisible(true), 600);
+        return () => clearTimeout(timer);
+    }, []);
+    return visible ? <ActivityIndicator size="small" color={color} style={styles.edgeLoader} /> : null;
+};
+
+const HarborBubbleList = ({ blurTarget, ...props }) => {
+    const scrollEnabled = useLiftScrollLock();
+    return (
+        <HarborBlurTarget target={blurTarget} style={styles.page}>
+            <TideFlashList {...props} scrollEnabled={scrollEnabled} />
+        </HarborBlurTarget>
+    );
+};
 
 const HarborTopicDetail = ({
     route,
@@ -148,6 +195,7 @@ const HarborTopicDetail = ({
 }) => {
     const { theme } = useTheme();
     const { openShare } = useAppShare();
+    const openHarborLink = useOpenHarborContentLink(navigation);
     const { t } = useTranslation('harbor');
     const {
         login,
@@ -167,23 +215,43 @@ const HarborTopicDetail = ({
     } = theme;
     const topicId = Number(route.params?.topicId);
     const initialTopicTitle = route.params?.topicTitle;
+    const openingWiki = Boolean(route.params?.isWiki || route.params?.focusWikiSection);
+    const initialPost = !openingWiki && route.params?.initialPost?.sessionGeneration === sessionGeneration &&
+        Number(route.params?.initialPost?.topic_id) === topicId ? route.params.initialPost : null;
     const requestedPostNumber = Number(route.params?.postNumber);
     const composerRefreshAt = route.params?.composerRefreshAt;
-    const pendingReplyDraft = route.params?.pendingReplyDraft;
+    const [inlineRequest, setInlineRequest] = useState(null);
+    const [wikiDraft, setWikiDraft] = useState(null);
+    const [inlineEditing, setInlineEditing] = useState(false);
+    const [inlineResult, setInlineResult] = useState(null);
+    const inlineBusy = useRef(false);
+    const draftAccountId = getHarborDraftAccountId(harborUser);
+    const inlineKey = String(topicId) + ':' + sessionGeneration + ':' + draftAccountId;
+    const sentReply = inlineResult?.key === inlineKey &&
+        inlineResult.refreshAt > Number(composerRefreshAt || 0) ? inlineResult : null;
+    useEffect(() => {
+        setInlineRequest(null);
+        setInlineEditing(false);
+        setInlineResult(null);
+        inlineBusy.current = false;
+    }, [inlineKey]);
+    const [loginReply, setLoginReply] = useState(null);
+    const pendingReply = route.params?.pendingReply || loginReply;
     const requestedWikiSection =
         typeof route.params?.focusWikiSection === 'string'
             ? route.params.focusWikiSection
             : null;
     const listRef = useRef(null);
+    const blurTarget = useRef(null);
     const imageViewerRef = useRef(null);
-    const pendingReplyDraftFrameRef = useRef(null);
     const readingBridgeRef = useRef({});
     const sessionStatusRef = useRef(sessionStatus);
     const lastSplitPaneTopicIdRef = useRef(null);
-    const openFirstPostMoreRef = useRef(null);
+    const firstPostActionRef = useRef(null);
     const lastWikiFocusRef = useRef(null);
     const resetTopicReading = useCallback(() => {
         readingBridgeRef.current.resetTopicReading?.();
+        readingBridgeRef.current.resetBubbleReading?.();
     }, []);
     const revealNewReplies = useCallback(latestPostNumber => {
         readingBridgeRef.current.revealNewReplies?.(latestPostNumber);
@@ -205,6 +273,7 @@ const HarborTopicDetail = ({
         pendingNestedPostNumbers,
         pendingNewPostIds,
         posts,
+        previewPost,
         setIsLoadingNext,
         setTopic,
         topic,
@@ -213,6 +282,7 @@ const HarborTopicDetail = ({
         updateTopicPost,
         validReactions,
     } = useHarborTopicData({
+        initialPost,
         onNewRepliesLoaded: revealNewReplies,
         onResetReading: resetTopicReading,
         sessionStatus,
@@ -222,6 +292,28 @@ const HarborTopicDetail = ({
         topicId,
     });
 
+    const fromUmEvent = route.params?.fromUmEvent === true;
+    const loadedTopicId = Number(topic?.id);
+    useFocusEffect(useCallback(() => {
+        if (sessionStatus === 'signedIn' && harborUser?.id && loadedTopicId === topicId) {
+            setManualUnread(harborUser.id, topicId, false).catch(() => {
+                Toast.show(t('未能更新未讀標記，請重試。'));
+            });
+        }
+    }, [harborUser?.id, loadedTopicId, sessionStatus, t, topicId]));
+
+    const showingPreview = isLoading && !topic && !openingWiki;
+    const reducedMotion = useAppReducedMotion();
+    const [awaitingFirstPost, setAwaitingFirstPost] = useState(showingPreview && !reducedMotion);
+    const displayPosts = useMemo(() => showingPreview && previewPost ? [previewPost] : listData,
+        [listData, previewPost, showingPreview]);
+    const useBubbles = showingPreview || usesHarborBubbles(topic);
+    const transparentHeader = isLiquidGlassSupported || (!isSplitPane && useBubbles);
+    const topInset = transparentHeader ? headerHeight : 0;
+    const floatingHeader = useBubbles && transparentHeader;
+    const [readingBarHeight, setReadingBarHeight] = useState(0);
+    // 透明導覽列下方的進度線及續讀提示同樣要預留跳樓空間。
+    const listHeaderHeight = topInset + (floatingHeader ? readingBarHeight : 0);
     const {
         currentPostNumber,
         handleScroll,
@@ -231,13 +323,13 @@ const HarborTopicDetail = ({
         revealNewReplies: revealReplies,
         scrollToPost,
     } = useHarborTopicReading({
-        composerRefreshAt,
-        headerHeight,
+        composerRefreshAt: sentReply?.refreshAt ?? composerRefreshAt,
+        headerHeight: listHeaderHeight,
         latestTopicRef,
         listRef,
         loadTopic,
         posts,
-        requestedPostNumber,
+        requestedPostNumber: sentReply?.number ?? requestedPostNumber,
         sessionStatusRef,
         setIsLoadingNext,
         setTopic,
@@ -245,12 +337,6 @@ const HarborTopicDetail = ({
         topic,
         topicId,
     });
-    useLayoutEffect(() => {
-        readingBridgeRef.current = {
-            resetTopicReading: resetReading,
-            revealNewReplies: revealReplies,
-        };
-    }, [resetReading, revealReplies]);
 
     const {
         bookmarkEditor,
@@ -290,11 +376,9 @@ const HarborTopicDetail = ({
     );
     const [postBodyHeights, setPostBodyHeights] = useState({});
     // 從活動頁進入時預設收起 1 樓系統快照，直接顯示同學回覆。
-    const fromUmEvent = route.params?.fromUmEvent === true;
     const [collapsedPostNumbers, setCollapsedPostNumbers] = useState(() => (
         fromUmEvent ? { 1: true } : {}
     ));
-    const [postMoreMenu, setPostMoreMenu] = useState(null);
     const [isOpeningEvent, setIsOpeningEvent] = useState(false);
     const linkedArkEventId =
         route.params?.arkEventId ||
@@ -305,6 +389,39 @@ const HarborTopicDetail = ({
         () =>
             posts.find(post => Number(post.post_number) === 1) || posts[0] || null,
         [posts],
+    );
+    // 寬屏可在詳情仍然顯示時長按左欄，直接同步右欄，不重新載入或改變捲動位置。
+    const firstPostId = Number(firstPost?.post_number) === 1 ? firstPost.id : null;
+    useEffect(() => {
+        if (!isSplitPane || loadedTopicId !== topicId) {
+            return;
+        }
+        return subscribeHarborTopicUpdates((id, patch) => {
+            if (id !== topicId) {
+                return;
+            }
+            if (patch.notificationLevel != null) {
+                setTopic(current => current && ({
+                    ...current,
+                    muted: patch.notificationLevel === HARBOR_TOPIC_NOTIFICATION_LEVELS.muted,
+                    details: { ...current.details, notification_level: patch.notificationLevel },
+                }));
+            }
+            if (firstPostId && patch.firstBookmarkId !== undefined) {
+                updateTopicPost(firstPostId, post => post.bookmark_id === patch.firstBookmarkId ? post : ({
+                    ...post,
+                    bookmarked: Boolean(patch.firstBookmarkId),
+                    bookmark_id: patch.firstBookmarkId,
+                    bookmark_name: null,
+                    bookmark_reminder_at: null,
+                }));
+            }
+        });
+    }, [firstPostId, isSplitPane, loadedTopicId, setTopic, topicId, updateTopicPost]);
+    // 整個百科話題（包括其討論樓層）保留原本的閱讀、導覽和回覆方式。
+    const bubbleRows = useMemo(
+        () => useBubbles ? buildBubbleRows(posts, topicId, harborUser?.username) : null,
+        [posts, topicId, useBubbles, harborUser?.username],
     );
     const mentionedCourses = useHarborCourseMentions({
         topic,
@@ -324,16 +441,18 @@ const HarborTopicDetail = ({
     const firstPostReactionDisabled =
         sessionStatus === 'signedIn' &&
         firstPost &&
-        !canUpdatePostReaction(firstPost);
+        (useBubbles ? bubbleLikeDisabled(firstPost) : !canUpdatePostReaction(firstPost));
     const commentCount = Math.max(Number(topic?.posts_count || 1) - 1, 0);
+    // 引用與圖片預覽會令回覆欄變高，不能因為開始打字而把短帖改判為長文。
+    const baseBarHeight = useBubbles ? verticalScale(48) : topicActionBarHeight;
     const postLongThreshold = Math.max(
-        height - (isLiquidGlassSupported ? headerHeight : 0) - topicActionBarHeight - verticalScale(24),
+        height - topInset - baseBarHeight - verticalScale(24),
         verticalScale(320),
     );
     const wiki = useWikiSections(
         listRef,
         isHarborEncyclopediaFirstPost(firstPost, topic) ? firstPost.id : null,
-        isLiquidGlassSupported ? headerHeight : 0,
+        topInset,
         postBodyHeights[1],
     );
     const wikiHeight = postBodyHeights[1] ?? (
@@ -342,8 +461,9 @@ const HarborTopicDetail = ({
     const hasDirectory = wiki.sections.length >= 3 && wikiHeight > postLongThreshold;
     const showDirectory = hasDirectory && currentPostNumber === 1 && !collapsedPostNumbers[1];
     const paneWidth = isExpanded && hasDirectory ? Math.min(220, (availableWidth || width) * 0.3) : 0;
+    const columnWidth = (availableWidth || width) - paneWidth;
     const contentWidth = Math.max(
-        (availableWidth || width) - paneWidth - scale(32),
+        columnWidth - scale(useBubbles ? 38 : 32),
         scale(220),
     );
     const wikiTitle = showDirectory && !paneWidth
@@ -355,7 +475,37 @@ const HarborTopicDetail = ({
         collapsedPostNumbers[currentPostNumber],
     );
     const showPostNavigation =
-        isCurrentPostLong && !isCurrentPostCollapsed && !showDirectory;
+        !useBubbles && isCurrentPostLong && !isCurrentPostCollapsed && !showDirectory;
+    const longArticle = useBubbles && !showingPreview && !collapsedPostNumbers[1] &&
+        Number(postBodyHeights[1] || 0) > postLongThreshold;
+    const {
+        viewportRef, meter, edgeScrollY, onScroll: onBubbleScroll, enterDiscussion, resume, goToTop,
+        reset: resetBubbleReading, beginDrag, discussion, highlight, hasReturn,
+        onQuotePress, onHighlightLayout, resumeProgress,
+        showJump, onContentSizeChange, onListLayout, jumpToEnd,
+    } = useHarborBubbleReading({
+        enabled: useBubbles,
+        searchHighlight: !sentReply && Number(topic?.id) === topicId
+            ? route.params?.searchHighlight
+            : undefined,
+        requestedPostNumber,
+        topicId,
+        listRef,
+        topInset: floatingHeader ? listHeaderHeight : 0,
+        bottomInset: topicActionBarHeight,
+        scrollToPost,
+        posts,
+        longArticle,
+    });
+    const readingArticle = longArticle && !discussion;
+    const showReadingBanner = longArticle && discussion && resumeProgress > 0;
+    useLayoutEffect(() => {
+        readingBridgeRef.current = {
+            resetTopicReading: resetReading,
+            resetBubbleReading: useBubbles ? resetBubbleReading : null,
+            revealNewReplies: revealReplies,
+        };
+    }, [resetReading, resetBubbleReading, useBubbles, revealReplies]);
 
     useEffect(() => {
         if (!requestedWikiSection || !wiki.sections.length) {
@@ -433,21 +583,21 @@ const HarborTopicDetail = ({
         });
     }, [scrollToPost]);
 
-    const listBottomInset =
-        topicActionBarHeight + verticalScale(8);
+    const listBottomInset = topicActionBarHeight + verticalScale(8);
+    const showIndicator = !showDirectory || Boolean(paneWidth);
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(listHeaderHeight, listBottomInset, paneWidth);
 
     const listContentContainerStyle = useMemo(
         () => ({
-            // 液態玻璃透明導覽列下的頂部留白
-            paddingTop: isLiquidGlassSupported ? headerHeight : 0,
+            paddingTop: listHeaderHeight,
             // 預留底部操作欄與閱讀控制高度
             paddingBottom: listBottomInset,
         }),
-        [headerHeight, listBottomInset],
+        [listHeaderHeight, listBottomInset],
     );
 
-    const openImage = useCallback(index => {
-        imageViewerRef.current?.handleOpenImage(index);
+    const openImage = useCallback((index, previewUri) => {
+        imageViewerRef.current?.handleOpenImage(index, { previewUri });
     }, []);
 
     const openMentionedCourse = useCallback(
@@ -461,74 +611,22 @@ const HarborTopicDetail = ({
                 programmeLevel: course.programmeLevel,
                 hasSection: Boolean(course.mentionedSection),
             });
-            navigation.navigate('LocalCourse', {
-                courseCode: course.courseCode,
-                programmeLevel: course.programmeLevel,
-                ...(course.source === 'preenroll'
-                    ? { catalogSource: 'preenroll' }
-                    : {}),
-                ...(course.matchedSection
-                    ? { focusSection: course.matchedSection }
-                    : {}),
-            });
-        },
-        [navigation],
-    );
-
-    const openHarborLink = useCallback(
-        url => {
-            const appLink = parseArkAppLink(url);
-            if (appLink) {
-                navigation.navigate(appLink.routeName, appLink.params);
-                return;
-            }
-
-            const target = parseHarborUrl(url, ARK_HARBOR);
-
-            if (target?.type === 'topic') {
-                navigation.navigate('HarborTopicDetail', {
-                    topicId: target.topicId,
-                    ...(target.postNumber
-                        ? { postNumber: target.postNumber }
+            openLocalCourse({
+                navigation,
+                params: {
+                    courseCode: course.courseCode,
+                    programmeLevel: course.programmeLevel,
+                    sectionCount: course.sectionCount,
+                    ...(course.source === 'preenroll'
+                        ? { catalogSource: 'preenroll' }
                         : {}),
-                });
-                return;
-            }
-
-            if (target?.type === 'category') {
-                navigation.navigate('HarborCategoryTopics', {
-                    categoryId: target.categoryId,
-                    categorySlug: target.categorySlug,
-                });
-                return;
-            }
-
-            if (target?.type === 'tag') {
-                navigation.navigate('HarborTagTopics', { tag: target.tag });
-                return;
-            }
-
-            if (target?.type === 'search') {
-                navigation.navigate('HarborSearch', { query: target.query });
-                return;
-            }
-
-            if (target?.type === 'user' && target.username) {
-                navigation.navigate('HarborProfile', {
-                    username: target.username,
-                    mode: 'preview',
-                });
-                return;
-            }
-
-            const fallbackUrl = target?.url || url;
-            console.warn(
-                '[HarborPostContent] Web fallback link:',
-                fallbackUrl,
-            );
-            openLink({
-                URL: fallbackUrl,
-                mode: 'fullScreen',
+                    ...(course.matchedSection
+                        ? {
+                            focusSection: course.matchedSection,
+                            sectionStatuses: { [course.matchedSection]: 'mentioned' },
+                        }
+                        : {}),
+                },
             });
         },
         [navigation],
@@ -586,6 +684,7 @@ const HarborTopicDetail = ({
             });
             navigation.push('HarborTopicDetail', {
                 topicId: wikiIndexTopicId,
+                isWiki: true,
                 ...(sectionName ? { focusWikiSection: sectionName } : {}),
             });
             return;
@@ -610,10 +709,6 @@ const HarborTopicDetail = ({
         });
     }, [navigation, openCategory, topic, wikiIndexTopicId]);
 
-    const openPostMoreMenu = useCallback(menu => {
-        setPostMoreMenu(menu);
-    }, []);
-
     const copyPostPermalink = useCallback(
         post => {
             Clipboard.setStringAsync(
@@ -632,42 +727,42 @@ const HarborTopicDetail = ({
         [t],
     );
 
+    // 章節隨捲動改變，只在分享首帖時取當前位置，避免逐列更新回調。
+    const shareSection = useRef('');
+    shareSection.current = showDirectory ? sectionPath(wiki.sections, wiki.active) : '';
+    const wikiTopic = isHarborWikiTopic(topic) || isHarborEncyclopediaFirstPost(firstPost, topic);
     const sharePost = useCallback(
         post => {
-            const url = ARK_HARBOR_TOPIC_SHARE_URL(
+            const baseUrl = ARK_HARBOR_TOPIC_SHARE_URL(
                 topicId,
                 post?.post_number,
             );
+            const section = wikiTopic && post?.post_number === 1 ? shareSection.current : '';
+            const url = wikiTopic
+                ? baseUrl + '?isWiki=1' + (section ? '&focusWikiSection=' + encodeURIComponent(section) : '')
+                : baseUrl;
             openShare({
-                title: topic?.title || 'Harbor',
+                title: [topic?.title || initialTopicTitle || (wikiTopic ? 'Wiki' : 'Harbor'), section].filter(Boolean).join(' · '),
+                summary: harborShareExcerpt(topic, post, section),
                 url,
+                ...(wikiTopic ? { contentType: 'wiki' } : {}),
             });
         },
-        [openShare, topic?.title, topicId],
+        [initialTopicTitle, openShare, topic, topicId, wikiTopic],
     );
 
-    const openTopicReplyComposer = useCallback(() => {
-        openHarborComposer(navigation, {
-            mode: 'reply',
-            topicId,
-            topicTitle: topic?.title || initialTopicTitle,
-            categoryId: topic?.category_id,
-        });
-    }, [
-        initialTopicTitle,
-        navigation,
-        topic?.category_id,
-        topic?.title,
-        topicId,
-    ]);
 
     const jumpToComments = useCallback(() => {
         if (highestPostNumber < 2) {
             Toast.show(t('暫無回覆'));
             return;
         }
-        scrollToPost(2);
-    }, [highestPostNumber, scrollToPost, t]);
+        if (useBubbles) {
+            enterDiscussion();
+        } else {
+            scrollToPost(2);
+        }
+    }, [enterDiscussion, highestPostNumber, scrollToPost, t, useBubbles]);
 
     const handleFirstPostLike = useCallback(onAddHeart => {
         if (!firstPost) {
@@ -700,116 +795,145 @@ const HarborTopicDetail = ({
         explainPostReactionDisabled(firstPost.id);
     }, [explainPostReactionDisabled, firstPost?.id]);
 
-    const openPostReplyComposer = useCallback(
-        post => {
-            openHarborComposer(navigation, {
+    const setReplyBusy = useCallback(busy => {
+        inlineBusy.current = busy;
+    }, []);
+    // 一般進帖先讀本機草稿。沒有草稿時維持輕量底欄，點回覆才載入編輯器。
+    useFocusEffect(useCallback(() => {
+        if (
+            Number(topic?.id) !== topicId ||
+            sessionStatus !== 'signedIn' || !draftAccountId ||
+            pendingReply || inlineRequest
+        ) {
+            return;
+        }
+        let cancelled = false;
+        const draftKey = getHarborComposerDraftKey({ mode: 'reply', topicId });
+        loadHarborComposerDraft(draftAccountId, draftKey).then(draft => {
+            if (cancelled) {
+                return;
+            }
+            if (!useBubbles) {
+                setWikiDraft(draft?.mode === 'reply' ? { key: inlineKey, draft } : null);
+                return;
+            }
+            if (draft?.mode !== 'reply') {
+                return;
+            }
+            const params = {
                 mode: 'reply',
+                draftKey,
                 topicId,
-                topicTitle: topic?.title || initialTopicTitle,
-                categoryId: topic?.category_id,
-                replyToPostNumber: post.post_number,
-                replyToUsername:
-                    post.username ||
-                    post.display_username ||
-                    post.name,
-            });
-        },
-        [
-            initialTopicTitle,
-            navigation,
-            topic?.category_id,
-            topic?.title,
+                topicTitle: topic.title || initialTopicTitle,
+                categoryId: topic.category_id ?? draft.data.categoryId,
+                arkEventId: draft.data.appContext?.arkEventId,
+            };
+            // 讀取期間若已點選樓層或相簿，保留使用者主動開啟的回覆。
+            setInlineRequest(current => current || { key: inlineKey, params, target: null, draft });
+        }).catch(() => {
+            if (!cancelled) {
+                Toast.show(t('草稿載入失敗，請稍後再試。'));
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        draftAccountId, initialTopicTitle, inlineKey, inlineRequest, pendingReply,
+        sessionStatus, t, topic?.category_id, topic?.id, topic?.title, topicId, useBubbles,
+    ]));
+
+    // 主帖、樓層、登入後返回與草稿續寫共用同一個回覆入口。
+    const activateReply = useCallback((pickImages = false, target = null, resume = null) => {
+        if ((!canReplyToTopic && !resume?.fromDraftBox) || inlineBusy.current) {
+            return;
+        }
+        const params = {
+            ...resume,
+            mode: 'reply',
             topicId,
-        ],
+            topicTitle: topic?.title || resume?.topicTitle || initialTopicTitle,
+            categoryId: topic?.category_id ?? resume?.categoryId,
+            ...(target ? {
+                replyToPostNumber: target.postNumber,
+                replyToUsername: target.username,
+            } : {}),
+        };
+        if (!useBubbles) {
+            openHarborComposer(navigation, { ...params, replyPreview: target?.preview });
+            return;
+        }
+        if (sessionStatus !== 'signedIn') {
+            if (sessionStatus === 'authorizing' || sessionStatus === 'restoring') {
+                return;
+            }
+            const reply = { mode: 'reply', topicId, replyToPostNumber: target?.postNumber, pickImages };
+            login({
+                routeName: 'HarborTopicDetail',
+                params: { topicId, postNumber: target?.postNumber, pendingReply: reply },
+            }).then(signedIn => {
+                if (signedIn) {
+                    setLoginReply(reply);
+                }
+            }).catch(() => Toast.show(t('Harbor 登入失敗，請稍後再試。')));
+            return;
+        }
+        setInlineEditing(!pickImages);
+        setInlineRequest({ key: inlineKey, params, target, pickImages });
+    }, [
+        canReplyToTopic, topicId, topic?.title, topic?.category_id, initialTopicTitle,
+        useBubbles, sessionStatus, navigation, inlineKey, login, t,
+    ]);
+    const finishInlineReply = useCallback((resultTopicId, postNumber) => {
+        Keyboard.dismiss();
+        setInlineRequest(null);
+        setInlineEditing(false);
+        if (Number(resultTopicId) === topicId && postNumber > 0) {
+            setInlineResult({ key: inlineKey, number: postNumber, refreshAt: Date.now() });
+        } else if (resultTopicId > 0 && postNumber > 0) {
+            // 活動原討論被刪除後，送出時可能重新建立話題。
+            navigation.replace('HarborTopicDetail', {
+                topicId: resultTopicId, postNumber, fromUmEvent: true,
+                arkEventId: inlineRequest?.params.arkEventId,
+            });
+        }
+    }, [topicId, inlineKey, navigation, inlineRequest]);
+
+    const openPostReplyComposer = useCallback(
+        post => activateReply(false, bubbleReplyParams(post)),
+        [activateReply],
     );
+
+    const replyToFirstPost = useCallback(() => {
+        if (firstPost && canReplyToTopic) {
+            openPostReplyComposer(firstPost);
+        }
+    }, [canReplyToTopic, firstPost, openPostReplyComposer]);
 
     useEffect(() => {
         if (
-            !pendingReplyDraft ||
-            pendingReplyDraft.mode !== 'reply' ||
-            !topic?.id ||
-            isLoading
+            pendingReply?.mode !== 'reply' ||
+            Number(pendingReply.topicId) !== topicId ||
+            Number(topic?.id) !== topicId ||
+            isLoading ||
+            sessionStatus !== 'signedIn'
         ) {
-            return undefined;
+            return;
         }
-        const replyToPostNumber = Number(
-            pendingReplyDraft.replyToPostNumber,
-        );
-        const hasReplyTarget =
-            Number.isInteger(replyToPostNumber) &&
-            replyToPostNumber > 0;
-        const targetPostNumber = hasReplyTarget
-            ? replyToPostNumber
-            : requestedPostNumber;
-        const targetPost = Number.isInteger(targetPostNumber)
-            ? posts.find(
-                post =>
-                    Number(post.post_number) === targetPostNumber,
-            )
-            : null;
-        if (
-            Number.isInteger(targetPostNumber) &&
-            targetPostNumber > 0 &&
-            !targetPost
-        ) {
-            return undefined;
+        // 閱讀流程會按路由定位；未載入或已收起的樓層也要保留回覆對象。
+        const target = getReplyTarget(posts, pendingReply.replyToPostNumber);
+        if (route.params?.pendingReply) {
+            navigation.setParams({ pendingReply: undefined });
         }
-
-        const idleCallback = requestIdleCallback(() => {
-            if (targetPostNumber > 0) {
-                scrollToPost(targetPostNumber, {
-                    allowFetch: false,
-                    animated: false,
-                });
-            }
-            pendingReplyDraftFrameRef.current = requestAnimationFrame(() => {
-                pendingReplyDraftFrameRef.current =
-                    requestAnimationFrame(() => {
-                        openHarborComposer(navigation, {
-                            ...pendingReplyDraft,
-                            topicId,
-                            topicTitle:
-                                topic.title ||
-                                pendingReplyDraft.topicTitle ||
-                                initialTopicTitle,
-                            categoryId:
-                                topic.category_id ??
-                                pendingReplyDraft.categoryId,
-                            ...(hasReplyTarget
-                                ? {
-                                    replyToUsername:
-                                        targetPost?.username ||
-                                        targetPost?.display_username ||
-                                        targetPost?.name,
-                                }
-                                : {}),
-                        });
-                        navigation.setParams({
-                            pendingReplyDraft: undefined,
-                        });
-                    });
-            });
-        });
-
-        return () => {
-            cancelIdleCallback(idleCallback);
-            if (pendingReplyDraftFrameRef.current != null) {
-                cancelAnimationFrame(
-                    pendingReplyDraftFrameRef.current,
-                );
-                pendingReplyDraftFrameRef.current = null;
-            }
-        };
+        setLoginReply(null);
+        if (!canReplyToTopic && !pendingReply.fromDraftBox) {
+            Toast.show(t('你目前沒有權限回覆這個話題。'));
+            return;
+        }
+        activateReply(Boolean(pendingReply.pickImages), target, pendingReply);
     }, [
-        initialTopicTitle,
-        isLoading,
-        navigation,
-        pendingReplyDraft,
-        posts,
-        requestedPostNumber,
-        scrollToPost,
-        topic,
-        topicId,
+        activateReply, canReplyToTopic, isLoading, navigation, pendingReply, posts,
+        route.params?.pendingReply, sessionStatus, t, topic?.id, topicId,
     ]);
 
     const openPostEditComposer = useCallback(
@@ -854,13 +978,11 @@ const HarborTopicDetail = ({
                     {
                         text: t('取消'),
                         style: 'cancel',
-                        onPress: trigger,
                     },
                     {
                         text: t('刪除'),
                         style: 'destructive',
                         onPress: async () => {
-                            trigger();
                             const deleted = await deletePost(post);
                             if (deleted && isFirstPost) {
                                 navigation.goBack();
@@ -878,6 +1000,7 @@ const HarborTopicDetail = ({
             navigation.push('HarborTopicDetail', {
                 topicId: relatedTopic.id,
                 topicTitle: relatedTopic.title,
+                isWiki: isHarborWikiTopic(relatedTopic),
             });
         },
         [navigation],
@@ -888,7 +1011,6 @@ const HarborTopicDetail = ({
         if (!linkedArkEventId || isOpeningEvent) {
             return;
         }
-        trigger();
         if (isClubEventId(linkedArkEventId)) {
             navigation.navigate('EventDetail', { eventId: linkedArkEventId });
             return;
@@ -913,7 +1035,6 @@ const HarborTopicDetail = ({
     }, [isOpeningEvent, linkedArkEventId, navigation, t]);
 
     const openOriginalTopic = useCallback(() => {
-        trigger();
         openLink({
             URL: ARK_HARBOR_TOPIC_URL(
                 topicId,
@@ -926,109 +1047,135 @@ const HarborTopicDetail = ({
     }, [currentPostNumber, topicId]);
 
     const hasFirstPost = Boolean(firstPost);
-    const openFirstPostMore = useCallback(() => {
-        if (!firstPost) {
-            return;
+    const firstPostActions = useMemo(() => {
+        if (!firstPost || isSplitPane) {
+            return [];
         }
-        trigger();
-        const actions = buildHarborPostMoreActions({
+        return buildHarborPostMoreActions({
             post: firstPost,
             topic,
             isFirstPost: true,
             canReply: canReplyToTopic,
             canShowFlag: canShowFlagMenu(firstPost, harborUser?.username),
-            pendingNotification: Boolean(
-                pendingMutations[`notification:${topicId}`],
-            ),
+            pendingNotification: Boolean(pendingMutations[`notification:${topicId}`]),
             pendingDelete: Boolean(pendingMutations[`delete:${firstPost.id}`]),
             pendingFlag: Boolean(pendingMutations[`flag:${firstPost.id}`]),
             t,
         });
-        openPostMoreMenu({
-            actions,
-            onPressAction: actionId =>
-                dispatchHarborPostMoreAction({
-                    actionId,
-                    post: firstPost,
-                    onPressOpenOriginal: openOriginalTopic,
-                    onPressOpenNotifications: openNotificationLevels,
-                    onPressComposeReply: openPostReplyComposer,
-                    onPressEdit: openPostEditComposer,
-                    onPressDelete: confirmDeletePost,
-                    onPressBookmark: openBookmarkEditor,
-                    onPressCopyContent: copyPostContent,
-                    onPressCopy: copyPostPermalink,
-                    onPressShare: sharePost,
-                    onPressFlag: openFlagEditor,
-                }),
+    }, [canReplyToTopic, firstPost, harborUser?.username, isSplitPane, pendingMutations, t, topic, topicId]);
+    // 捲動時「查看 Web 原文」要用最新樓層，毋須每次重建原生選單。
+    firstPostActionRef.current = actionId => {
+        if (!firstPost) {
+            return;
+        }
+        dispatchHarborPostMoreAction({
+            actionId,
+            post: firstPost,
+            onPressOpenOriginal: openOriginalTopic,
+            onPressOpenNotifications: openNotificationLevels,
+            onPressComposeReply: openPostReplyComposer,
+            onPressEdit: openPostEditComposer,
+            onPressDelete: confirmDeletePost,
+            onPressBookmark: openBookmarkEditor,
+            onPressCopyContent: copyPostContent,
+            onPressCopy: copyPostPermalink,
+            onPressShare: sharePost,
+            onPressFlag: openFlagEditor,
         });
-    }, [
-        canReplyToTopic,
-        confirmDeletePost,
-        copyPostContent,
-        copyPostPermalink,
-        firstPost,
-        harborUser?.username,
-        openBookmarkEditor,
-        openFlagEditor,
-        openNotificationLevels,
-        openOriginalTopic,
-        openPostEditComposer,
-        openPostMoreMenu,
-        openPostReplyComposer,
-        pendingMutations,
-        sharePost,
-        t,
-        topic,
-        topicId,
-    ]);
-    openFirstPostMoreRef.current = openFirstPostMore;
+    };
+    const runFirstPostAction = useCallback(actionId => firstPostActionRef.current?.(actionId), []);
+
+    // 轉場開始時先沿用列表的標題及回覆數，首帖載入後才開放更多操作。
+    const showBubbleTitle = useBubbles && Boolean(topic?.title || initialTopicTitle);
+    const headerReplyCount = topic ? commentCount : route.params?.initialReplyCount;
+    const bubbleTitle = useCallback(() => (
+        <HarborBubbleTitle
+            title={topic?.title || initialTopicTitle}
+            count={headerReplyCount}
+            reading={readingArticle}
+            meter={meter}
+            onTop={goToTop}
+            maxWidth={columnWidth * 0.65}
+        />
+    ), [topic?.title, initialTopicTitle, headerReplyCount, readingArticle, meter, goToTop, columnWidth]);
 
     useLayoutEffect(() => {
         if (isSplitPane) {
             return;
         }
         navigation.setOptions({
-            headerTitle: wikiTitle == null ? '' : () => (
+            // 氣泡帖讓壁紙延伸至狀態列，捲動柔化由列表上方的遮罩處理。
+            ...(!isLiquidGlassSupported && {
+                headerTransparent: transparentHeader,
+                headerShadowVisible: !transparentHeader,
+                headerBlurEffect: transparentHeader ? null : 'systemThinMaterial',
+                headerStyle: {
+                    backgroundColor: transparentHeader ? 'transparent' : bg_color,
+                    elevation: 0,
+                },
+            }),
+            headerTitle: showBubbleTitle ? bubbleTitle : wikiTitle == null ? '' : () => (
                 <WikiTitle title={wikiTitle} open={wiki.open} />
             ),
             // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
             headerRight:
                 hasFirstPost && !isLiquidGlassSupported
-                    ? createHarborTopicMoreButton({
-                        accessibilityLabel: t('更多'),
-                        onPress: () => openFirstPostMoreRef.current?.(),
-                        themeColor: black.main,
-                    })
+                    ? createHarborTopicMoreButton(firstPostActions, runFirstPostAction)
                     : undefined,
             unstable_headerRightItems:
-                hasFirstPost && isLiquidGlassSupported
-                    ? () => [
-                        {
-                            type: 'button',
-                            label: t('更多'),
-                            accessibilityLabel: t('更多'),
-                            icon: {
-                                type: 'sfSymbol',
-                                name: 'ellipsis',
-                            },
-                            tintColor: black.main,
-                            onPress: () => {
-                                openFirstPostMoreRef.current?.();
-                            },
-                        },
-                    ]
+                (hasFirstPost || showBubbleTitle) && isLiquidGlassSupported
+                    ? harborTopicMoreItems(
+                        t('更多'),
+                        postHeaderMenuItems(firstPostActions, runFirstPostAction),
+                    )
                     : undefined,
         });
     }, [
-        black.main,
+        bg_color,
+        firstPostActions,
+        runFirstPostAction,
         hasFirstPost,
         isSplitPane,
         navigation,
         t,
         wikiTitle,
         wiki.open,
+        transparentHeader,
+        showBubbleTitle,
+        bubbleTitle,
     ]);
+
+    const bubbleActions = useMemo(() => useBubbles && firstPost ? ({
+        archived: Boolean(topic?.archived),
+        closed: Boolean(topic?.closed),
+        bookmarkPending: pendingMutations[`bookmark:${firstPost.id}`],
+        bookmarked: firstPostBookmarked,
+        canReply: canReplyToTopic,
+        commentCount,
+        liked: firstPostLiked,
+        likeCount: bubbleLikeCount(firstPost),
+        onJumpToComments: jumpToComments,
+        onPressBookmark: handleFirstPostBookmark,
+        onPressDisabledReaction: handleFirstPostDisabledReaction,
+        onPressLike: handleFirstPostLike,
+        onReplyToPost: replyToFirstPost,
+        postId: firstPost.id,
+        reactionDisabled: firstPostReactionDisabled,
+        reactionPending: pendingMutations[`like:${firstPost.id}`],
+    }) : null, [
+        useBubbles, topic?.archived, topic?.closed, pendingMutations,
+        firstPost, firstPostBookmarked, firstPostLiked, firstPostReactionDisabled,
+        canReplyToTopic, commentCount, jumpToComments, handleFirstPostBookmark,
+        handleFirstPostDisabledReaction, handleFirstPostLike,
+        replyToFirstPost,
+    ]);
+
+    const jumpToQuote = useCallback((number, text) => {
+        if (collapsedPostNumbers[number]) {
+            setCollapsedPostNumbers(current => ({ ...current, [number]: false }));
+        }
+        onQuotePress(number, text);
+    }, [collapsedPostNumbers, onQuotePress]);
 
     const renderPost = useCallback(
         ({ item, index, target }) => {
@@ -1045,6 +1192,18 @@ const HarborTopicDetail = ({
                     previousPostNumber <= unreadAfterPostNumber);
             const isFirstPost = Number(item.post_number) === 1;
             const postNumber = Number(item.post_number);
+            const row = showingPreview ? {} : bubbleRows?.[postIndex];
+            const toggleRoot = row?.toggle || row?.more;
+            const bubble = row ? {
+                ...row,
+                topicId,
+                op: Boolean(firstPost?.username && item.username === firstPost.username),
+                loading: Boolean(toggleRoot && pendingNestedPostNumbers.includes(
+                    Number(toggleRoot.post_number),
+                )),
+            } : null;
+            const highlightPost = bubble && target !== 'Measurement' &&
+                highlight?.number === postNumber;
             const isPostCollapsed = Boolean(
                 collapsedPostNumbers[postNumber],
             );
@@ -1052,8 +1211,15 @@ const HarborTopicDetail = ({
                 Number(postBodyHeights[postNumber] || 0) > postLongThreshold ||
                 (isFirstPost && fromUmEvent);
 
+            // 只在首帖首次掛載時淡入，量度列不消耗動畫，摘要補全和回收重用亦不重播。
+            const firstCell = isFirstPost && bubble && target === 'Cell';
+            const Row = firstCell ? Animated.View : View;
+            const fadeIn = firstCell && awaitingFirstPost && !reducedMotion;
             return (
-                <View>
+                <Row
+                    pointerEvents={showingPreview ? 'none' : 'auto'}
+                    entering={fadeIn ? firstPostFade : undefined}
+                    onLayout={fadeIn ? () => setAwaitingFirstPost(false) : undefined}>
                     {isFirstPost && isLoadingPrevious ? (
                         <ActivityIndicator
                             size="small"
@@ -1084,22 +1250,31 @@ const HarborTopicDetail = ({
                             />
                         </View>
                     ) : null}
+                    {bubble?.date && !isFirstPost ? (
+                        <HarborBubbleLabel>{bubble.date}</HarborBubbleLabel>
+                    ) : null}
                     <HarborPostCard
                         post={item}
+                        preview={showingPreview}
+                        bubble={bubble}
+                        bubbleActions={isFirstPost ? bubbleActions : null}
+                        highlightText={highlightPost ? highlight.text : undefined}
+                        onHighlightLayout={highlightPost ? onHighlightLayout : undefined}
                         wikiRegistry={isFirstPost && target !== 'Measurement' ? wiki.registry : null}
                         wikiIndexSection={isFirstPost ? wikiIndexSection : null}
                         wikiIndexTopicId={isFirstPost ? wikiIndexTopicId : null}
-                        topic={isFirstPost ? topic : null}
+                        topic={showingPreview ? { title: initialTopicTitle } : isFirstPost ? topic : null}
                         contentWidth={
-                            contentWidth -
-                            (Number(item.__harborNestedDepth || 0) > 0
-                                ? scale(38)
-                                : 0)
+                            bubble && !isFirstPost
+                                ? bubbleBodyWidth(columnWidth, bubble)
+                                : contentWidth -
+                                    (Number(item.__harborNestedDepth || 0) > 0
+                                        ? scale(38)
+                                        : 0)
                         }
                         imageUrls={imageUrls}
                         onOpenImage={openImage}
-                        onOpenMoreMenu={openPostMoreMenu}
-                        showFirstPostMore={isFirstPost && isSplitPane}
+                        showFirstPostMore={isFirstPost && isSplitPane && !showingPreview}
                         onPressAuthor={openAuthor}
                         onPressBookmark={openBookmarkEditor}
                         onPressCategory={openCategory}
@@ -1118,7 +1293,7 @@ const HarborTopicDetail = ({
                         onPressOpenOriginal={
                             isFirstPost ? openOriginalTopic : undefined
                         }
-                        onPostBodyLayout={event =>
+                        onPostBodyLayout={showingPreview && !item.cooked ? undefined : event =>
                             handlePostBodyLayout(postNumber, event)
                         }
                         onTogglePost={() => {
@@ -1131,7 +1306,7 @@ const HarborTopicDetail = ({
                             }
                             togglePostCollapsed(postNumber);
                         }}
-                        onPressReply={scrollToPost}
+                        onPressReply={bubble ? jumpToQuote : scrollToPost}
                         onPressShare={sharePost}
                         onPressTag={openTag}
                         onPressWikiIndex={openWikiIndex}
@@ -1190,10 +1365,10 @@ const HarborTopicDetail = ({
                         }
                         reactionDisabled={
                             sessionStatus === 'signedIn' &&
-                            !canUpdatePostReaction(item)
+                            (bubble ? bubbleLikeDisabled(item) : !canUpdatePostReaction(item))
                         }
                         reactions={validReactions}
-                        reactionsEnabled={validReactions.length > 0}
+                        reactionsEnabled={!bubble && validReactions.length > 0}
                         isPostCollapsed={isPostCollapsed}
                         isPostLong={isPostLong}
                         expandPostLabel={
@@ -1205,12 +1380,23 @@ const HarborTopicDetail = ({
                             isFirstPost ? mentionedCourses : undefined
                         }
                     />
-                </View>
+                </Row>
             );
         },
         [
             canReplyToTopic,
             black.third,
+            bubbleRows,
+            bubbleActions,
+            showingPreview,
+            awaitingFirstPost,
+            reducedMotion,
+            initialTopicTitle,
+            columnWidth,
+            firstPost?.username,
+            highlight,
+            onHighlightLayout,
+            jumpToQuote,
             collapsedPostNumbers,
             wiki.registry,
             contentWidth,
@@ -1231,7 +1417,6 @@ const HarborTopicDetail = ({
             openMentionedCourse,
             openNotificationLevels,
             openOriginalTopic,
-            openPostMoreMenu,
             isSplitPane,
             openPostEditComposer,
             openPostReplyComposer,
@@ -1263,79 +1448,86 @@ const HarborTopicDetail = ({
         ],
     );
 
-    if (isLoading && !topic) {
+    const pageStyle = [styles.page, {
+        backgroundColor: useBubbles ? theme.harborWallpaper.right : white,
+    }];
+
+    if (isLoading && !topic && openingWiki) {
         return (
             <HarborTopicDetailSkeleton
-                headerHeight={headerHeight}
+                topInset={topInset}
+                replyCount={headerReplyCount}
                 theme={theme}
             />
         );
     }
 
-    if (!topic) {
+    if (!topic && !showingPreview) {
         return (
-            <View style={[styles.centeredPage, { backgroundColor: bg_color }]}>
-                <View
-                    style={[
-                        styles.errorIcon,
-                        { backgroundColor: tonal.primary15 },
-                    ]}>
-                    <PhosphorFeatureIcon
-                        name="warning-circle"
-                        size={scale(34)}
-                        color={themeColor}
+            <View style={[styles.page, { backgroundColor: theme.harborWallpaper.right }]}>
+                <HarborBubbleBackground />
+                <ScrollView contentContainerStyle={[styles.centeredPage, { paddingTop: topInset }]}
+                    contentInsetAdjustmentBehavior="never">
+                    <HarborFullState
+                        icon="warning-circle"
+                        title={t('暫時無法顯示帖子')}
+                        description={errorMessage || t('請稍後再試')}
+                        actionLabel={t('重新載入')}
+                        onAction={() => loadTopic()}
+                        secondaryLabel={Number.isInteger(topicId) && topicId > 0 ? t('在 Harbor 開啟') : undefined}
+                        onSecondaryAction={openOriginalTopic}
                     />
-                </View>
-                <Text style={[styles.errorTitle, { color: black.main }]}>
-                    {t('暫時無法顯示帖子')}
-                </Text>
-                <Text style={[styles.errorDescription, { color: black.third }]}>
-                    {errorMessage || t('請稍後再試')}
-                </Text>
-                <ScalePressable
-                    onPress={() => {
-                        trigger();
-                        loadTopic();
-                    }}
-                    style={[
-                        styles.primaryButton,
-                        {
-                            backgroundColor: themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[styles.primaryButtonText, { color: trueWhite }]}>
-                        {t('重新載入')}
-                    </Text>
-                </ScalePressable>
-                {Number.isInteger(topicId) && topicId > 0 ? (
-                    <ScalePressable
-                        onPress={openOriginalTopic}
-                        style={[
-                            styles.secondaryButton,
-                            {
-                                backgroundColor: tonal.primary15,
-                            },
-                        ]}>
-                        <Text
-                            style={[
-                                styles.secondaryButtonText,
-                                { color: themeColor },
-                            ]}>
-                            {t('在 Harbor 開啟')}
-                        </Text>
-                    </ScalePressable>
-                ) : null}
+                </ScrollView>
             </View>
         );
     }
 
+    const PostList = useBubbles ? HarborBubbleList : TideFlashList;
+    const Content = useBubbles ? KeyboardAvoidingView : React.Fragment;
+    const ListViewport = useBubbles ? View : React.Fragment;
+    const readingBar = useBubbles ? (
+        <View
+            pointerEvents="box-none"
+            style={floatingHeader && [styles.floatingReadingBar, { top: topInset }]}
+            onLayout={floatingHeader ? event => setReadingBarHeight(event.nativeEvent.layout.height) : undefined}>
+            {isSplitPane && showBubbleTitle ? bubbleTitle() : null}
+            {longArticle ? <HarborReadingProgress meter={meter} /> : null}
+            {showReadingBanner ? (
+                <HarborReadingBanner
+                    title={topic.title || initialTopicTitle}
+                    progress={resumeProgress}
+                    onResume={resume}
+                />
+            ) : null}
+        </View>
+    ) : null;
+    const activeReply = sessionStatus === 'signedIn' && inlineRequest?.key === inlineKey
+        ? inlineRequest
+        : null;
+    const wikiReply = sessionStatus === 'signedIn' && wikiDraft?.key === inlineKey
+        ? wikiDraft.draft.data
+        : null;
     return (
-        <View style={[styles.page, { backgroundColor: white }]}>
-            <FlashList
+        <View style={pageStyle}>
+            {useBubbles ? <HarborBubbleBackground /> : null}
+            <Content {...(useBubbles ? { automaticOffset: true, behavior: 'padding', style: styles.page } : {})}>
+            {!floatingHeader ? readingBar : null}
+            <ListViewport {...(useBubbles ? {
+                ref: viewportRef,
+                collapsable: false,
+                style: [styles.page, { overflow: 'hidden' }],
+            } : {})}>
+            <PostList
                 ref={listRef}
                 style={{ marginRight: paneWidth }}
-                data={listData}
+                {...(useBubbles ? {
+                    blurTarget: floatingHeader ? blurTarget : null,
+                    onContentSizeChange,
+                    onLayout: onListLayout,
+                    keyboardDismissMode: 'interactive',
+                    keyboardShouldPersistTaps: 'handled',
+                } : {})}
+                data={displayPosts}
                 renderItem={renderPost}
                 ListHeaderComponent={
                     linkedArkEventId ? (
@@ -1373,6 +1565,9 @@ const HarborTopicDetail = ({
                     ) : null
                 }
                 keyExtractor={item => {
+                    if (initialPost && Number(item.post_number) === 1) {
+                        return `harbor-first-${topicId}`;
+                    }
                     return `harbor-post-${item.id}`;
                 }}
                 getItemType={item => {
@@ -1381,22 +1576,15 @@ const HarborTopicDetail = ({
                 contentContainerStyle={listContentContainerStyle}
                 extraData={listExtraData}
                 contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
+                    transparentHeader ? 'never' : 'automatic'
                 }
-                scrollIndicatorInsets={
-                    isLiquidGlassSupported
-                        ? {
-                            top: headerHeight,
-                            bottom: listBottomInset,
-                        }
-                        : {
-                            bottom: listBottomInset,
-                        }
-                }
-                showsVerticalScrollIndicator={!showDirectory || Boolean(paneWidth)}
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                scrollIndicatorInsets={{ top: listHeaderHeight, bottom: listBottomInset, right: 1 }}
+                showsVerticalScrollIndicator={showIndicator && !indicator}
                 drawDistance={700}
                 ListFooterComponent={
                     <View>
+                        {showingPreview ? <SlowTopicIndicator color={themeColor} /> : null}
                         {isLoadingNext ? (
                             <ActivityIndicator
                                 size="small"
@@ -1404,52 +1592,84 @@ const HarborTopicDetail = ({
                                 style={styles.edgeLoader}
                             />
                         ) : null}
-                        <HarborRelatedTopics
-                            topics={topic.suggested_topics}
-                            onPressTopic={openRelatedTopic}
-                        />
+                        {!useBubbles ? (
+                            <HarborRelatedTopics
+                                topics={topic.suggested_topics}
+                                onPressTopic={openRelatedTopic}
+                            />
+                        ) : null}
                     </View>
                 }
-                onStartReached={() => loadAdjacentPosts('previous')}
+                onStartReached={showingPreview ? undefined : () => loadAdjacentPosts('previous')}
                 onStartReachedThreshold={0.25}
-                onEndReached={() => loadAdjacentPosts('next')}
+                onEndReached={showingPreview ? undefined : () => loadAdjacentPosts('next')}
                 onEndReachedThreshold={0.4}
                 onViewableItemsChanged={handleViewableItemsChanged}
                 viewabilityConfig={TOPIC_VIEWABILITY_CONFIG}
                 onScroll={event => {
-                    handleScroll(event);
+                    if (showIndicator) {
+                        updateIndicator(event.nativeEvent);
+                    }
+                    if (!showingPreview) {handleScroll(event);}
+                    if (useBubbles) {
+                        onBubbleScroll(event);
+                    }
                     if (wiki.registry) {
                         wiki.update(event.nativeEvent.contentOffset.y);
                     }
                 }}
-                scrollEventThrottle={80}
-                onScrollBeginDrag={handleScrollBeginDrag}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        progressViewOffset={
-                            isLiquidGlassSupported ? headerHeight : undefined
-                        }
-                        refreshing={isRefreshing}
-                        onRefresh={() => {
-                            trigger();
-                            loadTopic({ refresh: true, force: true });
-                        }}
-                    />
-                }
+                scrollEventThrottle={floatingHeader || (showIndicator && indicator) ? 16 : 80}
+                onScrollBeginDrag={useBubbles ? () => {
+                    beginDrag();
+                    handleScrollBeginDrag();
+                } : handleScrollBeginDrag}
+                progressViewOffset={transparentHeader ? listHeaderHeight : undefined}
+                refreshing={isRefreshing}
+                onRefresh={showingPreview ? undefined : () => loadTopic({ refresh: true, force: true })}
             />
+
+            {showIndicator && indicator}
+            {floatingHeader ? (
+                <>
+                    <HarborScrollEdgeBackdrop
+                        headerHeight={listHeaderHeight}
+                        scrollY={edgeScrollY}
+                        blurTarget={blurTarget}
+                        backgroundColor={theme.harborWallpaper.topLeft}
+                    />
+                    {readingBar}
+                </>
+            ) : null}
 
             {showDirectory ? (
                 <HarborWikiNavigation
                     wiki={wiki}
-                    top={isLiquidGlassSupported ? headerHeight : 0}
+                    top={topInset}
                     bottom={listBottomInset}
                     paneWidth={paneWidth}
                     height={height}
                 />
             ) : null}
 
+            {useBubbles ? (
+                <HarborBubbleActionBar
+                    {...bubbleActions}
+                    key={inlineKey}
+                    onLayoutHeight={setTopicActionBarHeight}
+                    reading={!inlineEditing && (readingArticle || hasReturn)}
+                    returnToDiscussion={hasReturn}
+                    onReturnToDiscussion={enterDiscussion}
+                    showJump={!showingPreview && showJump && pendingNewPostIds.length === 0}
+                    onJumpToEnd={jumpToEnd}
+                    request={activeReply}
+                    posts={posts}
+                    navigation={navigation}
+                    onActivate={activateReply}
+                    onEditing={setInlineEditing}
+                    onBusy={setReplyBusy}
+                    onFinish={finishInlineReply}
+                />
+            ) : (
             <HarborTopicActionBar
                 archived={Boolean(topic?.archived)}
                 bookmarkPending={
@@ -1467,7 +1687,10 @@ const HarborTopicDetail = ({
                 onJumpToComments={jumpToComments}
                 onLayoutHeight={setTopicActionBarHeight}
                 onPressBookmark={handleFirstPostBookmark}
-                onPressCompose={openTopicReplyComposer}
+                replyDraft={wikiReply}
+                onPressCompose={() => activateReply(false, getReplyTarget(
+                    posts, wikiReply?.reply_to_post_number ?? wikiReply?.appContext?.replyToPostNumber,
+                ))}
                 onPressDisabledReaction={handleFirstPostDisabledReaction}
                 onPressLike={handleFirstPostLike}
                 onSelectReaction={handleFirstPostReaction}
@@ -1482,6 +1705,7 @@ const HarborTopicDetail = ({
                 reactions={validReactions}
                 reactionsEnabled={validReactions.length > 0}
             />
+            )}
 
             {showPostNavigation ? (
                 <View
@@ -1499,7 +1723,6 @@ const HarborTopicDetail = ({
                             postNumber: currentPostNumber,
                         })}
                         onPress={() => {
-                            trigger();
                             togglePostCollapsed(currentPostNumber);
                         }}
                         style={({ pressed }) => [
@@ -1528,7 +1751,6 @@ const HarborTopicDetail = ({
             {pendingNewPostIds.length > 0 ? (
                 <ScalePressable
                     onPress={() => {
-                        trigger();
                         loadNewReplies();
                     }}
                     style={[
@@ -1567,12 +1789,10 @@ const HarborTopicDetail = ({
                 </ScalePressable>
             ) : null}
 
-            <HarborPostMoreSheet
-                menu={postMoreMenu}
-                onClose={() => setPostMoreMenu(null)}
-            />
+            </ListViewport>
+            </Content>
 
-            <HarborTopicDetailOverlays
+            {topic ? <HarborTopicDetailOverlays
                 bookmarkEditor={bookmarkEditor}
                 changeNotificationLevel={changeNotificationLevel}
                 flagEditor={flagEditor}
@@ -1593,7 +1813,7 @@ const HarborTopicDetail = ({
                 setIsNotificationVisible={setIsNotificationVisible}
                 submitPostFlag={submitPostFlag}
                 topic={topic}
-            />
+            /> : null}
         </View>
     );
 };

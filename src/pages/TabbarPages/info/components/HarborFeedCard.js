@@ -1,10 +1,13 @@
 import React, { memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
+import { useHarborSession } from '../../../../contexts/HarborSessionContext';
+import { harborTopicPrefetch } from '../../../../utils/harbor/harborApi';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import {
     ARK_HARBOR_UPLOAD_URL,
     ARK_HARBOR_AVATAR_TEMPLATE,
@@ -16,7 +19,7 @@ import { Image } from 'expo-image';
 import useFeedImageRatio from './useFeedImageRatio';
 import { useRecyclingState } from '@shopify/flash-list';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const BORDER_RADIUS = scale(8);
 const DEFAULT_CARD_WIDTH = scale(160);
@@ -34,7 +37,10 @@ const normalizeText = text =>
 
 const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const { theme } = useTheme();
+    const { status, sessionGeneration } = useHarborSession();
+    const sessionReady = status !== 'restoring' && status !== 'authorizing';
     const { black, imagePlaceholder } = theme;
+    const reducedMotion = useAppReducedMotion();
 
     const width = cardWidth || DEFAULT_CARD_WIDTH;
 
@@ -52,7 +58,7 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
     const replyCount = Number(data?.reply_count) || 0;
 
     const coverUri = ARK_HARBOR_UPLOAD_URL(data?.image_url);
-    const { aspectRatio, onLoad } = useFeedImageRatio(coverUri, 4 / 3);
+    const { aspectRatio, originalRatio, onLoad } = useFeedImageRatio(coverUri, 4 / 3);
     const avatarUri = ARK_HARBOR_AVATAR_TEMPLATE(data?.avatar_template);
     // FlashList 回收時同步重設：按 URI 記錄失敗，避免舊圖 onError / 舊 useEffect 重設污染新 item
     const [failedCoverUri, setFailedCoverUri] =
@@ -77,19 +83,25 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                 styles.card,
                 { backgroundColor: theme.white, width },
             ]}
-            onPress={() => onPress?.(data)}>
+            {...harborTopicPrefetch.handlers(sessionReady ? topicId : null, () => onPress?.(data, {
+                topic_id: topicId,
+                post_number: 1,
+                username: author,
+                avatar_template: data.avatar_template,
+                excerpt: showExcerpt ? excerpt : '',
+                sessionGeneration,
+            }))}>
             <View style={styles.rounded}>
                 {hasCover ? (
                     <Image
                         source={{ uri: coverUri }}
-                        style={{ width, aspectRatio }}
+                        style={{ width, aspectRatio, backgroundColor: theme.pressOverlay }}
                         onLoad={onLoad}
                         contentFit="cover"
                         recyclingKey={coverUri}
                         cachePolicy="disk"
                         enforceEarlyResizing
-                        placeholder={imagePlaceholder}
-                        placeholderContentFit="cover"
+                        transition={Platform.OS === 'android' || reducedMotion || originalRatio ? 0 : 140}
                         onError={() => setFailedCoverUri(coverUri)}
                     />
                 ) : (
@@ -165,8 +177,9 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                                         theme.tonal.primary15,
                                 },
                             ]}>
-                            <Ionicons
-                                name="person-circle-outline"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="user-circle"
                                 size={scale(14)}
                                 color={theme.themeColor}
                             />
@@ -179,13 +192,13 @@ const HarborFeedCard = ({ data, cardWidth, onPress }) => {
                     </Text>
                     {likeCount > 0 ? (
                         <View style={styles.metric}>
-                            <Ionicons name="heart-outline" size={scale(12)} color={black.third} />
+                            <PhosphorFeatureIcon weight="regular" name="heart" size={scale(12)} color={black.third} />
                             <Text style={[styles.metricText, { color: black.third }]}>{likeCount}</Text>
                         </View>
                     ) : null}
                     {replyCount > 0 ? (
                         <View style={styles.metric}>
-                            <Ionicons name="chatbubble-outline" size={scale(12)} color={black.third} />
+                            <PhosphorFeatureIcon weight="regular" name="chat-circle" size={scale(12)} color={black.third} />
                             <Text style={[styles.metricText, { color: black.third }]}>{replyCount}</Text>
                         </View>
                     ) : null}

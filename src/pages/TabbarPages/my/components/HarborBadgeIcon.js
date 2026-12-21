@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import FontAwesome6 from "@react-native-vector-icons/fontawesome6";
 import FA6_META from '@react-native-vector-icons/fontawesome6/glyphmaps/FontAwesome6_meta.json';
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import { useTheme } from '../../../../components/ThemeContext';
@@ -135,8 +134,9 @@ const HarborBadgeIcon = ({ badge, compact = false }) => {
                     color={colors.color}
                 />
             ) : (
-                <MaterialCommunityIcons
-                    name="medal-outline"
+                <FontAwesome6
+                    name="medal"
+                    iconStyle="solid"
                     size={fallbackSize}
                     color={colors.color}
                 />

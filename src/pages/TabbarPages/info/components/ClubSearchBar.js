@@ -4,7 +4,7 @@ import {
     ActivityIndicator,
     StyleSheet,
 } from 'react-native';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -21,7 +21,6 @@ import searchFieldStyles, {
     SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
 } from '../../../../components/searchFieldStyles';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import { scale, verticalScale } from 'react-native-size-matters';
 import TouchableScale from '../../../../components/TouchableScale';
 import ScalePressable from '../../../../components/ScalePressable';
@@ -76,7 +75,6 @@ function ClubSearchBar({
     }, [onFocus]);
 
     const handleCancel = useCallback(() => {
-        trigger();
         inputRef.current?.blur();
         setSearchActive(false);
         onChangeText('');
@@ -84,7 +82,6 @@ function ClubSearchBar({
     }, [onChangeText, onCancel]);
 
     const handleClear = useCallback(() => {
-        trigger();
         onChangeText('');
     }, [onChangeText]);
 
@@ -96,7 +93,7 @@ function ClubSearchBar({
                         liquidGlass={liquidGlass}
                         containerStyle={styles.pill}
                         fieldStyle={{ backgroundColor: searchFieldBg }}>
-                        <Ionicons name="search" size={SEARCH_FIELD_ICON_SIZE} color={black.third} />
+                        <PhosphorFeatureIcon weight="regular" name="search" size={SEARCH_FIELD_ICON_SIZE} color={black.third} />
                         <TextInput
                             ref={inputRef}
                             value={value}
@@ -129,8 +126,9 @@ function ClubSearchBar({
                                 accessibilityLabel={clearAccessibilityLabel ?? t('club:A11Y_CLEAR_SEARCH')}
                                 style={searchFieldStyles.clearButton}
                             >
-                                <Ionicons
-                                    name="close-circle"
+                                <PhosphorFeatureIcon
+                                    weight="fill"
+                                    name="x-circle"
                                     size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                                     color={black.third}
                                 />

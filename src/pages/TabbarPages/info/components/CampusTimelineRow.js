@@ -2,10 +2,9 @@ import React, { memo, useCallback, useContext, useEffect, useMemo, useState } fr
 import { StyleSheet, View } from 'react-native';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
-import { trigger } from '../../../../utils/trigger';
 import { bulletinTitle, openBulletin } from '../utils/bulletinDisplay';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import { agendaRowStyles } from './EventAgendaRow';
@@ -40,6 +39,8 @@ const styles = StyleSheet.create({
 const CampusTimelineRow = ({
     kind,
     item,
+    index,
+    active,
     searchQuery = '',
     onSearchResultPress,
     language = 'tc',
@@ -133,7 +134,6 @@ const CampusTimelineRow = ({
     const typeLabel = isBulletin ? t('公告') : t('新聞');
 
     const handlePress = useCallback(() => {
-        trigger();
         onSearchResultPress?.(searchQuery);
         if (isBulletin) {
             openBulletin(navigation, item, 'campus_timeline');
@@ -151,7 +151,13 @@ const CampusTimelineRow = ({
     }
 
     return (
-        <ScalePressable
+        <ContentListPressable
+            kind={isBulletin ? 'um_bulletin' : 'news'}
+            contentId={isBulletin ? item.id : item._id}
+            content={item}
+            entry={onSearchResultPress ? 'campus_search' : 'campus_timeline'}
+            index={index}
+            active={active}
             accessibilityRole={isBulletin ? 'link' : 'button'}
             accessibilityLabel={[typeLabel, title, meta].filter(Boolean).join(' ')}
             style={agendaRowStyles.row}
@@ -212,7 +218,7 @@ const CampusTimelineRow = ({
                     />
                 </View>
             ) : null}
-        </ScalePressable>
+        </ContentListPressable>
     );
 };
 

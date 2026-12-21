@@ -1,5 +1,6 @@
 import {Alert, Linking, Platform} from 'react-native';
 import {getUtils} from '@react-native-firebase/app';
+import axios from 'axios';
 
 jest.mock('expo/virtual/env', () => ({env: {}}));
 import {
@@ -9,6 +10,7 @@ import {
     checkGooglePlayServicesAvailable,
     clearAppUpdatePromptState,
     createMockAppUpdateServerInfo,
+    fetchAppInfoFromServer,
     getAppUpdateChannels,
     getAppUpdateHint,
     getAppUpdateSectionTitle,
@@ -32,6 +34,7 @@ import {
 import {getLocalStorage, removeLocalStorageItems, setLocalStorage} from '../storageKits';
 import {versionStringCompare} from '../versionKits';
 
+jest.mock('axios', () => ({get: jest.fn()}));
 jest.mock('expo-application', () => ({
     nativeApplicationVersion: '26.8.0',
 }));
@@ -57,6 +60,19 @@ const originalOS = Platform.OS;
 afterEach(() => {
     Platform.OS = originalOS;
     jest.clearAllMocks();
+});
+
+it('版本接口相容舊版無 ETag 回應，304 沿用同一版本資料', async () => {
+    const content = {app_version: '27.1.0'};
+    const data = {message: 'success', content};
+    axios.get.mockResolvedValueOnce({data})
+        .mockResolvedValueOnce({data, headers: {etag: '"27"'}})
+        .mockResolvedValueOnce({status: 304});
+    for (let index = 0; index < 3; index += 1) {
+        await expect(fetchAppInfoFromServer()).resolves.toEqual({ok: true, content});
+    }
+    expect(axios.get.mock.calls[1][1].headers).toBeUndefined();
+    expect(axios.get.mock.calls[2][1].headers).toEqual({'If-None-Match': '"27"'});
 });
 
 describe('isHuaweiLikeDevice', () => {

@@ -13,7 +13,6 @@ import {
     View,
 } from 'react-native';
 
-import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { scale, verticalScale } from 'react-native-size-matters';
 import {
@@ -23,6 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
+import { TideFlashList } from '../../../../components/TideRefresh';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
@@ -38,7 +38,6 @@ import {
     getHarborCategoryKey,
 } from '../../../../utils/harbor/harborCategories';
 import { ARK_HARBOR } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { HarborInlineRetry } from './HarborListStates';
 import HarborCategoryIcon from './HarborCategoryIcon';
@@ -59,7 +58,6 @@ const DrawerMenuItem = ({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             onPress={() => {
-                trigger();
                 onPress?.();
             }}
             style={[
@@ -99,7 +97,6 @@ const AllCategoriesRow = ({ onPress }) => {
             accessibilityRole="button"
             accessibilityLabel={t('所有分類')}
             onPress={() => {
-                trigger();
                 onPress?.();
             }}
             style={[
@@ -143,7 +140,6 @@ const CategoryRow = ({ item, onPress, onToggle }) => {
         <ScalePressable
             accessibilityRole="button"
             onPress={() => {
-                trigger();
                 onPress(item);
             }}
             style={[
@@ -201,7 +197,6 @@ const CategoryRow = ({ item, onPress, onToggle }) => {
                     hitSlop={scale(8)}
                     onPress={event => {
                         event.stopPropagation?.();
-                        trigger();
                         onToggle(item);
                     }}
                     style={styles.categoryToggle}>
@@ -306,7 +301,6 @@ const DrawerSectionTitle = ({
             accessibilityState={{ expanded: isExpanded }}
             accessibilityLabel={t(isExpanded ? '收起分類' : '展開分類')}
             onPress={() => {
-                trigger();
                 onToggle();
             }}
             style={[
@@ -362,6 +356,7 @@ const HarborDrawerContent = ({ navigation }) => {
             });
             if (!controller.signal.aborted) {
                 setCategories(response.items);
+                return true;
             }
         } catch (error) {
             if (
@@ -370,6 +365,7 @@ const HarborDrawerContent = ({ navigation }) => {
             ) {
                 setLoadError(true);
             }
+            return false;
         } finally {
             if (!controller.signal.aborted) {
                 setIsLoading(false);
@@ -459,7 +455,6 @@ const HarborDrawerContent = ({ navigation }) => {
                         accessibilityRole="link"
                         accessibilityLabel={t('Harbor 職涯港')}
                         onPress={() => {
-                            trigger();
                             logToFirebase('funcUse', { funcName: 'harbor_web' });
                             openLink({ URL: ARK_HARBOR, mode: 'fullScreen' });
                         }}
@@ -493,7 +488,6 @@ const HarborDrawerContent = ({ navigation }) => {
                         accessibilityLabel={t('關閉選單')}
                         hitSlop={scale(8)}
                         onPress={() => {
-                            trigger();
                             navigation.closeDrawer();
                         }}
                         style={[
@@ -530,8 +524,8 @@ const HarborDrawerContent = ({ navigation }) => {
                     />
                     <DrawerMenuItem
                         icon="message-circle"
-                        iconTone="pink"
-                        label={t('即時聊天')}
+                        iconTone="orange"
+                        label={t('私聊')}
                         onPress={handleChatPress}
                     />
                     {status === 'signedIn' ? (
@@ -540,6 +534,14 @@ const HarborDrawerContent = ({ navigation }) => {
                             iconTone="orange"
                             label={t('未看帖子')}
                             onPress={() => navigateFromDrawer('HarborUnseenTopics')}
+                        />
+                    ) : null}
+                    {status === 'signedIn' ? (
+                        <DrawerMenuItem
+                            icon="bell-ringing"
+                            iconTone="blue"
+                            label={t('關注話題')}
+                            onPress={() => navigateFromDrawer('HarborWatchingTopics')}
                         />
                     ) : null}
                     <DrawerMenuItem
@@ -645,7 +647,7 @@ const HarborDrawerContent = ({ navigation }) => {
         <SafeAreaView
             edges={['top']}
             style={[styles.page, { backgroundColor: theme.bg_color }]}>
-            <FlashList
+            <TideFlashList
                 data={isCategoriesExpanded ? categoryRows : []}
                 keyExtractor={item =>
                     `harbor-drawer-category-${item.id ?? item.slug}`

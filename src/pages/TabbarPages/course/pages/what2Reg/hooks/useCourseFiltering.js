@@ -94,7 +94,7 @@ const useCourseFiltering = ({
     adddropCourseList,
     postgraduateCourseList,
     filterOptions,
-    courseTimeList = [],
+    sectionsByCourseCode: slotsByCourseCode,
     timeFilter = defaultTimeFilter,
     recommendationOnly = false,
     planCourseCodes = [],
@@ -195,11 +195,6 @@ const useCourseFiltering = ({
         offerCourseByFaculty,
     ]);
 
-    // 以 Course Code 建索引，避免對每個課程線性掃描數萬筆課節資料
-    const slotsByCourseCode = useMemo(() => {
-        return lodash.groupBy(courseTimeList, 'Course Code');
-    }, [courseTimeList]);
-
     // 預選課資料沒有上課時間，故時段篩選只在 Add Drop／研究生模式生效
     const isTimeFilterActive =
         (isPostgraduate || courseMode === 'ad') && Boolean(timeFilter?.day);
@@ -230,22 +225,19 @@ const useCourseFiltering = ({
     );
 
     // 瀏覽列表統一按 Course Code 排序，與搜尋結果一致，避免 JSON 原序亂序
+    const sortedCourses = useMemo(() => lodash.sortBy(timeFilteredCourseList, ['Course Code']), [timeFilteredCourseList]);
     const filterCourseList = useMemo(() => {
-        const list = !isRecommendationFilterActive
-            ? timeFilteredCourseList
-            : timeFilteredCourseList.filter(course => {
-                const courseCode = course['Course Code'];
-
-                return isCourseRecommended({
-                    courseCode,
-                    courseSlots: slotsByCourseCode[courseCode] || [],
-                    planCourseCodeSet,
-                    planSlots,
-                    timeFilter: isTimeFilterActive ? timeFilter : defaultTimeFilter,
-                });
+        if (!isRecommendationFilterActive) return sortedCourses;
+        return sortedCourses.filter(course => {
+            const courseCode = course['Course Code'];
+            return isCourseRecommended({
+                courseCode,
+                courseSlots: slotsByCourseCode[courseCode] || [],
+                planCourseCodeSet,
+                planSlots,
+                timeFilter: isTimeFilterActive ? timeFilter : defaultTimeFilter,
             });
-
-        return lodash.sortBy(list, ['Course Code']);
+        });
     }, [
         isRecommendationFilterActive,
         isTimeFilterActive,
@@ -253,7 +245,7 @@ const useCourseFiltering = ({
         planSlots,
         slotsByCourseCode,
         timeFilter,
-        timeFilteredCourseList,
+        sortedCourses,
     ]);
 
     return {

@@ -1,17 +1,26 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, FlatList, RefreshControl } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
 
 import Text from '../../../../components/AppText';
+import { Calendar } from 'phosphor-react-native/src/icons/Calendar';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { LinkBreak } from 'phosphor-react-native/src/icons/LinkBreak';
+import PageState from '../../../../components/PageState';
+import { withTideRefresh } from '../../../../components/TideRefresh';
 import EventCard from '../components/EventCard';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
 import { BASE_URI, BASE_HOST, GET } from '../../../../utils/pathMap';
 
 import Toast from 'react-native-easy-toast';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import { scale } from 'react-native-size-matters';
+
+const TideFlatList = withTideRefresh(FlatList);
 
 const AllEvents = (props) => {
     const { theme } = useTheme();
+    const { t } = useTranslation('common');
     const { bg_color, white, black, viewShadow, themeColor } = theme;
     const styles = StyleSheet.create({
         loadMore: {
@@ -39,10 +48,12 @@ const AllEvents = (props) => {
     useEffect(() => {
         let params = props.route.params;
         // 由社團詳情頁跳轉
-        if (params.clubData) {
+        if (params?.clubData?.club_num != null) {
             let clubData = params.clubData;
             setClubNum(clubData.club_num);
             getEventData(clubData.club_num);
+        } else {
+            setIsLoading(false);
         }
         // componentWillUnmount
         return () => {
@@ -58,7 +69,7 @@ const AllEvents = (props) => {
     }, [dataPage]);
 
 
-    const getEventData = async (club_num) => {
+    const getEventData = async (club_num, page = dataPage) => {
         let URL = BASE_URI + GET.EVENT_INFO_CLUB_NUM_P;
         let num_of_item = 10;
         try {
@@ -66,7 +77,7 @@ const AllEvents = (props) => {
                 params: {
                     club_num,
                     num_of_item,
-                    page: dataPage,
+                    page,
                 },
             });
             let json = res.data;
@@ -80,18 +91,27 @@ const AllEvents = (props) => {
                 } else {
                     setNoMoreData(false);
                 }
-                if (dataPage === 1) {
+                if (page === 1) {
                     setEventData(newDataArr);
                 } else if (eventData && eventData.length > 0) {
                     const tempArr = eventData.concat(newDataArr);
                     setEventData(tempArr);
                 }
+                return true;
             } else if (json.code === '2') {
-                alert('已無更多數據');
+                if (page === 1) {
+                    setEventData([]);
+                } else {
+                    alert('已無更多數據');
+                }
                 setNoMoreData(true);
+                return false;
             }
+            throw new Error('Load failed');
         } catch (err) {
             console.log('err', err);
+            toastRef.current?.show(t('活動資料載入失敗，請檢查網絡後再試'), 2000);
+            return false;
         } finally {
             setIsLoading(false);
         }
@@ -134,13 +154,14 @@ const AllEvents = (props) => {
     // 活動列表渲染
     const renderEvent = useCallback(() => (
         eventData !== undefined && eventData.length > 0 && (
-            <FlatList
+            <TideFlatList
                 numColumns={2}
                 columnWrapperStyle={{ justifyContent: 'center' }}
                 data={eventData}
-                renderItem={({ item }) => (
+                renderItem={({ item, index }) => (
                     <EventCard
                         data={item}
+                        index={index}
                         style={{
                             marginVertical: scale(8),
                             marginHorizontal: scale(4),
@@ -149,21 +170,13 @@ const AllEvents = (props) => {
                 )}
                 keyExtractor={item => item.event_id?.toString() || Math.random().toString()}
                 ListFooterComponent={renderLoadMoreView}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        refreshing={isLoading}
-                        onRefresh={() => {
-                            toastRef.current && toastRef.current.show('Data is Loading...', 2000);
-                            setIsLoading(true);
-                            if (dataPage > 1) {setDataPage(1);}
-                            setTimeout(() => {
-                                getEventData(clubNum);
-                            }, 100);
-                        }}
-                    />
-                }
+                refreshing={isLoading}
+                onRefresh={async () => {
+                    setIsLoading(true);
+                    const updated = await getEventData(clubNum, 1);
+                    if (updated) {setDataPage(1);}
+                    return updated;
+                }}
             />
         )
     ), [eventData, isLoading, clubNum, getEventData, renderLoadMoreView]);
@@ -171,7 +184,25 @@ const AllEvents = (props) => {
     return (
         <View style={{ flex: 1, backgroundColor: bg_color }}>
             {/* 渲染所有活動 */}
-            {renderEvent()}
+            {eventData?.length ? renderEvent() : isLoading ? (
+                <PageState fullPage loading tone="orange" />
+            ) : clubNum == null ? (
+                <PageState fullPage tone="orange" icon={LinkBreak} title={t('無效的組織連結')} />
+            ) : eventData ? (
+                <PageState fullPage tone="orange" icon={Calendar} title={t('暫無活動')} />
+            ) : (
+                <PageState
+                    fullPage
+                    tone="orange"
+                    icon={CloudSlash}
+                    title={t('活動資料載入失敗，請檢查網絡後再試')}
+                    actionLabel={t('重試')}
+                    onAction={() => {
+                        setIsLoading(true);
+                        return getEventData(clubNum, 1);
+                    }}
+                />
+            )}
 
             {/* Toast */}
             <Toast

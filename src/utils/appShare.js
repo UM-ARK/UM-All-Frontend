@@ -2,6 +2,7 @@ import {
     ARK_APP_LINK,
     ARK_WIKI,
 } from './pathMap';
+import {shareExcerpt, shareTitle} from './shareText';
 
 const getShareContentType = (payload, url, teamInviteSource) => {
     const explicitContentType = typeof payload.contentType === 'string'
@@ -14,6 +15,18 @@ const getShareContentType = (payload, url, teamInviteSource) => {
         return 'team_schedule_invite';
     }
     if (url.startsWith(ARK_WIKI)) {
+        return 'wiki';
+    }
+    if (url.startsWith(`${ARK_APP_LINK}/um/event/`)) {
+        return 'um_event';
+    }
+    if (url.startsWith(`${ARK_APP_LINK}/um/news/`)) {
+        return 'um_news';
+    }
+    if (url.startsWith(`${ARK_APP_LINK}/um/bulletin/`)) {
+        return 'um_bulletin';
+    }
+    if (url.startsWith(`${ARK_APP_LINK}/harbor/topic/`) && /[?&]isWiki=1(?:&|$)/.test(url)) {
         return 'wiki';
     }
     if (
@@ -39,7 +52,8 @@ export function normalizeAppSharePayload(payload) {
     if (!payload || typeof payload !== 'object') {
         return null;
     }
-    const title = String(payload.title || '').trim();
+    const title = shareTitle(payload.title);
+    const summary = shareExcerpt(payload.summary, title);
     const url = String(payload.url || '').trim();
     const message = String(payload.message || '').trim();
     if (!url && !message) {
@@ -50,18 +64,23 @@ export function normalizeAppSharePayload(payload) {
         ? payload.teamInviteSource
         : '';
     const contentType = getShareContentType(payload, url, teamInviteSource);
+    const originalUrl = typeof payload.originalUrl === 'string' ? payload.originalUrl.trim() : '';
     const explicitSource = typeof payload.source === 'string'
         ? payload.source.trim()
         : '';
     const source = explicitSource || contentType;
-    const baseMessage = message || title;
+    const baseMessage = message || [title, summary].filter(Boolean).join('\n');
     const shareMessage =
         url && !baseMessage.includes(url)
             ? [baseMessage, url].filter(Boolean).join('\n')
             : baseMessage;
     return {
         title,
+        ...(summary ? {summary} : {}),
         url,
+        ...(originalUrl && originalUrl !== url && contentType.startsWith('um_') &&
+            /^https?:\/\/(?:[\w-]+\.)*um\.edu\.mo(?:\/|$)/i.test(originalUrl)
+            ? {originalUrl} : {}),
         message: shareMessage,
         contentType,
         source,
@@ -88,26 +107,24 @@ export function getRecentAppShareChannels(channels, limit = 8) {
         .map(entry => entry.channel);
 }
 
-export function getHarborAppShareMessage(payload) {
+export function getHarborAppShareMessage(payload, comment = '') {
     if (!payload?.url) {
         return '';
     }
-    return String(payload.message || payload.url).trim();
+    // 用可讀的前綴區分摘要及使用者留言，舊訊息的「標題 + 網址」仍可解析。
+    const body = payload.title && payload.summary
+        ? [payload.title, '↳ ' + payload.summary, payload.url].join('\n')
+        : String(payload.message || payload.url).trim();
+    return [body, comment.trim()].filter(Boolean).join('\n');
 }
 
 export function getSystemAppSharePayload(payload, platform) {
     if (!payload) {
         return null;
     }
-    if (platform === 'ios' && payload.url) {
-        const urlSuffix = `\n${payload.url}`;
-        const message = payload.message.endsWith(urlSuffix)
-            ? payload.message.slice(0, -urlSuffix.length)
-            : payload.message;
-        return {
-            message: message || payload.title || '',
-            url: payload.url,
-        };
+    // 部分 iOS 接收端只取一個分享項目，標題、摘要和網址須放在同一段文字。
+    if (platform === 'ios') {
+        return {message: payload.message};
     }
     return {
         message: payload.message,

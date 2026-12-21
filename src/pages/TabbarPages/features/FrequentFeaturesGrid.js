@@ -1,6 +1,6 @@
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     ReduceMotion,
@@ -41,9 +41,81 @@ const WIGGLE_KEYFRAMES = {
 
 const getFeatureKey = item => item.key_name || item.fn_name;
 
-export function WiggleIconWrapper({ active, phaseIndex = 0, reducedMotion, children, style }) {
-    const animationStyle = useMemo(() => {
+export const FeatureGridIcon = React.memo(FeatureIcon);
+
+// 分類共用外層捲動區。只在編輯期間量度位置，捲動時只通知進出畫面的圖示。
+export function useWiggleViewport(listRef, topInset, bottomInset) {
+    return useMemo(() => {
+        const tiles = new Map();
+        let frame = null;
+        let height = 0;
+
+        const onScroll = offset => {
+            if (!tiles.size) return;
+            const top = offset + topInset;
+            const bottom = offset + height - bottomInset;
+            tiles.forEach(tile => {
+                if (tile.top == null) return;
+                const visible = tile.bottom > top && tile.top < bottom;
+                if (visible !== tile.visible) {
+                    tile.visible = visible;
+                    tile.setVisible(visible);
+                }
+            });
+        };
+
+        const measure = () => {
+            if (!tiles.size || frame !== null) return;
+            frame = requestAnimationFrame(() => {
+                frame = null;
+                const scroll = listRef.current?.getNativeScrollRef?.() ?? listRef.current;
+                const viewport = scroll?.getBoundingClientRect?.();
+                const content = listRef.current?.getInnerViewRef?.()?.getBoundingClientRect?.();
+                if (!viewport || !content) return;
+                height = viewport.height;
+                tiles.forEach((tile, view) => {
+                    // 常用服務靠 translate 排列，需計入位移。
+                    const rect = view.getBoundingClientRect();
+                    tile.top = rect.top - content.top;
+                    tile.bottom = rect.bottom - content.top;
+                });
+                onScroll(viewport.top - content.top);
+            });
+        };
+
+        return {
+            measure,
+            onScroll,
+            observe(view, setVisible) {
+                if (!view?.getBoundingClientRect) return;
+                // 拖曳換行或旋轉螢幕後，首次量度要覆蓋上一次的可見狀態。
+                tiles.set(view, { setVisible });
+                measure();
+                return () => {
+                    tiles.delete(view);
+                    if (!tiles.size && frame !== null) {
+                        cancelAnimationFrame(frame);
+                        frame = null;
+                    }
+                };
+            },
+        };
+    }, [listRef, topInset, bottomInset]);
+}
+
+export function WiggleIconWrapper({ active, viewport, phaseIndex = 0, reducedMotion, children, style }) {
+    const viewRef = useRef(null);
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
         if (!active || reducedMotion) {
+            setVisible(false);
+            return;
+        }
+        return viewport.observe(viewRef.current, setVisible);
+    }, [active, phaseIndex, reducedMotion, viewport]);
+
+    const animationStyle = useMemo(() => {
+        if (!active || !visible || reducedMotion) {
             return null;
         }
         return {
@@ -53,10 +125,10 @@ export function WiggleIconWrapper({ active, phaseIndex = 0, reducedMotion, child
             animationIterationCount: 'infinite',
             animationTimingFunction: 'ease-in-out',
         };
-    }, [active, phaseIndex, reducedMotion]);
+    }, [active, phaseIndex, reducedMotion, visible]);
 
     return (
-        <Animated.View style={[style, animationStyle]}>
+        <Animated.View ref={viewRef} style={[style, animationStyle]}>
             {children}
         </Animated.View>
     );
@@ -74,7 +146,7 @@ export function FeatureCornerBadge({ variant, onPress, accessibilityLabel }) {
             ? tonal.primary15
             : themeColor;
     const iconColor = isAdded ? themeColor : trueWhite;
-    const iconName = isRemove ? 'remove' : isAdded ? 'checkmark' : 'add';
+    const iconName = isRemove ? 'minus' : isAdded ? 'check' : 'plus';
 
     const badgeContent = (
         <View
@@ -85,7 +157,7 @@ export function FeatureCornerBadge({ variant, onPress, accessibilityLabel }) {
                     borderColor: featuresScreen.cardBg,
                 },
             ]}>
-            <Ionicons name={iconName} size={scale(11)} color={iconColor} />
+            <PhosphorFeatureIcon weight="bold" name={iconName} size={scale(11)} color={iconColor} />
         </View>
     );
 
@@ -110,7 +182,7 @@ export function FeatureCornerBadge({ variant, onPress, accessibilityLabel }) {
 }
 
 function DraggableFrequentTile({
-    item,
+    children,
     itemKey,
     index,
     count,
@@ -118,11 +190,7 @@ function DraggableFrequentTile({
     cellWidth,
     cellHeight,
     spacing,
-    isEditing,
-    fontSize,
-    featureLabelLineHeight,
-    featureLabelHeight,
-    isTc,
+    wiggleViewport,
     reducedMotion,
     draggingKey,
     dragStartIndex,
@@ -130,18 +198,9 @@ function DraggableFrequentTile({
     dragTranslationX,
     dragTranslationY,
     isBeingDragged,
-    onPressItem,
-    onLongPressItem,
-    onRemoveItem,
     onDragStart,
-    onSlotChange,
     onDragEnd,
-    onMeasureHeight,
 }) {
-    const { theme } = useTheme();
-    const { black } = theme;
-    const { t } = useTranslation('features');
-
     const stepX = cellWidth + spacing;
     const stepY = cellHeight + spacing;
     const totalRows = Math.max(1, Math.ceil(count / columns));
@@ -149,7 +208,7 @@ function DraggableFrequentTile({
     const panGesture = useMemo(
         () =>
             Gesture.Pan()
-                .enabled(isEditing && count > 1 && cellWidth > 0)
+                .enabled(count > 1)
                 .activateAfterLongPress(Platform.OS === 'web' ? 0 : 120)
                 .maxPointers(1)
                 .onStart(() => {
@@ -191,7 +250,7 @@ function DraggableFrequentTile({
 
                     if (nextTarget !== dragTargetIndex.get()) {
                         dragTargetIndex.set(nextTarget);
-                        scheduleOnRN(onSlotChange);
+                        scheduleOnRN(trigger, 'snap');
                     }
                 })
                 .onFinalize(() => {
@@ -220,11 +279,9 @@ function DraggableFrequentTile({
             dragTranslationY,
             draggingKey,
             index,
-            isEditing,
             itemKey,
             onDragEnd,
             onDragStart,
-            onSlotChange,
             stepX,
             stepY,
             totalRows,
@@ -284,101 +341,39 @@ function DraggableFrequentTile({
         };
     }, [columns, index, itemKey, reducedMotion, spacing, stepX, stepY]);
 
-    const tileBody = (
-        <View
-            onLayout={index === 0 ? onMeasureHeight : undefined}
-            style={styles.tileInner}>
-            <View style={styles.iconBox}>
-                <FeatureIcon
-                    item={item}
-                    size={scale(26)}
-                    showBackground={false}
-                />
-                {isEditing ? (
-                    <FeatureCornerBadge
-                        variant="remove"
-                        accessibilityLabel={t('移除常用服務')}
-                        onPress={() => onRemoveItem(item)}
-                    />
-                ) : null}
-            </View>
-            <Text
-                numberOfLines={isTc ? 1 : 2}
-                style={[
-                    styles.itemLabel,
-                    {
-                        fontSize,
-                        lineHeight: featureLabelLineHeight,
-                        height: featureLabelHeight,
-                        color: black.second,
-                    },
-                ]}>
-                {item.fn_name}
-            </Text>
-        </View>
-    );
-
     return (
-        <GestureDetector gesture={panGesture} touchAction={isEditing ? 'none' : 'auto'}>
+        <GestureDetector gesture={panGesture} touchAction="none">
             <Animated.View
                 style={[
                     styles.tileSlot,
                     { width: cellWidth },
                     animatedTileStyle,
                 ]}>
-                {isEditing ? (
-                    <WiggleIconWrapper
-                        active={isEditing && !isBeingDragged}
-                        phaseIndex={index}
-                        reducedMotion={reducedMotion}
-                        style={styles.fullWidth}>
-                        {tileBody}
-                    </WiggleIconWrapper>
-                ) : (
-                    <TouchableScale
-                        accessibilityRole="button"
-                        style={styles.fullWidth}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                            trigger('tap');
-                            onPressItem(item);
-                        }}
-                        onLongPress={() => onLongPressItem(item)}>
-                        {tileBody}
-                    </TouchableScale>
-                )}
+                <WiggleIconWrapper
+                    active={!isBeingDragged}
+                    viewport={wiggleViewport}
+                    phaseIndex={index}
+                    reducedMotion={reducedMotion}
+                    style={styles.fullWidth}>
+                    {children}
+                </WiggleIconWrapper>
             </Animated.View>
         </GestureDetector>
     );
 }
 
-export default function FrequentFeaturesGrid({
+function EditableFrequentTiles({
     items,
-    isEditing,
-    itemDimension,
+    columns,
+    cellWidth,
+    cellHeight,
+    wiggleViewport,
     spacing,
-    maxItemsPerRow,
-    fontSize,
-    featureLabelLineHeight,
-    featureLabelHeight,
-    isTc,
-    onPressItem,
-    onLongPressItem,
-    onRemoveItem,
     onReorder,
     onDragActiveChange,
+    renderTileContent,
 }) {
-    const { theme } = useTheme();
-    const { black } = theme;
-    const { t } = useTranslation('features');
     const reducedMotion = useAppReducedMotion();
-    const [containerWidth, setContainerWidth] = useState(0);
-    const defaultCellHeight =
-        scale(26) +
-        verticalScale(6) +
-        featureLabelLineHeight * (isTc ? 1 : 2) +
-        verticalScale(4);
-    const [measuredCellHeight, setMeasuredCellHeight] = useState(0);
     const [activeDraggingKey, setActiveDraggingKey] = useState(null);
 
     const draggingKey = useSharedValue(null);
@@ -418,30 +413,84 @@ export default function FrequentFeaturesGrid({
         [onDragActiveChange],
     );
 
-    const handleSlotChange = useCallback(() => {
-        trigger('selection');
-    }, []);
-
     const handleDragEnd = useCallback(
         (fromIndex, toIndex) => {
             setActiveDraggingKey(null);
             onDragActiveChange?.(false);
             if (fromIndex !== toIndex && fromIndex >= 0 && toIndex >= 0) {
-                trigger('tap');
                 onReorder?.(fromIndex, toIndex);
             }
         },
         [onDragActiveChange, onReorder],
     );
 
+    return items.map((item, index) => {
+        const itemKey = getFeatureKey(item);
+        return (
+            <DraggableFrequentTile
+                key={itemKey}
+                itemKey={itemKey}
+                index={index}
+                count={items.length}
+                columns={columns}
+                cellWidth={cellWidth}
+                cellHeight={cellHeight}
+                spacing={spacing}
+                wiggleViewport={wiggleViewport}
+                reducedMotion={reducedMotion}
+                draggingKey={draggingKey}
+                dragStartIndex={dragStartIndex}
+                dragTargetIndex={dragTargetIndex}
+                dragTranslationX={dragTranslationX}
+                dragTranslationY={dragTranslationY}
+                isBeingDragged={activeDraggingKey === itemKey}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}>
+                {renderTileContent(item, index)}
+            </DraggableFrequentTile>
+        );
+    });
+}
+
+export default function FrequentFeaturesGrid({
+    items,
+    initialWidth,
+    isEditing,
+    wiggleViewport,
+    itemDimension,
+    spacing,
+    maxItemsPerRow,
+    fontSize,
+    featureLabelLineHeight,
+    featureLabelHeight,
+    isTc,
+    getItemPressIn,
+    onPressItem,
+    onLongPressItem,
+    onRemoveItem,
+    onReorder,
+    onDragActiveChange,
+}) {
+    const { theme } = useTheme();
+    const { black } = theme;
+    const { t } = useTranslation('features');
+    // 首屏先按卡片可用寬度排列，分屏或旋轉後以 onLayout 實測為準。
+    const [containerWidth, setContainerWidth] = useState(initialWidth);
+    const defaultCellHeight =
+        verticalScale(2) +
+        scale(30) +
+        verticalScale(6) +
+        featureLabelLineHeight * (isTc ? 1 : 2);
+    const [measuredCellHeight, setMeasuredCellHeight] = useState(0);
+
     const handleMeasureHeight = useCallback(event => {
         const nextHeight = event.nativeEvent.layout.height;
         if (nextHeight > 0) {
             setMeasuredCellHeight(current =>
-                Math.abs(current - nextHeight) > 1 ? nextHeight : current,
+                Math.abs((current || defaultCellHeight) - nextHeight) > 1 ? nextHeight : current,
             );
         }
-    }, []);
+    }, [defaultCellHeight]);
 
     if (items.length === 0) {
         if (!isEditing) {
@@ -479,52 +528,81 @@ export default function FrequentFeaturesGrid({
     const gridHeight =
         spacing + rows * cellHeight + Math.max(0, rows - 1) * spacing;
 
+    const renderTileContent = (item, index) => (
+        <View
+            onLayout={index === 0 ? handleMeasureHeight : undefined}
+            style={styles.tileInner}>
+            <View style={styles.iconBox}>
+                <FeatureGridIcon
+                    item={item}
+                    size={scale(26)}
+                    showBackground={false}
+                />
+                {isEditing ? (
+                    <FeatureCornerBadge
+                        variant="remove"
+                        accessibilityLabel={t('移除常用服務')}
+                        onPress={() => onRemoveItem(item)}
+                    />
+                ) : null}
+            </View>
+            <Text
+                numberOfLines={isTc ? 1 : 2}
+                style={[
+                    styles.itemLabel,
+                    {
+                        fontSize,
+                        lineHeight: featureLabelLineHeight,
+                        height: featureLabelHeight,
+                        color: black.second,
+                    },
+                ]}>
+                {item.fn_name}
+            </Text>
+        </View>
+    );
+
     return (
         <View
             onLayout={event => {
                 const nextWidth = event.nativeEvent.layout.width;
-                setContainerWidth(current =>
-                    Math.abs(current - nextWidth) > 0.5 ? nextWidth : current,
-                );
+                if (nextWidth > 0) setContainerWidth(nextWidth);
             }}
             style={[styles.gridContainer, { height: gridHeight }]}>
-            {cellWidth > 0
-                ? items.map((item, index) => {
-                    const itemKey = getFeatureKey(item);
-                    return (
-                        <DraggableFrequentTile
-                            key={itemKey}
-                            item={item}
-                            itemKey={itemKey}
-                            index={index}
-                            count={items.length}
-                            columns={columns}
-                            cellWidth={cellWidth}
-                            cellHeight={cellHeight}
-                            spacing={spacing}
-                            isEditing={isEditing}
-                            fontSize={fontSize}
-                            featureLabelLineHeight={featureLabelLineHeight}
-                            featureLabelHeight={featureLabelHeight}
-                            isTc={isTc}
-                            reducedMotion={reducedMotion}
-                            draggingKey={draggingKey}
-                            dragStartIndex={dragStartIndex}
-                            dragTargetIndex={dragTargetIndex}
-                            dragTranslationX={dragTranslationX}
-                            dragTranslationY={dragTranslationY}
-                            isBeingDragged={activeDraggingKey === itemKey}
-                            onPressItem={onPressItem}
-                            onLongPressItem={onLongPressItem}
-                            onRemoveItem={onRemoveItem}
-                            onDragStart={handleDragStart}
-                            onSlotChange={handleSlotChange}
-                            onDragEnd={handleDragEnd}
-                            onMeasureHeight={handleMeasureHeight}
-                        />
-                    );
-                })
-                : null}
+            {cellWidth > 0 && (isEditing ? (
+                <EditableFrequentTiles
+                    items={items}
+                    columns={columns}
+                    cellWidth={cellWidth}
+                    cellHeight={cellHeight}
+                    spacing={spacing}
+                    wiggleViewport={wiggleViewport}
+                    onReorder={onReorder}
+                    onDragActiveChange={onDragActiveChange}
+                    renderTileContent={renderTileContent}
+                />
+            ) : items.map((item, index) => (
+                <TouchableScale
+                    key={getFeatureKey(item)}
+                    accessible
+                    accessibilityRole="button"
+                    style={[
+                        styles.tileSlot,
+                        {
+                            width: cellWidth,
+                            left: spacing + (index % columns) * (cellWidth + spacing),
+                            top: spacing + Math.floor(index / columns) * (cellHeight + spacing),
+                        },
+                    ]}
+                    activeOpacity={0.7}
+                    onPressIn={getItemPressIn?.(item)}
+                    onPress={() => {
+                        onPressItem(item);
+                    }}
+                    onLongPress={() => onLongPressItem(item)}>
+                    {renderTileContent(item, index)}
+                </TouchableScale>
+            )))}
         </View>
     );
 }

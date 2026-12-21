@@ -495,9 +495,10 @@ export function useTeamScheduleDetail({
 
     const refresh = useCallback(async () => {
         try {
-            await loadDetailAndSummary({force: true, showRefresh: true});
+            return Boolean(await loadDetailAndSummary({force: true, showRefresh: true}));
         } catch (_error) {
             // 錯誤已寫入
+            return false;
         }
     }, [loadDetailAndSummary]);
 

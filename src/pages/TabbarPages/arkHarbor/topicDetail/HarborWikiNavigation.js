@@ -20,7 +20,6 @@ export function WikiTitle({ title, open }) {
             accessibilityRole="button"
             accessibilityLabel={title ? t('文章目錄') + ' · ' + title : t('文章目錄')}
             onPress={() => {
-                trigger();
                 logToFirebase('harbor_wiki_action', { action: 'open_directory' });
                 open();
             }}
@@ -116,11 +115,10 @@ function WikiRail({ wiki, height }) {
                 setFine(true);
             }, 240);
         }
-        if (index === previewIndex.current) {
+        if (!items[index] || index === previewIndex.current) {
             return;
         }
-        // 剛開始預覽用 context，之後每滑過一格用 tick。
-        trigger(previewIndex.current == null ? 'context' : 'tick');
+        trigger(previewIndex.current == null ? 'preview' : 'indexTick');
         previewIndex.current = index;
         setPreview(index);
     };
@@ -173,14 +171,12 @@ function WikiRail({ wiki, height }) {
         if (index != null) {
             const target = items[index];
             if (target) {
-                trigger('tap');
                 wiki.select(target.id);
             }
             return;
         }
         // 只有真正輕點（未出現過預覽、也未滑走）才開目錄。
         if (!press.current.moved) {
-            trigger();
             logToFirebase('harbor_wiki_action', { action: 'open_directory' });
             wiki.open();
         }
@@ -208,7 +204,6 @@ function WikiRail({ wiki, height }) {
                 collapsable={false}
                 onAccessibilityAction={event => {
                     if (event.nativeEvent.actionName === 'activate') {
-                        trigger();
                         logToFirebase('harbor_wiki_action', { action: 'open_directory' });
                         wiki.open();
                     }
@@ -302,7 +297,6 @@ export default function HarborWikiNavigation({ wiki, top, bottom, paneWidth, hei
                     accessibilityRole="button"
                     style={[styles.back, theme.viewShadow, { bottom, backgroundColor: theme.white }]}
                     onPress={() => {
-                        trigger();
                         wiki.goBack();
                     }}>
                     <Text style={[uiStyle.defaultText, { color: theme.themeColor, fontSize: scale(14) }]}>

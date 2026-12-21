@@ -10,7 +10,6 @@ import { t } from 'i18next';
 
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import TouchableScale from '../../../../components/TouchableScale';
 import { useCoursePlan } from '../context/CoursePlanContext';
 
@@ -55,7 +54,6 @@ const PlanCapsule = ({ bottom, onPress }) => {
                     ...(isLiquidGlassSupported ? viewShadow : floatingShadow),
                 }}
                 onPress={() => {
-                    trigger();
                     onPress?.();
                 }}>
                 <GlassView

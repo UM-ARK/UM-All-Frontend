@@ -529,5 +529,6 @@ export function parseBulletinDetail(html, url) {
         attachmentUrls: new Set(),
     };
     const sections = collectSections(root, !!postContent, context);
-    return { sections, attachments: context.attachments };
+    const title = normalizeWhitespace(nodeText(document.getElementsByClassName('entry-title', false)[0]));
+    return { sections, attachments: context.attachments, ...(title ? { title } : {}) };
 }

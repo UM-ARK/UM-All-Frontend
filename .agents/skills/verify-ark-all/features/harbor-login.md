@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | iOS 模擬器 | localhost:4200 | one.umall://auth/discourse |
 | Android 模擬器 | 10.0.2.2:4200 | 同上 |
-| iOS、Android 真機本機版 | pnpm start:lan 顯示的 Mac 私網 IP:4200 | 同上 |
+| iOS、Android 真機本機版 | pnpm start:local 顯示的 Mac 私網 IP:4200 | 同上 |
 | 正式版 | https://harbor.umall.one | Android 及 iOS 17.4 起用 https://umall.one/auth/discourse，其餘 iOS 用自訂協議 |
 
 1. 使用隔離測試帳戶及獲准的裝置。真機只在可信網絡用本機測試帳密。正式站登入會建立會話及 API Key，須獲授權，切勿帶入本機憑證。

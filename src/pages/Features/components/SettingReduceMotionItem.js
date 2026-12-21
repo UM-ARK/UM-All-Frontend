@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../../../components/ThemeContext';
 import { useReducedMotionPreference } from '../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../utils/trigger';
 import { SettingItem } from './SettingPrimitives';
 
-export default function SettingReduceMotionItem() {
+export default function SettingReduceMotionItem({ compact = false }) {
     const { t } = useTranslation('setting');
     const { theme } = useTheme();
     const { preference, setReduceMotionPreference, saveFailed } = useReducedMotionPreference();
@@ -17,10 +16,11 @@ export default function SettingReduceMotionItem() {
     return (
         <SettingItem
             grouped
+            compact={compact}
             icon="sparkles"
-            iconColor={theme.themeColor}
+            iconColor={compact ? theme.featureIconTones.green.foreground : theme.themeColor}
             title={title}
-            subtitle={saveFailed ? t('無法儲存設定，請再試一次。') : description}
+            subtitle={saveFailed ? t('無法儲存設定，請再試一次。') : compact ? null : description}
             showArrow={false}
             rightElement={
                 <Switch
@@ -34,7 +34,6 @@ export default function SettingReduceMotionItem() {
                     value={preference === true}
                     onValueChange={enabled => {
                         setReduceMotionPreference(enabled);
-                        trigger(enabled ? 'toggleOn' : 'toggleOff');
                     }}
                 />
             }

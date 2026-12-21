@@ -8,7 +8,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     Image,
     StyleSheet,
@@ -17,11 +16,10 @@ import {
 } from 'react-native';
 
 import ActionSheet, {
-    ScrollView,
+    BlockedScrollView as ScrollView,
     SheetGestureBlocker,
 } from '../../../../components/ControlledActionSheet';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
-import { Export } from 'phosphor-react-native/src/icons/Export';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import * as Clipboard from 'expo-clipboard';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -38,11 +36,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
+import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../utils/trigger';
 import { useCoursePlan } from '../context/CoursePlanContext';
 import { getSlotKey } from '../hooks/useConflict';
 import { buildImportText } from '../utils/parseImportData';
@@ -61,6 +59,7 @@ import {
     OVERVIEW_RESERVED_HEIGHT,
 } from '../pages/courseSim/utils/overviewConfig';
 import OverviewCourseCardContent from '../pages/courseSim/components/OverviewCourseCardContent';
+import { getTimetableSectionLabel } from '../pages/courseSim/utils/timetableLabels';
 
 const DETAIL_DAY_COLUMN_WIDTH = scale(135);
 const DETAIL_COURSE_CARD_MARGIN = scale(5);
@@ -557,7 +556,7 @@ const TimetableSharePreview = ({
                             {course['Course Code'].substring(4, 8)}
                         </Text>
                     </Text>
-                    <Text style={styles.detailSection}>{course.Section}</Text>
+                    <Text style={styles.detailSection}>{getTimetableSectionLabel(course)}</Text>
                     {course['Teacher Information']?.trim?.() ? (
                         <Text style={styles.detailTeacher}>
                             {course['Teacher Information']}
@@ -719,17 +718,15 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
         activeCoursePeriod,
     } = useCoursePlan();
     const {
-        themeColor,
-        tonal,
         black,
         bg_color,
-        success,
     } = theme;
 
     const actionSheetRef = useRef(null);
     const previewCaptureRef = useRef(null);
     const pendingActionRef = useRef(null);
-    const [isGenerating, setIsGenerating] = useState(false);
+    const [outputAction, setOutputAction] = useState(null);
+    const isGenerating = outputAction !== null;
     const [shareMode, setShareMode] = useState('overview');
     const [topChromeHeight, setTopChromeHeight] = useState(0);
     const [bottomChromeHeight, setBottomChromeHeight] = useState(0);
@@ -811,53 +808,15 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                     marginTop: verticalScale(12),
                     marginHorizontal: scale(12),
                 },
-                actionButton: {
-                    flex: 1,
-                    minHeight: verticalScale(42),
-                    borderRadius: scale(9),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexDirection: 'row',
-                    gap: scale(6),
-                },
-                actionText: {
-                    ...uiStyle.defaultText,
-                    fontSize: scale(14),
-                    fontWeight: 'bold',
-                },
-                textExportButton: {
+                singleAction: {
                     marginTop: verticalScale(10),
-                    minHeight: verticalScale(40),
-                    borderRadius: scale(9),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexDirection: 'row',
-                    gap: scale(6),
-                    backgroundColor: tonal.primary15,
                     marginHorizontal: scale(12),
-                },
-                cancelButton: {
-                    marginTop: verticalScale(10),
-                    minHeight: verticalScale(40),
-                    borderRadius: scale(9),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: tonal.primary08,
-                    marginHorizontal: scale(12),
-                },
-                cancelText: {
-                    ...uiStyle.defaultText,
-                    color: black.third,
-                    fontSize: scale(14),
-                    fontWeight: 'bold',
                 },
             }),
         [
             bg_color,
             black.main,
             black.third,
-            tonal.primary08,
-            tonal.primary15,
             windowHeight,
         ],
     );
@@ -909,7 +868,7 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                 );
             } finally {
                 releaseCapture(uri);
-                setIsGenerating(false);
+                setOutputAction(null);
             }
         },
         [planList.length, shareMode, t],
@@ -938,7 +897,7 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                 );
             } finally {
                 releaseCapture(uri);
-                setIsGenerating(false);
+                setOutputAction(null);
             }
         },
         [planList.length, shareMode, t],
@@ -958,8 +917,7 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
             if (isGenerating) {
                 return;
             }
-            trigger();
-            setIsGenerating(true);
+            setOutputAction(output);
 
             try {
                 const uri = await captureTimetable();
@@ -967,7 +925,7 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                     output === 'share' ? shareImage(uri) : saveImage(uri);
                 actionSheetRef.current?.hide();
             } catch (error) {
-                setIsGenerating(false);
+                setOutputAction(null);
                 Alert.alert(
                     t('產生課表圖片失敗', { ns: 'timetable' }),
                     String(error?.message || error),
@@ -978,17 +936,15 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
     );
 
     const handleCancel = useCallback(() => {
-        trigger();
         pendingActionRef.current = null;
         actionSheetRef.current?.hide();
     }, []);
 
     /** 複製可導入的純文字課表（Course Code + Section）。 */
-    const handleCopyText = useCallback(() => {
+    const handleCopyText = useCallback(async () => {
         if (isGenerating) {
             return;
         }
-        trigger();
         const text = buildImportText(planList);
         if (!text) {
             Alert.alert(
@@ -997,7 +953,13 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
             );
             return;
         }
-        Clipboard.setStringAsync(text);
+        setOutputAction('copy');
+        const copied = await Clipboard.setStringAsync(text).catch(() => false);
+        setOutputAction(null);
+        if (!copied) {
+            Toast.show(t('無法導出純文字課表', { ns: 'timetable' }));
+            return;
+        }
         logToFirebase('course_timetable_export', {
             method: 'copy_text',
             mode: shareMode,
@@ -1027,11 +989,6 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                         onChange={index => {
                             const nextMode =
                                 index === 0 ? 'detail' : 'overview';
-                            trigger(
-                                shareMode === nextMode
-                                    ? 'tap'
-                                    : 'selection',
-                            );
                             setShareMode(nextMode);
                         }}
                         raisedTrack
@@ -1071,79 +1028,42 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
             </SheetGestureBlocker>
             <View onLayout={handleBottomChromeLayout}>
                 <View style={styles.actions}>
-                    <ScalePressable
-                        accessibilityRole="button"
+                    <SheetActionButton
+                        style={{ flex: 1 }}
+                        variant="tonal"
                         accessibilityLabel={t('分享圖片', { ns: 'timetable' })}
+                        label={t('分享', { ns: 'timetable' })}
+                        leadingIcon={<AnimatedActionIcon name="share" size={scale(18)} color={theme.accentForeground} />}
                         disabled={isGenerating}
+                        busy={outputAction === 'share'}
                         onPress={() => handleOutput('share')}
-                        style={[
-                            styles.actionButton,
-                            { backgroundColor: tonal.primary30 },
-                        ]}>
-                        {isGenerating ? (
-                            <ActivityIndicator color={themeColor} />
-                        ) : (
-                            <>
-                                <Export
-                                    weight="duotone"
-                                    size={scale(18)}
-                                    color={themeColor}
-                                />
-                                <Text
-                                    style={[
-                                        styles.actionText,
-                                        { color: themeColor },
-                                    ]}>
-                                    {t('分享', { ns: 'timetable' })}
-                                </Text>
-                            </>
-                        )}
-                    </ScalePressable>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('儲存圖片', { ns: 'timetable' })}
-                        disabled={isGenerating}
-                        onPress={() => handleOutput('save')}
-                        style={[
-                            styles.actionButton,
-                            { backgroundColor: tonal.success15 },
-                        ]}>
-                        <DownloadSimple
-                            weight="duotone"
-                            size={scale(18)}
-                            color={success}
-                        />
-                        <Text
-                            style={[styles.actionText, { color: success }]}>
-                            {t('儲存圖片', { ns: 'timetable' })}
-                        </Text>
-                    </ScalePressable>
-                </View>
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('複製純文字課表', { ns: 'timetable' })}
-                    disabled={isGenerating}
-                    onPress={handleCopyText}
-                    style={styles.textExportButton}>
-                    <PhosphorFeatureIcon
-                        name="file-text"
-                        size={scale(18)}
-                        color={themeColor}
                     />
-                    <Text
-                        style={[styles.actionText, { color: themeColor }]}>
-                        {t('複製純文字課表', { ns: 'timetable' })}
-                    </Text>
-                </ScalePressable>
-                <ScalePressable
-                    accessibilityRole="button"
+                    <SheetActionButton
+                        style={{ flex: 1 }}
+                        variant="positive"
+                        label={t('儲存圖片', { ns: 'timetable' })}
+                        leadingIcon={<DownloadSimple weight="duotone" size={scale(18)} color={theme.successForeground} />}
+                        disabled={isGenerating}
+                        busy={outputAction === 'save'}
+                        onPress={() => handleOutput('save')}
+                    />
+                </View>
+                <SheetActionButton
+                    style={styles.singleAction}
+                    variant="tonal"
+                    label={t('複製純文字課表', { ns: 'timetable' })}
+                    leadingIcon={<PhosphorFeatureIcon name="file-text" size={scale(18)} color={theme.accentForeground} />}
+                    disabled={isGenerating}
+                    busy={outputAction === 'copy'}
+                    onPress={handleCopyText}
+                />
+                <SheetActionButton
+                    style={styles.singleAction}
+                    variant="text"
+                    label={t('取消', { ns: 'timetable' })}
                     disabled={isGenerating}
                     onPress={handleCancel}
-                    style={styles.cancelButton}>
-                    <Text style={styles.cancelText}>
-                        {t('取消', { ns: 'timetable' })}
-                    </Text>
-                </ScalePressable>
+                />
             </View>
         </ActionSheet>
     );

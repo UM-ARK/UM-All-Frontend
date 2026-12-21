@@ -32,7 +32,6 @@ import searchFieldStyles, {
 } from '../../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {ARK_HARBOR} from '../../../../utils/pathMap';
-import {trigger} from '../../../../utils/trigger';
 import {
     DEFAULT_MAP_ZOOM,
     formatArkMapBlock,
@@ -588,7 +587,6 @@ const HarborMapPickerModal = ({
     }, [activeIndex, addPoint, injectPickerState]);
 
     const handleClose = useCallback(() => {
-        trigger();
         onClose?.();
     }, [onClose]);
 
@@ -596,12 +594,10 @@ const HarborMapPickerModal = ({
         if (!canConfirm) {
             return;
         }
-        trigger();
         onConfirm?.(formatArkMapBlock(points, zoom));
     }, [canConfirm, onConfirm, points, zoom]);
 
     const handleSelectBuilding = useCallback(item => {
-        trigger();
         Keyboard.dismiss();
         addPoint(
             {lat: item.lat, lng: item.lng, label: item.label},
@@ -611,12 +607,10 @@ const HarborMapPickerModal = ({
     }, [addPoint]);
 
     const handleClearQuery = useCallback(() => {
-        trigger();
         setQuery('');
     }, []);
 
     const handleFocusPoint = useCallback(index => {
-        trigger();
         setActiveIndex(index);
         pendingFocusRef.current = index;
         injectFocus(index);
@@ -631,7 +625,6 @@ const HarborMapPickerModal = ({
     }, []);
 
     const handleDeletePoint = useCallback(index => {
-        trigger();
         const current = pointsRef.current;
         const next = current.filter((_, pointIndex) => pointIndex !== index);
         setPoints(next);

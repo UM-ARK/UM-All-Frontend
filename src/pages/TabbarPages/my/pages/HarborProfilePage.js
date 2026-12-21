@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+    AccessibilityInfo,
     ActivityIndicator,
     Alert,
     BackHandler,
@@ -10,29 +11,26 @@ import {
 
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { useIsFocused } from '@react-navigation/native';
-import { useForeground } from '../../../../utils/useForeground';
 import { HeaderBackButton, useHeaderHeight } from '@react-navigation/elements';
 import { MenuView } from '@react-native-menu/menu';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
 import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 import PagerView from 'react-native-pager-view';
 import Animated, {
-    Easing,
-    cancelAnimation,
-    interpolate,
-    useAnimatedStyle,
+    useAnimatedScrollHandler,
+    useDerivedValue,
     useSharedValue,
-    withRepeat,
-    withSequence,
-    withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
+import ActionSheet, { ScrollView as SheetScrollView } from '../../../../components/ControlledActionSheet';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
+import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import TextInput from '../../../../components/AppTextInput';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useHarborSession } from '../../../../contexts/HarborSessionContext';
@@ -40,6 +38,10 @@ import { logHarborOperation } from '../../../../utils/harbor/harborAnalytics';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useSchedulingSession } from '../../../../contexts/SchedulingSessionContext';
 import HarborAvatarPickerModal from '../components/HarborAvatarPickerModal';
+import { HarborFullState } from '../../arkHarbor/components/HarborListStates';
+import { withHarborAvatarBoundary } from '../components/HarborAvatarTransition';
+import { AVATAR_SIZE, AVATAR_TOP, MINI_SIZE, ProfileAvatarLayer } from '../components/HarborProfileAvatar';
+import HarborProfileHeader, { ProfileHeaderTitle, ProfileMedal } from '../components/HarborProfileHeader';
 import HarborBadgeIcon from '../components/HarborBadgeIcon';
 import HarborUsernameEditorModal from '../components/HarborUsernameEditorModal';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
@@ -51,7 +53,10 @@ import {
     updateHarborProfile,
     updateHarborUsername,
 } from '../../../../utils/harbor/harborApi';
-import {getHarborChatStartFailureReason} from '../../../../utils/harbor/harborChat';
+import {
+    getHarborChatNotice,
+    getHarborChatStartFailureReason,
+} from '../../../../utils/harbor/harborChat';
 import {
     fetchHarborProfileMetadataQuery,
     fetchHarborProfileQuery,
@@ -62,25 +67,10 @@ import {
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { ARK_HARBOR } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 
 const AVATAR_SOURCE = require('../../../../static/img/logo_round.png');
-const UMER_DISPLAY_LABEL = '🎓 UMer';
 const PROFILE_PAGER_SHADOW_SPACE = verticalScale(6);
 const PROFILE_PAGER_INITIAL_HEIGHT = verticalScale(160);
-
-const isUmerGroupLabel = label => {
-    const key = String(label || '')
-        .replace(/[^a-zA-Z0-9]/g, '')
-        .toLowerCase();
-    return key === 'umer';
-};
-
-const resolveUmerBadgeLabel = (groups, isUMer) => {
-    const hasUmerGroup =
-        Array.isArray(groups) && groups.some(isUmerGroupLabel);
-    return isUMer || hasUmerGroup ? UMER_DISPLAY_LABEL : null;
-};
 
 const getHarborUsernameErrorMessage = error => {
     const data = error?.response?.data;
@@ -92,75 +82,6 @@ const getHarborUsernameErrorMessage = error => {
         return errors;
     }
     return data?.error || data?.message || '';
-};
-
-const HARBOR_CHAT_START_ERROR_COPY = {
-    self: '你的帳號目前還不能使用 Chat。可能尚未開啟此功能，或暫時沒有發起聊天的權限。',
-    peer: '對方可能未開啟 Chat，或目前不接受新的聊天。',
-    generic: '暫時無法開始 Chat，請檢查網絡後再試。',
-};
-
-// 頭像右上角 UMer 角標：45° 傾斜並輕微浮動
-const UmerAvatarBadge = ({ label }) => {
-    const { theme } = useTheme();
-    const reducedMotion = useAppReducedMotion();
-    const pulse = useSharedValue(0);
-    const active = useForeground(useIsFocused() && !reducedMotion);
-
-    React.useEffect(() => {
-        if (!active) {
-            pulse.value = 0;
-            return undefined;
-        }
-        pulse.value = withRepeat(
-            withSequence(
-                withTiming(1, {
-                    duration: 1100,
-                    easing: Easing.inOut(Easing.sin),
-                }),
-                withTiming(0, {
-                    duration: 1100,
-                    easing: Easing.inOut(Easing.sin),
-                }),
-            ),
-            -1,
-            false,
-        );
-        return () => {
-            cancelAnimation(pulse);
-        };
-    }, [active, pulse]);
-
-    const animatedStyle = useAnimatedStyle(() => {
-        const wobble = interpolate(pulse.value, [0, 1], [-3, 3]);
-        return {
-            transform: [
-                { rotate: `${45 + wobble}deg` },
-                {
-                    translateY: interpolate(pulse.value, [0, 1], [0, -2.5]),
-                },
-                { scale: interpolate(pulse.value, [0, 1], [1, 1.08]) },
-            ],
-        };
-    });
-
-    return (
-        <Animated.View
-            pointerEvents="none"
-            style={[
-                styles.umerBadge,
-                theme.floatingShadow,
-                {
-                    backgroundColor: theme.themeColor,
-                },
-                animatedStyle,
-            ]}>
-            <Text
-                style={[styles.umerBadgeText, { color: theme.trueWhite }]}>
-                {label}
-            </Text>
-        </Animated.View>
-    );
 };
 
 const ProfileTextField = ({
@@ -184,7 +105,6 @@ const ProfileTextField = ({
                 editable={editable}
                 multiline={multiline}
                 onChangeText={onChangeText}
-                onFocus={() => trigger()}
                 placeholder={placeholder}
                 placeholderTextColor={theme.black.third}
                 selectionColor={theme.themeColor}
@@ -237,6 +157,55 @@ const ProfileTabPager = ({ pagerRef, activePage, onPageSelected, children }) => 
     );
 };
 
+const ProfileBadgeSheet = ({ badge, onClose }) => {
+    const { theme } = useTheme();
+    const { t, i18n } = useTranslation('my');
+    const reducedMotion = useAppReducedMotion();
+    const sheet = React.useRef(null);
+    const earnedAt = badge?.date
+        ? new Intl.DateTimeFormat(i18n.language === 'en' ? 'en' : 'zh-HK', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hourCycle: 'h23',
+          }).format(badge.date)
+        : null;
+
+    return (
+        <ActionSheet
+            ref={sheet}
+            visible={Boolean(badge)}
+            gestureEnabled
+            animated={!reducedMotion}
+            useBottomSafeAreaPadding
+            onClose={onClose}
+            containerStyle={{ backgroundColor: theme.white }}>
+            {badge ? (
+                <SheetScrollView contentContainerStyle={styles.badgeSheet}>
+                    <View style={styles.badgeEmblem}>
+                        <ProfileMedal active index={0}>
+                            <HarborBadgeIcon badge={badge} />
+                        </ProfileMedal>
+                    </View>
+                    <Text style={[styles.badgeTitle, { color: theme.black.main }]}>
+                        {badge.name}
+                    </Text>
+                    <Text style={[styles.badgeTime, { color: theme.accentForeground }]}>
+                        {earnedAt ? t('獲得於 {{date}}', { date: earnedAt }) : t('日期不詳')}
+                    </Text>
+                    <Text style={[styles.badgeDetails, { color: theme.black.second }]}>
+                        {badge.description || t('Harbor 社群徽章')}
+                    </Text>
+                    <SheetActionButton label={t('知道了')} onPress={() => sheet.current?.hide()} />
+                </SheetScrollView>
+            ) : null}
+        </ActionSheet>
+    );
+};
+
 const HarborProfilePage = ({ navigation, route }) => {
     const isFocused = useIsFocused();
     const { theme } = useTheme();
@@ -261,12 +230,14 @@ const HarborProfilePage = ({ navigation, route }) => {
         !isOwnProfile && !readHarborProfileQuery(requestedUsername),
     );
     const [profileError, setProfileError] = React.useState(false);
+    const [profileAttempt, retryProfile] = React.useReducer(count => count + 1, 0);
     const [mode, setMode] = React.useState(
         isOwnProfile && route?.params?.mode === 'edit' ? 'edit' : 'preview',
     );
     const profilePagerRef = React.useRef(null);
     const activeProfilePageRef = React.useRef(0);
     const [activeProfilePage, setActiveProfilePage] = React.useState(0);
+    const [selectedBadgeId, setSelectedBadgeId] = React.useState(null);
     const selectProfileTab = index => {
         if (reducedMotion) {
             profilePagerRef.current?.setPageWithoutAnimation(index);
@@ -278,7 +249,6 @@ const HarborProfilePage = ({ navigation, route }) => {
         if (activeProfilePageRef.current !== position) {
             activeProfilePageRef.current = position;
             setActiveProfilePage(position);
-            trigger('selection');
         }
     };
     const isEditing = isOwnProfile && mode === 'edit';
@@ -388,7 +358,7 @@ const HarborProfilePage = ({ navigation, route }) => {
         return () => {
             isActive = false;
         };
-    }, [isOwnProfile, requestedUsername, user]);
+    }, [isOwnProfile, requestedUsername, user, profileAttempt]);
 
     React.useEffect(() => {
         setBio(profile.bio || '');
@@ -494,11 +464,9 @@ const HarborProfilePage = ({ navigation, route }) => {
             }
         };
         if (!hasChanges) {
-            trigger();
             finishExit();
             return;
         }
-        trigger('warning');
         Alert.alert(
             t('放棄編輯？'),
             t('目前的修改尚未儲存，確定要離開嗎？'),
@@ -506,13 +474,11 @@ const HarborProfilePage = ({ navigation, route }) => {
                 {
                     text: t('繼續編輯'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('放棄'),
                     style: 'destructive',
                     onPress: () => {
-                        trigger();
                         finishExit();
                     },
                 },
@@ -544,166 +510,98 @@ const HarborProfilePage = ({ navigation, route }) => {
         !isUpdatingAvatar &&
         username,
     );
-    const umerLabel = React.useMemo(
-        () =>
-            resolveUmerBadgeLabel(
-                viewedUser?.groups,
-                viewedUser?.isUMer,
-            ),
-        [viewedUser?.groups, viewedUser?.isUMer],
-    );
-    const profileTags = React.useMemo(
-        () =>
-            [
-                profile.workStatus,
-                viewedUser?.role,
-                ...(viewedUser?.groups || []).filter(
-                    item => !isUmerGroupLabel(item),
-                ),
-                `TL${viewedUser?.trustLevel ?? 0}`,
-            ].filter(
-                (tag, index, tags) =>
-                    tag && tags.findIndex(item => item === tag) === index,
-            ),
-        [profile.workStatus, viewedUser],
-    );
+    const scrollY = useSharedValue(0);
+    const { top: topInset } = useSafeAreaInsets();
+    const titleWidth = useSharedValue(MINI_SIZE);
+    const miniFrame = useDerivedValue(() => ({
+        x: (MINI_SIZE - titleWidth.get()) / 2,
+        y: (topInset - headerHeight - AVATAR_SIZE) / 2 - AVATAR_TOP,
+    }));
+    const handleScroll = useAnimatedScrollHandler(event => {
+        scrollY.set(event.contentOffset.y);
+    });
+    const avatarSource = React.useMemo(() => {
+        const uri = viewedUser?.profileAvatarUrl || viewedUser?.avatarUrl;
+        return uri ? { uri } : AVATAR_SOURCE;
+    }, [viewedUser?.profileAvatarUrl, viewedUser?.avatarUrl]);
+    const name = viewedUser?.displayName || username;
+    const showProfile = !isEditing && !profileError && !isLoadingProfile;
+    const shareAvatar = Boolean(showProfile && isOwnProfile && user?.id != null &&
+        route?.params?.fromMy && !reducedMotion);
+    const transparentHeader = isLiquidGlassSupported || shareAvatar;
+    const [entered, setEntered] = React.useState(false);
+    React.useLayoutEffect(() => {
+        if (!route.params?.avatarFrame) return undefined;
+        return navigation.addListener('transitionEnd', event => {
+            if (!event.data.closing) setEntered(true);
+        });
+    }, [navigation, route.params?.avatarFrame]);
+    const ProfileScrollView = isEditing ? KeyboardAwareScrollView : Animated.ScrollView;
+    React.useLayoutEffect(() => {
+        scrollY.set(0);
+    }, [isEditing, scrollY]);
     const unavailableSections = viewedUser?.unavailableProfileSections || [];
     const isSummaryVisible = !unavailableSections.includes('summary');
     const areBadgesVisible = !unavailableSections.includes('badges');
-    const communityStatsItems = React.useMemo(() => {
-        const activityUsername = viewedUser?.username || username;
-        return [
-            ...(viewedUser?.contributions || []),
-            ...(viewedUser?.stats || []),
-        ]
-            .filter(
-                item =>
-                    item.key !== 'topicsRead' &&
-                    // 預覽模式對應他人視角，評論數僅本人可看
-                    (isEditing || item.key !== 'postsCreated'),
-            )
-            .map(item => {
-                if (item.key === 'postsCreated') {
-                    return {
-                        ...item,
-                        label: '評論',
-                        onPress:
-                            isSummaryVisible && activityUsername
-                                ? () =>
-                                      navigation.navigate('HarborActivity', {
-                                          kind: 'replies',
-                                          title: t('評論'),
-                                          username: activityUsername,
-                                      })
-                                : undefined,
-                    };
-                }
-                if (item.key === 'topicsCreated') {
-                    return {
-                        ...item,
-                        onPress:
-                            isSummaryVisible && activityUsername
-                                ? () =>
-                                      navigation.navigate('HarborActivity', {
-                                          kind: 'topics',
-                                          title: t('建立話題'),
-                                          username: activityUsername,
-                                      })
-                                : undefined,
-                    };
-                }
-                if (item.key === 'likesReceived') {
-                    return {
-                        ...item,
-                        // 預覽模式對應他人視角，收到的讚僅本人可進入
-                        onPress:
-                            isEditing &&
-                            isSummaryVisible &&
-                            activityUsername
-                                ? () =>
-                                      navigation.navigate('HarborActivity', {
-                                          kind: 'likesReceived',
-                                          title: t('收到的讚'),
-                                          username: activityUsername,
-                                      })
-                                : undefined,
-                    };
-                }
-                if (item.key === 'badges') {
-                    return {
-                        ...item,
-                        onPress:
-                            areBadgesVisible && isOwnProfile
-                                ? () => navigation.navigate('HarborBadges')
-                                : undefined,
-                    };
-                }
-                return item;
-            });
-    }, [
-        areBadgesVisible,
-        isEditing,
-        isOwnProfile,
-        isSummaryVisible,
-        navigation,
-        t,
-        username,
-        viewedUser?.contributions,
-        viewedUser?.stats,
-        viewedUser?.username,
-    ]);
+    const badgeRows = React.useMemo(() => {
+        if (!areBadgesVisible) return [];
+        return (viewedUser?.badges || []).map(badge => {
+            const date = badge.grantedAt ? new Date(badge.grantedAt) : null;
+            if (!date || !Number.isFinite(date.getTime())) {
+                return { ...badge, date: null, dateLabel: t('日期不詳') };
+            }
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return { ...badge, date, dateLabel: `${date.getFullYear()}/${month}/${day}` };
+        });
+    }, [areBadgesVisible, viewedUser?.badges, t]);
     const publicInfoItems = [
         {
             key: 'bio',
             icon: 'user-circle',
             tone: 'blue',
             label: t('個人簡介'),
-            value: profile.bio || t('未填寫'),
+            value: profile.bio,
+            add: isOwnProfile && profile.canEdit && profile.canChangeBio && t('新增個人簡介'),
         },
         {
             key: 'workStatus',
             icon: 'briefcase',
             tone: 'green',
             label: t('工作狀態'),
-            value: profile.workStatus || t('未填寫'),
-        },
-        {
-            key: 'role',
-            icon: 'award',
-            tone: 'orange',
-            label: t('身份'),
-            value: viewedUser?.role || t('Harbor 會員'),
+            value: profile.workStatus,
+            add: isOwnProfile && canEditWorkStatus && t('新增工作狀態'),
         },
         {
             key: 'location',
             icon: 'map-pin',
             tone: 'coral',
             label: t('地點'),
-            value: profile.location || t('未填寫'),
+            value: profile.location,
+            add: isOwnProfile && profile.canEdit && profile.canChangeLocation && t('新增地點'),
         },
         {
             key: 'website',
             icon: 'link',
             tone: 'blue',
             label: t('個人網站'),
-            value: profile.website || t('未填寫'),
+            value: profile.website,
             link: profile.website,
+            add: isOwnProfile && profile.canEdit && profile.canChangeWebsite && t('新增個人網站'),
         },
         {
             key: 'joinedAt',
             icon: 'calendar',
             tone: 'green',
             label: t('加入時間'),
-            value: viewedUser?.joinedAt || t('暫不可見'),
+            value: viewedUser?.joinedAt,
         },
-        {
-            key: 'trustLevel',
-            icon: 'shield',
-            tone: 'orange',
-            label: t('信任等級'),
-            value: `TL${viewedUser?.trustLevel ?? 0}`,
-        },
-    ];
+    ].filter(item => item.value || item.add);
+    const activityItems = isSummaryVisible ? [
+        viewedUser?.stats?.find(item => item.key === 'daysVisited'),
+        viewedUser?.contributions?.find(item => item.key === 'topicsViewed'),
+        viewedUser?.stats?.find(item => item.key === 'readTime'),
+    ].filter(Boolean) : [];
     const workStatusActions = (workStatusField?.options || []).map(option => ({
         id: option,
         title: option,
@@ -714,12 +612,18 @@ const HarborProfilePage = ({ navigation, route }) => {
         Alert.alert(
             t('Harbor 操作失敗'),
             t('無法更新 Harbor 個人資料，請稍後再試。'),
-            [{ text: t('確定'), onPress: () => trigger() }],
+            [{ text: t('確定') }],
         );
     };
 
+    const [justSaved, setJustSaved] = React.useState(false);
+    React.useEffect(() => {
+        if (!justSaved) return undefined;
+        const timer = setTimeout(() => setJustSaved(false), 1100);
+        return () => clearTimeout(timer);
+    }, [justSaved]);
+
     const handleSave = async () => {
-        trigger();
         if (
             workStatusField?.required &&
             canEditWorkStatus &&
@@ -744,12 +648,13 @@ const HarborProfilePage = ({ navigation, route }) => {
             });
             invalidateHarborProfileQuery(username);
             await refresh();
+            setJustSaved(true);
             setMode('preview');
+            AccessibilityInfo.announceForAccessibility(t('Harbor 個人資料已更新。'));
             logToFirebase('harbor_profile_action', {
                 action: 'edit_save',
                 outcome: 'success',
             });
-            Alert.alert(t('已儲存'), t('Harbor 個人資料已更新。'));
         } catch (error) {
             logToFirebase('harbor_profile_action', {
                 action: 'edit_save',
@@ -766,15 +671,22 @@ const HarborProfilePage = ({ navigation, route }) => {
     const handleEditBackRef = React.useRef(null);
     handleEditBackRef.current = handleEditBack;
 
-    React.useEffect(() => {
+    React.useLayoutEffect(() => {
         const showHeaderAction =
             isOwnProfile && !isLoadingProfile && !profileError;
         const canPressHeaderSave = isEditing ? canSave : true;
 
         navigation.setOptions({
-            headerTitle: isEditing
-                ? t('編輯個人資料')
-                : t('Harbor 個人資料'),
+            headerTitle: shareAvatar ? '' : showProfile
+                ? () => <ProfileHeaderTitle scrollY={scrollY} source={avatarSource} name={name} />
+                : isEditing ? t('編輯個人資料') : t('Harbor 個人資料'),
+            headerTransparent: transparentHeader,
+            headerBlurEffect: transparentHeader ? null : 'systemThinMaterial',
+            headerStyle: {
+                backgroundColor: transparentHeader
+                    ? 'transparent'
+                    : showProfile ? theme.serviceCoast.day.shallow : theme.bg_color,
+            },
             gestureEnabled: !isEditing,
             headerBackVisible: !isEditing,
             headerLeft: isEditing
@@ -796,7 +708,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                                   if (isEditing) {
                                       handleSaveRef.current?.();
                                   } else {
-                                      trigger();
                                       setMode('edit');
                                   }
                               }}
@@ -823,7 +734,9 @@ const HarborProfilePage = ({ navigation, route }) => {
                                       ? isSaving
                                           ? t('正在儲存…')
                                           : t('儲存')
-                                      : t('編輯')}
+                                      : justSaved ? (
+                                          <PhosphorFeatureIcon weight="fill" name="check-circle" color={theme.themeColor} size={scale(17)} />
+                                      ) : t('編輯')}
                               </Text>
                           </ScalePressable>
                       )
@@ -855,15 +768,14 @@ const HarborProfilePage = ({ navigation, route }) => {
                               : [
                                     {
                                         type: 'button',
-                                        label: t('編輯'),
-                                        accessibilityLabel: t('編輯個人資料'),
+                                        label: justSaved ? t('已儲存') : t('編輯'),
+                                        accessibilityLabel: justSaved ? t('已儲存') : t('編輯個人資料'),
                                         icon: {
                                             type: 'sfSymbol',
-                                            name: 'pencil',
+                                            name: justSaved ? 'checkmark.circle.fill' : 'pencil',
                                         },
-                                        tintColor: theme.black.main,
+                                        tintColor: justSaved ? theme.themeColor : theme.black.main,
                                         onPress: () => {
-                                            trigger();
                                             setMode('edit');
                                         },
                                     },
@@ -871,8 +783,17 @@ const HarborProfilePage = ({ navigation, route }) => {
                     : undefined,
         });
     }, [
+        avatarSource,
         canSave,
         isEditing,
+        justSaved,
+        shareAvatar,
+        transparentHeader,
+        name,
+        scrollY,
+        showProfile,
+        theme.bg_color,
+        theme.serviceCoast.day.shallow,
         isLoadingProfile,
         isOwnProfile,
         isSaving,
@@ -924,7 +845,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                 t('無法修改使用者名稱'),
                 getHarborUsernameErrorMessage(error) ||
                     t('Harbor 暫時無法修改使用者名稱，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         } finally {
             setIsUpdatingUsername(false);
@@ -932,7 +853,6 @@ const HarborProfilePage = ({ navigation, route }) => {
     };
 
     const handleAvatarPress = () => {
-        trigger();
         if (isSaving || isUpdatingAvatar || isUpdatingUsername) {
             return;
         }
@@ -987,7 +907,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             Alert.alert(
                 t('Harbor 操作失敗'),
                 t('無法更新 Harbor 頭像，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         }
     };
@@ -1036,7 +956,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             Alert.alert(
                 t('Harbor 操作失敗'),
                 t('無法更新 Harbor 頭像，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         } finally {
             setIsUpdatingAvatar(false);
@@ -1044,7 +964,7 @@ const HarborProfilePage = ({ navigation, route }) => {
     };
 
     const openHarborProfileSettings = () => {
-        trigger();
+        logToFirebase('funcUse', { funcName: 'harbor_profile_settings' });
         openLink({
             URL: `${ARK_HARBOR}/u/${encodeURIComponent(
                 username,
@@ -1053,19 +973,34 @@ const HarborProfilePage = ({ navigation, route }) => {
         });
     };
 
+    const chatRestriction = getHarborChatStartFailureReason(null, user) ||
+        (viewedUser?.canChat === false || viewedUser?.canChatUser === false
+            ? 'peer'
+            : null);
+
+    const showChatRestriction = (reason, error) => {
+        const actions = [{text: t('確定')}];
+        if (['privacy', 'direct', 'eligibility', 'disabled', 'self'].includes(reason)) {
+            actions.push({
+                text: t('前往私聊'),
+                onPress: () => navigation.navigate('HarborChatList'),
+            });
+        }
+        Alert.alert(
+            t('無法開始私聊'),
+            getHarborChatNotice(t, reason, error) ||
+                t('暫時無法開始私聊，請檢查網絡後再試。'),
+            actions,
+        );
+    };
+
     const openHarborChat = async () => {
         if (!username || isOpeningChat) {
             return;
         }
         logToFirebase('harbor_profile_action', { action: 'chat_start' });
-        trigger();
-        const knownReason = getHarborChatStartFailureReason(null, user);
-        if (knownReason === 'self') {
-            Alert.alert(
-                t('無法開始 Chat'),
-                t(HARBOR_CHAT_START_ERROR_COPY.self),
-                [{text: t('確定'), onPress: () => trigger()}],
-            );
+        if (chatRestriction) {
+            showChatRestriction(chatRestriction);
             return;
         }
         setIsOpeningChat(true);
@@ -1083,23 +1018,14 @@ const HarborProfilePage = ({ navigation, route }) => {
                 isGroup: channel.isGroup,
             });
         } catch (error) {
-            const reason =
-                getHarborChatStartFailureReason(error, user) || 'generic';
-            Alert.alert(
-                t('無法開始 Chat'),
-                t(
-                    HARBOR_CHAT_START_ERROR_COPY[reason] ||
-                        HARBOR_CHAT_START_ERROR_COPY.generic,
-                ),
-                [{text: t('確定'), onPress: () => trigger()}],
-            );
+            showChatRestriction(getHarborChatStartFailureReason(error, user), error);
         } finally {
             setIsOpeningChat(false);
         }
     };
 
     const openHarborProfile = () => {
-        trigger();
+        logToFirebase('funcUse', { funcName: 'harbor_profile_web' });
         openLink({
             URL: `${ARK_HARBOR}/u/${encodeURIComponent(username)}/summary`,
             mode: 'fullScreen',
@@ -1108,378 +1034,232 @@ const HarborProfilePage = ({ navigation, route }) => {
 
     return (
         <View style={[styles.container, { backgroundColor: theme.bg_color }]}>
-            <KeyboardAwareScrollView
-                bottomOffset={verticalScale(72)}
+            {showProfile && transparentHeader ? (
+                <View style={{
+                    height: headerHeight,
+                    paddingTop: topInset,
+                    backgroundColor: theme.serviceCoast.day.shallow,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                }}>
+                    {shareAvatar ? (
+                        <ProfileHeaderTitle
+                            scrollY={scrollY}
+                            name={name}
+                            onLayout={event => titleWidth.set(event.nativeEvent.layout.width)}
+                        />
+                    ) : null}
+                </View>
+            ) : null}
+            <ProfileScrollView
+                {...(isEditing ? { bottomOffset: verticalScale(72) } : {
+                    onScroll: handleScroll,
+                    scrollEventThrottle: 16,
+                    stickyHeaderIndices: showProfile ? [1] : undefined,
+                })}
                 contentInset={
-                    isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    !showProfile && isLiquidGlassSupported ? { top: headerHeight } : undefined
                 }
                 contentOffset={
-                    isLiquidGlassSupported
+                    !showProfile && isLiquidGlassSupported
                         ? { x: 0, y: -headerHeight }
                         : undefined
                 }
                 contentInsetAdjustmentBehavior={
-                    isLiquidGlassSupported ? 'never' : 'automatic'
+                    transparentHeader ? 'never' : 'automatic'
                 }
-                contentContainerStyle={styles.content}
+                contentContainerStyle={[styles.content, showProfile && styles.previewContent]}
                 directionalLockEnabled={!isEditing}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    !showProfile && isLiquidGlassSupported ? { top: headerHeight } : undefined
                 }
                 showsVerticalScrollIndicator={false}>
-                {isLoadingProfile ? (
-                    <View style={styles.loadingProfile}>
-                        <ActivityIndicator color={theme.themeColor} />
-                        <Text
-                            style={[
-                                styles.loadingText,
-                                { color: theme.black.third },
-                            ]}>
-                            {t('正在載入個人資料…')}
-                        </Text>
-                    </View>
-                ) : profileError ? (
-                    <View
-                        style={[
-                            styles.notice,
-                            { backgroundColor: theme.tonal.unread15 },
-                        ]}>
-                        <Ionicons
-                            name="information-circle-outline"
-                            size={scale(18)}
-                            color={theme.unread}
+                {showProfile ? (
+                    <HarborProfileHeader
+                        user={viewedUser}
+                        username={username}
+                        source={avatarSource}
+                        miniFrame={shareAvatar ? miniFrame : null}
+                        isOwnProfile={isOwnProfile}
+                        scrollY={scrollY}
+                        summaryVisible={isSummaryVisible}
+                        badgesVisible={areBadgesVisible}
+                        onTopics={() => {
+                            navigation.navigate('HarborActivity', {
+                                kind: 'topics',
+                                title: t('建立話題'),
+                                username,
+                            });
+                        }}
+                        onBadges={() => selectProfileTab(1)}
+                        onChat={sessionUsername && !isOwnProfile ? openHarborChat : null}
+                        openingChat={isOpeningChat}
+                        chatRestriction={chatRestriction}
+                    />
+                ) : null}
+                {showProfile ? (
+                    <View style={[styles.underlineTabs, {
+                        backgroundColor: theme.white,
+                        borderBottomColor: theme.featuresScreen.divider,
+                    }]}>
+                        {/* ScrollView 會把吸頂項目的樣式移到外層，橫排要放在內層。 */}
+                        <View style={styles.underlineTabRow}>
+                            {[t('公開資料'), t('論壇成就')].map((label, index) => {
+                                const selected = activeProfilePage === index;
+                                return (
+                                    <ScalePressable
+                                        accessibilityRole="tab"
+                                        accessibilityState={{ selected }}
+                                        key={label}
+                                        onPress={() => selectProfileTab(index)}
+                                        style={styles.underlineTabButton}>
+                                        <Text style={[styles.underlineTabText, {
+                                            color: selected ? theme.themeColor : theme.black.third,
+                                        }]}>
+                                            {label}
+                                        </Text>
+                                    </ScalePressable>
+                                );
+                            })}
+                        </View>
+                        <Animated.View
+                            pointerEvents="none"
+                            style={[styles.underlineTabIndicator, {
+                                backgroundColor: theme.themeColor,
+                                transform: [{ translateX: activeProfilePage ? '200%' : '0%' }],
+                                transitionProperty: 'transform',
+                                transitionDuration: reducedMotion ? 0 : 210,
+                                transitionTimingFunction: 'ease-out',
+                            }]}
                         />
-                        <Text
-                            style={[
-                                styles.noticeText,
-                                { color: theme.black.second },
-                            ]}>
-                            {t('無法取得這個 Harbor 個人資料，請稍後再試。')}
-                        </Text>
                     </View>
+                ) : null}
+                {isLoadingProfile || profileError ? (
+                    <HarborFullState
+                        compact
+                        loading={isLoadingProfile}
+                        icon="cloud-slash"
+                        description={isLoadingProfile
+                            ? t('正在載入個人資料…')
+                            : t('無法取得這個 Harbor 個人資料，請稍後再試。')}
+                        actionLabel={isLoadingProfile ? undefined : t('重試')}
+                        onAction={retryProfile}
+                    />
                 ) : (
                     <>
                         {!isEditing ? (
                             <>
-                                <View style={styles.identityCard}>
-                                    <View style={styles.avatarRing}>
-                                        <Image
-                                            source={
-                                                viewedUser?.avatarUrl
-                                                    ? { uri: viewedUser.avatarUrl }
-                                                    : AVATAR_SOURCE
-                                            }
-                                            style={styles.avatar}
-                                            contentFit="cover"
-                                        />
-                                        {umerLabel ? (
-                                            <UmerAvatarBadge label={umerLabel} />
-                                        ) : null}
-                                    </View>
-                                    <View style={styles.nameRow}>
-                                        <Text
-                                            numberOfLines={1}
-                                            style={[
-                                                styles.identityName,
-                                                { color: theme.black.main },
-                                            ]}>
-                                            {viewedUser?.displayName || username}
-                                        </Text>
-                                    </View>
-                                    <Text
-                                        style={[
-                                            styles.username,
-                                            { color: theme.black.third },
-                                        ]}>
-                                        {profile.workStatus || viewedUser?.role
-                                            ? `@${username} · ${
-                                                  profile.workStatus ||
-                                                  viewedUser?.role
-                                              }`
-                                            : `@${username}`}
-                                    </Text>
-                                    <View style={styles.inlineStatsRow}>
-                                        {communityStatsItems.map((item, idx) => {
-                                            const statContent = (
-                                                <Text
-                                                    style={[
-                                                        styles.inlineStatText,
-                                                        { color: theme.black.second },
-                                                    ]}>
-                                                    <Text
-                                                        style={[
-                                                            styles.inlineStatValue,
-                                                            { color: theme.black.main },
-                                                        ]}>
-                                                        {isSummaryVisible
-                                                            ? item.value
-                                                            : '—'}
-                                                    </Text>
-                                                    {` ${t(item.label)}`}
-                                                </Text>
-                                            );
-                                            return (
-                                                <React.Fragment key={item.key}>
-                                                    {idx > 0 ? (
-                                                        <Text
-                                                            style={[
-                                                                styles.inlineStatDot,
-                                                                {
-                                                                    color: theme.black
-                                                                        .third,
-                                                                },
-                                                            ]}>
-                                                            ·
-                                                        </Text>
-                                                    ) : null}
-                                                    {item.onPress ? (
-                                                        <ScalePressable
-                                                            accessibilityRole="button"
-                                                            accessibilityLabel={`${
-                                                                isSummaryVisible
-                                                                    ? item.value
-                                                                    : '—'
-                                                            } ${t(item.label)}`}
-                                                            onPress={() => {
-                                                                trigger();
-                                                                item.onPress();
-                                                            }}
-                                                            style={styles.inlineStatItem}>
-                                                            {statContent}
-                                                        </ScalePressable>
-                                                    ) : (
-                                                        <View style={styles.inlineStatItem}>
-                                                            {statContent}
-                                                        </View>
-                                                    )}
-                                                </React.Fragment>
-                                            );
-                                        })}
-                                    </View>
-                                    {!isSummaryVisible ? (
-                                        <Text
-                                            style={[
-                                                styles.sectionHint,
-                                                { color: theme.black.third },
-                                            ]}>
-                                            {t('這位用戶的統計目前不可見。')}
-                                        </Text>
-                                    ) : null}
-                                    {sessionUsername &&
-                                    !isOwnProfile &&
-                                    viewedUser?.canChat !== false ? (
-                                        <ScalePressable
-                                            accessibilityRole="button"
-                                            disabled={isOpeningChat}
-                                            onPress={openHarborChat}
-                                            style={[
-                                                styles.chatButton,
-                                                {
-                                                    backgroundColor:
-                                                        theme.tonal.primary15,
-                                                    borderColor:
-                                                        theme.themeColorUltraLight,
-                                                },
-                                                isOpeningChat && { opacity: 0.72 },
-                                            ]}>
-                                            {isOpeningChat ? (
-                                                <ActivityIndicator
-                                                    color={theme.themeColor}
-                                                    size="small"
-                                                />
-                                            ) : (
-                                                <Ionicons
-                                                    color={theme.themeColor}
-                                                    name="chatbubble-outline"
-                                                    size={scale(15)}
-                                                />
-                                            )}
-                                            <Text
-                                                style={[
-                                                    styles.chatButtonText,
-                                                    { color: theme.themeColor },
-                                                ]}>
-                                                {isOpeningChat
-                                                    ? t('正在開啟…')
-                                                    : t('開始 Chat')}
-                                            </Text>
-                                        </ScalePressable>
-                                    ) : null}
-                                </View>
-
-                                {profileTags.length ? (
-                                    <View style={styles.tags}>
-                                        {profileTags.map(tag => (
-                                            <View
-                                                key={tag}
-                                                style={[
-                                                    styles.tag,
-                                                    {
-                                                        backgroundColor:
-                                                            theme.tonal.primary15,
-                                                    },
-                                                ]}>
-                                                <Text
-                                                    style={[
-                                                        styles.tagText,
-                                                        {
-                                                            color:
-                                                                theme.accentForeground ||
-                                                                theme.themeColor,
-                                                        },
-                                                    ]}>
-                                                    {tag}
-                                                </Text>
-                                            </View>
-                                        ))}
-                                    </View>
-                                ) : null}
-
-                                <View
-                                    style={[
-                                        styles.underlineTabs,
-                                        {
-                                            borderBottomColor:
-                                                theme.featuresScreen?.divider ||
-                                                theme.themeColorUltraLight,
-                                        },
-                                    ]}>
-                                    {[
-                                        { key: 'info', label: t('公開資料') },
-                                        {
-                                            key: 'badges',
-                                            label: viewedUser?.badges?.length
-                                                ? `${t('論壇成就')} (${viewedUser.badges.length})`
-                                                : t('論壇成就'),
-                                        },
-                                    ].map((tab, index) => {
-                                        const isActive = activeProfilePage === index;
-                                        return (
-                                            <ScalePressable
-                                                accessibilityRole="tab"
-                                                accessibilityState={{ selected: isActive }}
-                                                key={tab.key}
-                                                onPress={() => selectProfileTab(index)}
-                                                style={styles.underlineTabButton}>
-                                                <Text
-                                                    style={[
-                                                        styles.underlineTabText,
-                                                        {
-                                                            color: isActive
-                                                                ? theme.themeColor
-                                                                : theme.black.third,
-                                                        },
-                                                    ]}>
-                                                    {tab.label}
-                                                </Text>
-                                                {isActive ? (
-                                                    <View
-                                                        style={[
-                                                            styles.underlineTabIndicator,
-                                                            {
-                                                                backgroundColor:
-                                                                    theme.themeColor,
-                                                            },
-                                                        ]}
-                                                    />
-                                                ) : null}
-                                            </ScalePressable>
-                                        );
-                                    })}
-                                </View>
-
                                 <ProfileTabPager
                                     pagerRef={profilePagerRef}
                                     activePage={activeProfilePage}
                                     onPageSelected={handleProfilePageSelected}>
-                                    <View
-                                        key="info"
-                                        style={[
-                                            styles.list,
-                                            theme.viewShadow,
-                                            { backgroundColor: theme.white },
-                                        ]}>
-                                        {publicInfoItems.map((item, index) => {
-                                            const iconToneColor =
-                                                theme.featureIconTones?.[item.tone]
-                                                    ?.foreground ||
-                                                theme.themeColor;
-                                            const content = (
-                                                <>
-                                                    <View style={styles.rowIconWrap}>
-                                                        <PhosphorFeatureIcon
-                                                            color={iconToneColor}
-                                                            name={item.icon}
-                                                            size={scale(20)}
-                                                            weight="duotone"
-                                                        />
-                                                    </View>
-                                                    <View style={styles.listText}>
-                                                        <Text
-                                                            style={[
-                                                                styles.listLabel,
-                                                                {
-                                                                    color: theme.black
-                                                                        .third,
-                                                                },
-                                                            ]}>
-                                                            {item.label}
-                                                        </Text>
-                                                        <Text
-                                                            style={[
-                                                                styles.listValue,
-                                                                {
-                                                                    color: item.link
-                                                                        ? theme.themeColor
-                                                                        : theme.black
-                                                                              .main,
-                                                                },
-                                                            ]}>
-                                                            {item.value}
-                                                        </Text>
-                                                    </View>
-                                                </>
-                                            );
-
-                                            return (
-                                                <React.Fragment key={item.key}>
-                                                    {item.link ? (
-                                                        <ScalePressable
-                                                            accessibilityRole="link"
-                                                            onPress={() => {
-                                                                trigger();
-                                                                openLink({
-                                                                    URL: item.link,
-                                                                    mode: 'fullScreen',
-                                                                });
-                                                            }}
-                                                            style={styles.listRow}>
-                                                            {content}
-                                                        </ScalePressable>
-                                                    ) : (
-                                                        <View style={styles.listRow}>
-                                                            {content}
+                                    <View key="info" style={styles.infoPage}>
+                                        <View
+                                            style={[
+                                                styles.list,
+                                                theme.viewShadow,
+                                                { backgroundColor: theme.white },
+                                            ]}>
+                                            {publicInfoItems.map((item, index) => {
+                                                const iconToneColor =
+                                                    theme.featureIconTones?.[item.tone]
+                                                        ?.foreground ||
+                                                    theme.themeColor;
+                                                const adding = !item.value && !!item.add;
+                                                const content = (
+                                                    <>
+                                                        <View style={styles.rowIconWrap}>
+                                                            <PhosphorFeatureIcon
+                                                                color={iconToneColor}
+                                                                name={item.icon}
+                                                                size={scale(20)}
+                                                                weight="duotone"
+                                                            />
                                                         </View>
-                                                    )}
-                                                    {index <
-                                                    publicInfoItems.length - 1 ? (
-                                                        <View
-                                                            style={[
-                                                                styles.divider,
-                                                                {
-                                                                    backgroundColor:
-                                                                        theme.featuresScreen
-                                                                            ?.divider ||
-                                                                        theme.themeColorUltraLight,
-                                                                },
-                                                            ]}
-                                                        />
-                                                    ) : null}
-                                                </React.Fragment>
-                                            );
-                                        })}
+                                                        <View style={styles.listText}>
+                                                            {!adding ? (
+                                                                <Text style={[styles.listLabel, { color: theme.black.third }]}>
+                                                                    {item.label}
+                                                                </Text>
+                                                            ) : null}
+                                                            <Text style={[styles.listValue, {
+                                                                color: item.link || adding ? theme.themeColor : theme.black.main,
+                                                            }]}>
+                                                                {adding ? item.add : item.value}
+                                                            </Text>
+                                                        </View>
+                                                    </>
+                                                );
+
+                                                return (
+                                                    <React.Fragment key={item.key}>
+                                                        {item.link || adding ? (
+                                                            <ScalePressable
+                                                                accessibilityRole={adding ? 'button' : 'link'}
+                                                                onPress={() => {
+                                                                    if (adding) {
+                                                                        setMode('edit');
+                                                                        return;
+                                                                    }
+                                                                    logToFirebase('funcUse', { funcName: 'harbor_profile_website' });
+                                                                    openLink({
+                                                                        URL: item.link,
+                                                                        mode: 'fullScreen',
+                                                                    });
+                                                                }}
+                                                                style={styles.listRow}>
+                                                                {content}
+                                                                {adding ? (
+                                                                    <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(15)} color={theme.black.third} />
+                                                                ) : null}
+                                                            </ScalePressable>
+                                                        ) : (
+                                                            <View style={styles.listRow}>
+                                                                {content}
+                                                            </View>
+                                                        )}
+                                                        {index <
+                                                        publicInfoItems.length - 1 ? (
+                                                            <View
+                                                                style={[
+                                                                    styles.divider,
+                                                                    {
+                                                                        backgroundColor:
+                                                                            theme.featuresScreen
+                                                                                ?.divider ||
+                                                                            theme.themeColorUltraLight,
+                                                                    },
+                                                                ]}
+                                                            />
+                                                        ) : null}
+                                                    </React.Fragment>
+                                                );
+                                            })}
+                                        </View>
+                                        {activityItems.length ? (
+                                            <View>
+                                                <Text style={[styles.activityTitle, { color: theme.black.third }]}>
+                                                    {t('論壇活動')}
+                                                </Text>
+                                                <View style={[styles.list, theme.viewShadow, { backgroundColor: theme.white }]}>
+                                                    {activityItems.map((item, index) => (
+                                                        <View key={item.key} style={[styles.activityRow, index > 0 && {
+                                                            borderTopColor: theme.featuresScreen.divider,
+                                                            borderTopWidth: StyleSheet.hairlineWidth,
+                                                        }]}>
+                                                            <Text style={[styles.listValue, styles.listText, { color: theme.black.main }]}>
+                                                                {t(item.label)}
+                                                            </Text>
+                                                            <Text style={[styles.listValue, { color: theme.black.second }]}>
+                                                                {item.value}
+                                                            </Text>
+                                                        </View>
+                                                    ))}
+                                                </View>
+                                            </View>
+                                        ) : null}
                                     </View>
                                     <View
                                         key="badges"
@@ -1488,28 +1268,32 @@ const HarborProfilePage = ({ navigation, route }) => {
                                             theme.viewShadow,
                                             { backgroundColor: theme.white },
                                         ]}>
-                                        {viewedUser?.badges?.length ? (
-                                            viewedUser.badges.map(
+                                        {badgeRows.length ? (
+                                            badgeRows.map(
                                                 (badge, index) => (
                                                     <React.Fragment key={badge.id}>
-                                                        <View style={styles.badgeRow}>
-                                                            <HarborBadgeIcon
-                                                                badge={badge}
-                                                                compact
-                                                            />
+                                                        <ScalePressable
+                                                            accessibilityRole="button"
+                                                            onPress={() => {
+                                                                setSelectedBadgeId(badge.id);
+                                                            }}
+                                                            style={styles.badgeRow}>
+                                                            <ProfileMedal active={activeProfilePage === 1} index={index}>
+                                                                <HarborBadgeIcon
+                                                                    badge={badge}
+                                                                    compact
+                                                                />
+                                                            </ProfileMedal>
                                                             <View
                                                                 style={styles.listText}>
-                                                                <Text
-                                                                    style={[
-                                                                        styles.badgeName,
-                                                                        {
-                                                                            color: theme
-                                                                                .black
-                                                                                .main,
-                                                                        },
-                                                                    ]}>
-                                                                    {badge.name}
-                                                                </Text>
+                                                                <View style={styles.badgeHeading}>
+                                                                    <Text style={[styles.badgeName, { color: theme.black.main }]}>
+                                                                        {badge.name}
+                                                                    </Text>
+                                                                    <Text style={[styles.badgeDate, { color: theme.black.third }]}>
+                                                                        {badge.dateLabel}
+                                                                    </Text>
+                                                                </View>
                                                                 <Text
                                                                     style={[
                                                                         styles.badgeDescription,
@@ -1525,10 +1309,8 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                                         )}
                                                                 </Text>
                                                             </View>
-                                                        </View>
-                                                        {index <
-                                                        viewedUser.badges.length -
-                                                            1 ? (
+                                                        </ScalePressable>
+                                                        {index < badgeRows.length - 1 ? (
                                                             <View
                                                                 style={[
                                                                     styles.divider,
@@ -1625,8 +1407,9 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                     theme.tonal.unread15,
                                             },
                                         ]}>
-                                        <Ionicons
-                                            name="information-circle-outline"
+                                        <PhosphorFeatureIcon
+                                            weight="regular"
+                                            name="info"
                                             size={scale(18)}
                                             color={theme.unread}
                                         />
@@ -1674,13 +1457,13 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                     }
                                                     hitSlop={scale(6)}
                                                     onPress={() => {
-                                                        trigger();
                                                         setIsUsernameEditorVisible(true);
                                                     }}
                                                     style={styles.usernameEditButton}>
-                                                    <Ionicons
+                                                    <PhosphorFeatureIcon
+                                                        weight="regular"
                                                         color={theme.themeColor}
-                                                        name="pencil"
+                                                        name="pencil-simple"
                                                         size={scale(16)}
                                                     />
                                                 </ScalePressable>
@@ -1719,9 +1502,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                                         {canEditWorkStatus && !isSaving ? (
                                             <MenuView
                                                 actions={workStatusActions}
-                                                onOpenMenu={() => trigger()}
                                                 onPressAction={event => {
-                                                    trigger();
                                                     setWorkStatus(
                                                         event.nativeEvent.event,
                                                     );
@@ -1743,8 +1524,9 @@ const HarborProfilePage = ({ navigation, route }) => {
                                                         {workStatus ||
                                                             t('請選擇工作狀態')}
                                                     </Text>
-                                                    <Ionicons
-                                                        name="chevron-down"
+                                                    <PhosphorFeatureIcon
+                                                        weight="regular"
+                                                        name="caret-down"
                                                         size={scale(17)}
                                                         color={theme.black.third}
                                                     />
@@ -1862,34 +1644,30 @@ const HarborProfilePage = ({ navigation, route }) => {
                     </>
                 )}
 
-                <ScalePressable
+                <SheetActionButton
+                    style={showProfile && styles.webButton}
+                    variant="tonal"
                     accessibilityRole="link"
-                    disabled={isLoadingProfile || profileError}
-                    onPress={
-                        isEditing
-                            ? openHarborProfileSettings
-                            : openHarborProfile
-                    }
-                    style={[
-                        styles.webButton,
-                        { borderColor: theme.themeColorUltraLight },
-                    ]}>
-                    <Ionicons
-                        name="open-outline"
-                        size={scale(17)}
-                        color={theme.themeColor}
-                    />
-                    <Text
-                        style={[
-                            styles.webButtonText,
-                            { color: theme.themeColor },
-                        ]}>
-                        {isEditing
-                            ? t('在 Harbor Web 編輯更多資料')
-                            : t('在 Harbor Web 查看個人資料')}
-                    </Text>
-                </ScalePressable>
-            </KeyboardAwareScrollView>
+                    label={isEditing ? t('在 Harbor Web 編輯更多資料') : t('在 Harbor Web 查看個人資料')}
+                    leadingIcon={<AnimatedActionIcon name="open" size={scale(17)} color={theme.accentForeground} />}
+                    disabled={isLoadingProfile || !!profileError}
+                    onPress={isEditing ? openHarborProfileSettings : openHarborProfile}
+                />
+            </ProfileScrollView>
+            {shareAvatar ? (
+                <ProfileAvatarLayer
+                    userId={user.id}
+                    returnFrame={entered ? route.params?.avatarFrame : undefined}
+                    source={avatarSource}
+                    scrollY={scrollY}
+                    miniFrame={miniFrame}
+                    headerHeight={headerHeight}
+                />
+            ) : null}
+            <ProfileBadgeSheet
+                badge={badgeRows.find(badge => badge.id === selectedBadgeId)}
+                onClose={() => setSelectedBadgeId(null)}
+            />
             {isEditing ? <KeyboardToolbar /> : null}
             <HarborUsernameEditorModal
                 currentUsername={username}
@@ -1948,7 +1726,8 @@ const styles = StyleSheet.create({
     },
     profilePager: {
         marginHorizontal: scale(-14),
-        marginVertical: -PROFILE_PAGER_SHADOW_SPACE,
+        marginTop: verticalScale(14) - PROFILE_PAGER_SHADOW_SPACE,
+        marginBottom: -PROFILE_PAGER_SHADOW_SPACE,
     },
     profilePagerPageContent: {
         position: 'absolute',
@@ -1958,137 +1737,35 @@ const styles = StyleSheet.create({
         paddingHorizontal: scale(14),
         paddingVertical: PROFILE_PAGER_SHADOW_SPACE,
     },
-    identityCard: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(15),
-        paddingTop: verticalScale(12),
-        paddingBottom: verticalScale(2),
-        overflow: 'visible',
+    previewContent: {
+        paddingTop: 0,
+        gap: 0,
     },
-    avatarRing: {
-        width: scale(76),
-        height: scale(76),
-        borderRadius: scale(38),
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'visible',
+    infoPage: {
+        gap: verticalScale(14),
     },
-    avatar: {
-        width: scale(76),
-        height: scale(76),
-        borderRadius: scale(38),
+    webButton: {
+        marginTop: verticalScale(14),
     },
-    umerBadge: {
-        position: 'absolute',
-        top: scale(-4),
-        right: scale(-18),
-        borderRadius: scale(6),
-        paddingHorizontal: scale(7),
-        paddingVertical: verticalScale(3),
-    },
-    umerBadgeText: {
+    activityTitle: {
         ...uiStyle.defaultText,
-        fontSize: scale(10),
-        fontWeight: '800',
-        letterSpacing: 0.2,
-    },
-    nameRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: scale(7),
-        marginTop: verticalScale(10),
-    },
-    identityName: {
-        ...uiStyle.defaultText,
-        flexShrink: 1,
-        fontSize: scale(19),
-        fontWeight: '760',
-        textAlign: 'center',
-    },
-    username: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11.5),
-        marginTop: verticalScale(3),
-    },
-    inlineStatsRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(6),
-        marginTop: verticalScale(8),
-    },
-    inlineStatItem: {
-        paddingVertical: verticalScale(2),
-        paddingHorizontal: scale(2),
-    },
-    inlineStatText: {
-        ...uiStyle.defaultText,
+        marginLeft: scale(14),
+        marginBottom: verticalScale(6),
         fontSize: scale(11.5),
     },
-    inlineStatValue: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        fontWeight: '720',
-    },
-    inlineStatDot: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-    },
-    chatButton: {
-        minHeight: verticalScale(34),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(999),
+    activityRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        alignSelf: 'center',
-        gap: scale(6),
-        marginTop: verticalScale(10),
-        paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(7),
-    },
-    chatButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        fontWeight: '650',
-    },
-    loadingProfile: {
-        minHeight: verticalScale(180),
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: verticalScale(10),
-    },
-    loadingText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-    },
-    tags: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(6),
-        paddingHorizontal: scale(4),
-    },
-    tag: {
-        minHeight: verticalScale(25),
-        borderRadius: scale(8),
-        justifyContent: 'center',
-        paddingHorizontal: scale(9),
-        paddingVertical: verticalScale(4),
-    },
-    tagText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(10.5),
-        fontWeight: '650',
+        gap: scale(8),
+        marginHorizontal: scale(14),
+        paddingVertical: verticalScale(12),
     },
     underlineTabs: {
-        flexDirection: 'row',
         borderBottomWidth: StyleSheet.hairlineWidth,
         marginHorizontal: scale(-14),
-        paddingHorizontal: scale(14),
+    },
+    underlineTabRow: {
+        flexDirection: 'row',
     },
     underlineTabButton: {
         flex: 1,
@@ -2105,7 +1782,8 @@ const styles = StyleSheet.create({
     underlineTabIndicator: {
         position: 'absolute',
         bottom: 0,
-        width: '48%',
+        left: '12.5%',
+        width: '25%',
         height: verticalScale(2.5),
         borderRadius: scale(999),
     },
@@ -2133,13 +1811,13 @@ const styles = StyleSheet.create({
     },
     listLabel: {
         ...uiStyle.defaultText,
-        fontSize: scale(9),
+        fontSize: scale(11),
         marginBottom: verticalScale(3),
     },
     listValue: {
         ...uiStyle.defaultText,
-        fontSize: scale(11),
-        lineHeight: verticalScale(17),
+        fontSize: scale(13),
+        lineHeight: scale(19),
     },
     divider: {
         height: StyleSheet.hairlineWidth,
@@ -2187,10 +1865,47 @@ const styles = StyleSheet.create({
         paddingHorizontal: scale(14),
         paddingVertical: verticalScale(9),
     },
+    badgeHeading: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        gap: scale(8),
+    },
+    badgeDate: {
+        ...uiStyle.defaultText,
+        fontSize: scale(10),
+        fontVariant: ['tabular-nums'],
+    },
     badgeName: {
         ...uiStyle.defaultText,
+        flex: 1,
         fontSize: scale(11),
         fontWeight: '680',
+    },
+    badgeSheet: {
+        padding: scale(20),
+        gap: verticalScale(9),
+    },
+    badgeEmblem: {
+        alignSelf: 'center',
+        marginBottom: verticalScale(4),
+    },
+    badgeTitle: {
+        ...uiStyle.defaultText,
+        fontSize: scale(20),
+        fontWeight: '700',
+        textAlign: 'center',
+    },
+    badgeTime: {
+        ...uiStyle.defaultText,
+        fontSize: scale(12),
+        textAlign: 'center',
+    },
+    badgeDetails: {
+        ...uiStyle.defaultText,
+        fontSize: scale(14),
+        lineHeight: scale(21),
+        textAlign: 'center',
+        marginVertical: verticalScale(10),
     },
     badgeDescription: {
         ...uiStyle.defaultText,
@@ -2323,21 +2038,6 @@ const styles = StyleSheet.create({
         lineHeight: verticalScale(13),
         marginTop: verticalScale(2),
     },
-    webButton: {
-        minHeight: verticalScale(46),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(14),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(7),
-        paddingHorizontal: scale(16),
-    },
-    webButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        fontWeight: '650',
-    },
 });
 
-export default HarborProfilePage;
+export default withHarborAvatarBoundary(HarborProfilePage);

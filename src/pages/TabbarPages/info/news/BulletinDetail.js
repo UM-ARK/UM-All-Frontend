@@ -7,31 +7,38 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     ScrollView,
     StyleSheet,
     View,
 } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
 
+import { FileText } from 'phosphor-react-native/src/icons/FileText';
+import { Lock } from 'phosphor-react-native/src/icons/Lock';
+import { WarningCircle } from 'phosphor-react-native/src/icons/WarningCircle';
 import Text from '../../../../components/AppText';
+import PageState from '../../../../components/PageState';
+import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import ARKImageView from '../../../../components/ARKImageView';
-import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
+import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
+import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppShare } from '../../../../contexts/AppShareContext';
+import { useOpenAppLink } from '../../../../navigation/useOpenAppLink';
+import { ARK_UM_BULLETIN_SHARE_URL } from '../../../../utils/pathMap';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
 import { openLink } from '../../../../utils/browser';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../utils/trigger';
 import {
     WIDE_CONTENT_MAX_WIDTH,
     useWindowSizeClass,
 } from '../../../../utils/windowSizeClass';
 import { bulletinTitle } from '../utils/bulletinDisplay';
+import { readCachedBulletins } from '../utils/umBulletins';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import { useBulletinDetail } from '../utils/useBulletinDetail';
 import BulletinBody, {
@@ -71,21 +78,35 @@ const attachmentTitle = attachment => {
 };
 
 const BulletinDetail = ({ route, navigation }) => {
-    const bulletin = route?.params?.bulletin || {};
+    const sharedId = route.params?.bulletinId;
+    const id = Number(sharedId);
+    const [cachedBulletin, setCachedBulletin] = useState(null);
+    const fromLink = sharedId != null && Number.isSafeInteger(id) && id > 0;
+    useEffect(() => {
+        if (!fromLink) {return;}
+        let active = true;
+        // 標題及部門可從本機列表補回，正文毋須等列表載入。
+        readCachedBulletins().then(items => {
+            if (active) {setCachedBulletin(items.find(item => item.id === id));}
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [fromLink, id]);
+    const bulletin = sharedId == null ? route.params?.bulletin || {} : fromLink ? {
+        ...(cachedBulletin?.id === id ? cachedBulletin : {}),
+        id,
+        url: `${BULLETIN_ORIGIN}notice/${id}/`,
+    } : {};
     const bulletinUrl = typeof bulletin.url === 'string' ? bulletin.url.trim() : '';
     const baseUrl = resolveBulletinUrl(bulletinUrl, BULLETIN_ORIGIN) || BULLETIN_ORIGIN;
     const { data, loading, error, retry } = useBulletinDetail(bulletin);
     const { t, i18n } = useTranslation();
     const { theme } = useTheme();
     const { openShare } = useAppShare();
+    const openAppLink = useOpenAppLink(navigation);
     const insets = useSafeAreaInsets();
     const { width } = useWindowSizeClass();
     const imageViewerRef = useRef(null);
     const [languageIndex, setLanguageIndex] = useState(null);
-
-    useLayoutEffect(() => {
-        navigation?.setOptions?.({ headerTitle: t('公告') });
-    }, [navigation, t]);
 
     useEffect(() => {
         setLanguageIndex(null);
@@ -165,11 +186,13 @@ const BulletinDetail = ({ route, navigation }) => {
             - cardHorizontalPadding * 2 - StyleSheet.hairlineWidth * 2,
     );
 
-    const displayTitle = bulletinTitle(bulletin, activeLanguage) || t('公告');
+    const displayTitle = bulletinTitle(bulletin, activeLanguage) || data?.title || t('公告');
     const category = categoryForLanguage(bulletin.category, activeLanguage);
     const eyebrow = [category, bulletin.department].filter(Boolean).join(' · ');
     const date = typeof bulletin.date === 'string' ? bulletin.date.trim() : '';
     const restricted = Boolean(data?.restricted);
+    const showLanguage = languageOptions.length > 1;
+    const showOriginal = Boolean(bulletinUrl && !error && !restricted && (loading || displayedSections.length || attachments.length));
 
     useEffect(() => {
         if (!restricted && (sections.length || attachments.length)) {
@@ -186,14 +209,14 @@ const BulletinDetail = ({ route, navigation }) => {
         ) {
             return;
         }
-        trigger();
+        if (openAppLink(target)) {return;}
         logToFirebase('funcUse', { funcName: 'um_bulletin', source });
         if (/^https?:\/\//i.test(target)) {
             openLink({ URL: target, mode: fullScreen ? 'fullScreen' : undefined });
         } else {
             openLink(target);
         }
-    }, [baseUrl]);
+    }, [baseUrl, openAppLink]);
 
     const handleOpenOriginal = useCallback(() => {
         openBulletinUrl(bulletinUrl, 'bulletin_detail_original');
@@ -208,7 +231,6 @@ const BulletinDetail = ({ route, navigation }) => {
     }, [openBulletinUrl]);
 
     const handleOpenImage = useCallback(index => {
-        trigger();
         imageViewerRef.current?.handleOpenImage(index);
     }, []);
 
@@ -216,13 +238,27 @@ const BulletinDetail = ({ route, navigation }) => {
         if (!bulletinUrl) {
             return;
         }
-        trigger();
         logToFirebase('funcUse', { funcName: 'um_bulletin', source: 'bulletin_detail_share' });
-        openShare({ title: displayTitle, url: bulletinUrl });
-    }, [bulletinUrl, displayTitle, openShare]);
+        openShare({
+            title: displayTitle,
+            summary: [bulletin.department, date, restricted ? category : displayedSections[0]?.html || category].filter(Boolean).join(' · '),
+            url: bulletin.id ? ARK_UM_BULLETIN_SHARE_URL(bulletin.id) : bulletinUrl,
+            originalUrl: bulletin.id ? bulletinUrl : undefined,
+        });
+    }, [bulletin.department, bulletin.id, bulletinUrl, category, date, displayedSections, displayTitle, openShare, restricted]);
+
+    useLayoutEffect(() => {
+        navigation?.setOptions?.({
+            headerTitle: t('公告'),
+            ...(bulletinUrl ? getDeepLinkShareHeaderOptions({
+                accessibilityLabel: t('分享'),
+                onPress: handleShare,
+                themeColor: theme.black.main,
+            }) : { headerRight: undefined, unstable_headerRightItems: undefined }),
+        });
+    }, [bulletinUrl, handleShare, navigation, t, theme.black.main]);
 
     const handleRetry = useCallback(() => {
-        trigger();
         retry();
     }, [retry]);
 
@@ -231,127 +267,39 @@ const BulletinDetail = ({ route, navigation }) => {
         if (!option || option.langIndex === activeLanguageIndex) {
             return;
         }
-        trigger('selection');
         setLanguageIndex(option.langIndex);
     }, [activeLanguageIndex, languageOptions]);
 
-    const renderStateCard = ({ icon, title, hint, actions = [] }) => (
-        <View
-            style={[
-                styles.stateCard,
-                { backgroundColor: theme.white, borderColor: theme.tonal.primary15 },
-                theme.viewShadow,
-            ]}>
-            <View style={[styles.stateIconWrap, { backgroundColor: theme.tonal.primary15 }]}>
-                <Ionicons name={icon} size={scale(26)} color={theme.themeColor} />
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.black.main }]}>
-                {title}
-            </Text>
-            {hint ? (
-                <Text style={[styles.stateHint, { color: theme.black.third }]}>
-                    {hint}
-                </Text>
-            ) : null}
-            {actions.length > 0 ? (
-                <View style={styles.stateActions}>
-                    {actions.map(action => (
-                        <ScalePressable
-                            key={action.label}
-                            accessibilityRole="button"
-                            accessibilityLabel={action.label}
-                            disabled={action.disabled}
-                            onPress={action.onPress}
-                            style={[
-                                action.primary ? styles.primaryButton : styles.secondaryButton,
-                                {
-                                    backgroundColor: action.primary
-                                        ? theme.tonal.primary15
-                                        : theme.white,
-                                    borderColor: theme.tonal.primary30,
-                                    opacity: action.disabled ? 0.5 : 1,
-                                },
-                            ]}>
-                            {action.icon ? (
-                                <Ionicons
-                                    name={action.icon}
-                                    size={scale(17)}
-                                    color={theme.themeColor}
-                                />
-                            ) : null}
-                            <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
-                                {action.label}
-                            </Text>
-                        </ScalePressable>
-                    ))}
-                </View>
-            ) : null}
-        </View>
-    );
-
     let body;
     if (loading) {
-        body = (
-            <View
-                style={[
-                    styles.loadingCard,
-                    { backgroundColor: theme.white, borderColor: theme.tonal.primary15 },
-                    theme.viewShadow,
-                ]}>
-                <ActivityIndicator color={theme.themeColor} />
-                <Text style={[styles.loadingText, { color: theme.black.third }]}>
-                    {t('正在載入公告')}
-                </Text>
-            </View>
-        );
+        body = <PageState loading tone="pink" description={t('正在載入公告')} />;
     } else if (error) {
-        body = renderStateCard({
-            icon: 'alert-circle-outline',
-            title: t('公告載入失敗'),
-            hint: t('請檢查網絡後再試'),
-            actions: [
-                {
-                    label: t('重試'),
-                    icon: 'refresh',
-                    primary: true,
-                    onPress: handleRetry,
-                },
-                {
-                    label: t('查看原文'),
-                    icon: 'open-outline',
-                    onPress: handleOpenOriginal,
-                    disabled: !bulletinUrl,
-                },
-            ],
-        });
-    } else if (restricted) {
-        body = renderStateCard({
-            icon: 'lock-closed-outline',
-            title: t('此公告需登入 UMPASS 查看完整內容'),
-            actions: [
-                {
-                    label: t('查看原文'),
-                    icon: 'open-outline',
-                    primary: true,
-                    onPress: handleOpenOriginal,
-                    disabled: !bulletinUrl,
-                },
-            ],
-        });
-    } else if (displayedSections.length === 0 && attachments.length === 0) {
-        body = renderStateCard({
-            icon: 'document-text-outline',
-            title: t('此公告暫無內容'),
-            actions: [
-                {
-                    label: t('查看原文'),
-                    icon: 'open-outline',
-                    primary: true,
-                    onPress: handleOpenOriginal,
-                    disabled: !bulletinUrl,
-                },
-            ],
-        });
+        body = (
+            <PageState
+                tone="pink"
+                icon={WarningCircle}
+                title={t('公告載入失敗')}
+                description={t('請檢查網絡後再試')}
+                actionLabel={t('重試')}
+                onAction={handleRetry}
+                secondaryLabel={t('查看原文')}
+                onSecondaryAction={handleOpenOriginal}
+                secondaryDisabled={!bulletinUrl}
+                secondaryIcon={<AnimatedActionIcon name="open" size={scale(17)} color={theme.accentForeground} />}
+            />
+        );
+    } else if (restricted || (displayedSections.length === 0 && attachments.length === 0)) {
+        body = (
+            <PageState
+                tone="pink"
+                icon={restricted ? Lock : FileText}
+                title={restricted ? t('此公告需登入 UMPASS 查看完整內容') : t('此公告暫無內容')}
+                actionLabel={t('查看原文')}
+                onAction={handleOpenOriginal}
+                actionDisabled={!bulletinUrl}
+                actionIcon={<AnimatedActionIcon name="open" size={scale(17)} color={theme.trueWhite} />}
+            />
+        );
     } else {
         body = (
             <>
@@ -417,8 +365,9 @@ const BulletinDetail = ({ route, navigation }) => {
                                                 styles.attachmentIconWrap,
                                                 { backgroundColor: theme.tonal.primary15 },
                                             ]}>
-                                            <Ionicons
-                                                name="document-text-outline"
+                                            <PhosphorFeatureIcon
+                                                weight="regular"
+                                                name="file-text"
                                                 size={scale(20)}
                                                 color={theme.themeColor}
                                             />
@@ -428,8 +377,9 @@ const BulletinDetail = ({ route, navigation }) => {
                                             numberOfLines={2}>
                                             {title}
                                         </Text>
-                                        <Ionicons
-                                            name="open-outline"
+                                        <PhosphorFeatureIcon
+                                            weight="regular"
+                                            name="arrow-square-out"
                                             size={scale(18)}
                                             color={theme.black.third}
                                         />
@@ -467,59 +417,35 @@ const BulletinDetail = ({ route, navigation }) => {
                             </Text>
                         ) : null}
 
-                        <View style={styles.toolbar}>
-                            {languageOptions.length > 1 ? (
-                                <NativeHeaderSegmentControl
-                                    options={languageOptions}
-                                    selectedIndex={selectedSegmentIndex}
-                                    onChange={handleLanguageChange}
-                                    compact
-                                />
-                            ) : <View />}
-                            <View style={styles.actions}>
-                                <ScalePressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={t('分享')}
-                                    disabled={!bulletinUrl}
-                                    onPress={handleShare}
-                                    style={[
-                                        styles.actionButton,
-                                        { backgroundColor: theme.tonal.primary15 },
-                                        !bulletinUrl && styles.disabled,
-                                    ]}>
-                                    <Ionicons
-                                        name="share-outline"
-                                        size={scale(16)}
-                                        color={theme.themeColor}
+                        {showLanguage || showOriginal ? (
+                            <View style={styles.toolbar}>
+                                {showLanguage ? (
+                                    <SegmentedTabControl
+                                        options={languageOptions}
+                                        selectedIndex={selectedSegmentIndex}
+                                        onChange={handleLanguageChange}
+                                        compact
+                                        inset
                                     />
-                                    <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
-                                        {t('分享')}
-                                    </Text>
-                                </ScalePressable>
-                                <ScalePressable
-                                    accessibilityRole="link"
-                                    accessibilityLabel={t('查看原文')}
-                                    disabled={!bulletinUrl}
-                                    onPress={handleOpenOriginal}
-                                    style={[
-                                        styles.actionButton,
-                                        {
-                                            backgroundColor: theme.white,
-                                            borderColor: theme.tonal.primary30,
-                                        },
-                                        !bulletinUrl && styles.disabled,
-                                    ]}>
-                                    <Ionicons
-                                        name="open-outline"
-                                        size={scale(16)}
-                                        color={theme.themeColor}
-                                    />
-                                    <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
-                                        {t('查看原文')}
-                                    </Text>
-                                </ScalePressable>
+                                ) : null}
+                                {showOriginal ? (
+                                    <ScalePressable
+                                        accessibilityRole="link"
+                                        accessibilityLabel={t('查看原文')}
+                                        onPress={handleOpenOriginal}
+                                        style={styles.originalLink}>
+                                        <Text style={[styles.actionButtonText, { color: theme.themeColor }]}>
+                                            {t('查看原文')}
+                                        </Text>
+                                        <AnimatedActionIcon
+                                            name="open"
+                                            size={scale(16)}
+                                            color={theme.themeColor}
+                                        />
+                                    </ScalePressable>
+                                ) : null}
                             </View>
-                        </View>
+                        ) : null}
                     </View>
 
                     {body}
@@ -565,36 +491,23 @@ const styles = StyleSheet.create({
     },
     toolbar: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: scale(8),
-        marginTop: verticalScale(12),
-    },
-    actions: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
         alignItems: 'center',
         gap: scale(8),
+        marginTop: verticalScale(8),
     },
-    actionButton: {
-        minHeight: scale(34),
-        paddingHorizontal: scale(11),
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: 'transparent',
+    originalLink: {
+        minHeight: 44,
+        marginLeft: 'auto',
+        flexShrink: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
         gap: scale(5),
     },
     actionButtonText: {
         ...uiStyle.defaultText,
+        flexShrink: 1,
         fontSize: moderateScale(13),
         fontWeight: '600',
-    },
-    disabled: {
-        opacity: 0.5,
     },
     contentCard: {
         marginHorizontal: scale(12),
@@ -645,79 +558,6 @@ const styles = StyleSheet.create({
     },
     attachmentDivider: {
         height: StyleSheet.hairlineWidth,
-    },
-    loadingCard: {
-        marginHorizontal: scale(12),
-        marginTop: verticalScale(10),
-        paddingHorizontal: scale(20),
-        paddingVertical: verticalScale(32),
-        borderRadius: scale(14),
-        borderWidth: StyleSheet.hairlineWidth,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: verticalScale(10),
-    },
-    loadingText: {
-        ...uiStyle.defaultText,
-        fontSize: moderateScale(14),
-    },
-    stateCard: {
-        marginHorizontal: scale(12),
-        marginTop: verticalScale(10),
-        paddingHorizontal: scale(20),
-        paddingVertical: verticalScale(30),
-        borderRadius: scale(16),
-        borderWidth: StyleSheet.hairlineWidth,
-        alignItems: 'center',
-    },
-    stateIconWrap: {
-        width: scale(52),
-        height: scale(52),
-        borderRadius: scale(26),
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: verticalScale(14),
-    },
-    stateTitle: {
-        ...uiStyle.defaultText,
-        fontSize: moderateScale(16),
-        fontWeight: '700',
-        lineHeight: moderateScale(23),
-        textAlign: 'center',
-    },
-    stateHint: {
-        ...uiStyle.defaultText,
-        fontSize: moderateScale(13),
-        lineHeight: moderateScale(19),
-        textAlign: 'center',
-        marginTop: verticalScale(6),
-    },
-    stateActions: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        gap: scale(9),
-        marginTop: verticalScale(18),
-    },
-    primaryButton: {
-        minHeight: scale(38),
-        paddingHorizontal: scale(16),
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(6),
-    },
-    secondaryButton: {
-        minHeight: scale(38),
-        paddingHorizontal: scale(16),
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(6),
     },
 });
 

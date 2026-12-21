@@ -1,7 +1,6 @@
 import React, { useCallback } from 'react';
 import {
     Alert,
-    RefreshControl,
     StyleSheet,
     View,
     useWindowDimensions,
@@ -15,7 +14,6 @@ import Reanimated, {
     Easing,
     FadeInDown,
     ReduceMotion,
-    useAnimatedScrollHandler,
     useAnimatedStyle,
     useSharedValue,
 } from 'react-native-reanimated';
@@ -23,15 +21,19 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
+import SheetActionButton from '../../../components/SheetActionButton';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
+import { TideScrollView } from '../../../components/TideRefresh';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useSupportUs } from '../../../contexts/SupportUsContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import { trigger } from '../../../utils/trigger';
+import { navigateToTabHome } from '../../../navigation/tabRoutes';
 import TeamSchedulePreviewSection from '../../TeamSchedule/components/TeamSchedulePreviewSection';
 import HarborGuestState from './components/HarborGuestState';
 import HarborPageHeader from './components/HarborPageHeader';
 import HarborProfileOverview from './components/HarborProfileOverview';
+import { withHarborAvatarBoundary } from './components/HarborAvatarTransition';
 import HarborRestoringState from './components/HarborRestoringState';
 import SupportUsSection from './components/SupportUsSection';
 
@@ -45,9 +47,11 @@ const PROFILE_BACKDROP_ENTRANCE = FadeInDown
 
 const MyScreen = ({ navigation }) => {
     const { theme } = useTheme();
+    const reducedMotion = useAppReducedMotion();
     const { t } = useTranslation(['common', 'my']);
     const {
         status,
+        policies,
         user,
         login,
         error,
@@ -86,9 +90,6 @@ const MyScreen = ({ navigation }) => {
     const teamSchedulePreviewRef = React.useRef(null);
     const scrollY = useSharedValue(0);
 
-    const handleScroll = useAnimatedScrollHandler(event => {
-        scrollY.set(event.contentOffset.y);
-    });
     const profileArtStyle = useAnimatedStyle(() => {
         const offset = scrollY.get();
         const pullDistance = Math.max(0, -offset);
@@ -96,6 +97,7 @@ const MyScreen = ({ navigation }) => {
         return {
             transform: [
                 { translateY: -Math.max(0, offset) },
+                { scaleX: reducedMotion ? 1 : 1 + Math.min(0.16, pullDistance / profileBackdropHeight * 0.35) },
                 { scaleY: 1 + pullDistance / profileBackdropHeight },
             ],
         };
@@ -128,7 +130,6 @@ const MyScreen = ({ navigation }) => {
                 [
                     {
                         text: t('確定', { ns: 'my' }),
-                        onPress: () => trigger(),
                     },
                 ],
                 { cancelable: false },
@@ -149,11 +150,10 @@ const MyScreen = ({ navigation }) => {
     };
 
     const handleBrowseForum = () => {
-        navigation.navigate('ForumTabbar');
+        navigateToTabHome(navigation, 'ForumTabbar');
     };
 
     const handleRefresh = async () => {
-        trigger();
         setIsRefreshing(true);
         try {
             // Harbor 與 Scheduling 隔離：Scheduling 失敗不彈 Harbor 錯誤
@@ -178,6 +178,7 @@ const MyScreen = ({ navigation }) => {
                 presentHarborError(results[0].reason);
             }
             // results[4] Scheduling 失敗：由 PreviewSection 自行顯示錯誤 UI
+            return results.every(result => result.status === 'fulfilled');
         } finally {
             setIsRefreshing(false);
         }
@@ -248,10 +249,10 @@ const MyScreen = ({ navigation }) => {
                     />
                 </Reanimated.View>
             ) : null}
-            <Reanimated.ScrollView
+            <TideScrollView
                 contentInsetAdjustmentBehavior="never"
                 showsVerticalScrollIndicator={false}
-                onScroll={handleScroll}
+                tideScrollY={scrollY}
                 scrollEventThrottle={16}
                 contentContainerStyle={[
                     styles.scrollContent,
@@ -262,17 +263,9 @@ const MyScreen = ({ navigation }) => {
                             : verticalScale(24),
                     },
                 ]}
-                refreshControl={
-                    isSignedIn ? (
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={contentTopInset}
-                            onRefresh={handleRefresh}
-                        />
-                    ) : undefined
-                }>
+                refreshing={isRefreshing}
+                progressViewOffset={contentTopInset}
+                onRefresh={isSignedIn ? handleRefresh : undefined}>
                 <View style={{ width: contentWidth }}>
                     <HarborPageHeader
                         compact={isSignedIn}
@@ -295,6 +288,8 @@ const MyScreen = ({ navigation }) => {
                                 />
                             }
                         />
+                    ) : policies.blocked && !policies.loading ? (
+                        <SheetActionButton label={t('查看協議更新')} onPress={policies.open} />
                     ) : status === 'restoring' ? (
                         <HarborRestoringState />
                     ) : (
@@ -312,7 +307,7 @@ const MyScreen = ({ navigation }) => {
                         />
                     ) : null}
                 </View>
-            </Reanimated.ScrollView>
+            </TideScrollView>
         </View>
     );
 };
@@ -358,4 +353,4 @@ const styles = StyleSheet.create({
     },
 });
 
-export default MyScreen;
+export default withHarborAvatarBoundary(MyScreen);

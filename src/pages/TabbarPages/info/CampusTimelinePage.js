@@ -1,21 +1,27 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import moment from 'moment-timezone';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 
 import Text from '../../../components/AppText';
+import { TideFlashList, TideScrollView } from '../../../components/TideRefresh';
+import { PageLoadError } from '../../../components/PageState';
+import InlineRetry from '../../../components/InlineRetry';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
+import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
+import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import ScalePressable from '../../../components/ScalePressable';
 import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
-import { trigger } from '../../../utils/trigger';
 import { sanitizeSearchHistory } from '../../../utils/searchHistory';
 import { getLocalStorage, setLocalStorage } from '../../../utils/storageKits';
 import InfoSearchOverlay from './components/InfoSearchOverlay';
@@ -23,7 +29,7 @@ import CampusHero from './components/CampusHero';
 import CampusTimelineRow from './components/CampusTimelineRow';
 import EventAgendaRow, { agendaRowStyles } from './components/EventAgendaRow';
 import { NewsRowSeparator } from './components/NewsCard';
-import { buildCampusTimeline } from './utils/campusTimeline';
+import { buildCampusTimeline, selectCampusHero } from './utils/campusTimeline';
 import { formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
 import { useBulletinAudience } from './utils/bulletinAudience';
 import { filterBulletinsByAudience } from './utils/umBulletins';
@@ -41,13 +47,16 @@ const Separator = ({ leadingItem, trailingItem }) => (
 );
 
 const CampusTimelinePage = forwardRef(function CampusTimelinePage({
-    active, topHeaderHeight, useNativeLiquidGlassHeader, searchQuery: inputQuery, searching, onSelectQuery,
-    onShowReturn, onShowResultsReturn,
+    active, topHeaderHeight, searchQuery: inputQuery, searching, onSelectQuery,
+    onReturnDirectionChange, onShowResultsReturn,
 }, ref) {
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
     const bottom = useContext(BottomTabBarHeightContext) || 0;
+    const insets = useSafeAreaInsets();
+    const indicatorBottom = isLiquidGlassSupported ? bottom || insets.bottom + 49 : 0;
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(topHeaderHeight);
     const reduced = useAppReducedMotion();
     const keyword = (inputQuery ?? '').trim();
     const deferredQuery = useDeferredValue(keyword);
@@ -80,7 +89,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     }, [updateHistory]);
 
     const clearHistory = () => {
-        trigger();
         Alert.alert(t('清除搜索歷史？', { ns: 'home' }), t('清除後將無法復原。', { ns: 'home' }), [
             { text: t('取消', { ns: 'home' }), style: 'cancel' },
             { text: t('清除', { ns: 'home' }), style: 'destructive', onPress: () => updateHistory('') },
@@ -88,11 +96,12 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     };
 
     const timeline = useRef(null);
+    const scrollY = useRef(new Animated.Value(0)).current;
     const results = useRef(null);
     const [today, setToday] = useState(dayNow);
     const [picked, setPicked] = useState(null);
     const [scope, setScope] = useState('all');
-    const { events, news, bulletins: notices, meta, loading, bulletinsLoading, refreshing, refresh, errors } = useCampusSources(active);
+    const { events, news, newsSavedAt, bulletins: notices, meta, loading, bulletinsLoading, refreshing, refresh, errors } = useCampusSources(active);
     const [audience] = useBulletinAudience();
     const bulletins = useMemo(() => filterBulletinsByAudience(notices, audience), [notices, audience]);
     const options = [
@@ -113,10 +122,29 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         if (!searching) {setScope('all');}
     }, [searching]);
 
-    const hero = useMemo(() => news.filter(item => item?._id && item.common?.imageUrls?.[0])
-        .sort((a, b) => String(b.common.publishDate).localeCompare(String(a.common.publishDate)))[0], [news]);
+    const hero = useMemo(() => selectCampusHero(news), [news]);
     const groups = useMemo(() => buildCampusTimeline({ events, news, bulletins, today }),
         [events, news, bulletins, today]);
+    const showFullError = errors.length > 0 && !hero && !bulletinsLoading &&
+        !groups.some(group => group.items.length);
+    const renderFailure = (filter = 'all') => {
+        const failed = errors.filter(key => filter === 'all' || key === filter);
+        if (!failed.length) {return null;}
+        const sources = failed.map(key => options[scopes.indexOf(key)].label).join(' · ');
+        const savedAt = failed.includes('news') && newsSavedAt && news.length
+            ? '\n' + t('新聞快取時間 {{time}}', { time: moment(newsSavedAt).format('MM/DD HH:mm') })
+            : '';
+        return (
+            <InlineRetry
+                style={styles.failure}
+                numberOfLines={0}
+                message={t('未能更新{{sources}}', { sources }) + savedAt}
+                actionLabel={t('重試')}
+                disabled={refreshing}
+                onRetry={refresh}
+            />
+        );
+    };
     const rows = useMemo(() => {
         const list = flatten(groups);
         const index = list.findIndex(row => row.date === today);
@@ -175,19 +203,22 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     }, [focusIndex, topHeaderHeight]);
 
     // 今天前面已有歷史資料，回頂按鈕以封面為基準。
-    const away = useRef(false);
+    const returnDirection = useRef('up');
 
     const handleScroll = ({ nativeEvent }) => {
+        updateIndicator(nativeEvent);
+        // 封面前可能已有歷史項目，首次定位時亦要柔化捲入頂欄的內容。
+        scrollY.setValue(nativeEvent.contentOffset.y);
         if (!active || searching || followFocus.current) {return;}
         const list = timeline.current;
         const layout = list?.getLayout(focusIndex);
         if (!layout) {return;}
         const y = nativeEvent.contentOffset.y;
         const distance = y - (layout.y + list.getFirstItemOffset() - topHeaderHeight);
-        const show = Math.abs(distance) > verticalScale(140);
-        if (away.current !== show) {
-            away.current = show;
-            onShowReturn(show);
+        const direction = distance < -1 ? 'down' : 'up';
+        if (returnDirection.current !== direction) {
+            returnDirection.current = direction;
+            onReturnDirectionChange(direction);
         }
     };
 
@@ -212,35 +243,42 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         return (
             <View style={[styles.day, isToday && styles.today]}>
                 <ScalePressable style={[styles.date, isToday && styles.todayDate]} disabled={inSearch} accessibilityRole={inSearch ? 'header' : 'button'}
-                    onPress={() => {trigger(); setPicked(date);}}>
+                    onPress={() => {setPicked(date);}}>
                     <Text style={[styles.title, isToday && styles.todayTitle, { color: theme.black.main }]}>{label || formatted}</Text>
                     <Text numberOfLines={1} style={[styles.aside, styles.dateText, { color: theme.black.third }]}>
                         {[label && formatted, formatAgendaWeekday(date, language)].filter(Boolean).join(' ')}
                     </Text>
-                    {!inSearch && <Ionicons name="calendar-outline" color={theme.black.third} size={scale(14)} />}
+                    {!inSearch && <PhosphorFeatureIcon weight="regular" name="calendar" color={theme.black.third} size={scale(14)} />}
                 </ScalePressable>
                 {isToday && previousIndex >= 0 && (
                     <ScalePressable accessibilityRole="button" style={styles.tool} onPress={() => {
-                        trigger();
                         jump(previousIndex, topHeaderHeight);
                     }}>
-                        <Ionicons name="arrow-up" size={scale(13)} color={theme.accentForeground} />
+                        <PhosphorFeatureIcon weight="regular" name="arrow-up" size={scale(13)} color={theme.accentForeground} />
                         <Text style={[styles.aside, { color: theme.accentForeground }]}>{t('查看較早資訊')}</Text>
                     </ScalePressable>
                 )}
                 {isToday && (
                     <ScalePressable accessibilityRole="button" accessibilityLabel={t('重新整理')}
-                        style={styles.refresh} onPress={() => {trigger(); refresh();}} disabled={refreshing}>
+                        style={styles.refresh} onPress={() => {refresh();}} disabled={refreshing}>
                         {refreshing ? <ActivityIndicator size="small" color={theme.themeColor} /> :
-                            <Ionicons name="refresh" size={scale(17)} color={theme.accentForeground} />}
+                            <PhosphorFeatureIcon weight="regular" name="arrow-clockwise" size={scale(17)} color={theme.accentForeground} />}
                     </ScalePressable>
                 )}
             </View>
         );
     };
 
-    const renderRow = (row, inSearch) => {
-        if (row.kind === 'focus') {return hero ? <CampusHero news={hero} /> : <View />;}
+    const renderRow = (row, inSearch, target, index) => {
+        const track = active && !picked && Boolean(searching) === inSearch && target === 'Cell';
+        if (row.kind === 'focus') {
+            return (
+                <View>
+                    {hero ? <CampusHero news={hero} active={track} /> : null}
+                    {renderFailure()}
+                </View>
+            );
+        }
         if (row.kind === 'day') {return renderDay(row, inSearch);}
         if (row.kind === 'bulletinsLoading') {
             return (
@@ -255,43 +293,60 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         const query = inSearch ? searchQuery : '';
         if (row.kind === 'event') {
             const entry = meta?.[String(row.item.itemId)];
-            return <EventAgendaRow {...row.agenda} compact language={language} searchQuery={query}
+            const { key, ...agenda } = row.agenda;
+            return <EventAgendaRow key={key} {...agenda} compact language={language} searchQuery={query} active={track}
+                index={index}
                 onSearchResultPress={inSearch ? saveQuery : undefined}
                 arkEventId={entry?.id} discussion={entry?.discussion} />;
         }
-        return <CampusTimelineRow kind={row.kind} item={row.item} language={language} searchQuery={query}
+        return <CampusTimelineRow kind={row.kind} item={row.item} language={language} searchQuery={query} active={track}
+            index={index}
             onSearchResultPress={inSearch ? saveQuery : undefined} />;
     };
 
     const listProps = {
         keyExtractor, getItemType: rowType, ItemSeparatorComponent: Separator,
-        contentInsetAdjustmentBehavior: 'never', automaticallyAdjustsScrollIndicatorInsets: false,
+        contentInsetAdjustmentBehavior: 'never',
         keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag',
         contentContainerStyle: { paddingBottom: bottom + verticalScale(48) },
     };
     return (
         <View style={styles.page}>
-            {loading ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : (
-                <FlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
+            <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY} zIndex={0}>
+            {loading && !refreshing ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : showFullError ? (
+                <TideScrollView
+                    contentInsetAdjustmentBehavior="never"
+                    contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: topHeaderHeight, paddingBottom: indicatorBottom }}
+                    accessibilityElementsHidden={searching} importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
+                    scrollsToTop={!searching} refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight}>
+                    <PageLoadError
+                        title={t('未能載入校園資訊')}
+                        actionDisabled={refreshing}
+                        onAction={refresh}
+                    />
+                </TideScrollView>
+            ) : (
+                <TideFlashList {...listProps} ref={timeline} data={rows} initialScrollIndex={focusIndex}
                     onCommitLayoutEffect={alignFocus} onScroll={handleScroll} scrollEventThrottle={16}
                     onScrollBeginDrag={releaseFocus}
                     initialScrollIndexParams={{ viewOffset: -topHeaderHeight }}
                     contentContainerStyle={{ ...listProps.contentContainerStyle, paddingTop: topHeaderHeight }}
-                    renderItem={({ item }) => renderRow(item, false)}
+                    renderItem={({ item, target, index }) => renderRow(item, false, target, index)}
                     accessibilityElementsHidden={searching} importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
-                    scrollsToTop={!searching} scrollIndicatorInsets={{ top: topHeaderHeight, bottom }}
+                    scrollsToTop={!searching} showsVerticalScrollIndicator={!indicator}
+                    automaticallyAdjustsScrollIndicatorInsets={false}
+                    scrollIndicatorInsets={{ top: topHeaderHeight, bottom: indicatorBottom, right: 1 }}
                     refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight} />
             )}
-            {!useNativeLiquidGlassHeader && (
-                <View pointerEvents="none" style={[styles.chrome, { height: topHeaderHeight,
-                    backgroundColor: theme.bg_color }]} />
-            )}
+            {!loading && !searching && !showFullError && indicator}
+            </ScrollEdgeContent>
             {searching && (
                 <InfoSearchOverlay topHeaderHeight={topHeaderHeight}>
                     <View style={styles.filters}>
                         <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
-                            onChange={index => {trigger('selection'); setScope(scopes[index]);}} />
+                            onChange={index => {setScope(scopes[index]);}} />
                     </View>
+                    {renderFailure(scope)}
                     {!keyword ? (
                         <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
                             contentContainerStyle={[styles.history, { paddingBottom: bottom + verticalScale(48) }]}>
@@ -307,7 +362,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                                         {history.map(({ query }) => (
                                             <ScalePressable key={query} accessibilityRole="button"
                                                 style={[styles.chip, { backgroundColor: theme.tonal.primary15 }]}
-                                                onPress={() => {trigger(); onSelectQuery(query); saveQuery(query);}}>
+                                                onPress={() => {onSelectQuery(query); saveQuery(query);}}>
                                                 <Text numberOfLines={1} style={[styles.chipText, { color: theme.black.main }]}>{query}</Text>
                                             </ScalePressable>
                                         ))}
@@ -321,21 +376,15 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                         </KeyboardAwareScrollView>
                     ) : searchQuery ? (
                         <FlashList {...listProps} ref={results} key={scope} data={matches}
+                            automaticallyAdjustsScrollIndicatorInsets={false}
+                            scrollIndicatorInsets={{ bottom: indicatorBottom, right: 1 }}
                             onScroll={event => onShowResultsReturn(event.nativeEvent.contentOffset.y > verticalScale(140))}
                             maintainVisibleContentPosition={{ disabled: true }}
-                            renderItem={({ item }) => renderRow(item, true)}
+                            renderItem={({ item, target, index }) => renderRow(item, true, target, index)}
                             ListEmptyComponent={loading ? <ActivityIndicator color={theme.themeColor} /> :
                                 <Text style={[styles.empty, { color: theme.black.third }]}>{t('沒有相關結果', { ns: 'home' })}</Text>} />
                     ) : null}
                 </InfoSearchOverlay>
-            )}
-            {!!errors.length && (
-                <ScalePressable onPress={() => {trigger(); refresh();}}
-                    style={[styles.failure, { bottom: bottom + scale(8), backgroundColor: theme.white }, theme.viewShadow]}>
-                    <Text style={[styles.aside, { color: theme.accentForeground }]}>
-                        {errors.map(key => options[scopes.indexOf(key)].label).join(' · ')}　{t('載入失敗，點按重試')}
-                    </Text>
-                </ScalePressable>
             )}
             <DateTimePickerModal isVisible={!!picked} mode="date" date={moment(picked || today).toDate()}
                 locale={language.startsWith('en') ? 'en' : 'zh-HK'}
@@ -352,7 +401,6 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
 
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', alignSelf: 'center', maxWidth: WIDE_CONTENT_MAX_WIDTH },
-    chrome: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0.95 },
     history: { paddingHorizontal: scale(16), paddingTop: scale(12), gap: scale(12) },
     historyHeader: { flexDirection: 'row', alignItems: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: scale(8) },
@@ -370,7 +418,7 @@ const styles = StyleSheet.create({
     title: { ...uiStyle.defaultText, fontSize: scale(17), fontWeight: '700', flex: 1 },
     aside: { ...uiStyle.defaultText, fontSize: scale(12) },
     empty: { ...uiStyle.defaultText, textAlign: 'center', padding: scale(24) },
-    failure: { position: 'absolute', alignSelf: 'center', padding: scale(12), borderRadius: scale(12) },
+    failure: { marginHorizontal: scale(16), marginVertical: verticalScale(6) },
 });
 
 export default CampusTimelinePage;

@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, Image, ImageBackground, ScrollView, RefreshControl, Dimensions, TouchableWithoutFeedback, LayoutAnimation } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Image, ImageBackground, ScrollView, Dimensions, TouchableWithoutFeedback, LayoutAnimation } from 'react-native';
 
 // 引入本地工具
 import Text from '../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../components/ThemeContext';
-import { UM_API_TOKEN, UM_ORG } from '../../utils/pathMap';
+import { TideScrollView } from '../../components/TideRefresh';
+import Skeleton, { SkeletonBone } from '../../components/Skeleton';
+import { umOrgRequest } from './serviceRequests';
 import { openLink } from '../../utils/browser';
-import { trigger } from '../../utils/trigger';
 
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
-import axios from 'axios';
 import { t } from 'i18next';
 import Toast from 'react-native-simple-toast';
 import lodash from 'lodash';
@@ -26,7 +26,7 @@ const SKELETON_CARDS = [
 
 const UMOrgSkeleton = () => {
     const { theme } = useTheme();
-    const { white, tonal } = theme;
+    const { white, featuresScreen } = theme;
 
     return (
         <ScrollView
@@ -40,32 +40,20 @@ const UMOrgSkeleton = () => {
                     style={[styles.skeletonCard, { backgroundColor: white }]}>
                     <View style={styles.skeletonHeader}>
                         <View style={styles.skeletonTitleContainer}>
-                            <View style={[
-                                styles.skeletonTitle,
-                                { width: card.titleWidth, backgroundColor: tonal.primary15 },
-                            ]} />
-                            <View style={[
-                                styles.skeletonSubtitle,
-                                { width: card.subtitleWidth, backgroundColor: tonal.primary08 },
-                            ]} />
+                            <SkeletonBone width={card.titleWidth} style={styles.skeletonTitle} />
+                            <SkeletonBone muted width={card.subtitleWidth} style={styles.skeletonSubtitle} />
                         </View>
-                        <View style={[styles.skeletonSearchButton, { backgroundColor: tonal.primary15 }]} />
+                        <SkeletonBone style={styles.skeletonSearchButton} />
                     </View>
                     {card.subUnitWidths.map((width, subUnitIndex) => (
                         <View
                             key={`org-skeleton-${cardIndex}-subunit-${subUnitIndex}`}
                             style={[
                                 styles.skeletonSubUnit,
-                                { width, backgroundColor: tonal.primary08 },
+                                { width, backgroundColor: featuresScreen.divider },
                             ]}>
-                            <View style={[
-                                styles.skeletonSubUnitTitle,
-                                { backgroundColor: tonal.primary15 },
-                            ]} />
-                            <View style={[
-                                styles.skeletonSubUnitSubtitle,
-                                { backgroundColor: tonal.primary15 },
-                            ]} />
+                            <SkeletonBone style={styles.skeletonSubUnitTitle} />
+                            <SkeletonBone style={styles.skeletonSubUnitSubtitle} />
                         </View>
                     ))}
                 </View>
@@ -88,7 +76,6 @@ const OrgInfo = (props) => {
     };
 
     const openGoogleSearch = useCallback((query) => {
-        trigger();
         const searchUrl = `https://www.google.com/search?q=${encodeURIComponent('site:umall.one OR site:um.edu.mo ' + query)}`;
         openLink(searchUrl);
     }, [orgData]);
@@ -107,7 +94,6 @@ const OrgInfo = (props) => {
                 <TouchableOpacity style={{ width: '90%' }}
                     activeOpacity={0.8}
                     onPress={() => {
-                        trigger();
                         if (orgData.subUnit && orgData.subUnit.length > 1) {
                             toggleExpand();
                         } else {
@@ -118,7 +104,7 @@ const OrgInfo = (props) => {
                         {orgData.chinUnitName}
                         <Text style={{ color: isExpanded ? black.third : themeColor, fontSize: verticalScale(12) }}>{orgData.unitCode}</Text>
                         {orgData.subUnit && orgData.subUnit.length > 1 && (
-                            <Ionicons name={isExpanded ? 'chevron-down-outline' : 'chevron-up-outline'}
+                            <PhosphorFeatureIcon weight="regular" name={isExpanded ? 'caret-down' : 'caret-up'}
                                 size={scale(14)}
                                 color={isExpanded ? black.second : themeColor} />
                         )}
@@ -135,9 +121,10 @@ const OrgInfo = (props) => {
                         alignSelf: 'flex-start',
                     }}
                     onPress={() => openGoogleSearch(orgData.unitName)}>
-                    <Ionicons
-                        name="search-outline"
-                        style={{ color: black.second }}
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="search"
+                        color={black.second}
                         size={scale(18)} />
                 </TouchableOpacity>
             </View>
@@ -170,36 +157,36 @@ const OrgInfo = (props) => {
 
 const UMOrg = ({ navigation }) => {
     const { theme } = useTheme();
-    const { bg_color, white, black, themeColor } = theme;
+    const { bg_color, white, black } = theme;
 
     const [orgData, setOrgData] = useState([]);
     const [displayOrgData, setDisplayOrgData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
 
-    const controller = new AbortController();
+    const controllerRef = useRef(null);
     const searchBarRef = useRef(null);
 
     async function getUMOrg() {
+        controllerRef.current?.abort();
+        const { controller, promise } = umOrgRequest.take();
+        controllerRef.current = controller;
         try {
-            const res = await axios.get(UM_ORG, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
-                signal: controller.signal,
-            });
-
-            const data = res.data;
-            setOrgData(data._embedded);
-            setDisplayOrgData(data._embedded);
-            setTimeout(() => {
-                setLoading(false);
-            }, 100);
-        } catch (error) {
-            if (error.code == 'ERR_NETWORK' || error.code == 'ECONNABORTED') {
-                Toast.show('Network Error!');
+            const { rows, savedAt, stale } = await promise;
+            if (controller.signal.aborted) return;
+            setOrgData(rows);
+            setDisplayOrgData(rows);
+            if (stale) {
+                Toast.show(t('未能更新部門名錄，正顯示 {{time}} 的資料', {
+                    ns: 'common', time: new Date(savedAt).toLocaleString(),
+                }));
             }
+            setLoading(false);
+            return !stale;
+        } catch (error) {
+            if (controller.signal.aborted) return;
+            Toast.show(t('未能載入部門名錄，請稍後再試', { ns: 'common' }));
             setLoading(false);
         }
     }
@@ -208,7 +195,7 @@ const UMOrg = ({ navigation }) => {
         getUMOrg();
 
         return () => {
-            controller.abort();
+            controllerRef.current?.abort();
         };
     }, []);
 
@@ -230,9 +217,9 @@ const UMOrg = ({ navigation }) => {
                     setDisplayOrgData(orgData.filter(org => {
                         // 检查主组织的名称和代码
                         const matchesMainOrg =
-                            org.chinUnitName.toLowerCase().includes(converter(searchText)) ||
-                            org.unitName.toLowerCase().includes(searchText) ||
-                            org.unitCode.toLowerCase().includes(searchText);
+                            org.chinUnitName?.toLowerCase().includes(converter(searchText)) ||
+                            org.unitName?.toLowerCase().includes(searchText) ||
+                            org.unitCode?.toLowerCase().includes(searchText);
 
                         // 检查子组织的名称和代码
                         const matchesSubUnit =
@@ -241,9 +228,9 @@ const UMOrg = ({ navigation }) => {
                             org.subUnit.some(
                                 (subUnit) =>
                                     subUnit && (
-                                        subUnit.subUnitName.toLowerCase().includes(searchText) ||
-                                        subUnit.subUnitCode.toLowerCase().includes(searchText) ||
-                                        subUnit.chinSubUnitName.toLowerCase().includes(converter(searchText))
+                                        subUnit.subUnitName?.toLowerCase().includes(searchText) ||
+                                        subUnit.subUnitCode?.toLowerCase().includes(searchText) ||
+                                        subUnit.chinSubUnitName?.toLowerCase().includes(converter(searchText))
                                     ));
 
                         return matchesMainOrg || matchesSubUnit;
@@ -268,25 +255,24 @@ const UMOrg = ({ navigation }) => {
                         ) : null;
                     })}
                 </ScrollView>
-            ) : (<View style={{ alignItems: 'center' }}>
-                {loading ? (<UMOrgSkeleton />) : (
-                    <ScrollView refreshControl={
-                        <RefreshControl
-                            colors={[themeColor]}
-                            tintColor={themeColor}
-                            refreshing={loading}
-                            onRefresh={() => {
-                                setLoading(true);
-                                getUMOrg();
-                                if (searchBarRef.current) {
-                                    searchBarRef.current.clearText(); // 清空搜索框
-                                }
-                            }}
-                        />
-                    }>
+            ) : (<View style={{ flex: 1, alignItems: 'center' }}>
+                {loading ? (
+                    <Skeleton style={styles.skeletonList}>
+                        <UMOrgSkeleton />
+                    </Skeleton>
+                ) : (
+                    <TideScrollView
+                        tideContainerStyle={styles.skeletonList}
+                        contentContainerStyle={{ alignItems: 'center' }}
+                        refreshing={isRefreshing}
+                        onRefresh={() => {
+                            setIsRefreshing(true);
+                            searchBarRef.current?.clearText();
+                            return getUMOrg().finally(() => setIsRefreshing(false));
+                        }}>
                         <Text style={{ ...uiStyle, color: black.main }}>No results found</Text>
                         <Text style={{ ...uiStyle, color: black.main }}>Please try to refresh</Text>
-                    </ScrollView>
+                    </TideScrollView>
                 )}
             </View>)}
         </View>
@@ -303,7 +289,7 @@ const styles = StyleSheet.create({
     skeletonCard: {
         marginBottom: verticalScale(16),
         paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(10),
+        paddingTop: verticalScale(10),
         borderRadius: scale(8),
     },
     skeletonHeader: {

@@ -1,4 +1,6 @@
-jest.mock('../../../../../utils/pathMap', () => ({ CAMPUS_SANDBOX: false }));
+jest.mock('../../../../../utils/pathMap', () => ({
+    CAMPUS_SANDBOX: false, UM_EVENTS_API_BASE: '/api/v2/um-events',
+}));
 jest.mock('../../../../../utils/storageKits', () => ({
     getLocalStorage: jest.fn(),
     setLocalStorageSilently: jest.fn(),
@@ -17,7 +19,9 @@ test('公告分頁及綜合搜尋共用雙欄，切頁不重抓，搜尋詞不�
         id: 479216 + i, chi_subject: '水質測試結果', eng_subject: 'Water Quality Test Results',
         department: 'HSEO', published_date: '2026-12-16', 'bulletin-board': [i === 20 ? 'Staff bulletin board' : 'Student bulletin board'],
     }));
-    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => rows });
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true, headers: { get: () => '"merged"' }, json: async () => rows,
+    });
     try {
         const list = filterBulletins(await loadBulletins({ audience: 'all' }), '水質');
         const search = page => searchBulletins({ query: 'Water Quality HSEO', page, signal: { aborted: false } });
@@ -26,8 +30,8 @@ test('公告分頁及綜合搜尋共用雙欄，切頁不重抓，搜尋詞不�
         expect(first.hasMore).toBe(true);
         expect(second.hasMore).toBe(false);
         expect([...first.items, ...second.items]).toEqual(list);
-        expect(global.fetch).toHaveBeenCalledTimes(2);
-        expect(global.fetch.mock.calls[0][0]).not.toContain('Water');
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(global.fetch.mock.calls[0][0]).toBe('/api/v2/um-events/bulletins/?fresh=1');
         expect(bulletinTitle(second.items[0], 'tc')).toBe('水質測試結果');
         const navigation = {};
         openBulletin(navigation, second.items[0], 'home_search');

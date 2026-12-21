@@ -4,7 +4,6 @@ import { View, StyleSheet } from 'react-native';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import SearchHighlightText from './SearchHighlightText';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
@@ -106,7 +105,6 @@ const NewsCard = ({ data, type = 'news', language = 'en', searchQuery = '', toda
 
     // 點擊跳轉邏輯
     const handlePress = useCallback(() => {
-        trigger();
         setTimeout(() => {
             if (type === 'news') {
                 navigation.navigate('NewsDetail', { data });

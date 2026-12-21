@@ -1,12 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { verticalScale } from 'react-native-size-matters';
 
 import { useTheme } from '../../../../components/ThemeContext';
-import { useForeground } from '../../../../utils/useForeground';
+import { useCalendarActivity } from './useCalendarActivity';
 
 export const SKY_GAP = verticalScale(12);
 const MINUTE = 60000;
@@ -28,15 +27,14 @@ function coastTime(now) {
     };
 }
 
-export function useSummerCoast() {
+export function useSummerCoast(enabled = true) {
     const { theme } = useTheme();
-    const active = useForeground(useIsFocused());
     const initial = coastTime(Date.now());
     const [period, setPeriod] = useState(initial.period);
     const progress = useSharedValue(initial.progress);
 
-    useEffect(() => {
-        if (!active) {
+    useCalendarActivity(useCallback(() => {
+        if (!enabled) {
             return;
         }
         let timer;
@@ -49,7 +47,7 @@ export function useSummerCoast() {
         };
         update();
         return () => clearTimeout(timer);
-    }, [active, progress]);
+    }, [enabled, progress]));
 
     return { coast: theme.serviceCoast[period], progress };
 }

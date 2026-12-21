@@ -4,56 +4,42 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
-import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import {Calendar} from 'phosphor-react-native/src/icons/Calendar';
+import {CloudSlash} from 'phosphor-react-native/src/icons/CloudSlash';
+import {LinkBreak} from 'phosphor-react-native/src/icons/LinkBreak';
+import {LockKey} from 'phosphor-react-native/src/icons/LockKey';
+import {WarningCircle} from 'phosphor-react-native/src/icons/WarningCircle';
 import {scale, verticalScale} from 'react-native-size-matters';
 
-import Text from '../../../components/AppText';
-import ScalePressable from '../../../components/ScalePressable';
-import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
+import InlineRetry from '../../../components/InlineRetry';
+import PageState from '../../../components/PageState';
+import {useTheme} from '../../../components/ThemeContext';
+import Skeleton, {SkeletonBone} from '../../../components/Skeleton';
+import {teamScheduleRowStyles as rowStyles} from './TeamScheduleEventRow';
 
-/** 單列 skeleton，對齊 EventRow 大致高度 */
-export const TeamScheduleEventSkeleton = () => {
+/** 預覽沿用「我的」兩側圖標欄，完整列表則保留建立時間。 */
+export const TeamScheduleEventSkeleton = ({iconColumn}) => {
     const {theme} = useTheme();
-
+    const compact = Boolean(iconColumn);
     return (
-        <View
-            style={[
-                styles.skeletonRow,
-                {
-                    backgroundColor: theme.white,
-                    borderColor: theme.themeColorUltraLight,
-                },
-            ]}>
-            <View style={styles.skeletonContent}>
-                <View
-                    style={[
-                        styles.skeletonLine,
-                        styles.skeletonMetaLine,
-                        {backgroundColor: theme.tonal.primary15},
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.skeletonLine,
-                        styles.skeletonTitleLine,
-                        {backgroundColor: theme.tonal.primary15},
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.skeletonLine,
-                        styles.skeletonSubLine,
-                        {backgroundColor: theme.tonal.primary08},
-                    ]}
-                />
+        <View style={[
+            rowStyles.container,
+            compact ? rowStyles.compactContainer : styles.skeletonRow,
+            !compact && {backgroundColor: theme.white},
+        ]}>
+            {compact ? (
+                <View style={iconColumn}>
+                    <SkeletonBone width={scale(20)} height={scale(20)} />
+                </View>
+            ) : null}
+            <View style={[rowStyles.content, compact && rowStyles.compactContent]}>
+                {!compact ? <SkeletonBone muted width="28%" height={scale(10)} style={styles.skeletonMeta} /> : null}
+                <SkeletonBone width={compact ? '70%' : '78%'} height={scale(13)} />
+                <SkeletonBone muted width="52%" height={scale(10)} style={styles.skeletonSub} />
             </View>
-            <View
-                style={[
-                    styles.skeletonChevron,
-                    {backgroundColor: theme.tonal.primary08},
-                ]}
-            />
+            <View style={iconColumn}>
+                <SkeletonBone muted width={scale(14)} height={scale(14)} />
+            </View>
         </View>
     );
 };
@@ -65,148 +51,41 @@ export const TeamScheduleEventSkeleton = () => {
 export const TeamScheduleSkeletonList = ({rows = 3, style}) => {
     const count = Math.min(3, Math.max(2, rows));
     return (
-        <View style={style}>
+        <Skeleton style={style}>
             {Array.from({length: count}, (_, index) => (
                 <TeamScheduleEventSkeleton key={`team-schedule-skel-${index}`} />
             ))}
-        </View>
+        </Skeleton>
     );
 };
 
-/**
- * 全頁／區塊空狀態或錯誤大狀態
- */
-export const TeamScheduleFullState = ({
-    icon = 'calendar-blank-outline',
-    title,
-    description,
-    actionLabel,
-    onAction,
-    actionDisabled = false,
-}) => {
-    const {theme} = useTheme();
-
-    return (
-        <View style={styles.fullState}>
-            <View
-                style={[
-                    styles.stateIcon,
-                    {backgroundColor: theme.tonal.primary15},
-                ]}>
-                <MaterialCommunityIcons
-                    name={icon}
-                    size={scale(30)}
-                    color={theme.themeColor}
-                />
-            </View>
-            <Text style={[styles.stateTitle, {color: theme.black.main}]}>
-                {title}
-            </Text>
-            {description ? (
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        {color: theme.black.third},
-                    ]}>
-                    {description}
-                </Text>
-            ) : null}
-            {actionLabel && onAction ? (
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityState={{disabled: actionDisabled}}
-                    disabled={actionDisabled}
-                    onPress={() => {
-                        trigger();
-                        onAction();
-                    }}
-                    style={[
-                        styles.stateButton,
-                        {
-                            backgroundColor: actionDisabled
-                                ? theme.tonal.primary30
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.stateButtonText,
-                            {
-                                color: actionDisabled
-                                    ? theme.black.third
-                                    : theme.trueWhite,
-                            },
-                        ]}>
-                        {actionLabel}
-                    </Text>
-                </ScalePressable>
-            ) : null}
-        </View>
-    );
+const stateIcons = {
+    'calendar-blank-outline': Calendar,
+    'cloud-off-outline': CloudSlash,
+    'link-off': LinkBreak,
+    'account-lock-outline': LockKey,
+    'alert-circle-outline': WarningCircle,
 };
 
+export function teamLoadErrorMessage(error, t) {
+    if (['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error?.code) || !error?.message) {
+        return t('請檢查網絡後再試。', {ns: 'harbor'});
+    }
+    return error.message;
+}
+
+/** 全頁／區塊空狀態或錯誤大狀態 */
+export const TeamScheduleFullState = ({icon, ...props}) => (
+    <PageState
+        {...props}
+        icon={stateIcons[icon] || Calendar}
+        tone={icon === 'calendar-blank-outline' ? 'green' : 'orange'}
+    />
+);
 /**
  * 區塊內錯誤＋重試（不遮住 Harbor 個人資料）
  */
-export const TeamScheduleInlineError = ({
-    message,
-    actionLabel,
-    onRetry,
-    disabled = false,
-}) => {
-    const {theme} = useTheme();
-
-    return (
-        <View
-            style={[
-                styles.inlineRetry,
-                {
-                    backgroundColor: theme.tonal.unread15,
-                    borderColor: theme.tonal.unread30,
-                },
-            ]}>
-            <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={scale(18)}
-                color={theme.unread}
-            />
-            <Text
-                numberOfLines={2}
-                style={[styles.inlineRetryText, {color: theme.black.second}]}>
-                {message}
-            </Text>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityState={{disabled}}
-                disabled={disabled}
-                hitSlop={scale(8)}
-                onPress={() => {
-                    trigger();
-                    onRetry();
-                }}
-                style={[
-                    styles.inlineRetryButton,
-                    {
-                        backgroundColor: disabled
-                          ? theme.tonal.primary08
-                          : theme.tonal.primary15,
-                    },
-                ]}>
-                <Text
-                    style={[
-                        styles.inlineRetryButtonText,
-                        {
-                            color: disabled
-                                ? theme.black.third
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    {actionLabel}
-                </Text>
-            </ScalePressable>
-        </View>
-    );
-};
+export const TeamScheduleInlineError = InlineRetry;
 
 /**
  * 依 variant 渲染狀態（skeleton／empty／error）
@@ -255,108 +134,14 @@ const TeamScheduleStateView = ({
 
 const styles = StyleSheet.create({
     skeletonRow: {
-        minHeight: verticalScale(72),
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(14),
-        marginBottom: verticalScale(8),
-        paddingHorizontal: scale(14),
-        paddingVertical: verticalScale(12),
+        borderRadius: scale(16),
+        marginBottom: verticalScale(10),
     },
-    skeletonContent: {
-        flex: 1,
-        minWidth: 0,
+    skeletonMeta: {
+        marginBottom: verticalScale(6),
     },
-    skeletonLine: {
-        borderRadius: scale(6),
-    },
-    skeletonMetaLine: {
-        width: '28%',
-        height: verticalScale(8),
-    },
-    skeletonTitleLine: {
-        width: '78%',
-        height: verticalScale(12),
-        marginTop: verticalScale(8),
-    },
-    skeletonSubLine: {
-        width: '52%',
-        height: verticalScale(8),
-        marginTop: verticalScale(8),
-    },
-    skeletonChevron: {
-        width: scale(14),
-        height: scale(14),
-        borderRadius: scale(4),
-        marginLeft: scale(10),
-    },
-    fullState: {
-        minHeight: verticalScale(180),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(24),
-        paddingVertical: verticalScale(24),
-    },
-    stateIcon: {
-        width: scale(58),
-        height: scale(58),
-        borderRadius: scale(20),
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: verticalScale(12),
-    },
-    stateTitle: {
-        ...uiStyle.defaultText,
-        fontSize: scale(15),
-        fontWeight: '700',
-        textAlign: 'center',
-    },
-    stateDescription: {
-        ...uiStyle.defaultText,
-        maxWidth: scale(280),
-        fontSize: scale(12),
-        lineHeight: scale(18),
-        textAlign: 'center',
+    skeletonSub: {
         marginTop: verticalScale(6),
-    },
-    stateButton: {
-        minWidth: scale(120),
-        alignItems: 'center',
-        borderRadius: scale(11),
-        marginTop: verticalScale(14),
-        paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(9),
-    },
-    stateButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
-    },
-    inlineRetry: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(12),
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: scale(11),
-        paddingVertical: verticalScale(9),
-    },
-    inlineRetryText: {
-        ...uiStyle.defaultText,
-        flex: 1,
-        fontSize: scale(11),
-        lineHeight: scale(16),
-        marginHorizontal: scale(8),
-    },
-    inlineRetryButton: {
-        borderRadius: scale(8),
-        paddingHorizontal: scale(9),
-        paddingVertical: verticalScale(6),
-    },
-    inlineRetryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
 });
 

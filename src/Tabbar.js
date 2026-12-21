@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 // 原生 Tab Bar 元件，iOS 使用下方實作，Android 使用上方實作
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeBottomTabNavigator } from '@react-navigation/bottom-tabs/unstable';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 
 import FeaturesScreen from './pages/TabbarPages/features';
 import NewsScreen from './pages/TabbarPages/info';
@@ -24,12 +25,12 @@ import { ChatCircleDots } from 'phosphor-react-native/src/icons/ChatCircleDots';
 import { Newspaper } from 'phosphor-react-native/src/icons/Newspaper';
 import { SquaresFour } from 'phosphor-react-native/src/icons/SquaresFour';
 import { UserCircle } from 'phosphor-react-native/src/icons/UserCircle';
-import { trigger } from './utils/trigger';
 import { uiStyle } from './components/ThemeContext';
 import { isLiquidGlassSupported } from './utils/glassEffect';
 import { useWindowSizeClass } from './utils/windowSizeClass';
 import { createTabNativeStack } from './navigation/createTabNativeStack';
-import { COURSE_HOME_ROUTE } from './utils/courseNavigation';
+import { TAB_HOME } from './navigation/tabRoutes';
+import { useAppReducedMotion } from './contexts/ReducedMotionContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
 import { useAppUpdate } from './contexts/AppUpdateContext';
 import { fetchHarborForumBadgeSnapshot } from './utils/harbor/harborApi';
@@ -54,49 +55,38 @@ const tabIconDescription = {
     MyTabbar: '我的',
 };
 
-// 頁面元件映射（插入順序決定底部 Tab 由左至右排列）
-const tabScreen = {
-    NewsTabbar: NewsScreen,
-    ForumTabbar: ForumPage,
-    // 搵課與課表模擬已合併為 CourseTab 內的兩個段落
-    CourseTab: CourseTab,
-    FeaturesTabbar: FeaturesScreen,
-    MyTabbar: MyScreen,
-};
-
-// iOS 需要原生 UINavigationBar 的 1 級 Tab 各自包一層單頁 Native Stack（論壇在 Drawer 內建）；
-// 2 級頁統一由外層 Root Stack（src/Nav.js）承接，「我的」頁無原生頂欄直接掛載
+// 在元件外建立各分頁的導覽棧，更新角標或切換主題時保留返回歷史。
 const NewsNativeStack = createTabNativeStack({
-    homeRouteName: 'NewsHome',
+    tab: 'NewsTabbar',
     HomeComponent: NewsScreen,
-    getHomeOptions: () => ({ headerShown: true }),
 });
 const CourseNativeStack = createTabNativeStack({
-    homeRouteName: COURSE_HOME_ROUTE,
+    tab: 'CourseTab',
     HomeComponent: CourseTab,
     getHomeOptions: ({ isLarge }) => ({ headerShown: !isLarge }),
 });
 const FeaturesNativeStack = createTabNativeStack({
-    homeRouteName: 'FeaturesHome',
+    tab: 'FeaturesTabbar',
     HomeComponent: FeaturesScreen,
-    getHomeOptions: () => ({ headerShown: true }),
+});
+const MyNativeStack = createTabNativeStack({
+    tab: 'MyTabbar',
+    HomeComponent: MyScreen,
+    getHomeOptions: () => ({ headerShown: false }),
 });
 
-const iosTabScreen = {
+const tabScreen = {
     NewsTabbar: NewsNativeStack,
     ForumTabbar: ForumPage,
     CourseTab: CourseNativeStack,
     FeaturesTabbar: FeaturesNativeStack,
-    MyTabbar: MyScreen,
+    MyTabbar: MyNativeStack,
 };
 
 const IPAD_FLOATING_TAB_BAR_FALLBACK_HEIGHT = 50;
 
 const IOSNativeTabScreen = props => {
-    // 僅液態玻璃 iOS 使用單頁 Native Stack 頂欄；其餘 iOS 與 Android 一致走 JS 自訂標題列
-    const Screen = isLiquidGlassSupported
-        ? iosTabScreen[props.route.name]
-        : tabScreen[props.route.name];
+    const Screen = tabScreen[props.route.name];
     const parentInsets = useSafeAreaInsets();
     const [tabTopInset, setTabTopInset] = useState(parentInsets.top);
     const { isLarge } = useWindowSizeClass();
@@ -191,15 +181,23 @@ const ANDROID_TAB_ICON_SIZE = 24;
 /**
  * 取得 Tab Bar 樣式（iOS 勿硬編碼純白，深色模式下會與主題脫節）
  */
-const getTabBarStyle = (theme, insets) => {
+const getTabBarStyle = (theme, insets, route) => {
+    // 只看分頁棧的直接子頁，抽屜和選課段落仍屬首頁。
+    const screen = getFocusedRouteNameFromRoute(route);
+    // 卡片浮在推薦頁上方，拖動時仍看見原來的底欄。
+    const hidden = screen && screen !== TAB_HOME[route.name] && screen !== 'HomeCardDetail';
     if (Platform.OS === 'ios') {
         return {
-            // 液態玻璃 + translucent 時由系統材質呈現；否則與頁面背景一致
+            // 顯隱時保留同一套外觀，避免轉場途中切回系統預設底色。
+            ...(hidden && { display: 'none' }),
             backgroundColor: isLiquidGlassSupported
                 ? 'transparent'
                 : theme.bg_color,
             borderTopWidth: 0,
         };
+    }
+    if (hidden) {
+        return { display: 'none' };
     }
     // 部分機型 insets.bottom 偏小甚至為 0，但仍有手勢白條，需保底
     const bottomInset = Math.max(
@@ -233,6 +231,7 @@ class IOSTabbar {
         useSidebar,
         badges,
         badgeListeners,
+        reducedMotion,
     ) {
         this.Tabs = IOSNativeTabs;
         this.theme = theme;
@@ -283,7 +282,9 @@ class IOSTabbar {
                         },
                         tabBarActiveTintColor: theme.themeColor,
                         tabBarInactiveTintColor: theme.black.main,
-                        tabBarStyle: getTabBarStyle(theme, insets),
+                        tabBarStyle: getTabBarStyle(theme, insets, route),
+                        // 傳統底欄的垂直動畫會與頁面推入重疊，返回後才滑回畫面。
+                        tabBarVisibilityAnimationEnabled: isLiquidGlassSupported && !reducedMotion,
                         translucent: isLiquidGlassSupported ? true : false,
                         tabBarIcon: ({ focused }) =>
                             this.getTabbarIcon(route.name, focused),
@@ -292,8 +293,7 @@ class IOSTabbar {
                             ? 'tabSidebar'
                             : 'tabBar',
                         tabBarMinimizeBehavior: 'none',
-                    })}
-                    hapticFeedbackEnabled={true}>
+                    })}>
                     {Object.keys(tabScreen).map(name =>
                         this.createTabScreen(name),
                     )}
@@ -349,7 +349,6 @@ class AndroidTabbar {
                     }}
                     listeners={() => ({
                         tabPress: event => {
-                            trigger();
                             listeners?.tabPress?.(event);
                         },
                         ...(listeners?.focus ? { focus: listeners.focus } : {}),
@@ -364,7 +363,7 @@ class AndroidTabbar {
             return (
                 <View style={{ flex: 1, backgroundColor: theme.bg_color }}>
                     <this.Tabs.Navigator
-                        screenOptions={{
+                        screenOptions={({ route }) => ({
                             headerShown: false,
                             // 對齊 iOS：icon 與文字貼緊；底部空隙只留給系統手勢條
                             tabBarLabelStyle: {
@@ -387,8 +386,8 @@ class AndroidTabbar {
                             },
                             tabBarActiveTintColor: theme.themeColor,
                             tabBarInactiveTintColor: theme.black.main,
-                            tabBarStyle: getTabBarStyle(theme, insets),
-                        }}
+                            tabBarStyle: getTabBarStyle(theme, insets, route),
+                        })}
                         initialRouteName={'NewsTabbar'}>
                         {Object.keys(tabScreen).map(name =>
                             this.createTabScreen(name),
@@ -411,6 +410,7 @@ export const tabbarFactory = (
     useSidebar,
     badges,
     badgeListeners,
+    reducedMotion,
 ) => {
     let tabbarClass = null;
     if (platform === 'ios') {
@@ -428,11 +428,13 @@ export const tabbarFactory = (
         useSidebar,
         badges,
         badgeListeners,
+        reducedMotion,
     ).createTabbar();
 };
 
 const Tabbar = () => {
     const { theme } = useTheme();
+    const reducedMotion = useAppReducedMotion();
     const { hasUpdate } = useAppUpdate();
     const { t } = useTranslation(['common', 'home']);
     const { width, height } = useWindowDimensions();
@@ -709,6 +711,7 @@ const Tabbar = () => {
         useSidebar,
         badges,
         badgeListeners,
+        reducedMotion,
     );
 
     return TabbarComponent;

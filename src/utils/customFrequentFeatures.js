@@ -35,6 +35,9 @@ export const sanitizeCustomFrequentKeys = keys => {
  */
 export const getCustomFrequentFeatureKeys = async () => {
     const stored = await getLocalStorage(CUSTOM_FREQUENT_FEATURES_STORAGE_KEY);
+    if (stored instanceof Error) {
+        throw stored;
+    }
     if (stored === null || stored === undefined) {
         return [...DEFAULT_FREQUENT_FEATURE_KEYS];
     }
@@ -48,8 +51,66 @@ export const getCustomFrequentFeatureKeys = async () => {
  */
 export const saveCustomFrequentFeatureKeys = async keys => {
     const sanitized = sanitizeCustomFrequentKeys(keys);
-    await setLocalStorage(CUSTOM_FREQUENT_FEATURES_STORAGE_KEY, sanitized);
+    const result = await setLocalStorage(CUSTOM_FREQUENT_FEATURES_STORAGE_KEY, sanitized);
+    if (result !== 'ok') {
+        throw result;
+    }
     return sanitized;
+};
+
+// null 表示尚未讀取，空陣列則表示使用者已清空常用服務。
+let currentKeys = null;
+let savedKeys = null;
+let pendingRead = null;
+let pendingWrite = Promise.resolve();
+const listeners = new Set();
+
+export const getFrequentFeaturesSnapshot = () => currentKeys;
+
+export const subscribeFrequentFeatures = listener => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+};
+
+const publishKeys = keys => {
+    currentKeys = keys;
+    listeners.forEach(listener => listener());
+};
+
+const loadFrequentFeatures = () => {
+    if (!pendingRead) {
+        pendingRead = getCustomFrequentFeatureKeys().then(keys => {
+            savedKeys = keys;
+            publishKeys(keys);
+        }).finally(() => {
+            pendingRead = null;
+        });
+    }
+    return pendingRead;
+};
+
+export const preloadFrequentFeatures = () => {
+    if (currentKeys !== null || pendingRead) return;
+    loadFrequentFeatures().catch(() => {
+        // 保留未讀取狀態，下次進入服務頁或編輯時重試。
+    });
+};
+
+// 即時更新畫面，連續編輯依序寫入。只有最後一次失敗才回退並通知使用者。
+export const updateFrequentFeatures = async change => {
+    if (currentKeys === null) await loadFrequentFeatures();
+    const next = change(currentKeys);
+    publishKeys(next);
+    const write = pendingWrite.then(() => saveCustomFrequentFeatureKeys(next));
+    pendingWrite = write.catch(() => {}); // 前一次失敗不影響下一次寫入。
+    try {
+        savedKeys = await write;
+    } catch (error) {
+        if (currentKeys !== next) return false;
+        publishKeys(savedKeys);
+        throw error;
+    }
+    return currentKeys === next;
 };
 
 /**

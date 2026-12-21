@@ -34,6 +34,16 @@ if (systemLanguageCode === 'zh') {
 }
 
 
+// i18next 不會等候 cacheUserLanguage，設置頁要先確定寫入成功才切換語言。
+let savedLanguage;
+export const saveLanguagePreference = async language => {
+    const result = await setLocalStorageSilently('language', language);
+    if (result === 'ok') {
+        savedLanguage = language;
+    }
+    return result;
+};
+
 // 語言檢測插件，用於存入緩存
 const languageDetector = {
     type: 'languageDetector',
@@ -51,8 +61,8 @@ const languageDetector = {
     },
     init: () => { },
     cacheUserLanguage: (language) => {
-        if (SUPPORTED_LANGUAGES.includes(language)) {
-            setLocalStorageSilently('language', language);
+        if (SUPPORTED_LANGUAGES.includes(language) && language !== savedLanguage) {
+            saveLanguagePreference(language);
         }
     },
 };

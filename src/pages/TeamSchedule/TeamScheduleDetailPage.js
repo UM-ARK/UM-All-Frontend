@@ -7,8 +7,6 @@ import {
     Alert,
     Platform,
     Pressable,
-    RefreshControl,
-    ScrollView,
     StyleSheet,
     Switch,
     View,
@@ -23,14 +21,15 @@ import moment from 'moment-timezone';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Ionicons from '@react-native-vector-icons/ionicons';
 
 import {useAppShare} from '../../contexts/AppShareContext';
 import {useHarborSession} from '../../contexts/HarborSessionContext';
 import {useSchedulingSession} from '../../contexts/SchedulingSessionContext';
 import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
+import SheetActionButton from '../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
+import {TideScrollView} from '../../components/TideRefresh';
 import SegmentedTabControl from '../../components/SegmentedTabControl';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {
@@ -57,7 +56,6 @@ import {
     normalizeAvailability,
 } from '../../utils/scheduling/schedulingModels';
 import {getLocalStorage, setLocalStorage} from '../../utils/storageKits';
-import {buildTeamInviteShareMessage} from '../../utils/scheduling/teamInviteLink';
 import {trigger} from '../../utils/trigger';
 import AvailabilityEditorFooter from './components/AvailabilityEditorFooter';
 import AvailabilityLegend from './components/AvailabilityLegend';
@@ -368,18 +366,18 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         if (editor.isEditing || isPullRefreshing) {
             return;
         }
-        trigger();
         setIsPullRefreshing(true);
         try {
             const shouldRefreshShared =
                 scheduleMode === 'shared' ||
                 loadedSharedTimetableEventRef.current === eventId;
-            await Promise.allSettled([
+            const results = await Promise.allSettled([
                 refresh(),
                 shouldRefreshShared
                     ? loadSharedTimetables({force: true})
                     : Promise.resolve(true),
             ]);
+            return results.every(result => result.status === 'fulfilled' && result.value);
         } finally {
             setIsPullRefreshing(false);
         }
@@ -460,7 +458,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         if (!ALLOWED_SLOT_MINUTES.includes(nextSlotMinutes)) {
             return;
         }
-        trigger();
         setDisplaySlotMinutes(nextSlotMinutes);
         setLocalStorage(
             DISPLAY_SLOT_MINUTES_STORAGE_KEY,
@@ -482,13 +479,11 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                 {
                     text: t('繼續編輯'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('放棄修改'),
                     style: 'destructive',
                     onPress: () => {
-                        trigger();
                         editor.discardEdit();
                         allowLeaveRef.current = true;
                         navigation.dispatch(data.action);
@@ -655,7 +650,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const handleSuggestionPress = useCallback(
         suggestion => {
-            trigger();
             if (!Number.isInteger(suggestion?.startMinute)) {
                 return;
             }
@@ -705,7 +699,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const handleCoursePrefillChange = useCallback(
         enabled => {
-            trigger(enabled ? 'toggleOn' : 'toggleOff');
             if (enabled) {
                 applyCoursePrefill();
                 return;
@@ -745,6 +738,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             return;
         }
         if (result.code === 'revision_conflict') {
+            trigger('error');
             Alert.alert(
                 t('時間衝突'),
                 t('另一部裝置已更新你的時間，請重新檢查後再儲存。'),
@@ -752,7 +746,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {
                         text: t('採用最新版本'),
                         onPress: () => {
-                            trigger();
                             editor.adoptServerAvailability();
                         },
                     },
@@ -760,7 +753,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         text: t('繼續編輯'),
                         style: 'cancel',
                         onPress: () => {
-                            trigger();
                             editor.keepEditingAfterConflict();
                         },
                     },
@@ -775,7 +767,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [editor, myAvailability, t]);
 
     const handleLogin = useCallback(async () => {
-        trigger();
         try {
             // 登入 intent 絕不可帶 invite
             await login({
@@ -788,7 +779,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [eventId, login]);
 
     const openEditBasics = useCallback(() => {
-        trigger();
         navigation.navigate('TeamScheduleEdit', {
             eventId,
             title: event?.title || '',
@@ -809,7 +799,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [navigation, route?.params?.editedBasics, updateDetailEvent]);
 
     const toggleEventStatus = useCallback(() => {
-        trigger();
         const next = event?.status === 'closed' ? 'active' : 'closed';
         const title =
             next === 'closed' ? t('關閉活動？') : t('重新開啟活動？');
@@ -818,11 +807,10 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                 ? t('關閉後全員唯讀且不能加入。')
                 : t('重新開啟後成員可再次填寫時間。');
         Alert.alert(title, message, [
-            {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+            {text: t('取消'), style: 'cancel'},
             {
                 text: t('確定'),
                 onPress: async () => {
-                    trigger();
                     setActionBusy(true);
                     try {
                         const data = await updateTeamEvent(eventId, {
@@ -859,17 +847,15 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [event, eventId, t, updateDetailEvent]);
 
     const handleDelete = useCallback(() => {
-        trigger();
         Alert.alert(
             t('永久刪除活動？'),
             t('此操作無法復原，所有成員的時間資料都會被刪除。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('永久刪除'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setActionBusy(true);
                         try {
                             await deleteTeamEvent(eventId);
@@ -898,17 +884,15 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
     }, [eventId, navigation, t]);
 
     const handleLeave = useCallback(() => {
-        trigger();
         Alert.alert(
             t('退出活動？'),
             t('退出後你的可用時間會被刪除。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('退出活動'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setActionBusy(true);
                         try {
                             await leaveTeamEvent(eventId);
@@ -938,6 +922,16 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const isOwner = membership?.role === 'owner';
     const eventClosed = event?.status === 'closed';
+    const inviteSummary = useMemo(() => {
+        const zone = event?.timezone || 'Asia/Macau';
+        const deadline = event?.responseDeadlineAt && moment.tz(event.responseDeadlineAt, zone);
+        return [
+            deadline && deadline.isValid() && t('回覆截止：{{time}}', {
+                time: deadline.format('YYYY.MM.DD HH:mm z'),
+            }),
+            t('請用瀏覽器開啟下方連結，或於組隊頁手動貼上即可加入。'),
+        ].filter(Boolean).join(' · ');
+    }, [event?.responseDeadlineAt, event?.timezone, t]);
     const isFavorite = favoriteEventIds.includes(eventId);
 
     const handleShareInvite = useCallback(() => {
@@ -957,23 +951,16 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
             Alert.alert(t('無法分享'), t('暫時無法取得邀請連結。'));
             return;
         }
-        const message = buildTeamInviteShareMessage({
-            title: event?.title,
-            url,
-            hint: t(
-                '請用瀏覽器開啟下方連結，或於組隊頁手動貼上即可加入。',
-            ),
-        });
         openShare({
-            title: event?.title || '',
+            title: event?.title || t('組隊活動'),
             url,
-            message,
+            summary: inviteSummary,
             teamInviteSource: 'detail_header',
         });
         logToFirebase('team_schedule_invite_share_open', {
             source: 'detail_header',
         });
-    }, [event?.title, eventClosed, eventId, inviteLink, openShare, t]);
+    }, [event?.title, eventClosed, eventId, inviteLink, inviteSummary, openShare, t]);
 
     const menuActions = useMemo(() => {
         if (isInvitePending || phase !== 'ready' || !event) {
@@ -1075,7 +1062,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
 
     const runMenuAction = useCallback(
         id => {
-            trigger();
             switch (id) {
                 case 'favorite':
                     toggleFavorite(eventId);
@@ -1133,10 +1119,10 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                               style={styles.headerMore}>
                               <Pressable
                                   hitSlop={scale(8)}
-                                  onPress={() => trigger()}
                                   style={styles.headerMore}>
-                                  <Ionicons
-                                      name="ellipsis-horizontal"
+                                  <PhosphorFeatureIcon
+                                      weight="bold"
+                                      name="dots-three"
                                       size={scale(20)}
                                       color={theme.black.main}
                                   />
@@ -1268,10 +1254,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     {backgroundColor: theme.bg_color},
                     statePad,
                 ]}>
-                <ActivityIndicator color={theme.themeColor} size="large" />
-                <Text style={[styles.joiningText, {color: theme.black.third}]}>
-                    {t('正在加入組隊…')}
-                </Text>
+                <TeamScheduleFullState loading description={t('正在加入組隊…')} />
             </View>
         );
     }
@@ -1288,25 +1271,12 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     styles.container,
                     {backgroundColor: theme.bg_color},
                 ]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={refreshProgressOffset}
-                            onRefresh={() => {
-                                trigger();
-                                if (canRetry) {
-                                    retryJoin().catch(() => {});
-                                } else {
-                                    refresh();
-                                }
-                            }}
-                        />
-                    }>
+                    refreshing={isRefreshing}
+                    progressViewOffset={refreshProgressOffset}
+                    onRefresh={() => canRetry ? retryJoin().catch(() => false) : refresh()}>
                     <TeamScheduleFullState
                         icon="link-off"
                         title={t('組隊邀請')}
@@ -1320,7 +1290,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                             }
                         }}
                     />
-                </ScrollView>
+                </TideScrollView>
             </View>
         );
     }
@@ -1332,26 +1302,14 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     styles.container,
                     {backgroundColor: theme.bg_color},
                 ]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={refreshProgressOffset}
-                            onRefresh={() => {
-                                trigger();
-                                refresh();
-                            }}
-                        />
-                    }>
-                    <ActivityIndicator
-                        color={theme.themeColor}
-                        size="large"
-                    />
-                </ScrollView>
+                    refreshing={isRefreshing}
+                    progressViewOffset={refreshProgressOffset}
+                    onRefresh={refresh}>
+                    <TeamScheduleFullState loading />
+                </TideScrollView>
             </View>
         );
     }
@@ -1363,28 +1321,19 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                     styles.container,
                     {backgroundColor: theme.bg_color},
                 ]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.centerGrow, statePad]}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            tintColor={theme.themeColor}
-                            colors={[theme.themeColor]}
-                            progressViewOffset={refreshProgressOffset}
-                            onRefresh={() => {
-                                trigger();
-                                refresh();
-                            }}
-                        />
-                    }>
+                    refreshing={isRefreshing}
+                    progressViewOffset={refreshProgressOffset}
+                    onRefresh={refresh}>
                     <TeamScheduleFullState
                         icon="alert-circle-outline"
                         title={errorMessageForCode(error?.code, t)}
                         actionLabel={t('重試')}
                         onAction={() => refresh()}
                     />
-                </ScrollView>
+                </TideScrollView>
             </View>
         );
     }
@@ -1410,53 +1359,47 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
         ? {
               title: t('正在載入小組課表…'),
               hint: null,
-              icon: 'hourglass-outline',
+              icon: 'hourglass-medium',
           }
         : sharedTimetables.phase === 'error'
           ? {
                 title: t('暫時無法載入小組課表。'),
                 hint: null,
-                icon: 'alert-circle-outline',
+                icon: 'warning-circle',
             }
           : isSharedTimetableOutdated
             ? {
                   title: t('我的課表共享'),
                   hint: t('本機課表已有變更，點此更新'),
-                  icon: 'alert-circle-outline',
+                  icon: 'warning-circle',
               }
           : mySharingLevel === 'course_identity'
             ? {
                   title: t('我的課表共享'),
                   hint: t('共享 Course Code + Section'),
-                  icon: 'school-outline',
+                  icon: 'graduation-cap',
               }
             : mySharingLevel === 'time_only'
               ? {
                     title: t('我的課表共享'),
                     hint: t('只共享上課時間'),
-                    icon: 'time-outline',
+                    icon: 'clock',
                 }
               : {
                     title: t('我的課表共享'),
                     hint: t('尚未共享課表'),
-                    icon: 'calendar-outline',
+                    icon: 'calendar',
                 };
 
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
-            <ScrollView
+            <TideScrollView
                 contentInsetAdjustmentBehavior="never"
                 contentContainerStyle={contentPad}
                 scrollEnabled={!isPainting}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing || isPullRefreshing}
-                        onRefresh={handlePullRefresh}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        progressViewOffset={refreshProgressOffset}
-                    />
-                }>
+                refreshing={isRefreshing || isPullRefreshing}
+                onRefresh={editor.isEditing ? undefined : handlePullRefresh}
+                progressViewOffset={refreshProgressOffset}>
                 <TeamScheduleEventHeader
                     event={event}
                     membership={membership}
@@ -1491,11 +1434,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         ]}
                         selectedIndex={scheduleMode === 'shared' ? 1 : 0}
                         onChange={index => {
-                            trigger(
-                                (scheduleMode === 'shared' ? 1 : 0) === index
-                                    ? 'tap'
-                                    : 'selection',
-                            );
                             handleScheduleModeChange(index);
                         }}
                         raisedTrack
@@ -1697,7 +1635,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         <ScalePressable
                             accessibilityRole="button"
                             onPress={() => {
-                                trigger();
                                 setSharedTimetableSheetVisible(true);
                             }}
                             style={[
@@ -1707,7 +1644,8 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                 },
                             ]}>
                             <View style={styles.sharedTimetableStatusIcon}>
-                                <Ionicons
+                                <PhosphorFeatureIcon
+                                    weight="regular"
                                     name={mySharingStatus.icon}
                                     color={
                                         isSharedTimetableOutdated
@@ -1739,8 +1677,9 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                     </Text>
                                 ) : null}
                             </View>
-                            <Ionicons
-                                name="chevron-forward"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-right"
                                 color={
                                     isSharedTimetableOutdated
                                         ? theme.unread
@@ -1795,7 +1734,6 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                                         accessibilityLabel={name}
                                         disabled={!canOpenProfile}
                                         onPress={() => {
-                                            trigger();
                                             openHarborProfile(member.username);
                                         }}
                                         style={({pressed}) => [
@@ -1859,7 +1797,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                         style={{marginTop: verticalScale(12)}}
                     />
                 ) : null}
-            </ScrollView>
+            </TideScrollView>
 
             {showEditCta ? (
                 <View
@@ -1873,34 +1811,11 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                             ),
                         },
                     ]}>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            trigger();
-                            editor.enterEdit();
-                        }}
-                        style={[
-                            styles.editCta,
-                            {
-                                backgroundColor: theme.white,
-                            },
-                            theme.viewShadow,
-                        ]}>
-                        <PhosphorFeatureIcon
-                            name="pencil-simple"
-                            size={scale(17)}
-                            color={theme.themeColor}
-                        />
-                        <Text
-                            style={[
-                                styles.editCtaText,
-                                {color: theme.accentForeground},
-                            ]}>
-                            {hasSubmitted
-                                ? t('修改我的時間')
-                                : t('填寫我的時間')}
-                        </Text>
-                    </ScalePressable>
+                    <SheetActionButton
+                        label={hasSubmitted ? t('修改我的時間') : t('填寫我的時間')}
+                        leadingIcon={<PhosphorFeatureIcon name="pencil-simple" size={scale(17)} color={theme.trueWhite} />}
+                        onPress={() => editor.enterEdit()}
+                    />
                 </View>
             ) : null}
 
@@ -1937,6 +1852,7 @@ const TeamScheduleDetailPage = ({navigation, route}) => {
                 visible={inviteSheetVisible}
                 eventId={eventId}
                 eventTitle={event?.title}
+                inviteSummary={inviteSummary}
                 eventStatus={event?.status}
                 initialInviteLink={inviteLink}
                 onInviteChange={updateInviteLink}
@@ -1969,11 +1885,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: scale(14),
-    },
-    joiningText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        marginTop: verticalScale(12),
     },
     section: {
         marginTop: verticalScale(14),
@@ -2059,21 +1970,6 @@ const styles = StyleSheet.create({
     editCtaBar: {
         paddingHorizontal: scale(14),
         paddingTop: verticalScale(10),
-    },
-    editCta: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        flexDirection: 'row',
-        gap: scale(6),
-        justifyContent: 'center',
-        minHeight: verticalScale(42),
-        paddingVertical: verticalScale(10),
-    },
-    editCtaText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
     sharedTimetableCta: {
         alignItems: 'center',

@@ -8,25 +8,15 @@ import {
     navigateToCourseTab,
 } from '../courseNavigation';
 
-let mockIsLiquidGlassSupported = false;
-
-jest.mock('../glassEffect', () => ({
-    get isLiquidGlassSupported() {
-        return mockIsLiquidGlassSupported;
-    },
-}));
-
 describe('navigateToCourseTab', () => {
     const originalOS = Platform.OS;
 
     afterEach(() => {
         Platform.OS = originalOS;
-        mockIsLiquidGlassSupported = false;
     });
 
-    it('液態玻璃 iOS 經由 CourseHome 嵌套跳轉至指定選課段落並透傳參數', () => {
-        Platform.OS = 'ios';
-        mockIsLiquidGlassSupported = true;
+    it.each(['ios', 'android'])('%s 經由 CourseHome 跳轉至指定選課段落並透傳參數', os => {
+        Platform.OS = os;
         const navigate = jest.fn();
 
         navigateToCourseTab(
@@ -38,6 +28,7 @@ describe('navigateToCourseTab', () => {
             screen: COURSE_TAB_ROUTE,
             params: {
                 screen: COURSE_HOME_ROUTE,
+                pop: true,
                 params: {
                     screen: COURSE_TIMETABLE_SEGMENT,
                     params: {
@@ -46,12 +37,11 @@ describe('navigateToCourseTab', () => {
                     },
                 },
             },
-        });
+        }, { pop: true });
     });
 
-    it('非液態玻璃 iOS 直接跳轉至選課段落，不經過不存在的 CourseHome', () => {
-        Platform.OS = 'ios';
-        mockIsLiquidGlassSupported = false;
+    it('Android 回到原有課表時保留要加入的課節', () => {
+        Platform.OS = 'android';
         const navigate = jest.fn();
 
         navigateToCourseTab(
@@ -62,16 +52,18 @@ describe('navigateToCourseTab', () => {
         expect(navigate).toHaveBeenCalledWith('Tabbar', {
             screen: COURSE_TAB_ROUTE,
             params: {
-                screen: COURSE_TIMETABLE_SEGMENT,
+                screen: COURSE_HOME_ROUTE,
+                pop: true,
                 params: {
-                    add: { id: 1 },
+                    screen: COURSE_TIMETABLE_SEGMENT,
+                    params: { add: { id: 1 } },
                 },
             },
-        });
+        }, { pop: true });
     });
 
-    it('Android 與 Web 維持直接跳轉至選課段落', () => {
-        Platform.OS = 'android';
+    it('Web 維持直接跳轉至選課段落', () => {
+        Platform.OS = 'web';
         const navigate = jest.fn();
 
         navigateToCourseTab({ navigate }, { segment: 'search' });
@@ -82,6 +74,6 @@ describe('navigateToCourseTab', () => {
                 screen: COURSE_SEARCH_SEGMENT,
                 params: {},
             },
-        });
+        }, { pop: true });
     });
 });

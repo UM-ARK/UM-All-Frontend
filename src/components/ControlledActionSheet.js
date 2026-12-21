@@ -4,11 +4,59 @@ import React, {
     useImperativeHandle,
     useRef,
 } from 'react';
+import { Platform } from 'react-native';
+import { LegacyScrollView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useDerivedValue, useScrollOffset, useSharedValue } from 'react-native-reanimated';
 
 import ActionSheet, {
-    ScrollView,
+    ScrollView as ActionSheetScrollView,
     SheetGestureBlocker,
+    useSheetScrollable,
 } from 'react-native-actions-sheet';
+
+// ActionSheet 11 用 simultaneousHandlers 傳遞手勢引用，RNGH 3 的 LegacyScrollView 才接收這個介面。
+const AnimatedScrollView = Animated.createAnimatedComponent(LegacyScrollView);
+const NativeSheetScrollView = forwardRef(({ onLayout, onScroll, ...props }, ref) => {
+    const scroll = useSheetScrollable(undefined, onScroll);
+    useImperativeHandle(ref, () => scroll.ref.current);
+
+    // 面板在手指放開時也會按速度決定是否收起。從中段開始的拖曳要整次交給列表，
+    // 即使途中已回到頂部。只覆蓋本捲動區，保留固定標題和其他列表的手勢。
+    const offset = useScrollOffset(scroll.ref);
+    const scrolled = useDerivedValue(() => offset.value > 0);
+    const bounds = useSharedValue({ x: 0, y: 0, width: 0, height: 0 });
+    const blockerStyle = useAnimatedStyle(() => ({
+        position: 'absolute',
+        pointerEvents: 'none',
+        left: bounds.value.x,
+        top: bounds.value.y,
+        width: bounds.value.width,
+        height: scrolled.value ? bounds.value.height : 0,
+    }));
+
+    return (
+        <>
+            <SheetGestureBlocker style={blockerStyle} />
+            <AnimatedScrollView
+                {...props}
+                ref={scroll.ref}
+                onLayout={event => {
+                    bounds.value = event.nativeEvent.layout;
+                    onLayout?.(event);
+                }}
+                onScroll={scroll.onScroll}
+                simultaneousHandlers={scroll.simultaneousHandlers}
+                scrollEventThrottle={scroll.scrollEventThrottle}
+                bounces={false}
+            />
+        </>
+    );
+});
+
+const ScrollView = forwardRef((props, ref) => {
+    const Component = Platform.OS === 'web' || props.horizontal ? ActionSheetScrollView : NativeSheetScrollView;
+    return <Component {...props} ref={ref} />;
+});
 
 /**
  * 受控與命令式通用的 ActionSheet 狀態機：
@@ -200,5 +248,5 @@ const ControlledActionSheet = forwardRef(
     },
 );
 
-export { ScrollView, SheetGestureBlocker };
+export { ScrollView, SheetGestureBlocker, ActionSheetScrollView as BlockedScrollView };
 export default ControlledActionSheet;

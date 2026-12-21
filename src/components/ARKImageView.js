@@ -1,8 +1,8 @@
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback, useMemo, useRef } from 'react';
-import { View, StyleSheet, Pressable, Image as RNImage, ActivityIndicator, Alert, Platform } from 'react-native';
+import { View, StyleSheet, Image as RNImage, ActivityIndicator, Alert, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Camera } from 'expo-camera';
-import GalleryPreview from 'react-native-gallery-preview';
+import ImageViewerModal from './ImageViewerModal';
 import ActionSheet, { ScrollView } from './ControlledActionSheet';
 import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-simple-toast';
@@ -11,11 +11,10 @@ import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import { useTheme } from './ThemeContext';
 import { scale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { openLink } from '../utils/browser';
 import { handleImageDownload } from '../utils/fileKits';
 import { getImageQrDisplayHost, getImageQrHttpUrl, normalizeImageQrResults } from '../utils/imageQrKits';
-import { trigger } from '../utils/trigger';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
@@ -37,13 +36,13 @@ const ViewerChromeButton = ({
     const { theme } = useTheme();
 
     return (
-        <Pressable
+        <ScalePressable
             onPress={onPress}
             disabled={disabled}
             hitSlop={scale(12)}
             accessibilityRole="button"
             accessibilityLabel={label}
-            style={({ pressed }) => [
+            style={[
                 {
                     width: size,
                     height: size,
@@ -51,21 +50,22 @@ const ViewerChromeButton = ({
                     backgroundColor: trueWhite,
                     justifyContent: 'center',
                     alignItems: 'center',
-                    opacity: disabled ? 0.65 : pressed ? 0.8 : 1,
-                    ...theme.floatingShadow,
+                    opacity: disabled ? 0.65 : 1,
+                    ...theme.viewShadow,
                 },
             ]}
         >
             {loading ? (
                 <ActivityIndicator color={trueBlack} size="small" />
             ) : (
-                <Ionicons
+                <PhosphorFeatureIcon
+                    weight="regular"
                     name={iconName}
                     color={trueBlack}
                     size={iconSize}
                 />
             )}
-        </Pressable>
+        </ScalePressable>
     );
 };
 
@@ -74,10 +74,8 @@ const ViewerChromeButton = ({
  * ≤ 100 MB 的一般圖／論壇長截圖保持 100% 原圖解析度不降質；
  * 僅在原圖超過 Android Canvas 100 MB 上限時自動等比降採樣，避免繪製閃退
  */
-const AndroidGalleryExpoImage = ({ source, onLoad, style, imagePlaceholder, trueWhite }) => {
-    const loadedImage = useImage(source, {
-        onError: () => {},
-    });
+const AndroidGalleryExpoImage = ({ source, onLoad, onError, style, imagePlaceholder, trueWhite }) => {
+    const loadedImage = useImage(source, { onError });
 
     useEffect(() => {
         if (loadedImage?.width && loadedImage?.height) {
@@ -88,7 +86,7 @@ const AndroidGalleryExpoImage = ({ source, onLoad, style, imagePlaceholder, true
     return (
         <Image
             source={loadedImage}
-            style={[style, {backgroundColor: trueWhite}]}
+            style={[style, loadedImage && {backgroundColor: trueWhite}]}
             contentFit="contain"
             placeholder={imagePlaceholder}
             placeholderContentFit="contain"
@@ -99,17 +97,17 @@ const AndroidGalleryExpoImage = ({ source, onLoad, style, imagePlaceholder, true
 };
 
 /**
- * GalleryPreview 自訂圖片元件：expo-image + blurhash 模糊加載
- * 需回傳真實寬高給庫，才能正確計算縮放邊界
+ * 以原圖寬高計算縮放邊界，載入期間可沿用頁面縮圖。
  * 白底：透明 PNG / logo 在黑色查看器背景上才看得清
- * allowDownscaling=false：庫用 transform scale 放大，若依容器縮小解碼，超寬圖會糊
+ * allowDownscaling=false：若依容器縮小解碼，放大超寬圖會糊
  */
-const GalleryExpoImage = ({ source, onLoad, style, imagePlaceholder, trueWhite }) => {
+const GalleryExpoImage = ({ source, onLoad, onError, style, imagePlaceholder, trueWhite, loaded }) => {
     if (Platform.OS === 'android') {
         return (
             <AndroidGalleryExpoImage
                 source={source}
                 onLoad={onLoad}
+                onError={onError}
                 style={style}
                 imagePlaceholder={imagePlaceholder}
                 trueWhite={trueWhite}
@@ -120,12 +118,13 @@ const GalleryExpoImage = ({ source, onLoad, style, imagePlaceholder, trueWhite }
     return (
         <Image
             source={source}
-            style={[style, {backgroundColor: trueWhite}]}
+            style={[style, loaded && {backgroundColor: trueWhite}]}
             contentFit="contain"
             placeholder={imagePlaceholder}
             placeholderContentFit="contain"
             cachePolicy="memory-disk"
             allowDownscaling={false}
+            onError={onError}
             onLoad={e => {
                 onLoad(e.source.width, e.source.height);
             }}
@@ -142,7 +141,6 @@ const ImageQrResultSheet = ({
     t,
 }) => {
     const handleCopy = value => {
-        trigger();
         Clipboard.setStringAsync(value);
         Toast.show(t('已複製二維碼內容'));
     };
@@ -208,8 +206,9 @@ const ImageQrResultSheet = ({
                                             backgroundColor: theme.tonal.primary15,
                                         },
                                     ]}>
-                                    <Ionicons
-                                        name="copy-outline"
+                                    <PhosphorFeatureIcon
+                                        weight="regular"
+                                        name="copy"
                                         color={theme.themeColor}
                                         size={scale(18)}
                                     />
@@ -228,8 +227,9 @@ const ImageQrResultSheet = ({
                                                 backgroundColor: theme.themeColor,
                                             },
                                         ]}>
-                                        <Ionicons
-                                            name="open-outline"
+                                        <PhosphorFeatureIcon
+                                            weight="regular"
+                                            name="arrow-square-out"
                                             color={theme.trueWhite}
                                             size={scale(18)}
                                         />
@@ -249,7 +249,6 @@ const ImageQrResultSheet = ({
 
 /**
  * ARKImageView - 全局圖片查看器組件
- * 基於 react-native-gallery-preview + expo-image
  */
 const ARKImageView = forwardRef((props, ref) => {
     const { imageUrls } = props;
@@ -259,6 +258,7 @@ const ARKImageView = forwardRef((props, ref) => {
 
     const [visible, setVisible] = useState(false);
     const [startIndex, setStartIndex] = useState(0);
+    const [opening, setOpening] = useState(null);
     const [qrScanning, setQrScanning] = useState(false);
     const [qrResults, setQrResults] = useState([]);
 
@@ -297,22 +297,24 @@ const ARKImageView = forwardRef((props, ref) => {
         return { processedImages: sources, originalImages: originals };
     }, [imageUrls]);
 
-    const handleOpenImage = useCallback((index = 0) => {
+    const handleOpenImage = useCallback((index = 0, options = null) => {
         setStartIndex(index);
+        setOpening(options);
         setVisible(true);
     }, []);
 
-    const tiggerModal = useCallback(() => {
-        setStartIndex(0);
-        setVisible(true);
-    }, []);
+    const tiggerModal = useCallback(() => handleOpenImage(0), [handleOpenImage]);
 
-    const handleClose = useCallback(() => {
+    const cancelQrScan = useCallback(() => {
         qrScanRequestRef.current += 1;
         qrSheetRef.current?.hide();
         setQrScanning(false);
-        setVisible(false);
     }, []);
+
+    const handleClose = useCallback(() => {
+        cancelQrScan();
+        setVisible(false);
+    }, [cancelQrScan]);
 
     const handleScanQr = useCallback(async imageIndex => {
         if (qrScanning) { return; }
@@ -320,7 +322,6 @@ const ARKImageView = forwardRef((props, ref) => {
         const imageUri = processedImages[imageIndex]?.uri;
         if (!imageUri) { return; }
 
-        trigger();
         pendingQrLinkRef.current = null;
         qrSheetRef.current?.hide();
         setQrScanning(true);
@@ -371,7 +372,6 @@ const ARKImageView = forwardRef((props, ref) => {
     }, [processedImages, qrScanning, t]);
 
     const handleOpenQrLink = useCallback(url => {
-        trigger();
         pendingQrLinkRef.current = url;
         qrSheetRef.current?.hide();
     }, []);
@@ -402,7 +402,6 @@ const ARKImageView = forwardRef((props, ref) => {
         }
 
         if (actualUrl) {
-            trigger();
             handleImageDownload(actualUrl);
         }
     }, [originalImages]);
@@ -413,10 +412,7 @@ const ARKImageView = forwardRef((props, ref) => {
         close: handleClose,
     }), [handleOpenImage, tiggerModal, handleClose]);
 
-    /**
-     * 對齊庫內 DefaultHeader 的結構：position absolute + top 0 + 全寬。
-     */
-    const OverlayComponent = useCallback(({
+    const renderOverlay = useCallback(({
         onClose,
         currentImageIndex,
         imagesLength,
@@ -424,23 +420,21 @@ const ARKImageView = forwardRef((props, ref) => {
         const bottomPadding = Math.max(insets.bottom, scale(20));
 
         const onPressClose = () => {
-            trigger();
             onClose();
         };
 
         return (
             <>
-                {/* 頂部：模仿 DefaultHeader，全寬條確保進佈局 */}
                 <View
                     style={[styles.headerBar, { paddingTop: Math.max(insets.top, scale(12)) },]}
                     pointerEvents="box-none"
                     collapsable={false}
                 >
-                    <View style={styles.headerRow} collapsable={false}>
-                        <View style={styles.headerSpacer} />
+                    <View style={styles.headerRow} pointerEvents="box-none" collapsable={false}>
+                        <View pointerEvents="none" style={styles.headerSpacer} />
                         <ViewerChromeButton
-                            iconName="close"
-                            label="關閉"
+                            iconName="x"
+                            label={t('關閉')}
                             onPress={onPressClose}
                             trueWhite={trueWhite}
                             trueBlack={trueBlack}
@@ -456,6 +450,7 @@ const ARKImageView = forwardRef((props, ref) => {
                 >
                     {imagesLength > 1 && (
                         <Text
+                            pointerEvents="none"
                             style={[
                                 styles.footerText,
                                 {
@@ -467,9 +462,9 @@ const ARKImageView = forwardRef((props, ref) => {
                             {currentImageIndex + 1} / {imagesLength}
                         </Text>
                     )}
-                    <View style={styles.footerActions}>
+                    <View style={styles.footerActions} pointerEvents="box-none">
                         <ViewerChromeButton
-                            iconName="qr-code-outline"
+                            iconName="qr-code"
                             label={t('識別二維碼')}
                             size={scale(50)}
                             loading={qrScanning}
@@ -479,7 +474,7 @@ const ARKImageView = forwardRef((props, ref) => {
                             trueBlack={trueBlack}
                         />
                         <ViewerChromeButton
-                            iconName="download-outline"
+                            iconName="download-simple"
                             label={t('保存圖片')}
                             size={scale(50)}
                             onPress={() => handleSaveImage(currentImageIndex)}
@@ -513,36 +508,31 @@ const ARKImageView = forwardRef((props, ref) => {
         trueWhite,
     ]);
 
-    // GalleryPreview 的 ImageComponent 只傳 source/onLoad/style，用閉包帶入 blurhash / 白底
-    const ImageComponent = useCallback((imageProps) => (
+    const ImageComponent = useCallback(({ previewUri, ...imageProps }) => (
         <GalleryExpoImage
             {...imageProps}
-            imagePlaceholder={imagePlaceholder}
+            imagePlaceholder={previewUri && previewUri !== imageProps.source.uri ? { uri: previewUri } : imagePlaceholder}
             trueWhite={trueWhite}
         />
     ), [imagePlaceholder, trueWhite]);
 
-    if (processedImages.length === 0) { return null; }
+    if (!visible || processedImages.length === 0) { return null; }
 
     return (
-        <GalleryPreview
-            isVisible={visible}
+        <ImageViewerModal
             onRequestClose={handleClose}
+            onChange={cancelQrScan}
             images={processedImages}
-            initialIndex={startIndex}
-            OverlayComponent={OverlayComponent}
+            initialIndex={Math.max(0, Math.min(startIndex, processedImages.length - 1))}
+            origin={opening?.origin}
+            previewUri={opening?.previewUri}
+            renderOverlay={renderOverlay}
             ImageComponent={ImageComponent}
-            backgroundColor={trueBlack}
-            headerTextColor={trueWhite}
-            doubleTabEnabled={true}
-            pinchEnabled={true}
-            swipeToCloseEnabled={true}
         />
     );
 });
 
 const styles = StyleSheet.create({
-    // 與庫 DefaultHeader 一致：不要包 absoluteFill 根節點
     headerBar: {
         position: 'absolute',
         top: 0,
@@ -550,7 +540,6 @@ const styles = StyleSheet.create({
         right: 0,
         width: '100%',
         zIndex: 100,
-        elevation: 100,
         paddingBottom: scale(10),
         paddingHorizontal: scale(16),
     },
@@ -570,13 +559,13 @@ const styles = StyleSheet.create({
         bottom: 0,
         width: '100%',
         zIndex: 100,
-        elevation: 100,
         paddingTop: scale(12),
         alignItems: 'center',
     },
     footerText: {
         fontSize: scale(16),
         fontWeight: '500',
+        fontVariant: ['tabular-nums'],
         marginBottom: scale(12),
         textShadowOffset: { width: 0, height: 1 },
         textShadowRadius: 3,

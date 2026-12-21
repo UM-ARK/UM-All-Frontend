@@ -1,314 +1,207 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { HeaderHeightContext } from '@react-navigation/elements';
 import { scale, verticalScale } from 'react-native-size-matters';
 
+import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import InlineRetry from '../../../../components/InlineRetry';
+import SheetActionButton from '../../../../components/SheetActionButton';
+import HarborBubbleFrame from './HarborBubbleFrame';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
+import { SkeletonBone } from '../../../../components/Skeleton';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import { harborTopicRowInsets } from './HarborTopicCard';
+import { harborTopicCardInsets, harborTopicRowAvatarSize, harborTopicRowInsets } from './HarborTopicCard';
 
 export const HarborTopicSkeleton = ({ isRowLayout = false }) => {
     const { theme } = useTheme();
 
-    return (
-        <View
-            style={isRowLayout ? harborTopicRowInsets : [
-                styles.skeletonCard,
-                {
-                    backgroundColor: theme.white,
-                    borderColor: theme.themeColorUltraLight,
-                },
-            ]}>
-            <View style={styles.skeletonHeader}>
-                <View
-                    style={[
-                        styles.skeletonAvatar,
-                        { backgroundColor: theme.tonal.primary15 },
-                    ]}
-                />
-                <View style={styles.skeletonAuthor}>
-                    <View
-                        style={[
-                            styles.skeletonLine,
-                            styles.skeletonAuthorLine,
-                            { backgroundColor: theme.tonal.primary15 },
-                        ]}
-                    />
+    if (isRowLayout) {
+        return (
+            <View style={harborTopicRowInsets}>
+                <SkeletonBone style={styles.skeletonRowAvatar} />
+                <View style={styles.skeletonRowBody}>
+                    <View style={styles.skeletonHeader}>
+                        <SkeletonBone width="68%" height={scale(13)} />
+                        <SkeletonBone muted width="16%" height={scale(9)} />
+                    </View>
+                    <SkeletonBone muted width="92%" height={scale(10)} style={{ marginTop: scale(9) }} />
+                    <SkeletonBone muted width="62%" height={scale(10)} style={{ marginTop: scale(7) }} />
+                    <View style={[styles.skeletonHeader, { marginTop: scale(10) }]}>
+                        <SkeletonBone muted width="36%" height={scale(9)} />
+                        <SkeletonBone muted width="28%" height={scale(9)} />
+                    </View>
                 </View>
             </View>
-            <View
-                style={[
-                    styles.skeletonLine,
-                    styles.skeletonTitleLine,
-                    isRowLayout && styles.skeletonRowLine,
-                    { backgroundColor: theme.tonal.primary15 },
-                ]}
-            />
-            <View
-                style={[
-                    styles.skeletonLine,
-                    styles.skeletonBodyLine,
-                    isRowLayout && styles.skeletonRowLine,
-                    { backgroundColor: theme.tonal.primary08 },
-                ]}
-            />
-            <View
-                style={[
-                    styles.skeletonLine,
-                    styles.skeletonFooterLine,
-                    isRowLayout && styles.skeletonRowLine,
-                    { backgroundColor: theme.tonal.primary08 },
-                ]}
-            />
+        );
+    }
+
+    return (
+        <View style={[harborTopicCardInsets, { backgroundColor: theme.white, borderColor: theme.pressOverlay }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: scale(6) }}>
+                <SkeletonBone style={styles.skeletonAvatar} />
+                <SkeletonBone muted width="48%" height={scale(10)} />
+            </View>
+            <SkeletonBone width="88%" height={scale(14)} style={{ marginTop: scale(12) }} />
+            <SkeletonBone muted width="72%" height={scale(11)} style={{ marginTop: scale(8) }} />
+            <SkeletonBone muted width="48%" height={scale(10)} style={{ marginVertical: verticalScale(12) }} />
         </View>
     );
 };
 
 export const HarborFullState = ({
     icon,
+    illustration,
     title,
     description,
     actionLabel,
     onAction,
     actionDisabled = false,
+    busy = false,
+    chat = false,
+    fillList = false,
+    secondaryLabel,
+    onSecondaryAction,
+    loading = false,
+    inline = false,
+    compact = inline,
+    style,
+    children,
 }) => {
     const { theme } = useTheme();
+    const { height } = useWindowSizeClass();
+    const headerHeight = React.useContext(HeaderHeightContext) || 0;
+    const accent = chat ? theme.harborChat.accent : theme.accentForeground;
+    // FlashList 的空項目只佔內容高度，獨立列表需預留頂欄及上下邊距。
+    const listSpace = fillList && !compact && {
+        minHeight: Math.max(0, height - headerHeight - verticalScale(48)),
+    };
 
     return (
-        <View style={styles.fullState}>
-            <View
-                style={[
-                    styles.stateIcon,
-                    { backgroundColor: theme.tonal.primary15 },
-                ]}>
-                <PhosphorFeatureIcon
-                    name={icon}
-                    size={scale(30)}
-                    color={theme.themeColor}
-                />
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.black.main }]}>
-                {title}
-            </Text>
-            {description ? (
-                <Text
-                    style={[
-                        styles.stateDescription,
-                        { color: theme.black.third },
-                    ]}>
-                    {description}
-                </Text>
-            ) : null}
-            {actionLabel && onAction ? (
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: actionDisabled }}
-                    disabled={actionDisabled}
-                    onPress={() => {
-                        trigger();
-                        onAction();
-                    }}
-                    style={[
-                        styles.stateButton,
-                        {
-                            backgroundColor: actionDisabled
-                                ? theme.tonal.primary30
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.stateButtonText,
-                            {
-                                color: actionDisabled
-                                    ? theme.black.third
-                                    : theme.trueWhite,
-                            },
-                        ]}>
-                        {actionLabel}
+        <View style={[styles.fullState, listSpace, compact && styles.compactState, style]}>
+            <HarborBubbleFrame
+                backgroundColor={inline ? 'transparent' : theme.white}
+                showTail={false}
+                style={[styles.stateBubble, inline ? styles.inlineState : theme.viewShadow]}>
+                {loading ? (
+                    <ActivityIndicator color={accent} />
+                ) : illustration || (icon ? (
+                    <PhosphorFeatureIcon
+                        name={icon}
+                        weight="duotone"
+                        size={scale(compact ? 28 : 38)}
+                        color={accent}
+                    />
+                ) : null)}
+                {title ? (
+                    <Text style={[styles.stateTitle, { color: theme.black.main }]}>
+                        {title}
                     </Text>
-                </ScalePressable>
-            ) : null}
+                ) : null}
+                {description ? (
+                    <Text style={[styles.stateDescription, { color: theme.black.second }]}>
+                        {description}
+                    </Text>
+                ) : null}
+                {children}
+                {actionLabel && onAction ? (
+                    <SheetActionButton
+                        label={actionLabel}
+                        onPress={onAction}
+                        disabled={actionDisabled}
+                        busy={busy}
+                        compact={compact}
+                        style={[styles.stateButton, chat && { backgroundColor: theme.harborChat.action }]}
+                    />
+                ) : null}
+                {secondaryLabel && onSecondaryAction ? (
+                    <SheetActionButton
+                        label={secondaryLabel}
+                        onPress={onSecondaryAction}
+                        variant="tonal"
+                        compact={compact}
+                        style={styles.secondaryButton}
+                    />
+                ) : null}
+            </HarborBubbleFrame>
         </View>
     );
 };
 
-export const HarborInlineRetry = ({
-    message,
-    actionLabel,
-    onRetry,
-    disabled = false,
-}) => {
-    const { theme } = useTheme();
-
-    return (
-        <View
-            style={[
-                styles.inlineRetry,
-                {
-                    backgroundColor: theme.tonal.unread15,
-                    borderColor: theme.tonal.unread30,
-                },
-            ]}>
-            <PhosphorFeatureIcon
-                name="warning-circle"
-                size={scale(18)}
-                color={theme.unread}
-            />
-            <Text
-                numberOfLines={2}
-                style={[styles.inlineRetryText, { color: theme.black.second }]}>
-                {message}
-            </Text>
-            <ScalePressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled }}
-                disabled={disabled}
-                hitSlop={scale(8)}
-                onPress={() => {
-                    trigger();
-                    onRetry();
-                }}
-                style={[
-                    styles.inlineRetryButton,
-                    {
-                        backgroundColor: disabled
-                            ? theme.tonal.primary08
-                            : theme.tonal.primary15,
-                    },
-                ]}>
-                <Text
-                    style={[
-                        styles.inlineRetryButtonText,
-                        {
-                            color: disabled
-                                ? theme.black.third
-                                : theme.themeColor,
-                        },
-                    ]}>
-                    {actionLabel}
-                </Text>
-            </ScalePressable>
-        </View>
-    );
-};
+export const HarborInlineRetry = props => (
+    <InlineRetry {...props} style={styles.inlineRetry} />
+);
 
 const styles = StyleSheet.create({
-    skeletonCard: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(16),
-        marginHorizontal: scale(14),
-        marginBottom: verticalScale(10),
-        padding: scale(14),
-    },
     skeletonHeader: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
     },
     skeletonAvatar: {
         width: scale(20),
         height: scale(20),
         borderRadius: scale(10),
     },
-    skeletonAuthor: {
+    skeletonRowAvatar: {
+        width: harborTopicRowAvatarSize,
+        height: harborTopicRowAvatarSize,
+        borderRadius: harborTopicRowAvatarSize / 2,
+    },
+    skeletonRowBody: {
         flex: 1,
-        marginLeft: scale(9),
-    },
-    skeletonLine: {
-        borderRadius: scale(6),
-    },
-    skeletonAuthorLine: {
-        width: '48%',
-        height: verticalScale(8),
-    },
-    skeletonTitleLine: {
-        width: '88%',
-        height: verticalScale(13),
-        marginTop: verticalScale(14),
-    },
-    skeletonBodyLine: {
-        width: '68%',
-        height: verticalScale(8),
-        marginTop: verticalScale(8),
-    },
-    skeletonFooterLine: {
-        width: '48%',
-        height: verticalScale(7),
-        marginTop: verticalScale(14),
-    },
-    skeletonRowLine: {
-        marginTop: verticalScale(6),
+        paddingVertical: scale(4),
     },
     fullState: {
-        minHeight: verticalScale(300),
+        flexGrow: 1,
+        minHeight: verticalScale(310),
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: scale(28),
-        paddingVertical: verticalScale(32),
+        paddingHorizontal: scale(16),
+        paddingVertical: verticalScale(28),
     },
-    stateIcon: {
-        width: scale(64),
-        height: scale(64),
-        borderRadius: scale(22),
+    compactState: {
+        minHeight: 0,
+        paddingVertical: verticalScale(12),
+        paddingHorizontal: 0,
+    },
+    stateBubble: {
         alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: verticalScale(14),
+        width: scale(276),
+        maxWidth: '100%',
+        paddingHorizontal: scale(20),
+        paddingVertical: scale(22),
+        borderRadius: scale(24),
+    },
+    inlineState: {
+        paddingHorizontal: scale(8),
+        paddingVertical: 0,
     },
     stateTitle: {
         ...uiStyle.defaultText,
         fontSize: scale(17),
         fontWeight: '700',
+        marginTop: scale(10),
         textAlign: 'center',
     },
     stateDescription: {
         ...uiStyle.defaultText,
-        maxWidth: scale(300),
-        fontSize: scale(12),
-        lineHeight: scale(18),
+        fontSize: scale(13),
+        lineHeight: scale(19),
         textAlign: 'center',
-        marginTop: verticalScale(7),
+        marginTop: scale(6),
     },
     stateButton: {
-        minWidth: scale(132),
-        alignItems: 'center',
-        borderRadius: scale(11),
-        marginTop: verticalScale(16),
-        paddingHorizontal: scale(18),
-        paddingVertical: verticalScale(10),
+        alignSelf: 'stretch',
+        marginTop: scale(16),
     },
-    stateButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
+    secondaryButton: {
+        alignSelf: 'stretch',
+        marginTop: scale(8),
     },
     inlineRetry: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(12),
-        flexDirection: 'row',
-        alignItems: 'center',
         marginHorizontal: scale(14),
         marginBottom: verticalScale(10),
-        paddingHorizontal: scale(11),
-        paddingVertical: verticalScale(9),
-    },
-    inlineRetryText: {
-        ...uiStyle.defaultText,
-        flex: 1,
-        fontSize: scale(11),
-        lineHeight: scale(16),
-        marginHorizontal: scale(8),
-    },
-    inlineRetryButton: {
-        borderRadius: scale(8),
-        paddingHorizontal: scale(9),
-        paddingVertical: verticalScale(6),
-    },
-    inlineRetryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
 });

@@ -2,14 +2,12 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import {trigger} from '../../../../utils/trigger';
 import {myCardStyles} from './myCardStyles';
 
 const SupportUsSection = ({onPress, outlined = false, style}) => {
@@ -20,7 +18,7 @@ const SupportUsSection = ({onPress, outlined = false, style}) => {
         <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={t('支持我們')}
-            accessibilityHint={t('選擇你方便的支持方式')}
+            accessibilityHint={t('查看捐贈方式')}
             style={[
                 styles.card,
                 {backgroundColor: theme.white},
@@ -32,7 +30,6 @@ const SupportUsSection = ({onPress, outlined = false, style}) => {
                 style,
             ]}
             onPress={() => {
-                trigger();
                 onPress?.();
             }}>
             <View style={myCardStyles.iconColumn}>
@@ -53,8 +50,9 @@ const SupportUsSection = ({onPress, outlined = false, style}) => {
                 </Text>
             </View>
             <View style={myCardStyles.iconColumn}>
-                <Ionicons
-                    name="chevron-forward"
+                <PhosphorFeatureIcon
+                    weight="regular"
+                    name="caret-right"
                     size={scale(17)}
                     color={theme.black.third}
                     accessible={false}

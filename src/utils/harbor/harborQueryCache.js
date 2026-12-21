@@ -60,6 +60,15 @@ function trimNamespace(namespace) {
     }
 }
 
+// 預取只探查是否需要發請求，保留舊資料供詳情頁先顯示。
+export function shouldPrefetchHarborQuery(key, freshMs) {
+    const namespace = getNamespace(key);
+    const serializedKey = stableSerialize(key);
+    const entry = namespaceCaches.get(namespace)?.get(serializedKey);
+    return (!entry || Date.now() - entry.updatedAt > freshMs) &&
+        !inFlightRequests.has(`${stableSerialize(namespace)}:${serializedKey}`);
+}
+
 export function readHarborQueryCache(key, options = {}) {
     const normalizedKey = normalizeKey(key);
     const namespace = getNamespace(normalizedKey, options.namespace);
@@ -137,6 +146,14 @@ export function fetchHarborQueryCache(key, fetcher, options = {}) {
 export function invalidateHarborQueryCache(key, options = {}) {
     const normalizedKey = normalizeKey(key);
     const namespace = getNamespace(normalizedKey, options.namespace);
+    if (options.cancelInFlight && !options.prefix) {
+        const requestKey = `${stableSerialize(namespace)}:${stableSerialize(normalizedKey)}`;
+        const request = inFlightRequests.get(requestKey);
+        if (request) {
+            inFlightRequests.delete(requestKey);
+            request.controller.abort();
+        }
+    }
     const cache = namespaceCaches.get(namespace);
     if (!cache) {
         return;

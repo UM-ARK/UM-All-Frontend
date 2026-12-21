@@ -66,6 +66,7 @@ export function useHarborComposerSubmit({
     sessionStatus,
     supportsImages,
     t,
+    timing,
     title,
     titleLength,
     uploadImages,
@@ -200,7 +201,6 @@ export function useHarborComposerSubmit({
     ]);
 
     const handleSubmit = useCallback(async () => {
-        trigger();
         if (submittingRef.current) {
             return;
         }
@@ -224,6 +224,7 @@ export function useHarborComposerSubmit({
         let stage = 'image_upload';
         let submitted = false;
         try {
+            const postTiming = isEdit ? null : timing.snapshot();
             const submissionImages =
                 supportsImages && hasUnreadyImages
                     ? (await uploadImages(images)).filter(item =>
@@ -237,6 +238,7 @@ export function useHarborComposerSubmit({
                 );
             if (stillUnready) {
                 logHarborOperation('composer_submit', 'failure', {mode, stage, context, isFirstDiscussion});
+                if (!isReply) trigger('error');
                 const uploadError = t(
                     '部分圖片上傳失敗，請重試或移除後再發布。',
                 );
@@ -332,6 +334,7 @@ export function useHarborComposerSubmit({
                     })
                 : await createHarborPost({
                     raw: submissionRaw,
+                    ...postTiming,
                     ...(isNewTopic
                         ? {
                             title: title.trim(),
@@ -359,7 +362,6 @@ export function useHarborComposerSubmit({
                 submitted = true;
                 logHarborOperation('composer_submit', 'pending_review', {mode, stage, context, isFirstDiscussion});
                 await onPublished();
-                trigger('success');
                 Toast.show(
                     t('內容已送交審核，通過後會顯示在 Harbor。'),
                 );
@@ -412,7 +414,7 @@ export function useHarborComposerSubmit({
                 reloadLists: true,
             });
             await onPublished();
-            trigger('success');
+            if (isNewTopic) trigger('success');
             Toast.show(
                 isEdit
                     ? t('貼文已更新。')
@@ -424,7 +426,7 @@ export function useHarborComposerSubmit({
         } catch (error) {
             if (error?.response?.status === 409) {
                 logHarborOperation('composer_submit', 'conflict', {mode, stage, error, context, isFirstDiscussion});
-                trigger('error');
+                if (!submitted) trigger('error');
                 Alert.alert(
                     t('貼文已在其他地方更新'),
                     t('重新載入最新版本後再修改，可避免覆蓋他人內容。'),
@@ -432,12 +434,10 @@ export function useHarborComposerSubmit({
                         {
                             text: t('留在此頁'),
                             style: 'cancel',
-                            onPress: trigger,
                         },
                         {
                             text: t('重新載入最新版'),
                             onPress: () => {
-                                trigger();
                                 onReloadLatest?.();
                             },
                         },
@@ -471,7 +471,7 @@ export function useHarborComposerSubmit({
                     reloadLists: true,
                 });
                 await onPublished();
-                trigger('warning');
+                if (!submitted) trigger('warning');
                 Toast.show(
                     t('貼文正文已更新，但部分話題資料更新失敗，請重新載入確認。'),
                 );
@@ -486,7 +486,7 @@ export function useHarborComposerSubmit({
                 isFirstDiscussion,
             });
             const message = getComposerErrorMessage(error, t);
-            trigger('error');
+            if (!isReply && !submitted) trigger('error');
             setSubmitError(message);
             Toast.show(message);
         } finally {
@@ -522,6 +522,7 @@ export function useHarborComposerSubmit({
         sessionStatus,
         supportsImages,
         t,
+        timing,
         title,
         uploadImages,
         validateForm,

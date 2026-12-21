@@ -5,39 +5,54 @@ import React, {
     useState,
 } from 'react';
 import {
-    Modal,
-    Pressable,
     StyleSheet,
     View,
 } from 'react-native';
 
 import {FlashList} from '@shopify/flash-list';
+import {CloseRequestType} from 'react-native-actions-sheet';
+import Animated, {Easing, FadeInLeft, FadeInRight, LayoutAnimationConfig} from 'react-native-reanimated';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../../components/AppText';
+import ControlledActionSheet, {ScrollView as SheetScrollView} from '../../../../components/ControlledActionSheet';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
+import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
+import {useWindowSizeClass} from '../../../../utils/windowSizeClass';
 import {
     buildHarborCategoryRows,
     getHarborCategoryKey,
 } from '../../../../utils/harbor/harborCategories';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from '../components/HarborCategoryIcon';
 
+const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
+const showOptions = FadeInRight.duration(180).easing(easeOut);
+const showFilters = FadeInLeft.duration(180).easing(easeOut);
+
 const SearchOptionModal = ({
+    sheetRef,
     visible,
     title,
-    options,
+    options = [],
+    children,
     selectedKey,
     emptyLabel,
     hierarchical = false,
     onSelect,
+    onBack,
+    onReset,
+    canReset,
     onClose,
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
+    const reducedMotion = useAppReducedMotion();
+    const {height} = useWindowSizeClass();
+    const choosing = !children;
+    const panelHeight = Math.min(height * 0.76, Math.max(420, scale(405)));
     const [collapsedCategoryIds, setCollapsedCategoryIds] = useState(
         () => new Set(),
     );
@@ -49,7 +64,9 @@ const SearchOptionModal = ({
         [collapsedCategoryIds, hierarchical, options],
     );
     const data = useMemo(
-        () => [{key: '', label: emptyLabel, value: null}, ...visibleOptions],
+        () => emptyLabel
+            ? [{key: '', label: emptyLabel, value: null}, ...visibleOptions]
+            : visibleOptions,
         [emptyLabel, visibleOptions],
     );
 
@@ -80,7 +97,6 @@ const SearchOptionModal = ({
                     accessibilityRole="button"
                     accessibilityState={{selected}}
                     onPress={() => {
-                        trigger();
                         onSelect(item.value);
                     }}
                     style={[
@@ -93,10 +109,7 @@ const SearchOptionModal = ({
                             }
                             : null,
                         {
-                            backgroundColor: selected
-                                ? theme.tonal.primary08
-                                : theme.white,
-                            borderBottomColor: theme.themeColorUltraLight,
+                            borderBottomColor: theme.featuresScreen.divider,
                         },
                     ]}>
                     {hierarchical && item.key !== '' ? (
@@ -104,7 +117,7 @@ const SearchOptionModal = ({
                             category={item}
                             color={
                                 selected
-                                    ? theme.themeColor
+                                    ? theme.accentForeground
                                     : theme.black.second
                             }
                             size={scale(16)}
@@ -117,7 +130,7 @@ const SearchOptionModal = ({
                             styles.optionText,
                             {
                                 color: selected
-                                    ? theme.themeColor
+                                    ? theme.accentForeground
                                     : theme.black.main,
                             },
                         ]}>
@@ -138,7 +151,6 @@ const SearchOptionModal = ({
                             hitSlop={scale(8)}
                             onPress={event => {
                                 event.stopPropagation?.();
-                                trigger();
                                 handleToggleCategory(item);
                             }}
                             style={styles.optionToggle}>
@@ -149,7 +161,7 @@ const SearchOptionModal = ({
                                         : 'caret-down'
                                 }
                                 size={scale(19)}
-                                color={theme.themeColor}
+                                color={theme.black.third}
                                 weight="regular"
                             />
                         </ScalePressable>
@@ -158,7 +170,7 @@ const SearchOptionModal = ({
                         <PhosphorFeatureIcon
                             name="check"
                             size={scale(19)}
-                            color={theme.themeColor}
+                            color={theme.accentForeground}
                             weight="regular"
                         />
                     ) : null}
@@ -176,113 +188,137 @@ const SearchOptionModal = ({
     );
 
     return (
-        <Modal
+        <ControlledActionSheet
+            ref={sheetRef}
             visible={visible}
-            transparent
-            animationType="fade"
-            onRequestClose={() => {
-                trigger();
-                onClose();
-            }}>
-            <View style={styles.modalPage}>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('關閉')}
-                    onPress={() => {
-                        trigger();
-                        onClose();
-                    }}
-                    style={[
-                        StyleSheet.absoluteFill,
-                        styles.modalBackdrop,
-                        {backgroundColor: theme.trueBlack},
-                    ]}
-                />
-                <View
-                    style={[
-                        styles.optionModal,
-                        {
-                            backgroundColor: theme.white,
-                            borderColor: theme.themeColorUltraLight,
-                        },
-                        theme.modalShadow,
-                    ]}>
-                    <View style={styles.optionModalHeader}>
-                        <Text
-                            style={[
-                                styles.optionModalTitle,
-                                {color: theme.black.main},
-                            ]}>
-                            {title}
-                        </Text>
+            animated={!reducedMotion}
+            gestureEnabled
+            keyboardHandlerEnabled
+            useBottomSafeAreaPadding
+            containerStyle={[styles.optionModal, {backgroundColor: theme.white}]}
+            onRequestClose={type => {
+                if (choosing && type === CloseRequestType.BACK_PRESS) {
+                    onBack();
+                    return false;
+                }
+                return true;
+            }}
+            onClose={onClose}>
+            <View style={[styles.panel, {height: panelHeight}]}>
+                <View style={styles.optionModalHeader}>
+                    <View style={styles.headerSide}>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t(choosing ? '返回' : '重設篩選')}
+                            disabled={!choosing && !canReset}
+                            style={styles.headerButton}
+                            onPress={choosing ? onBack : onReset}>
+                            {choosing ? (
+                                <PhosphorFeatureIcon
+                                    name="caret-left"
+                                    size={scale(20)}
+                                    color={theme.black.main}
+                                    weight="regular"
+                                />
+                            ) : (
+                                <Text style={[styles.reset, {color: canReset ? theme.accentForeground : theme.black.third}]}>
+                                    {t('重設')}
+                                </Text>
+                            )}
+                        </ScalePressable>
+                    </View>
+                    <Text
+                        accessibilityRole="header"
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[styles.optionModalTitle, {color: theme.black.main}]}>
+                        {title}
+                    </Text>
+                    <View style={[styles.headerSide, styles.headerRight]}>
                         <ScalePressable
                             accessibilityRole="button"
                             accessibilityLabel={t('關閉')}
-                            hitSlop={scale(8)}
-                            onPress={() => {
-                                trigger();
-                                onClose();
-                            }}
-                            style={styles.modalCloseButton}>
+                            onPress={() => sheetRef.current?.hide()}
+                            style={styles.headerButton}>
                             <PhosphorFeatureIcon
                                 name="x"
-                                size={scale(20)}
+                                size={scale(19)}
                                 color={theme.black.main}
                                 weight="regular"
                             />
                         </ScalePressable>
                     </View>
-                    <FlashList
-                        data={data}
-                        keyExtractor={item => item.key}
-                        renderItem={renderItem}
-                        keyboardShouldPersistTaps="handled"
-                    />
                 </View>
+                <LayoutAnimationConfig skipEntering>
+                    <Animated.View
+                        key={choosing ? 'options' : 'filters'}
+                        entering={reducedMotion ? undefined : choosing ? showOptions : showFilters}
+                        style={styles.body}>
+                        {children || (
+                            <FlashList
+                                renderScrollComponent={SheetScrollView}
+                                data={data}
+                                extraData={selectedKey}
+                                keyExtractor={item => item.key}
+                                renderItem={renderItem}
+                                keyboardShouldPersistTaps="handled"
+                            />
+                        )}
+                    </Animated.View>
+                </LayoutAnimationConfig>
             </View>
-        </Modal>
+        </ControlledActionSheet>
     );
 };
 
 const styles = StyleSheet.create({
-    modalPage: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: scale(20),
-    },
-    modalBackdrop: {
-        opacity: 0.55,
-    },
     optionModal: {
+        borderTopLeftRadius: scale(22),
+        borderTopRightRadius: scale(22),
+    },
+    panel: {
         width: '100%',
-        maxHeight: '72%',
-        minHeight: verticalScale(260),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: scale(18),
+        maxWidth: scale(440),
+        alignSelf: 'center',
+        flexShrink: 1,
         overflow: 'hidden',
     },
+    body: {
+        flex: 1,
+    },
     optionModalHeader: {
-        minHeight: verticalScale(50),
+        minHeight: scale(52),
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: scale(14),
+        paddingHorizontal: scale(12),
+    },
+    headerSide: {
+        width: Math.max(54, scale(58)),
+        alignItems: 'flex-start',
+    },
+    headerRight: {
+        alignItems: 'flex-end',
+    },
+    reset: {
+        ...uiStyle.defaultText,
+        fontSize: scale(14),
+        fontWeight: '500',
     },
     optionModalTitle: {
         ...uiStyle.defaultText,
         flex: 1,
-        fontSize: scale(16),
+        fontSize: scale(17),
+        textAlign: 'center',
         fontWeight: '700',
     },
-    modalCloseButton: {
-        width: scale(32),
-        height: scale(32),
-        borderRadius: scale(10),
+    headerButton: {
+        minWidth: 44,
+        minHeight: 44,
         alignItems: 'center',
         justifyContent: 'center',
     },
     optionRow: {
-        minHeight: verticalScale(48),
+        minHeight: Math.max(44, scale(46)),
         borderBottomWidth: StyleSheet.hairlineWidth,
         flexDirection: 'row',
         alignItems: 'center',
@@ -292,7 +328,7 @@ const styles = StyleSheet.create({
     optionText: {
         ...uiStyle.defaultText,
         flex: 1,
-        fontSize: scale(12),
+        fontSize: scale(14),
         marginRight: scale(8),
     },
     optionCategoryIcon: {

@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-    ActivityIndicator,
     Modal,
     Pressable,
     StyleSheet,
@@ -8,15 +7,16 @@ import {
 } from 'react-native';
 
 import {FlashList} from '@shopify/flash-list';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import {trigger} from '../../../../utils/trigger';
+import {HarborFullState} from '../../arkHarbor/components/HarborListStates';
 
 const HarborAvatarPickerModal = ({
     avatars,
@@ -47,7 +47,6 @@ const HarborAvatarPickerModal = ({
         if (isSubmitting) {
             return;
         }
-        trigger();
         onClose();
     };
 
@@ -89,25 +88,22 @@ const HarborAvatarPickerModal = ({
                             hitSlop={scale(8)}
                             onPress={handleClose}
                             style={styles.closeButton}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 color={theme.black.second}
-                                name="close"
+                                name="x"
                                 size={scale(22)}
                             />
                         </ScalePressable>
                     </View>
 
-                    {isLoading ? (
-                        <View style={styles.loadingState}>
-                            <ActivityIndicator color={theme.themeColor} />
-                            <Text
-                                style={[
-                                    styles.hint,
-                                    {color: theme.black.third},
-                                ]}>
-                                {t('正在載入可選頭像…')}
-                            </Text>
-                        </View>
+                    {isLoading || !avatars?.length ? (
+                        <HarborFullState
+                            inline
+                            loading={isLoading}
+                            icon="user"
+                            description={isLoading ? t('正在載入可選頭像…') : t('站點目前沒有提供可選頭像。')}
+                        />
                     ) : (
                         <FlashList
                             contentContainerStyle={styles.avatarList}
@@ -125,7 +121,6 @@ const HarborAvatarPickerModal = ({
                                         accessibilityState={{selected}}
                                         disabled={isSubmitting}
                                         onPress={() => {
-                                            trigger();
                                             onSelect(item);
                                         }}
                                         style={({pressed}) => [
@@ -168,9 +163,10 @@ const HarborAvatarPickerModal = ({
                                                             theme.themeColor,
                                                     },
                                                 ]}>
-                                                <Ionicons
+                                                <PhosphorFeatureIcon
+                                                    weight="bold"
                                                     color={theme.trueWhite}
-                                                    name="checkmark"
+                                                    name="check"
                                                     size={scale(13)}
                                                 />
                                             </View>
@@ -180,17 +176,6 @@ const HarborAvatarPickerModal = ({
                             }}
                             showsVerticalScrollIndicator={false}
                             style={styles.avatarGrid}
-                            ListEmptyComponent={
-                                <View style={styles.emptyState}>
-                                    <Text
-                                        style={[
-                                            styles.hint,
-                                            {color: theme.black.third},
-                                        ]}>
-                                        {t('站點目前沒有提供可選頭像。')}
-                                    </Text>
-                                </View>
-                            }
                         />
                     )}
 
@@ -200,99 +185,43 @@ const HarborAvatarPickerModal = ({
                             {borderTopColor: theme.themeColorUltraLight},
                         ]}>
                         {canUpload ? (
-                            <Pressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                variant="tonal"
                                 disabled={isSubmitting}
-                                onPress={() => {
-                                    trigger();
-                                    onUpload();
-                                }}
-                                style={({pressed}) => [
-                                    styles.uploadButton,
-                                    {backgroundColor: theme.tonal.primary08},
-                                    pressed && {opacity: 0.78},
-                                ]}>
-                                {selectedAvatar?.type === 'upload' ? (
+                                onPress={onUpload}
+                                label={selectedAvatar?.type === 'upload'
+                                    ? t('已選擇自訂頭像')
+                                    : t('從相簿上傳自訂頭像')}
+                                leadingIcon={selectedAvatar?.type === 'upload' ? (
                                     <Image
                                         contentFit="cover"
                                         source={{uri: selectedAvatar.url}}
                                         style={styles.uploadPreview}
                                     />
                                 ) : (
-                                    <Ionicons
-                                        color={theme.themeColor}
-                                        name="image-outline"
+                                    <PhosphorFeatureIcon
+                                        color={theme.accentForeground}
+                                        name="image"
                                         size={scale(18)}
                                     />
                                 )}
-                                <Text
-                                    style={[
-                                        styles.uploadText,
-                                        {color: theme.themeColor},
-                                    ]}>
-                                    {selectedAvatar?.type === 'upload'
-                                        ? t('已選擇自訂頭像')
-                                        : t('從相簿上傳自訂頭像')}
-                                </Text>
-                            </Pressable>
+                            />
                         ) : null}
                         <View style={styles.actionRow}>
-                            <Pressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                style={{flex: 1}}
+                                variant="secondary"
+                                label={t('取消')}
                                 disabled={isSubmitting}
                                 onPress={handleClose}
-                                style={({pressed}) => [
-                                    styles.actionButton,
-                                    {
-                                        backgroundColor:
-                                            theme.tonal.primary08,
-                                    },
-                                    pressed && {opacity: 0.78},
-                                ]}>
-                                <Text
-                                    style={[
-                                        styles.actionText,
-                                        {color: theme.black.second},
-                                    ]}>
-                                    {t('取消')}
-                                </Text>
-                            </Pressable>
-                            <Pressable
-                                accessibilityRole="button"
-                                disabled={
-                                    !selectedAvatar ||
-                                    isLoading ||
-                                    isSubmitting
-                                }
-                                onPress={() => {
-                                    trigger();
-                                    onConfirm();
-                                }}
-                                style={({pressed}) => [
-                                    styles.actionButton,
-                                    {
-                                        backgroundColor:
-                                            selectedAvatar && !isLoading
-                                                ? theme.themeColor
-                                                : theme.disabled,
-                                    },
-                                    pressed && {opacity: 0.78},
-                                ]}>
-                                {isSubmitting ? (
-                                    <ActivityIndicator
-                                        color={theme.trueWhite}
-                                        size="small"
-                                    />
-                                ) : (
-                                    <Text
-                                        style={[
-                                            styles.actionText,
-                                            {color: theme.trueWhite},
-                                        ]}>
-                                        {t('確定')}
-                                    </Text>
-                                )}
-                            </Pressable>
+                            />
+                            <SheetActionButton
+                                style={{flex: 1}}
+                                label={t('確定')}
+                                disabled={!selectedAvatar || isLoading}
+                                busy={isSubmitting}
+                                onPress={onConfirm}
+                            />
                         </View>
                     </View>
                 </View>
@@ -370,41 +299,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    loadingState: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: verticalScale(10),
-    },
-    emptyState: {
-        minHeight: verticalScale(220),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(20),
-    },
-    hint: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        textAlign: 'center',
-    },
     footer: {
         borderTopWidth: StyleSheet.hairlineWidth,
         gap: verticalScale(10),
         paddingHorizontal: scale(14),
         paddingVertical: verticalScale(12),
-    },
-    uploadButton: {
-        minHeight: verticalScale(42),
-        borderRadius: scale(12),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(8),
-    },
-    uploadText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
     uploadPreview: {
         width: scale(28),
@@ -414,18 +313,6 @@ const styles = StyleSheet.create({
     actionRow: {
         flexDirection: 'row',
         gap: scale(10),
-    },
-    actionButton: {
-        flex: 1,
-        minHeight: verticalScale(40),
-        borderRadius: scale(12),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
     },
 });
 

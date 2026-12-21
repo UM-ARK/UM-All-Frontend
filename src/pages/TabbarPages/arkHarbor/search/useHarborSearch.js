@@ -265,6 +265,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         async ({
             queryOverride,
             authorOverride,
+            filters,
             orderOverride,
             resultTabOverride,
             page = 0,
@@ -277,8 +278,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             const normalizedQuery = (
                 queryOverride === undefined ? query : queryOverride
             ).trim();
-            const normalizedAuthor =
-                authorOverride === undefined ? author : authorOverride;
+            const normalizedAuthor = authorOverride ?? filters?.author ?? author;
+            const searchCategory = filters ? filters.category : category;
+            const searchTag = filters ? filters.tag : tag;
+            const searchTimeRange = filters?.timeRange ?? timeRange;
             const normalizedOrder =
                 orderOverride === undefined ? order : orderOverride;
             const normalizedResultTab =
@@ -296,10 +299,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                 ? activeSearchRef.current?.searchQuery
                 : buildHarborSearchQuery({
                     query: normalizedQuery,
-                    category,
-                    tag,
+                    category: searchCategory,
+                    tag: searchTag,
                     author: normalizedAuthor,
-                    after: getHarborSearchAfterDate(timeRange),
+                    after: getHarborSearchAfterDate(searchTimeRange),
                     order: normalizedOrder,
                     resultTab: normalizedResultTab,
                     encyclopediaCategory,
@@ -312,10 +315,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                 : alternateUserQueries.map(alternateUserQuery =>
                       buildHarborSearchQuery({
                         query: alternateUserQuery,
-                        category,
-                        tag,
+                        category: searchCategory,
+                        tag: searchTag,
                         author: normalizedAuthor,
-                        after: getHarborSearchAfterDate(timeRange),
+                        after: getHarborSearchAfterDate(searchTimeRange),
                         order: normalizedOrder,
                         resultTab: normalizedResultTab,
                         encyclopediaCategory,
@@ -330,7 +333,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
 
             if (!silent) {
                 Keyboard.dismiss();
-                onSearchStart();
+                onSearchStart(normalizedQuery);
             }
 
             if (append) {
@@ -361,6 +364,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                     alternateUserQueries,
                     userQuery,
                 };
+                queryRef.current = normalizedQuery;
                 setQuery(normalizedQuery);
                 if (authorOverride !== undefined) {
                     setAuthor(normalizedAuthor);
@@ -387,10 +391,10 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             const searchAnalytics = {
                 logged: false,
                 params: {
-                    hasCategory: category ? 1 : 0,
-                    hasTag: tag ? 1 : 0,
+                    hasCategory: searchCategory ? 1 : 0,
+                    hasTag: searchTag ? 1 : 0,
                     hasAuthor: normalizedAuthor ? 1 : 0,
-                    timeRange,
+                    timeRange: searchTimeRange,
                     order: normalizedOrder,
                     silent: silent ? 1 : 0,
                     source,
@@ -621,16 +625,23 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         runSearch,
     ]);
 
-    const resetFilters = useCallback(() => {
-        logToFirebase('harbor_search_filter', { action: 'reset' });
+    const applyFilters = useCallback(filters => {
         debouncedLiveSearch.cancel();
-        invalidateSearchResults();
-        setCategory(null);
-        setTag(null);
-        setAuthor('');
-        setTimeRange('all');
-        setOrder('relevance');
-    }, [debouncedLiveSearch, invalidateSearchResults]);
+        setCategory(filters.category);
+        setTag(filters.tag);
+        setAuthor(filters.author);
+        setTimeRange(filters.timeRange);
+        const hasFilters = filters.category || filters.tag ||
+            filters.author.trim() || filters.timeRange !== 'all';
+        if (!hasFilters) {
+            logToFirebase('harbor_search_filter', { action: 'reset' });
+        }
+        if (canRunHarborKeywordSearch(query) || (!query.trim() && hasFilters)) {
+            runSearch({filters});
+        } else {
+            invalidateSearchResults();
+        }
+    }, [debouncedLiveSearch, invalidateSearchResults, query, runSearch]);
 
     const clearHistory = useCallback(async () => {
         logToFirebase('harbor_search_history', { action: 'clear' });
@@ -655,7 +666,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         [debouncedLiveSearch, runSearch],
     );
 
-    // 排序已獨立為第二層，不計入篩選徽章
+    // 排序不計入篩選徽章
     const activeFilterCount =
         Number(Boolean(category)) +
         Number(Boolean(tag)) +
@@ -664,7 +675,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
     const isQueryDirty = query.trim() !== committedQuery.trim();
     const canSearch =
         canRunHarborKeywordSearch(query) ||
-        (!query.trim() && Boolean(author.trim()));
+        (!query.trim() && activeFilterCount > 0);
 
     return {
         criteria: {
@@ -700,17 +711,11 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
         actions: {
             setQuery,
             handleQueryChange,
-            setCategory,
-            setTag,
-            setAuthor,
-            setTimeRange,
-            setOrder,
+            applyFilters,
             selectOrder,
             selectResultTab,
             trackResultOpen,
             runSearch: runSearchAction,
-            invalidateSearchResults,
-            resetFilters,
             handleLoadMore,
             clearHistory,
             removeHistory,

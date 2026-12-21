@@ -1,4 +1,4 @@
-## **🎉 ARK ALL 是一個免費的開源 APP 🎉**
+## **🎉 ARK ALL 免費使用，源碼公開 🎉**
 
 [![GitHub release (latest by date)](https://img.shields.io/github/v/release/UM-ARK/UM-All-Frontend?style=for-the-badge&label=Github%20Release)](https://github.com/UM-ARK/UM-All-Frontend/releases/latest)
 
@@ -15,6 +15,13 @@
 - 如果 ARK ALL 有幫助到您，可以請我們[喝杯咖啡](https://github.com/UM-ARK/Donate)！
 - 如果您也想參與到 ARK ALL 的開發中，立即聯繫我們 `umacark@gmail.com`！
 
+ARK ALL 的功能及更新繼續免費。歡迎閱讀源碼、討論及參與開發。自願支持用於開發與維護，並不附帶商業授權、API 接入權或額外資料權限。
+
+> **ARK 社群授權協議第 1.0 版 · 2026 年 12 月 19 日**  
+> 在授權範圍內，歡迎非商業學習、自用及分享原始碼分支。商業開發、公開分發安裝包、營運公開服務及第三方接入官方 API 須事先取得相應書面許可。舊版本及第三方作品沿用原有授權。各文件的適用範圍及生效安排見下文連結。
+>
+> [ARK 社群授權協議](./LICENSE) · [API 使用條款](./API_TERMS.md) · [資料使用政策](./DATA_POLICY.md) · [貢獻指南及授權](./CONTRIBUTING.md) · [第三方授權與署名](./THIRD_PARTY_NOTICES.md)
+
 <div align="center">
 
 **APP 熒幕截圖**
@@ -30,7 +37,7 @@
 
 ## 🧭 關於 ARK ALL
 
-**ARK ALL** 是一個面向**澳門大學（University of Macau）**社群的免費開源一站式校園生活平台，主要服務澳大本科生、研究生，亦兼顧教職員與校友的日常需求，提供**繁體中文**與**英文**雙語介面。
+**ARK ALL** 是一個面向**澳門大學（University of Macau）**社群的免費校園生活平台，主要服務澳大本科生、研究生，亦兼顧教職員與校友的日常需求，提供**繁體中文**與**英文**雙語介面。
 
 ### 核心功能
 
@@ -51,7 +58,7 @@
 
 ## 📑 目錄
 
-- [**🎉 ARK ALL 是一個免費的開源 APP 🎉**](#-ark-all-是一個免費的開源-app-)
+- [**🎉 ARK ALL 免費使用，源碼公開 🎉**](#-ark-all-免費使用源碼公開-)
 - [🧭 關於 ARK ALL](#-關於-ark-all)
   - [核心功能](#核心功能)
   - [支援平台與技術棧](#支援平台與技術棧)
@@ -60,7 +67,7 @@
   - [前置環境](#前置環境)
   - [1. 克隆與安裝依賴](#1-克隆與安裝依賴)
   - [2. 配置環境變數與 Firebase](#2-配置環境變數與-firebase)
-    - [🔑 UM Open Data API Token 配置](#-um-open-data-api-token-配置)
+    - [澳大公開資料](#澳大公開資料)
     - [📋 Firebase 配置文件說明](#-firebase-配置文件說明)
   - [3. 生成原生工程（Expo CNG）](#3-生成原生工程expo-cng)
   - [4. 啟動開發與常用指令](#4-啟動開發與常用指令)
@@ -107,32 +114,25 @@ pnpm install
 
 ### 2. 配置環境變數與 Firebase
 
-#### 🔑 UM Open Data API Token 配置
+#### 澳大公開資料
 
-新聞、活動、停車場即時資料等 `api.data.um.edu.mo` 請求需要授權金鑰。程式透過 `src/utils/pathMap.js` 匯出的 `UM_API_TOKEN` 讀取 **`process.env.EXPO_PUBLIC_UM_API_TOKEN`**（Expo 僅內嵌 `EXPO_PUBLIC_*` 前綴變數）。
+App 和 Web 毋須配置澳大 Open Data 金鑰。新聞、活動、車位和部門名錄由 ARK 後端提供，歷史班別和學分由課程服務提供。只有後端同步工作需要校方憑證，切勿放在前端環境變數、EAS 建置設定或 Web 產物。詳見[資料使用政策](./DATA_POLICY.md)。
 
-1. 在專案根目錄（與 `package.json` 同層）建立 `.env` 或 `.env.local`：
+在 UM-All-Backend 執行 `sh dev.sh`，由後端用本機憑證定期同步澳大新聞及原圖連結、車位和部門名錄。活動沿用本機資料庫。模擬器和真機均使用 `pnpm start:local`。歷史課表另用 course-data-parse 的本機 Worker（8787），匯入方式見該專案的 `docs/course-snapshots.md`。這些資料使用獨立的沙盒快取。
 
-```bash
-EXPO_PUBLIC_UM_API_TOKEN=你的_UM_Open_Data_Token
-```
-
-2. 修改環境變數後請**重啟 Metro**（如 `pnpm start` 清除快取）。
-3. **版控與安全**：`.env`、`.env.local` 已列於 `.gitignore`，**切勿將真實 Token 提交到 Git**（舊版 `umAPIToken.json` 已不再讀取）。
-4. **EAS 雲端建置**：雲端不會自動帶上本機 `.env`，請於 [Expo Environment variables](https://docs.expo.dev/eas/environment-variables/) 為對應 profile 設定同名變數 `EXPO_PUBLIC_UM_API_TOKEN`。
-5. **取得方式**：依澳門大學 Open Data 官方流程申請；開源貢獻者若暫無金鑰，僅影響相關 Open Data 畫面，其餘功能仍可正常開發。
+發版前先準備後端快照和課程服務。舊版仍可能直連校方，須另行安排舊金鑰的停用時間。
 
 #### 真機連接本機 Harbor 和活動後端
 
-在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。在 UM-All-Backend 根目錄執行 `sh dev.sh` 啟動本機後端（8019），並啟動本機 Harbor（4200）。在前端目錄執行 `pnpm start:lan:local`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。
+在可信的私人 Wi-Fi 下，讓手機和 Mac 連接同一網絡。在 UM-All-Backend 根目錄執行 `sh dev.sh` 啟動本機後端（8019），並啟動本機 Harbor（4200）。在前端目錄執行 `pnpm start:local`，用 ARK ALL 開發版掃描 Metro 二維碼並允許本地網絡存取。
 
-指令自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和後端的局域網入口。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:lan:local` 指定本機地址，此覆寫亦適用於模擬器。
+即使只用模擬器，指令也會自動選取 Mac 的私人 IPv4，臨時開啟 Harbor 和後端的局域網入口。未能自動選取地址時，只有模擬器可用。真機從 Metro 取得地址，模擬器沿用原有地址。換網絡後按 Ctrl+C 停止並重新執行。多張網卡時可用 `EXPO_PUBLIC_LOCAL_HOST=192.168.1.100 pnpm start:local` 指定本機地址，此覆寫亦適用於模擬器。
 
 局域網入口使用 HTTP，同網絡的其他裝置也可能存取，請只用本機測試帳號，避免在校園或公共 Wi-Fi 開啟。按 Ctrl+C 會關閉 Metro 和局域網入口，保留原有本機服務。局域網代理只提供活動、推薦、組織和討論等指定路由。通知偏好、控制檯和組隊等請用模擬器。一般 `pnpm start` 不會開放這些入口。
 
 #### Harbor 本機測試
 
-未設定本機開關時，`pnpm start` 連接正式站 `https://harbor.umall.one`。本機聯測用 `pnpm start:local`，真機用 `pnpm start:lan:local`。兩者均使用本機後端 8019 和 Harbor 4200，毋須改動 `.env.local`。舊指令 `pnpm start:sandbox` 和 `pnpm start:lan:sandbox` 仍可使用。
+未設定本機開關時，`pnpm start` 連接正式站 `https://harbor.umall.one`。模擬器和真機均用 `pnpm start:local` 連接本機後端 8019 和 Harbor 4200，毋須改動 `.env.local`。
 
 1. 啟動本機 Harbor（`http://localhost:4200`），讓站台接受 `one.umall://auth/discourse` 回調及 read、write 授權。活動後端須配置本機建立話題的 system 金鑰，切勿放到 App 或 Expo 環境變數。
 2. 在 iOS 模擬器用 ARK ALL 開發版開啟澳大活動，點「發起首則討論」，用本機普通帳號登入及授權。App 自動完成密鑰交換，本機與正式站分開保存憑證。本機不申請推送權限或使用 Harbor 憑證換取正式排課登入。
@@ -494,6 +494,7 @@ for u in /webAPP /webAPP/ /webAPP/course/CISC1001 /webAPP/favicon.ico; do curl -
 
 ## ⛵ 維護與貢獻指南
 
+- 請在提交前閱讀[貢獻指南](./CONTRIBUTING.md)。引入套件、字體或圖示時，請記錄原作者與授權，並按[第三方授權與署名](./THIRD_PARTY_NOTICES.md)更新離線清單。
 - **開發與程式碼規範**：請先閱讀 [`AGENTS.md`](./AGENTS.md)，再按需要查閱以下規範。
   - [UI 設計、按壓與觸覺回饋、寬屏響應式佈局](./.agents/rules/ui-layout-design.md)
   - [多語言翻譯、API、錯誤回饋、Firebase 埋點與課程目錄快取](./.agents/rules/domain-conventions.md)

@@ -5,15 +5,14 @@ import React, {memo, useRef} from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
 import ActionSheet from '../../../components/ControlledActionSheet';
-import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
 
 const TeamScheduleIntroSheet = ({visible, onClose}) => {
     const {theme} = useTheme();
@@ -49,8 +48,9 @@ const TeamScheduleIntroSheet = ({visible, onClose}) => {
                 </Text>
 
                 <View style={styles.section}>
-                    <Ionicons
-                        name="time-outline"
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="clock"
                         size={scale(20)}
                         color={theme.themeColor}
                     />
@@ -75,8 +75,9 @@ const TeamScheduleIntroSheet = ({visible, onClose}) => {
                 </View>
 
                 <View style={styles.section}>
-                    <Ionicons
-                        name="calendar-outline"
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="calendar"
                         size={scale(20)}
                         color={theme.themeColor}
                     />
@@ -123,26 +124,12 @@ const TeamScheduleIntroSheet = ({visible, onClose}) => {
                     </Text>
                 </View>
 
-                <ScalePressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                        trigger();
-                        sheetRef.current?.hide();
-                    }}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.themeColor,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.trueWhite},
-                        ]}>
-                        {t('知道了')}
-                    </Text>
-                </ScalePressable>
+                <SheetActionButton
+                    style={{marginTop: verticalScale(16)}}
+                    label={t('知道了')}
+                    checked
+                    onPress={() => sheetRef.current?.hide()}
+                />
             </View>
         </ActionSheet>
     );
@@ -200,17 +187,6 @@ const styles = StyleSheet.create({
         fontSize: scale(12),
         lineHeight: verticalScale(18),
         marginTop: verticalScale(3),
-    },
-    action: {
-        alignItems: 'center',
-        borderRadius: scale(10),
-        marginTop: verticalScale(16),
-        paddingVertical: verticalScale(11),
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
     },
 });
 

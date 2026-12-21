@@ -13,12 +13,12 @@ import {
     Animated,
     View,
     VirtualizedList,
-    RefreshControl,
     StyleSheet,
 } from 'react-native';
 
 import Text from '../../../components/AppText';
-import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
+import { withTideRefresh } from '../../../components/TideRefresh';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import ScalePressable from '../../../components/ScalePressable';
 import NewsCard, { NewsRowSeparator } from './components/NewsCard';
 import NewsListSkeleton from './components/NewsListSkeleton';
@@ -30,26 +30,21 @@ import {
 import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
 import { uiStyle, ThemeContext } from '../../../components/ThemeContext';
-import { UM_API_NEWS, UM_API_TOKEN } from '../../../utils/pathMap';
-import { trigger } from '../../../utils/trigger';
+import { NEWS_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
+import { CAMPUS_SANDBOX } from '../../../utils/pathMap';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import {
-    readUMOpenDataCache,
-    UM_NEWS_CACHE_KEY,
-    writeUMOpenDataCache,
-} from '../../../utils/umOpenDataCache';
+import { readUMOpenDataCache } from '../../../utils/umOpenDataCache';
 
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NavigationContext } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 import lodash from 'lodash';
 
-const AnimatedVirtualizedList = Animated.createAnimatedComponent(VirtualizedList);
+const TideAnimatedVirtualizedList = withTideRefresh(Animated.createAnimatedComponent(VirtualizedList));
 const TOP_NEWS_BODY_HEIGHT = verticalScale(210);
 const TOP_NEWS_FADE_HEIGHT = verticalScale(165);
 
@@ -84,7 +79,6 @@ const splitNewsData = result => {
  */
 const NewsPage = forwardRef(function NewsPage({
     topHeaderHeight,
-    useNativeLiquidGlassHeader = false,
     searchQuery = '',
 }, ref) {
     const { theme } = useContext(ThemeContext);
@@ -193,7 +187,7 @@ const NewsPage = forwardRef(function NewsPage({
         [currentLanguage, searchQuery],
     );
 
-    // 請求澳大api返回新聞數據
+    // 更新新聞快照
     const getData = useCallback(async ({ refreshing = false, shouldApply } = {}) => {
         const requestId = ++requestIdRef.current;
         const canApply = () =>
@@ -203,48 +197,35 @@ const NewsPage = forwardRef(function NewsPage({
             setIsRefreshing(true);
         }
         try {
-            const res = await axios.get(UM_API_NEWS, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: UM_API_TOKEN,
-                },
-            });
-            const result = res.data._embedded;
-            if (!Array.isArray(result)) {
-                throw new Error('Invalid UM news response');
-            }
+            const result = await fetchUMPublicData('news');
             if (!canApply()) {
                 return;
             }
             hasVisibleDataRef.current = true;
-            setNewsItems(result);
-            writeUMOpenDataCache(UM_NEWS_CACHE_KEY, result);
+            setNewsItems(result.items);
+            return true;
         } catch (error) {
             if (!canApply()) {
                 return;
             }
-            if (
-                error.code !== 'ERR_NETWORK' &&
-                error.code !== 'ECONNABORTED' &&
-                !hasVisibleDataRef.current
-            ) {
-                alert('澳大新聞頁，未知錯誤，請聯繫開發者！');
+            if (refreshing || !hasVisibleDataRef.current) {
+                alert(t('未能更新新聞，請稍後再試'));
             }
+            return false;
         } finally {
             if (canApply()) {
                 setIsLoading(false);
                 setIsRefreshing(false);
             }
         }
-    }, []);
+    }, [t]);
 
-    // 請求澳大新聞API
     useEffect(() => {
         let cancelled = false;
         mountedRef.current = true;
 
         const initializeData = async () => {
-            const cached = await readUMOpenDataCache(UM_NEWS_CACHE_KEY);
+            const cached = await readUMOpenDataCache(NEWS_CACHE_KEY);
             if (cancelled) {
                 return;
             }
@@ -252,7 +233,7 @@ const NewsPage = forwardRef(function NewsPage({
                 hasVisibleDataRef.current = true;
                 setNewsItems(cached.items);
                 setIsLoading(false);
-                if (cached.isFresh) {
+                if (cached.isFresh && !CAMPUS_SANDBOX) {
                     return;
                 }
             }
@@ -332,7 +313,6 @@ const NewsPage = forwardRef(function NewsPage({
                     accessibilityRole="button"
                     style={[styles.topNewsPressable, { minHeight: topNewsHeight, paddingTop: topHeaderHeight }]}
                     onPress={() => {
-                        trigger();
                         navigation.navigate('NewsDetail', { data: topNews });
                     }}>
                     <View style={styles.topNewsOverlay}>
@@ -391,7 +371,8 @@ const NewsPage = forwardRef(function NewsPage({
                 <NewsListSkeleton topNewsHeight={topNewsHeight} topNewsFadeHeight={TOP_NEWS_FADE_HEIGHT} />
             ) : (
                 <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
-                    <AnimatedVirtualizedList
+                    <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY}>
+                    <TideAnimatedVirtualizedList
                         data={newsList}
                         ref={virtualizedList}
                         style={{ flex: 1, width: '100%' }}
@@ -426,27 +407,14 @@ const NewsPage = forwardRef(function NewsPage({
                         getItemCount={getItemCount}
                         // 列表頭部渲染的組件 - 頭條新聞
                         ListHeaderComponent={renderTopNews}
-                        refreshControl={
-                            <RefreshControl
-                                colors={[themeColor]}
-                                tintColor={themeColor}
-                                refreshing={isRefreshing}
-                                progressViewOffset={topHeaderHeight}
-                                onRefresh={() => {
-                                    getData({ refreshing: true });
-                                }}
-                            />
-                        }
+                        refreshing={isRefreshing}
+                        progressViewOffset={topHeaderHeight}
+                        onRefresh={() => getData({ refreshing: true })}
                         directionalLockEnabled
                         alwaysBounceHorizontal={false}
                         removeClippedSubviews
                     />
-                    {useNativeLiquidGlassHeader ? null : (
-                        <TopScrollEdgeBackdrop
-                            headerHeight={topHeaderHeight}
-                            scrollY={scrollY}
-                        />
-                    )}
+                    </ScrollEdgeContent>
                 </View>
             )}
         </View>

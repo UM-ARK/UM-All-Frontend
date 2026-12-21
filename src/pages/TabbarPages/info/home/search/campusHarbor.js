@@ -9,6 +9,7 @@ import {
     HARBOR_SEARCH_FALLBACK_THRESHOLD,
     mergeHarborSearchItems,
 } from '../../../../../utils/harbor/harborSearch';
+import {isHarborWikiTopic} from '../../../../../utils/harbor/harborWiki';
 import {navigateAfterDismissingModals} from '../../../../../navigation/modalNavigation';
 
 const isPositiveInteger = value => {
@@ -46,10 +47,12 @@ const normalizeCampusHarborItems = items => {
             topicId,
             postId: item.postId ?? null,
             title: item.title || '',
+            isPublicTopic: item.topic?.isPublicTopic === true,
             excerpt: item.excerpt || '',
             author: item.author || null,
             replyCount: item.topic?.replyCount ?? 0,
             category: item.category || null,
+            ...(isHarborWikiTopic(item.topic) ? {isWiki: true} : {}),
             searchLogId: item.searchLogId ?? null,
         });
     });
@@ -139,5 +142,6 @@ export function openCampusHarbor(navigation, item) {
     navigateAfterDismissingModals(navigation, 'HarborTopicDetail', {
         topicId: Number(topicId),
         topicTitle: item?.title || '',
+        ...(item?.isWiki ? {isWiki: true} : {}),
     });
 }

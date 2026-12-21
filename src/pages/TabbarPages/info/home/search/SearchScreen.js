@@ -36,6 +36,7 @@ import PhosphorFeatureIcon from './components/PhosphorFeatureIcon';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { openLink } from '../../../../../utils/browser';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
+import { useContentStats } from '../../../../../utils/contentStats';
 import {
     addSearchHistory,
     clearSearchHistory,
@@ -49,11 +50,11 @@ import {
     normalizeSearchText,
     toTraditionalSearchText,
 } from '../../../../../utils/featureSearch';
-import { trigger } from '../../../../../utils/trigger';
 import {
     COURSE_TAB_ROUTE,
     navigateToCourseTab,
 } from '../../../../../utils/courseNavigation';
+import { navigateToTabHome } from '../../../../../navigation/tabRoutes';
 import { isCampusCardRead } from '../../../../../utils/campusSubscription';
 import { useHarborSession } from '../../../../../contexts/HarborSessionContext';
 import { bulletinTitle, openBulletin, searchBulletins } from '../../utils/bulletinDisplay';
@@ -137,7 +138,24 @@ const buildHighlightParts = (text, query) => {
     return parts.length > 0 ? parts : [{ text: source, highlight: false }];
 };
 
-const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => {
+function ContentResult({ item, kind, active, index, onPress, ...props }) {
+    const bulletin = kind === 'bulletin';
+    const type = kind === 'forum' ? 'harbor' : bulletin ? 'um_bulletin' : item.um_event ? 'um'
+        : item.activity?.type === 'WEBSITE' ? 'website' : 'ark';
+    const id = kind === 'forum' ? item.topicId : bulletin ? item.id : item.um_event ? item.ark_event_id
+        : item.activity?._id || item.activity_id || item.id;
+    const stats = useContentStats(type, id, active, item, 'home_search', index);
+    return (
+        <View ref={stats.ref} onLayout={stats.onLayout} collapsable={false}>
+            <ScalePressable {...props} onPress={() => {
+                stats.onClick();
+                onPress();
+            }} />
+        </View>
+    );
+}
+
+const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef, active = true }) => {
     const { theme } = useTheme();
     const {
         bg_color,
@@ -317,6 +335,10 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                 return;
             }
 
+            if (item.go_where === 'MyTabbar') {
+                navigateToTabHome(navigation, item.go_where);
+                return;
+            }
             if (item.go_where) {
                 navigation.navigate(item.go_where);
             }
@@ -330,7 +352,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
             return;
         }
 
-        trigger();
         Keyboard.dismiss();
         await saveHistory(capturedQuery);
         logToFirebase('funcUse', {
@@ -368,20 +389,17 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     }, [onSelectQuery]);
 
     const handleHistoryPress = useCallback(record => {
-        trigger();
         logToFirebase('campus_search_history', { action: 'open' });
         selectQuery(record.query);
     }, [selectQuery]);
 
     const handleRemoveHistory = useCallback(async record => {
-        trigger();
         logToFirebase('campus_search_history', { action: 'remove' });
         const nextHistory = await removeSearchHistory(record.query);
         setHistory(nextHistory);
     }, []);
 
     const handleClearHistory = useCallback(() => {
-        trigger();
         Alert.alert(
             t('清除搜索歷史？', { ns: 'home' }),
             t('清除後將無法復原。', { ns: 'home' }),
@@ -394,7 +412,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                     text: t('清除', { ns: 'home' }),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         logToFirebase('campus_search_history', { action: 'clear' });
                         await clearSearchHistory();
                         setHistory([]);
@@ -405,7 +422,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     }, [t]);
 
     const handleRecommendedPress = useCallback(item => {
-        trigger();
         selectQuery(item.fn_name);
     }, [selectQuery]);
 
@@ -595,9 +611,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
     const renderResultRow = (item, index, rows) => (
         <View key={item.key_name || item.fn_name}>
             <ScalePressable
-                onPressIn={() => {
-                    trigger();
-                }}
                 onPress={() => executeFeature(item, query)}
                 accessibilityRole="button"
                 style={styles.resultRow}>
@@ -725,7 +738,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         if (next === scope) {
             return;
         }
-        trigger('selection');
         logToFirebase('campus_search_scope_change', {
             scope: next,
             source: 'home_search',
@@ -745,11 +757,13 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         </ScalePressable>
     );
 
-    const renderRemoteRow = (item, kind) => {
+    const renderRemoteRow = (item, kind, index) => {
         const isBulletin = kind === 'bulletin';
         const isEvent = kind === 'event';
         const isOrganization = kind === 'organization';
         const isDepartment = isOrganization && item.source === 'department';
+        const trackContent = isBulletin || isEvent || (kind === 'forum' && item.isPublicTopic === true);
+        const Result = trackContent ? ContentResult : ScalePressable;
         const readKey = isBulletin
             ? `um_bulletin:${item.id}`
             : isEvent && (item.um_event
@@ -762,12 +776,12 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                 ? openCampusOrganization
                 : openCampusHarbor;
         return (
-            <ScalePressable
+            <Result
+                {...(trackContent ? { item, kind, active, index } : {})}
                 key={item.id}
                 accessibilityRole="button"
                 style={styles.resultRow}
                 onPress={() => {
-                    trigger();
                     Keyboard.dismiss();
                     saveHistory(keyword);
                     logToFirebase('campus_search_result_click', {
@@ -816,7 +830,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                     </Text>
                 </View>
                 <PhosphorFeatureIcon name="caret-right" size={scale(16)} color={black.third} weight="regular" />
-            </ScalePressable>
+            </Result>
         );
     };
 
@@ -832,7 +846,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
         const rows = all ? items.slice(0, PREVIEW_LIMIT) : items;
         const hasMoreRows = all && (items.length > PREVIEW_LIMIT || hasMore);
         const changePage = next => {
-            trigger();
             goTo(next);
         };
         return (
@@ -848,7 +861,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                                 {t('部分組織資料暫時未能載入', { ns: 'home' })}
                             </Text>
                             {action(t('重試'), () => {
-                                trigger();
                                 retry();
                             })}
                         </View>
@@ -861,7 +873,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                                 {t('搜索暫時失敗，請再試一次', { ns: 'home' })}
                             </Text>
                             {action(t('重試'), () => {
-                                trigger();
                                 retry();
                             })}
                         </View>
@@ -870,7 +881,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                     ) : kind === 'service' ? (
                         rows.map(renderResultRow)
                     ) : (
-                        rows.map(item => renderRemoteRow(item, kind))
+                        rows.map((item, index) => renderRemoteRow(item, kind, index))
                     )}
                 </View>
                 {!all && (page > 1 || hasMore) && (
@@ -999,7 +1010,6 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef }) => 
                     {query.length > 0 ? (
                         <ScalePressable
                             onPress={() => {
-                                trigger();
                                 setQuery('');
                                 inputRef.current?.focus();
                             }}

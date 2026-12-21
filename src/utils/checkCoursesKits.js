@@ -7,10 +7,9 @@ import {
     setLocalStorage,
 } from './storageKits';
 import {
+    CAMPUS_SANDBOX,
     COURSE_API_CF_WORKERS,
-    UM_API_COURSE_CATALOG,
-    UM_API_COURSES,
-    UM_API_TOKEN,
+    HISTORICAL_COURSE_API_BASE,
 } from './pathMap';
 import { getLocalAppVersion } from './appUpdateKits';
 import {
@@ -40,7 +39,7 @@ export const POSTGRADUATE_CATALOG_STORAGE_KEYS = {
 };
 
 export const HISTORICAL_COURSE_CATALOG_STORAGE_KEY_PREFIX =
-    'ARK_CourseCatalog_history_v1';
+    CAMPUS_SANDBOX ? 'ARK_CourseCatalog_history_local_v1' : 'ARK_CourseCatalog_history_v1';
 
 const COURSE_CATALOG_MODES = ['preenroll', 'adddrop'];
 export const COURSE_CATALOG_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -82,8 +81,6 @@ export const subscribeCourseCatalogUpdate = (listener, { includeCatalogs = false
     };
 };
 
-const OPEN_DATA_PAGE_SIZE = 100;
-const OPEN_DATA_PAGE_BATCH_SIZE = 4;
 const DAY_NAMES = {
     1: 'MON',
     2: 'TUE',
@@ -214,56 +211,26 @@ export const isValidHistoricalCourseCatalog = (
     typeof catalog?.revision === 'string' &&
     Array.isArray(catalog?.Courses);
 
-const getEmbeddedRows = payload => {
-    if (Array.isArray(payload?._embedded)) {
-        return payload._embedded;
-    }
-    if (payload?._embedded && typeof payload._embedded === 'object') {
-        return Object.values(payload._embedded);
-    }
-    throw new Error('Invalid UM Open Data response');
-};
+const isCourseRows = rows =>
+    Array.isArray(rows) && rows.every(row => typeof row?.courseCode === 'string' && row.courseCode.trim());
 
-async function fetchOpenDataPage(url, params) {
-    if (!UM_API_TOKEN) {
-        throw new Error('Missing UM Open Data API token');
-    }
-    const response = await axios.get(url, {
-        params,
-        headers: { Authorization: UM_API_TOKEN },
-    });
-    return response.data;
-}
+const isCourseSnapshot = (data, level) =>
+    data?.schemaVersion === 1 && data.level === level && isCourseRows(data.catalogRows) &&
+    (level === 'unclassified' || data.catalogRows.length > 0);
 
-async function fetchAllOpenDataRows(url, params) {
-    const firstPayload = await fetchOpenDataPage(url, {
-        ...params,
-        count: true,
-        page: 1,
-        pagesize: OPEN_DATA_PAGE_SIZE,
-    });
-    const firstRows = getEmbeddedRows(firstPayload);
-    const totalPages = Number(firstPayload?._total_pages || 1);
-    if (!Number.isInteger(totalPages) || totalPages < 1) {
-        throw new Error('Invalid UM Open Data pagination');
+async function fetchHistoricalSnapshot(level, year, sem) {
+    if (!Number.isInteger(year) || !['1', '2'].includes(String(sem))) {
+        throw new Error('Invalid historical course period');
     }
-
-    const rows = [...firstRows];
-    for (let page = 2; page <= totalPages; page += OPEN_DATA_PAGE_BATCH_SIZE) {
-        const pages = Array.from(
-            { length: Math.min(OPEN_DATA_PAGE_BATCH_SIZE, totalPages - page + 1) },
-            (_, index) => page + index,
-        );
-        const payloads = await Promise.all(
-            pages.map(nextPage => fetchOpenDataPage(url, {
-                ...params,
-                page: nextPage,
-                pagesize: OPEN_DATA_PAGE_SIZE,
-            })),
-        );
-        payloads.forEach(payload => rows.push(...getEmbeddedRows(payload)));
+    const { data } = await axios.get(
+        `${HISTORICAL_COURSE_API_BASE}/v2/catalog/historical/${year}/${sem}/${level}`,
+        { timeout: 15000 },
+    );
+    if (!isCourseSnapshot(data, level) || data.year !== year || data.sem !== String(sem) ||
+        !isCourseRows(data.courseRows) || !data.courseRows.length) {
+        throw new Error('Invalid historical course snapshot');
     }
-    return rows;
+    return data;
 }
 
 const formatHistoricalTime = value => {
@@ -386,7 +353,7 @@ export const buildHistoricalCourseCatalog = ({
 
 // 現行目錄已移除的課號仍可能有歷年班別。僅供點進該課時查閱，不寫入分級課表快取。
 export async function getUnclassifiedCourseReference({ courseCode, programmeLevel, year, sem }) {
-    const courseRows = await fetchAllOpenDataRows(UM_API_COURSES, { year, sem: Number(sem) });
+    const { courseRows } = await fetchHistoricalSnapshot('unclassified', year, sem);
     const catalog = buildHistoricalCourseCatalog({
         catalogRows: [{ courseCode }],
         courseRows,
@@ -398,12 +365,9 @@ export async function getUnclassifiedCourseReference({ courseCode, programmeLeve
 }
 
 async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
-    const [catalogRows, courseRows] = await Promise.all([
-        fetchAllOpenDataRows(UM_API_COURSE_CATALOG, {
-            offering_prog_level: getHistoricalOfferingProgLevel(programmeLevel),
-        }),
-        fetchAllOpenDataRows(UM_API_COURSES, { year, sem: Number(sem) }),
-    ]);
+    const { catalogRows, courseRows } = await fetchHistoricalSnapshot(
+        getHistoricalOfferingProgLevel(programmeLevel), year, sem,
+    );
     return buildHistoricalCourseCatalog({
         catalogRows,
         courseRows,
@@ -415,28 +379,36 @@ async function requestHistoricalCourseCatalog(programmeLevel, year, sem) {
 
 async function upgradeHistoricalCourseCatalog(cachedCatalog, programmeLevel, storageKey) {
     try {
-        const catalogRows = await fetchAllOpenDataRows(UM_API_COURSE_CATALOG, {
-            offering_prog_level: getHistoricalOfferingProgLevel(programmeLevel),
-        });
+        const level = getHistoricalOfferingProgLevel(programmeLevel);
+        const { data } = await axios.get(
+            `${HISTORICAL_COURSE_API_BASE}/v2/course-catalog/${level}`,
+            { timeout: 15000 },
+        );
+        if (!isCourseSnapshot(data, level)) {
+            return { catalog: cachedCatalog, source: 'cache' };
+        }
         const creditsByCode = new Map(
-            (catalogRows || [])
-                .filter(row => row?.courseCode)
+            data.catalogRows
                 .map(row => [
                     String(row.courseCode).trim(),
                     formatCreditUnits(row.credits),
                 ]),
         );
+        let filledCredits = false;
         const Courses = cachedCatalog.Courses.map(row => {
             const courseCode = String(row?.['Course Code'] || '').trim();
+            const existing = formatCreditUnits(row?.['Credit Units']);
+            const credits = existing || creditsByCode.get(courseCode) || '';
+            if (!existing && credits) {
+                filledCredits = true;
+            }
             return {
                 ...row,
-                'Credit Units': creditsByCode.has(courseCode)
-                    ? creditsByCode.get(courseCode)
-                    : formatCreditUnits(row?.['Credit Units']),
+                'Credit Units': credits,
             };
         });
         // 目錄暫時缺失時保留舊版，下次讀取再補學分。
-        if (!Courses.some(row => row['Credit Units'] !== '')) {
+        if (!filledCredits && (!Courses.length || Courses.some(row => !row['Credit Units']))) {
             return { catalog: cachedCatalog, source: 'cache' };
         }
         const upgradedCatalog = {
@@ -627,6 +599,7 @@ async function requestCourseCatalog(mode, currentCatalog, metadata) {
         if (response.status === 304) {
             return {
                 succeeded: true,
+                notModified: true,
                 catalog: currentCatalog,
                 metadata: {
                     ...getCatalogMetadata(currentCatalog),
@@ -749,13 +722,13 @@ export async function getCourseCatalogs() {
 /**
  * 對兩份 catalog 發 conditional request，先寫 catalog，最後才更新 metadata。
  */
-export async function refreshCourseCatalogs({ force = false } = {}) {
+export async function refreshCourseCatalogs({ force = false, readCurrent = getCourseCatalogs } = {}) {
     if (refreshCourseCatalogsPromise) {
         return refreshCourseCatalogsPromise;
     }
 
     refreshCourseCatalogsPromise = (async () => {
-        const current = await getCourseCatalogs();
+        const current = await readCurrent();
         const lastCheckedAt = Date.parse(current.metadata?.lastCheckedAt);
         const hasConsistentCatalogs = COURSE_CATALOG_MODES.every(mode => {
             const catalog = mode === 'preenroll'
@@ -793,7 +766,7 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
             return current;
         }
 
-        if (preenrollResult.succeeded) {
+        if (preenrollResult.succeeded && !preenrollResult.notModified) {
             const preenrollSaveResult = await setLocalStorage(
                 COURSE_CATALOG_STORAGE_KEYS.preenroll,
                 preenrollResult.catalog,
@@ -802,7 +775,7 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
                 throw preenrollSaveResult;
             }
         }
-        if (adddropResult.succeeded) {
+        if (adddropResult.succeeded && !adddropResult.notModified) {
             const adddropSaveResult = await setLocalStorage(
                 COURSE_CATALOG_STORAGE_KEYS.adddrop,
                 adddropResult.catalog,
@@ -846,6 +819,7 @@ export async function refreshCourseCatalogs({ force = false } = {}) {
             preenrollCatalog: preenrollResult.catalog,
             adddropCatalog: adddropResult.catalog,
             metadata: nextMetadata,
+            checkSucceeded: preenrollResult.succeeded && adddropResult.succeeded,
         };
     })();
 
@@ -941,6 +915,7 @@ async function requestPostgraduateCatalog(currentCatalog, metadata) {
         if (response.status === 304) {
             return {
                 succeeded: true,
+                notModified: true,
                 catalog: currentCatalog,
                 metadata: {
                     ...getCatalogMetadata(currentCatalog),
@@ -974,13 +949,13 @@ async function requestPostgraduateCatalog(currentCatalog, metadata) {
 /**
  * 按需刷新研究生 catalog。失敗時保留現有資料，亦不推進 lastCheckedAt。
  */
-export async function refreshPostgraduateCatalog({ force = false } = {}) {
+export async function refreshPostgraduateCatalog({ force = false, readCurrent = getPostgraduateCatalog } = {}) {
     if (refreshPostgraduateCatalogPromise) {
         return refreshPostgraduateCatalogPromise;
     }
 
     refreshPostgraduateCatalogPromise = (async () => {
-        const current = await getPostgraduateCatalog();
+        const current = await readCurrent();
         const lastCheckedAt = Date.parse(current.metadata?.lastCheckedAt);
         const lastAttemptAt = Date.parse(current.metadata?.lastAttemptAt);
         const isConsistent =
@@ -1013,7 +988,7 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
         }
         const attemptedAt = new Date().toISOString();
 
-        if (result.succeeded) {
+        if (result.succeeded && !result.notModified) {
             const catalogSaveResult = await setLocalStorage(
                 POSTGRADUATE_CATALOG_STORAGE_KEYS.catalog,
                 result.catalog,
@@ -1054,6 +1029,7 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
         return {
             catalog: result.catalog,
             metadata: nextMetadata,
+            checkSucceeded: result.succeeded,
         };
     })();
 
@@ -1062,6 +1038,56 @@ export async function refreshPostgraduateCatalog({ force = false } = {}) {
     } finally {
         refreshPostgraduateCatalogPromise = null;
     }
+}
+
+// 每個選課頁及學位各自持有，初始化與首次聚焦共用本機讀取。
+// 只重用已確認版本的目錄。過期、其他入口更新或寫入失敗後重新讀取。
+export function createCourseCatalogSession(programmeLevel) {
+    const postgraduate = programmeLevel === PROGRAMME_LEVELS.postgraduate;
+    const read = postgraduate ? getPostgraduateCatalog : getCourseCatalogs;
+    const refresh = postgraduate ? refreshPostgraduateCatalog : refreshCourseCatalogs;
+    let pending;
+    let snapshot;
+    let version;
+
+    const remember = result => {
+        const { metadata, catalog, preenrollCatalog, adddropCatalog } = result;
+        const consistent = postgraduate
+            ? metadata.postgraduate?.revision === catalog.revision
+            : metadata.preenroll?.revision === preenrollCatalog.revision &&
+                metadata.adddrop?.revision === adddropCatalog.revision;
+        snapshot = consistent
+            ? postgraduate ? { catalog, metadata } : { preenrollCatalog, adddropCatalog, metadata }
+            : null;
+        version = courseCatalogUpdateVersion;
+    };
+    const readCurrent = async () => {
+        if (snapshot && version === courseCatalogUpdateVersion &&
+            Date.now() - Date.parse(snapshot.metadata.lastCheckedAt) < COURSE_CATALOG_REFRESH_INTERVAL_MS) {
+            return snapshot;
+        }
+        if (!pending) {
+            const started = courseCatalogUpdateVersion;
+            pending = read().then(result => {
+                if (started === courseCatalogUpdateVersion) remember(result);
+                return result;
+            }).finally(() => { pending = null; });
+        }
+        return pending;
+    };
+    return {
+        read: readCurrent,
+        async refresh({ force = false } = {}) {
+            try {
+                const result = await refresh({ force, readCurrent });
+                remember(result);
+                return result;
+            } catch (error) {
+                snapshot = null;
+                throw error;
+            }
+        },
+    };
 }
 
 /**

@@ -3,8 +3,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-    RefreshControl,
-    ScrollView,
     StyleSheet,
     View,
 } from 'react-native';
@@ -12,15 +10,15 @@ import {
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
-import { FlashList } from '@shopify/flash-list';
+import { TideFlashList, TideScrollView } from '../../components/TideRefresh';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import { useTheme } from '../../components/ThemeContext';
-import { trigger } from '../../utils/trigger';
 import { useTeamEvents } from './hooks/useTeamEvents';
 import TeamScheduleEventRow from './components/TeamScheduleEventRow';
 import {
+    teamLoadErrorMessage,
     TeamScheduleFullState,
     TeamScheduleInlineError,
     TeamScheduleSkeletonList,
@@ -47,12 +45,13 @@ const TeamScheduleListPage = ({ navigation }) => {
     );
 
     const handleRefresh = useCallback(async () => {
-        trigger();
         setIsRefreshing(true);
         try {
             await refresh({ force: true });
+            return true;
         } catch (_error) {
             // 錯誤已寫入 hook state
+            return false;
         } finally {
             setIsRefreshing(false);
         }
@@ -97,45 +96,55 @@ const TeamScheduleListPage = ({ navigation }) => {
     );
 
     const showInitialLoading =
-        (status === 'loading' || status === 'idle') && events.length === 0;
+        !isRefreshing && (status === 'loading' || status === 'idle') && events.length === 0;
     const showFullError = status === 'error' && events.length === 0;
 
     const listTopPad = isLiquidGlassSupported
         ? { paddingTop: headerHeight + verticalScale(12) }
         : null;
 
-    const refreshControl = (
-        <RefreshControl
-            refreshing={isRefreshing}
-            tintColor={theme.themeColor}
-            colors={[theme.themeColor]}
-            progressViewOffset={
-                isLiquidGlassSupported
-                    ? headerHeight + verticalScale(12)
-                    : undefined
-            }
-            onRefresh={handleRefresh}
-        />
-    );
+    const refreshProps = {
+        refreshing: isRefreshing,
+        progressViewOffset: listTopPad?.paddingTop,
+        onRefresh: handleRefresh,
+    };
 
     // 初次載入也保留下拉刷新，避免 skeleton 期間無法重試
-    if (showInitialLoading) {
+    if (showInitialLoading || events.length === 0) {
         return (
             <View
                 style={[styles.container, { backgroundColor: theme.bg_color }]}>
-                <ScrollView
+                <TideScrollView
                     contentInsetAdjustmentBehavior="never"
-                    contentContainerStyle={[styles.skeletonWrap, listTopPad]}
-                    refreshControl={refreshControl}>
-                    <TeamScheduleSkeletonList rows={3} />
-                </ScrollView>
+                    contentContainerStyle={[showInitialLoading ? styles.skeletonWrap : styles.empty, listTopPad]}
+                    {...refreshProps}>
+                    {showInitialLoading ? (
+                        <TeamScheduleSkeletonList rows={3} />
+                    ) : showFullError ? (
+                        <TeamScheduleFullState
+                            icon="cloud-off-outline"
+                            title={t('無法載入')}
+                            description={teamLoadErrorMessage(error, t)}
+                            actionLabel={t('重試')}
+                            onAction={handleRetry}
+                        />
+                    ) : (
+                        <TeamScheduleFullState
+                            icon="calendar-blank-outline"
+                            title={t('還沒有組隊約時間')}
+                            description={t('建立一個組隊，邀請朋友一起約時間。')}
+                            actionLabel={t('新建組隊')}
+                            onAction={openCreate}
+                        />
+                    )}
+                </TideScrollView>
             </View>
         );
     }
 
     return (
         <View style={[styles.container, { backgroundColor: theme.bg_color }]}>
-            <FlashList
+            <TideFlashList
                 data={events}
                 keyExtractor={(item, index) =>
                     String(item?.event?.eventId || index)
@@ -151,35 +160,13 @@ const TeamScheduleListPage = ({ navigation }) => {
                 ListHeaderComponent={
                     status === 'error' && events.length > 0 ? (
                         <TeamScheduleInlineError
-                            message={error?.message || t('無法載入')}
+                            message={teamLoadErrorMessage(error, t)}
                             actionLabel={t('重試')}
                             onRetry={handleRetry}
                         />
                     ) : null
                 }
-                ListEmptyComponent={
-                    showFullError ? (
-                        <TeamScheduleFullState
-                            icon="cloud-off-outline"
-                            title={t('無法載入')}
-                            description={
-                                error?.message ||
-                                t('請檢查網絡後再試。')
-                            }
-                            actionLabel={t('重試')}
-                            onAction={handleRetry}
-                        />
-                    ) : (
-                        <TeamScheduleFullState
-                            icon="calendar-blank-outline"
-                            title={t('還沒有組隊約時間')}
-                            description={t('建立一個組隊，邀請朋友一起約時間。')}
-                            actionLabel={t('新建組隊')}
-                            onAction={openCreate}
-                        />
-                    )
-                }
-                refreshControl={refreshControl}
+                {...refreshProps}
             />
         </View>
     );
@@ -188,6 +175,11 @@ const TeamScheduleListPage = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    empty: {
+        flexGrow: 1,
+        justifyContent: 'center',
+        paddingBottom: verticalScale(24),
     },
     skeletonWrap: {
         paddingHorizontal: scale(14),

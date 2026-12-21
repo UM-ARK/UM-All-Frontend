@@ -8,8 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ThemeContext } from './ThemeContext';
-import { trigger } from '../utils/trigger';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -23,6 +22,7 @@ import { overlayTabBarOffset } from '../utils/tabBarLayout';
  *
  * @param {Object} props - 組件屬性
  * @param {boolean} [props.visible=true] - 控制組件顯示/隱藏
+ * @param {'up'|'down'} [props.direction='up'] - 箭頭指向返回位置
  * @param {{ width: number, height: number }} props.viewport - 按鈕所在分頁的實際尺寸
  * @param {number} [props.topInset=0] - 分頁頂部浮層佔用的高度
  * @param {Function} [props.onScrollToTop] - 回頂後的回調函數
@@ -31,7 +31,7 @@ import { overlayTabBarOffset } from '../utils/tabBarLayout';
  *                                                 0: 左上, 1: 左中, 2: 左下, 3: 右上, 4: 右中, 5: 右下
  * @param {Object} [props.style] - 附加在按鈕容器上的樣式，例如層級
  */
-const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, onScrollToTop, virtualizedListRef, initialSnapPointIndex = 5, style }) => {
+const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, direction = 'up', onScrollToTop, virtualizedListRef, initialSnapPointIndex = 5, style }) => {
     // 獲取主題上下文與底部導覽列高度
     const { theme } = useContext(ThemeContext);
     const insets = useSafeAreaInsets();
@@ -86,7 +86,6 @@ const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, onScrollToT
 
     // 回頂功能
     const handleScrollToTop = () => {
-        trigger(); // 觸覺反饋
         if (virtualizedListRef?.current?.scrollToOffset) {
             // VirtualizedList
             virtualizedListRef.current.scrollToOffset({ offset: 0, animated: true });
@@ -191,7 +190,7 @@ const ScrollToTopButton = ({ viewport, topInset = 0, visible = true, onScrollToT
                             ...(isLiquidGlassSupported ? {} : theme.floatingShadow),
                         }}
                     >
-                        <Ionicons name="arrow-up" size={scale(24)} color={theme.themeColor} />
+                        <PhosphorFeatureIcon weight="regular" name={direction === 'down' ? 'arrow-down' : 'arrow-up'} size={scale(24)} color={theme.themeColor} />
                     </GlassView>
                 </Pressable>
             </Animated.View>

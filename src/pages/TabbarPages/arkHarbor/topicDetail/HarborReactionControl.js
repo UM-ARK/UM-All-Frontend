@@ -203,7 +203,6 @@ const HarborReactionControl = ({
     const closePicker = () => setPickerAnchor(null);
     const selectReaction = reaction => {
         closePicker();
-        trigger();
         onSelectReaction?.(reaction);
     };
     const stopPressPropagation = event => {
@@ -223,7 +222,6 @@ const HarborReactionControl = ({
             }
             return;
         }
-        trigger();
         if (disabled) {
             onPressDisabled?.();
             return;
@@ -235,7 +233,6 @@ const HarborReactionControl = ({
     const handleLongPress = event => {
         stopPressPropagation(event);
         longPressTriggeredRef.current = true;
-        trigger('longPress');
         if (disabled) {
             onPressDisabled?.();
             return;
@@ -244,6 +241,7 @@ const HarborReactionControl = ({
             return;
         }
         anchorRef.current?.measureInWindow((x, y, width, height) => {
+            trigger('longPress');
             setPickerAnchor({ x, y, width, height });
         });
     };
@@ -313,7 +311,6 @@ const HarborReactionControl = ({
                             accessibilityRole="button"
                             accessibilityLabel={t('關閉回應選擇器')}
                             onPress={() => {
-                                trigger();
                                 closePicker();
                             }}
                             style={StyleSheet.absoluteFill}

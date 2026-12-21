@@ -1,11 +1,10 @@
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 
 import ScalePressable from './ScalePressable';
 import { useTheme } from './ThemeContext';
-import { trigger } from '../utils/trigger';
 
 const BUTTON_SIZE = 36;
 
@@ -23,7 +22,6 @@ export default function ImmersiveHeaderBackButton({ navigation }) {
             accessibilityLabel="返回"
             hitSlop={8}
             onPress={() => {
-                trigger();
                 navigation.goBack();
             }}
             style={styles.pressable}>
@@ -46,8 +44,9 @@ export default function ImmersiveHeaderBackButton({ navigation }) {
                         { backgroundColor: `${theme.trueBlack}A8` },
                     ]}
                 />
-                <Ionicons
-                    name="chevron-back"
+                <PhosphorFeatureIcon
+                    weight="regular"
+                    name="caret-left"
                     size={20}
                     color={theme.trueWhite}
                     style={styles.icon}

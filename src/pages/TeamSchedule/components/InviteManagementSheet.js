@@ -14,7 +14,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
 import ActionSheet from '../../../components/ControlledActionSheet';
-import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
+import AnimatedActionIcon from '../../../components/AnimatedActionIcon';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useAppShare} from '../../../contexts/AppShareContext';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
@@ -23,8 +24,6 @@ import {
     updateInviteLink,
 } from '../../../utils/scheduling/schedulingApi';
 import {normalizeSchedulingError} from '../../../utils/scheduling/schedulingErrors';
-import {buildTeamInviteShareMessage} from '../../../utils/scheduling/teamInviteLink';
-import {trigger} from '../../../utils/trigger';
 
 /**
  * 從 invite API 回應取出 shareUrl／status（契約：{ inviteLink: { shareUrl, status, ... } }）
@@ -53,6 +52,7 @@ const InviteManagementSheet = ({
     onClose,
     eventId,
     eventTitle = '',
+    inviteSummary,
     eventStatus = 'active',
     initialInviteLink = null,
     onInviteChange,
@@ -94,7 +94,6 @@ const InviteManagementSheet = ({
     };
 
     const handleShare = () => {
-        trigger();
         if (eventClosed) {
             alertEventClosed();
             return;
@@ -104,19 +103,12 @@ const InviteManagementSheet = ({
             Alert.alert(t('無法分享'), t('暫時無法取得邀請連結。'));
             return;
         }
-        const message = buildTeamInviteShareMessage({
-            title: eventTitle,
-            url,
-            hint: t(
-                '請用瀏覽器開啟下方連結，或於組隊頁手動貼上即可加入。',
-            ),
-        });
         // 先收起邀請 Sheet，待 Modal 真正關閉後再開 AppShareSheet，避免兩個 ActionSheet 重疊
         pendingShareRef.current = () => {
             openShare({
-                title: eventTitle || '',
+                title: eventTitle || t('組隊活動'),
                 url,
-                message,
+                summary: inviteSummary,
                 teamInviteSource: 'management_sheet',
             });
             logToFirebase('team_schedule_invite_share_open', {
@@ -127,7 +119,6 @@ const InviteManagementSheet = ({
     };
 
     const handleToggleStatus = async () => {
-        trigger();
         if (eventClosed) {
             alertEventClosed();
             return;
@@ -140,11 +131,10 @@ const InviteManagementSheet = ({
                 ? t('關閉後新成員無法加入，不影響現有成員。')
                 : t('開啟後他人可透過邀請連結加入。');
         Alert.alert(title, message, [
-            {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+            {text: t('取消'), style: 'cancel'},
             {
                 text: t('確定'),
                 onPress: async () => {
-                    trigger();
                     setBusy(true);
                     try {
                         const data = await updateInviteLink(eventId, next);
@@ -174,7 +164,6 @@ const InviteManagementSheet = ({
     };
 
     const handleRotate = () => {
-        trigger();
         if (eventClosed) {
             alertEventClosed();
             return;
@@ -183,12 +172,11 @@ const InviteManagementSheet = ({
             t('更換邀請連結？'),
             t('舊連結會立即失效，已分享的連結將無法再使用。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('更換連結'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setBusy(true);
                         try {
                             const data = await rotateInviteLink(eventId);
@@ -282,88 +270,33 @@ const InviteManagementSheet = ({
                     </>
                 )}
 
-                <ScalePressable
-                    accessibilityRole="button"
+                <SheetActionButton
+                    style={styles.action}
+                    label={t('分享邀請')}
+                    leadingIcon={<AnimatedActionIcon name="share" size={scale(17)} color={theme.trueWhite} />}
                     disabled={actionsDisabled}
                     onPress={handleShare}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.themeColor,
-                            opacity: actionsDisabled ? 0.6 : 1,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.trueWhite},
-                        ]}>
-                        {t('分享邀請')}
-                    </Text>
-                </ScalePressable>
-
-                <ScalePressable
-                    accessibilityRole="button"
+                />
+                <SheetActionButton
+                    style={styles.action}
+                    variant="tonal"
+                    label={isOpen ? t('關閉邀請') : t('開啟邀請')}
                     disabled={actionsDisabled || !inviteStatus}
                     onPress={handleToggleStatus}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.tonal.primary15,
-                            opacity:
-                                actionsDisabled || !inviteStatus ? 0.6 : 1,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.themeColor},
-                        ]}>
-                        {isOpen ? t('關閉邀請') : t('開啟邀請')}
-                    </Text>
-                </ScalePressable>
-
-                <ScalePressable
-                    accessibilityRole="button"
+                />
+                <SheetActionButton
+                    style={styles.action}
+                    variant="destructive"
+                    label={t('更換邀請連結')}
                     disabled={actionsDisabled}
                     onPress={handleRotate}
-                    style={[
-                        styles.action,
-                        {
-                            backgroundColor: theme.tonal.unread15,
-                            opacity: actionsDisabled ? 0.6 : 1,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.unread || theme.themeColor},
-                        ]}>
-                        {t('更換邀請連結')}
-                    </Text>
-                </ScalePressable>
-
-                <ScalePressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                        trigger();
-                        sheetRef.current?.hide();
-                    }}
-                    style={[
-                        styles.cancel,
-                        {
-                            backgroundColor: theme.white,
-                            borderColor: theme.themeColorUltraLight,
-                        },
-                    ]}>
-                    <Text
-                        style={[
-                            styles.actionText,
-                            {color: theme.black.second},
-                        ]}>
-                        {t('關閉')}
-                    </Text>
-                </ScalePressable>
+                />
+                <SheetActionButton
+                    style={styles.action}
+                    variant="text"
+                    label={t('關閉')}
+                    onPress={() => sheetRef.current?.hide()}
+                />
             </View>
         </ActionSheet>
     );
@@ -403,22 +336,7 @@ const styles = StyleSheet.create({
         marginBottom: verticalScale(8),
     },
     action: {
-        alignItems: 'center',
-        borderRadius: scale(12),
         marginTop: verticalScale(8),
-        paddingVertical: verticalScale(12),
-    },
-    cancel: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        borderWidth: StyleSheet.hairlineWidth,
-        marginTop: verticalScale(8),
-        paddingVertical: verticalScale(12),
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
 });
 

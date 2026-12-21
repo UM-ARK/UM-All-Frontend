@@ -4,13 +4,12 @@ import {StyleSheet, View} from 'react-native';
 
 // import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import TouchableScale from '../../../../components/TouchableScale';
-import {trigger} from '../../../../utils/trigger';
 
 // const AVATAR_SOURCE = require('../../../../static/img/logo_round.png');
 
@@ -75,11 +74,11 @@ const HarborPageHeader = ({
                         hitSlop={scale(8)}
                         style={styles.button}
                         onPress={() => {
-                            trigger();
                             onSettingsPress();
                         }}>
-                        <Ionicons
-                            name="settings-outline"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="gear"
                             size={verticalScale(18)}
                             color={theme.black.third}
                         />

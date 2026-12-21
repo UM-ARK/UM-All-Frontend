@@ -3,8 +3,6 @@ import {
     ActivityIndicator,
     Alert,
     Linking,
-    Platform,
-    Pressable,
     ScrollView,
     StyleSheet,
     View,
@@ -16,6 +14,7 @@ import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
+import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
 import {usePushRegistration} from '../../../../contexts/PushRegistrationContext';
@@ -23,10 +22,8 @@ import {openLink} from '../../../../utils/browser';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
 import {ARK_HARBOR, CAMPUS_SANDBOX} from '../../../../utils/pathMap';
 import {PUSH_SERVICE_UNAVAILABLE_ERROR_CODE} from '../../../../utils/pushRegistration';
-import {trigger} from '../../../../utils/trigger';
 import {
     SettingItem,
-    SettingSection,
     SettingSectionCard,
 } from '../../../Features/components/SettingPrimitives';
 
@@ -34,7 +31,7 @@ import {
 const HarborAccountSettingsPage = ({navigation}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('my');
-    const {user, login, logout} = useHarborSession();
+    const {user, logout} = useHarborSession();
     const {
         permission,
         harborState,
@@ -54,7 +51,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
     const pushActionInFlightRef = React.useRef(false);
 
     React.useEffect(() => {
-        navigation.setOptions({headerTitle: t('Harbor 帳號')});
+        navigation.setOptions({headerTitle: t('setting:Harbor 帳戶')});
     }, [navigation, t]);
 
     const openHarborPath = path => {
@@ -75,20 +72,20 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     ? '此 Android 裝置無法使用 ARK ALL 目前的 Google 推送服務。Harbor 帳號、站內及電郵通知不受影響。'
                     : '無法完成 Harbor 操作，請稍後再試。',
             ),
-            [{text: t('確定'), onPress: () => trigger()}],
+            [{text: t('確定')}],
         );
     };
 
     const pushStatusCopy = {
         disabled: {
             title: t('未開啟'),
-            description: t('在此裝置接收 Harbor 的中性通知。'),
+            description: t('開啟後，這部裝置會接收你選擇的校園及 Harbor 通知。'),
         },
         needs_permission: {
             title: t('需要系統權限'),
             description:
                 permission?.canAskAgain === false
-                    ? t('請在系統設定允許通知，返回 App 後按「檢查並繼續」。')
+                    ? t('請在系統設定允許 ARK ALL 發送通知。', {ns: 'common'})
                     : t('請允許通知、聲音及 App 圖示角標。'),
         },
         needs_harbor_authorization: {
@@ -107,7 +104,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
         },
         enabled: {
             title: t('已啟用'),
-            description: t('推送通知預設不顯示私人訊息或回覆內容。'),
+            description: t('通知預覽會隱藏私人訊息及回覆內容。'),
         },
         silent: {
             title: t('靜默通知'),
@@ -136,7 +133,6 @@ const HarborAccountSettingsPage = ({navigation}) => {
         }
         pushActionInFlightRef.current = true;
         setIsPushActionLoading(true);
-        trigger();
         const nextEnabled =
             harborState.pendingAction === 'disable' ||
             harborDisplayStatus === 'enabled' ||
@@ -190,27 +186,15 @@ const HarborAccountSettingsPage = ({navigation}) => {
         }
     };
 
-    const handleReauthorize = async () => {
-        logToFirebase('harbor_account_setting', {action: 'reauthorize'});
-        try {
-            await login({
-                routeName: 'HarborAccountSettings',
-            });
-        } catch (error) {
-            showOperationError(error);
-        }
-    };
-
     const handleDisconnect = () => {
         Alert.alert(
-            t('解除 Harbor 連接？'),
-            t('此裝置將移除 Harbor 登入資料，你可以隨時重新連接。'),
+            t('要退出 Harbor 登錄嗎？'),
+            t('此裝置將移除 Harbor 登入資料，你可以隨時重新登入。'),
             [
                 {
                     text: t('取消'),
                     style: 'cancel',
                     onPress: () => {
-                        trigger();
                         logToFirebase('harbor_account_setting', {
                             action: 'disconnect',
                             outcome: 'cancel',
@@ -218,10 +202,9 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     },
                 },
                 {
-                    text: t('解除連接'),
+                    text: t('退出登錄'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         try {
                             await logout();
                             logToFirebase('harbor_account_setting', {
@@ -267,20 +250,19 @@ const HarborAccountSettingsPage = ({navigation}) => {
                 }
                 contentContainerStyle={styles.content}
                 showsVerticalScrollIndicator={false}>
-                <SettingSection title={t('個人資料')} icon="user-circle" />
-                <SettingSectionCard>
+                <SettingSectionCard style={{marginBottom: scale(18)}}>
                     <SettingItem
                         grouped
                         icon="user-circle"
                         iconColor={theme.themeColor}
                         title={hasDisplayName ? displayName : accountHandle}
-                        subtitle={hasDisplayName ? accountHandle : undefined}
+                        value={hasDisplayName ? accountHandle : undefined}
                         showArrow={false}
                     />
                     <SettingItem
                         grouped
                         icon="pencil-simple"
-                        iconColor={theme.themeColor}
+                        iconColor={theme.featureIconTones.green.foreground}
                         title={t('編輯個人資料')}
                         onPress={() =>
                             navigation.navigate('HarborProfile', {mode: 'edit'})
@@ -295,33 +277,27 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     />
                 </SettingSectionCard>
 
-                <SettingSection title={t('通知')} icon="bell" />
                 <SettingSectionCard>
                     {!CAMPUS_SANDBOX ? (
                         <SettingItem
                             grouped
                             icon="bell"
-                            iconColor={theme.secondThemeColor}
+                            iconColor={theme.featureIconTones.pink.foreground}
                             title={t('推送通知')}
                             subtitle={currentPushCopy.title}
                             showArrow={false}
                             rightElement={
-                                <Pressable
+                                <ScalePressable
                                     accessibilityRole="button"
+                                    accessibilityLabel={`${t('推送通知')}，${pushActionLabel}`}
                                     hitSlop={8}
                                     accessibilityState={{
                                         busy: isPushActionLoading,
                                         disabled: isPushActionLoading,
                                     }}
                                     disabled={isPushActionLoading}
-                                    style={({pressed}) => [
+                                    style={[
                                         styles.pushButton,
-                                        {
-                                            backgroundColor: isPushEnabled
-                                                ? theme.bg_color
-                                                : theme.tonal.primary15,
-                                        },
-                                        pressed && {opacity: 0.7},
                                         isPushActionLoading && styles.disabled,
                                     ]}
                                     onPress={handlePushAction}>
@@ -334,34 +310,21 @@ const HarborAccountSettingsPage = ({navigation}) => {
                                     <Text
                                         style={[
                                             styles.pushButtonText,
-                                            {
-                                                color: isPushEnabled
-                                                    ? theme.black.third
-                                                    : theme.themeColor,
-                                            },
+                                            {color: theme.themeColor},
                                         ]}>
                                         {isPushActionLoading
                                             ? t('處理中…')
                                             : pushActionLabel}
                                     </Text>
-                                </Pressable>
+                                </ScalePressable>
                             }
-                        />
-                    ) : null}
-                    {Platform.OS !== 'web' ? (
-                        <SettingItem
-                            grouped
-                            icon="bell"
-                            iconColor={theme.themeColor}
-                            title={t('通知設定', {ns: 'common'})}
-                            onPress={() => navigation.navigate('NotificationSettings')}
                         />
                     ) : null}
                     {!CAMPUS_SANDBOX && harborDisplayStatus === 'silent' ? (
                         <SettingItem
                             grouped
                             icon="gear"
-                            iconColor={theme.themeColor}
+                            iconColor={theme.black.third}
                             title={t('前往設定')}
                             onPress={() => Linking.openSettings()}
                         />
@@ -369,7 +332,7 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     <SettingItem
                         grouped
                         icon="envelope"
-                        iconColor={theme.themeColor}
+                        iconColor={theme.featureIconTones.orange.foreground}
                         title={t('站內及電郵通知')}
                         onPress={() =>
                             openHarborPath(`/u/${username}/preferences/notifications`)
@@ -382,20 +345,12 @@ const HarborAccountSettingsPage = ({navigation}) => {
                     </Text>
                 )}
 
-                <SettingSection title={t('帳戶連接')} icon="shield" />
-                <SettingSectionCard>
-                    <SettingItem
-                        grouped
-                        icon="key"
-                        iconColor={theme.black.third}
-                        title={t('重新授權')}
-                        onPress={handleReauthorize}
-                    />
+                <SettingSectionCard style={{marginTop: scale(18)}}>
                     <SettingItem
                         grouped
                         icon="link-break"
                         iconColor={theme.unread}
-                        title={t('解除連接')}
+                        title={t('退出登錄')}
                         onPress={handleDisconnect}
                     />
                 </SettingSectionCard>
@@ -409,24 +364,24 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     content: {
+        paddingTop: scale(10),
         paddingBottom: verticalScale(36),
     },
     pushHint: {
         ...uiStyle.defaultText,
-        fontSize: scale(11),
-        marginHorizontal: scale(15),
-        paddingHorizontal: scale(15),
+        fontSize: scale(12),
+        lineHeight: scale(18),
+        marginTop: scale(7),
+        marginHorizontal: scale(28),
     },
     pushButton: {
         minHeight: 32,
         maxWidth: '48%',
         marginLeft: scale(8),
-        borderRadius: scale(20),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: scale(5),
-        paddingHorizontal: scale(12),
         paddingVertical: verticalScale(5),
     },
     disabled: {
@@ -435,7 +390,7 @@ const styles = StyleSheet.create({
     pushButtonText: {
         ...uiStyle.defaultText,
         flexShrink: 1,
-        fontSize: scale(11),
+        fontSize: scale(14),
         textAlign: 'center',
     },
 });

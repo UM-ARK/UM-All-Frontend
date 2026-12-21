@@ -1,16 +1,15 @@
 import React from 'react';
 import {
     ActivityIndicator,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
 
 import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {useHeaderHeight} from '@react-navigation/elements';
-import {FlashList} from '@shopify/flash-list';
+import {TideFlashList} from '../../../../components/TideRefresh';
 import {useTranslation} from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
@@ -20,10 +19,9 @@ import {
     fetchHarborBadgesQuery,
     readHarborBadgesQuery,
 } from '../../../../utils/harbor/harborPageQueries';
-import {trigger} from '../../../../utils/trigger';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import HarborBadgeIcon from '../components/HarborBadgeIcon';
-import HarborEmptyState from '../components/HarborEmptyState';
+import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
 
 const LIST_TOP_PADDING = verticalScale(8);
 const ListSeparator = () => <View style={styles.separator} />;
@@ -72,11 +70,13 @@ const HarborBadgesPage = ({navigation}) => {
                 });
                 if (!controller.signal.aborted) {
                     setBadges(nextBadges);
+                    return true;
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
                     setLoadError(true);
                 }
+                return false;
             } finally {
                 if (!controller.signal.aborted) {
                     setIsLoading(false);
@@ -148,7 +148,8 @@ const HarborBadgesPage = ({navigation}) => {
 
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
-            <FlashList
+            {!badges.length ? <HarborListBackground headerHeight={headerHeight} /> : null}
+            <TideFlashList
                 data={badgeRows}
                 keyExtractor={item => item.id}
                 scrollIndicatorInsets={
@@ -195,7 +196,8 @@ const HarborBadgesPage = ({navigation}) => {
                                         {item.name}
                                     </Text>
                                     {item.isFavorite ? (
-                                        <Ionicons
+                                        <PhosphorFeatureIcon
+                                            weight="fill"
                                             name="star"
                                             size={scale(14)}
                                             color={theme.secondThemeColor}
@@ -238,11 +240,11 @@ const HarborBadgesPage = ({navigation}) => {
                     ) : null
                 }
                 ListEmptyComponent={
-                    <HarborEmptyState
+                    <HarborBubbleListState
                         icon={
                             loadError
-                                ? 'cloud-offline-outline'
-                                : 'ribbon-outline'
+                                ? 'cloud-slash'
+                                : 'award'
                         }
                         title={
                             loadError
@@ -264,17 +266,9 @@ const HarborBadgesPage = ({navigation}) => {
                         }
                     />
                 }
-                refreshControl={
-                    <RefreshControl
-                        refreshing={isRefreshing}
-                        tintColor={theme.themeColor}
-                        colors={[theme.themeColor]}
-                        onRefresh={() => {
-                            trigger();
-                            loadBadges({refresh: true});
-                        }}
-                    />
-                }
+                refreshing={isRefreshing}
+                progressViewOffset={isLiquidGlassSupported ? headerHeight : undefined}
+                onRefresh={() => loadBadges({refresh: true})}
             />
         </View>
     );

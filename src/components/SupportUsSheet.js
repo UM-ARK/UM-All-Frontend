@@ -1,7 +1,6 @@
 import React, {useCallback, useRef} from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 
-import Ionicons from '@react-native-vector-icons/ionicons';
 import ActionSheet from './ControlledActionSheet';
 import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
@@ -11,8 +10,7 @@ import {useAppReducedMotion} from '../contexts/ReducedMotionContext';
 import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {openLink} from '../utils/browser';
 import {logToFirebase} from '../utils/firebaseAnalytics';
-import {AFD_UMACARK, GITHUB_DONATE} from '../utils/pathMap';
-import {trigger} from '../utils/trigger';
+import {GITHUB_DONATE} from '../utils/pathMap';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import {uiStyle, useTheme} from './ThemeContext';
@@ -33,7 +31,6 @@ const SupportUsSheet = ({visible, source, onClose}) => {
     }, []);
 
     const handleOpenChannel = useCallback((funcName, url) => {
-        trigger();
         const openChannel = () => {
             logToFirebase(
                 'funcUse',
@@ -51,16 +48,6 @@ const SupportUsSheet = ({visible, source, onClose}) => {
     }, [hideSheet, source]);
 
     const channels = [
-        {
-            key: 'afdian',
-            icon: 'heart',
-            iconBackground: theme.featureIconTones.pink.background,
-            iconColor: theme.featureIconTones.pink.foreground,
-            title: t('愛發電'),
-            description: t('前往愛發電主頁贊助支持'),
-            funcName: 'donate_afdian',
-            url: AFD_UMACARK,
-        },
         {
             key: 'github',
             icon: 'github-logo',
@@ -118,7 +105,7 @@ const SupportUsSheet = ({visible, source, onClose}) => {
                             {t('支持我們')}
                         </Text>
                         <Text style={[styles.subtitle, {color: theme.black.third}]}>
-                            {t('選擇你方便的支持方式')}
+                            {t('查看捐贈方式')}
                         </Text>
                     </View>
                     <ScalePressable
@@ -126,17 +113,17 @@ const SupportUsSheet = ({visible, source, onClose}) => {
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() => {
-                            trigger();
                             hideSheet();
                         }}
                         style={[
                             styles.closeButton,
                             {backgroundColor: theme.tonal.primary08},
                         ]}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="regular"
                             accessible={false}
                             color={theme.black.second}
-                            name="close"
+                            name="x"
                             size={scale(20)}
                         />
                     </ScalePressable>
@@ -195,7 +182,6 @@ const SupportUsSheet = ({visible, source, onClose}) => {
                 <ScalePressable
                     accessibilityRole="button"
                     onPress={() => {
-                        trigger();
                         hideSheet();
                     }}
                     style={styles.cancelButton}>

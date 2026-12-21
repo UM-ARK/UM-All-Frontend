@@ -1,49 +1,34 @@
 import React from 'react';
 import { Linking } from 'react-native';
 
-import { useTheme } from '../components/ThemeContext';
-import { trigger } from '../utils/trigger';
 import { openLink } from '../utils/browser';
+import { useOpenAppLink } from '../navigation/useOpenAppLink';
+import { logToFirebase } from '../utils/firebaseAnalytics';
 
 import Hyperlink from 'react-native-hyperlink';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
 import { scale } from 'react-native-size-matters';
 
-const HyperlinkText = ({ children, title, linkStyle, style, navigation, beforeJump }) => {
-    const { theme } = useTheme();
-    const { themeColor } = theme;
-    // 定義默認參數
-    let webview_param = {
-        url: '',
-        title: '',
-        text_color: '#FFF',
-        bg_color_diy: themeColor,
-        isBarStyleBlack: false,
-    };
+const HyperlinkText = ({ children, linkStyle, style, navigation, beforeJump }) => {
+    const openAppLink = useOpenAppLink(navigation);
 
-    const handleHyperLink = (url, text) => {
-        trigger();
+    const handleHyperLink = url => {
         if (beforeJump) {
             beforeJump();
         }
-        if (url.includes('mailto:')) {
+        if (openAppLink(url)) {
+            return;
+        }
+        if (url.startsWith('mailto:')) {
             Linking.openURL(url);
-        } else if (url.includes('http')) {
-            // both for http & https
-            if (navigation) {
-                webview_param.url = url;
-                webview_param.title = title ? title : 'ARK ALL 集成瀏覽器';
-
-                // navigation.navigate('Webviewer', webview_param);
-                // 使用瀏覽器選項卡打開
-                openLink(url);
-            }
+        } else if (/^https?:\/\//i.test(url)) {
+            logToFirebase('funcUse', { funcName: 'hyperlink_text' });
+            openLink(url);
         }
     };
 
     const copyToClipboard = (url, text) => {
-        trigger();
         Clipboard.setStringAsync(text);
         Toast.show({
             type: 'arkToast',

@@ -10,7 +10,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
-import {trigger} from '../../../../utils/trigger';
 import {sectionPath} from './wikiSections';
 
 // Wiki 章節目錄：手機用底部彈層，寬屏由父層以 inline 常駐顯示。
@@ -60,12 +59,10 @@ export default function HarborWikiDirectory({
     const mainLevel = Math.min(...sections.map(section => section.level));
     const currentIndex = Math.max(0, sections.findIndex(section => section.id === activeId));
     const handleClose = () => {
-        trigger();
         sheetRef.current?.hide();
     };
 
     const handleSelect = id => {
-        trigger();
         if (inline) {
             onSelect(id);
             return;

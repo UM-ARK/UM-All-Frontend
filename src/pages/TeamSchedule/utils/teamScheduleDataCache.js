@@ -103,6 +103,12 @@ export function peekCachedTeamEventDetail(eventId) {
     return peek(detailCache, eventId);
 }
 
+// 聊天只顯示本人已讀取的組隊標題，不因收到邀請而自動使用邀請碼。
+export function getCachedInviteTitle(eventId, harborUserId) {
+    if (harborUserId == null || cacheScope !== String(harborUserId)) {return '';}
+    return getCachedTeamEventDetail(eventId)?.value?.event?.title || '';
+}
+
 export function getCachedTeamEventSummary(eventId, now = Date.now()) {
     return readFresh(
         summaryCache,

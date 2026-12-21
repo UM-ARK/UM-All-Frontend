@@ -5,14 +5,13 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import moment from 'moment-timezone';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {trigger} from '../../../utils/trigger';
 
 /**
  * 截止提示：已過→已截止填寫；未過→相對時間；無 deadline→不顯示
@@ -114,7 +113,6 @@ const TeamScheduleEventRow = ({
                     compact && styles.compactContainer,
                 ]}
                 onPress={() => {
-                    trigger();
                     onPress?.(item);
                 }}>
                 {leadingAccessory}
@@ -159,15 +157,17 @@ const TeamScheduleEventRow = ({
                 </View>
                 <View style={styles.trailing}>
                     {isFavorite ? (
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="fill"
                             name="star"
                             size={scale(17)}
                             color={theme.warning}
                         />
                     ) : null}
                     <View style={chevronContainerStyle}>
-                        <Ionicons
-                            name="chevron-forward"
+                        <PhosphorFeatureIcon
+                            weight="regular"
+                            name="caret-right"
                             size={scale(17)}
                             color={theme.black.third}
                         />
@@ -260,4 +260,5 @@ const styles = StyleSheet.create({
     },
 });
 
+export {styles as teamScheduleRowStyles};
 export default TeamScheduleEventRow;

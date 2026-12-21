@@ -2,6 +2,7 @@ import {
     findConflictPairs,
     getSectionConflicts,
     getSlotKey,
+    hasSectionConflict,
     isSlotOverlap,
     parseTimeToMinutes,
 } from '../hooks/useConflict';
@@ -162,6 +163,16 @@ describe('getSlotKey', () => {
 });
 
 describe('getSectionConflicts', () => {
+    it('只判斷有否衝突時跳過自身和相接課節，首個衝突後停止', () => {
+        const slot = makeSlot('A', '001', 'MON', '09:00', '10:00');
+        const adjacent = makeSlot('B', '001', 'MON', '10:00', '11:00');
+        const overlapping = { ...slot, Section: '002' };
+        const unused = jest.fn();
+        expect(hasSectionConflict([slot], [slot, adjacent])).toBe(false);
+        expect(hasSectionConflict([slot], [slot, adjacent, overlapping, { get Day() { return unused(); } }])).toBe(true);
+        expect(unused).not.toHaveBeenCalled();
+    });
+
     const planSlots = [
         makeSlot('AAAA1000', '001', 'MON', '09:00', '12:00'),
         makeSlot('BBBB1000', '002', 'TUE', '14:00', '15:00'),

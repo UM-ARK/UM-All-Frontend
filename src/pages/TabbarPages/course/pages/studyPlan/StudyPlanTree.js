@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { MenuView } from '@react-native-menu/menu';
@@ -14,7 +14,6 @@ import ScalePressable from '../../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { trigger } from '../../../../../utils/trigger';
 
 import { getCourseCodeCandidates, getCourseOfferingHistory, getOfferingHistoryRows } from '../../../../../utils/courseOfferings';
 import { useCoursePlan } from '../../context/CoursePlanContext';
@@ -208,7 +207,7 @@ export default function StudyPlanTree({
         );
     };
 
-    const courseState = (node, selections = selectedCodes) => {
+    const courseState = useCallback((node, selections = selectedCodes) => {
         const code = node.code.replace(/\s+/g, '').toUpperCase();
         const course = plan.courses?.[code] ?? plan.courses?.[node.code];
         const completed = course?.status === 'Complete';
@@ -216,31 +215,33 @@ export default function StudyPlanTree({
         const planned = alignedCredits.codes.has(code);
         const inProgress = planned && !activeCoursePeriod?.isHistorical && !checked;
         return { code, course, completed, checked, planned, inProgress };
-    };
+    }, [plan, selectedCodes, alignedCredits, activeCoursePeriod]);
 
     // 保留原本的節點和路徑，讓篩選前後的分組進度及展開狀態互不影響。
     const filtering = filter !== '全部';
-    const visible = new Set();
     // 篩選沿用進入時的勾選及分組狀態，課程列和學分仍即時更新。
-    const collect = (node, original = node, fulfilled = false) => {
-        if (node.code) {
-            const { checked, inProgress } = courseState(node, filterSnapshot?.selectedCodes);
-            if (
-                (filter === '待修' && (inProgress || (!fulfilled && !checked))) ||
-                (filter === '在修' && inProgress) ||
-                (filter === '已修' && checked)
-            ) visible.add(node);
-            return;
-        }
-        // 已滿足的分組仍保留在修課程，方便在「待修」中對照。
-        const groupFulfilled = fulfilled || original.manualComplete || node.status === 'Complete' || node.status === 'Fulfilled';
-        node.children?.forEach((child, index) => collect(child, original.children?.[index], groupFulfilled));
-        if (node.children?.some(child => visible.has(child))) visible.add(node);
-    };
-    if (filtering) {
+    const visible = useMemo(() => {
+        if (!filtering) return null;
+        const nodes = new Set();
+        const collect = (node, original = node, fulfilled = false) => {
+            if (node.code) {
+                const { checked, inProgress } = courseState(node, filterSnapshot?.selectedCodes);
+                if (
+                    (filter === '待修' && (inProgress || (!fulfilled && !checked))) ||
+                    (filter === '在修' && inProgress) ||
+                    (filter === '已修' && checked)
+                ) nodes.add(node);
+                return;
+            }
+            // 已滿足的分組仍保留在修課程，方便在「待修」中對照。
+            const groupFulfilled = fulfilled || original.manualComplete || node.status === 'Complete' || node.status === 'Fulfilled';
+            node.children?.forEach((child, index) => collect(child, original.children?.[index], groupFulfilled));
+            if (node.children?.some(child => nodes.has(child))) nodes.add(node);
+        };
         plan.years.forEach((year, index) => collect(year, filterSnapshot?.years[index]));
         plan.other?.forEach(requirement => collect(requirement));
-    }
+        return nodes;
+    }, [filtering, filter, filterSnapshot, plan, courseState]);
 
     const renderCourse = node => {
         const { code, course, completed, checked, planned, inProgress } = courseState(node);
@@ -277,7 +278,6 @@ export default function StudyPlanTree({
                     accessibilityLabel={checked ? [code, t(completed ? '校方確認完成' : '手動標記完成')].join(' · ') : code}
                     disabled={disabled}
                     onPress={() => {
-                        trigger(checked ? 'toggleOff' : 'toggleOn');
                         onToggle(code);
                     }}
                     style={styles.checkTarget}>
@@ -295,7 +295,6 @@ export default function StudyPlanTree({
                     actions={available ? sectionActions : fromPrevious ? previousActions : basicActions}
                     shouldOpenOnLongPress={false}
                     onOpenMenu={() => {
-                        trigger('context');
                         logToFirebase('study_plan_menu_open', menuContext);
                     }}
                     onPressAction={({ nativeEvent }) => {
@@ -304,20 +303,18 @@ export default function StudyPlanTree({
                         if (!actions.some(action => action.id === actionId)) return;
                         logToFirebase('study_plan_menu_action', { ...menuContext, action: actionId.replace(/-/g, '_') });
                         if (actionId === 'offering-history' && history) {
-                            trigger();
                             setHistoryCode(code);
                             return;
                         }
                         if (actionId === 'previous-section' && fromPrevious) {
-                            trigger();
                             openHistoricalSections(latestOffering);
                             return;
                         }
                         if (actionId === 'section' && !available) return;
-                        trigger();
                         handleCourseInfoMenuAction({
                             actionId,
                             course: { 'Course Code': actionId === 'section' ? sectionCode : code },
+                            sectionsByCourseCode,
                             navigation, inspector, programmeLevel, activeCoursePeriod, entrySource: 'study_plan',
                         });
                     }}>
@@ -354,40 +351,43 @@ export default function StudyPlanTree({
     };
 
     // 只攤開可見的分支。同一科可出現在不同選修組，沿用原有路徑識別每一列。
-    const rows = [];
-    const appendNode = (node, path, depth, openByDefault, indent = 0, topLevel = true) => {
-        if (filtering && !visible.has(node)) return;
-        if (node.code) {
-            rows.push({ node, path, indent });
-            return;
-        }
-        const mergedTitle = mergedGroupTitle(node);
-        const children = mergedTitle ? node.children[0].children : node.children;
-        const expandable = !!children?.length;
-        const expansionKey = filter + '.' + path;
-        const open = expanded[expansionKey] ?? (filtering || openByDefault);
-        rows.push({
-            node, path, depth, indent, mergedTitle, expandable, expansionKey, open,
-            spaced: topLevel && rows.length > 0,
+    const rows = useMemo(() => {
+        const result = [];
+        const appendNode = (node, path, depth, openByDefault, indent = 0, topLevel = true) => {
+            if (filtering && !visible.has(node)) return;
+            if (node.code) {
+                result.push({ node, path, indent });
+                return;
+            }
+            const mergedTitle = mergedGroupTitle(node);
+            const children = mergedTitle ? node.children[0].children : node.children;
+            const expandable = !!children?.length;
+            const expansionKey = filter + '.' + path;
+            const open = expanded[expansionKey] ?? (filtering || openByDefault);
+            result.push({
+                node, path, depth, indent, mergedTitle, expandable, expansionKey, open,
+                spaced: topLevel && result.length > 0,
+            });
+            if (!expandable || !open) return;
+            const childIndent = depth > 0 && depth < 3 ? indent + 1 : indent;
+            children.forEach((child, index) => appendNode(
+                child, `${path}.${index}`, depth + 1, depth < 2 && path.startsWith('year.'), childIndent, false,
+            ));
+        };
+        plan.years.forEach((node, index) => {
+            // 舊版匯入紀錄仍有學年外層，直接列出其中的課程分類。
+            if (!node.type && node.title?.endsWith(' YEAR') && node.children) {
+                node.children.forEach((section, childIndex) =>
+                    appendNode(section, `year.${index}.${childIndex}`, 1, false));
+                return;
+            }
+            appendNode(node, `year.${index}`, node.type ? 1 : 0, !node.type && !plan.year && index === 0);
         });
-        if (!expandable || !open) return;
-        const childIndent = depth > 0 && depth < 3 ? indent + 1 : indent;
-        children.forEach((child, index) => appendNode(
-            child, `${path}.${index}`, depth + 1, depth < 2 && path.startsWith('year.'), childIndent, false,
-        ));
-    };
-    plan.years.forEach((node, index) => {
-        // 舊版匯入紀錄仍有學年外層，直接列出其中的課程分類。
-        if (!node.type && node.title?.endsWith(' YEAR') && node.children) {
-            node.children.forEach((section, childIndex) =>
-                appendNode(section, `year.${index}.${childIndex}`, 1, false));
-            return;
-        }
-        appendNode(node, `year.${index}`, node.type ? 1 : 0, !node.type && !plan.year && index === 0);
-    });
-    plan.other?.forEach((requirement, index) => appendNode(requirement, `other.${index}`, 1, false));
-    if (!filtering) plan.rc?.forEach((requirement, index) =>
-        appendNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false));
+        plan.other?.forEach((requirement, index) => appendNode(requirement, `other.${index}`, 1, false));
+        if (!filtering) plan.rc?.forEach((requirement, index) =>
+            appendNode({ ...requirement, title: requirement.name }, `rc.${index}`, 1, false));
+        return result;
+    }, [filtering, visible, expanded, filter, plan]);
 
     const renderGroup = ({ node, path, depth, mergedTitle, expandable, expansionKey, open }) => {
         const Caret = open ? CaretDown : CaretRight;
@@ -431,7 +431,6 @@ export default function StudyPlanTree({
                         accessibilityRole="button"
                         accessibilityState={{ expanded: open }}
                         onPress={() => {
-                            trigger();
                             logToFirebase('study_plan_group', {
                                 action: open ? 'collapse' : 'expand',
                                 category: ['CM', 'GE', 'RE', 'DE', 'FE/MI', 'Additional FE'].includes(node.type)
@@ -511,6 +510,7 @@ export default function StudyPlanTree({
                         handleCourseInfoMenuAction({
                             actionId: 'section',
                             course: { 'Course Code': historySectionCode },
+                            sectionsByCourseCode,
                             navigation, inspector, programmeLevel, activeCoursePeriod, entrySource: 'study_plan',
                         });
                         return;

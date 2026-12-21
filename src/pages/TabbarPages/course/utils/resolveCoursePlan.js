@@ -1,4 +1,5 @@
 import { parseTimeToMinutes } from '../hooks/useConflict';
+import { withImportedMeetingType } from './importedTimetable';
 
 const weekdays = new Set(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
 
@@ -28,7 +29,9 @@ export const resolveCoursePlan = (savedPlan, scope, sectionsByCourseCode) => {
             );
             if (slots.length > 0) {
                 planList.push(item);
-                planSlots.push(...slots);
+                for (const slot of slots) {
+                    planSlots.push(withImportedMeetingType(slot, slots, item.importedTimetable?.meetings));
+                }
                 codes.add(code);
             }
         }

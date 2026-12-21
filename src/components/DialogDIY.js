@@ -3,7 +3,6 @@ import React, { Component } from 'react';
 import Text from './AppText';
 import ScalePressable from './ScalePressable';
 import { themes, uiStyle } from './ThemeContext';
-import { trigger } from '../utils/trigger';
 import { Appearance } from 'react-native';
 
 import { Dialog } from '@rneui/themed';
@@ -30,7 +29,6 @@ class DialogDIY extends Component {
                     <Dialog.Button
                         title="確認"
                         onPress={event => {
-                            trigger();
                             this.props.handleConfirm?.(event);
                         }}
                         TouchableComponent={ScalePressable}
@@ -39,7 +37,6 @@ class DialogDIY extends Component {
                     <Dialog.Button
                         title="取消"
                         onPress={event => {
-                            trigger();
                             this.props.handleCancel?.(event);
                         }}
                         TouchableComponent={ScalePressable}

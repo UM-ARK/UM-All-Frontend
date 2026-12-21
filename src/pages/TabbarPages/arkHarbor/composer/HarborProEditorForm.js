@@ -25,7 +25,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import TextInput from '../../../../components/AppTextInput';
 import { useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import HarborCategoryIcon from '../components/HarborCategoryIcon';
 import HarborCategoryPickerSheet from './HarborCategoryPickerSheet';
@@ -68,6 +67,7 @@ const HarborProEditorForm = ({
         isTagCountValid,
         maximumPostLength,
         maximumTagCount,
+        onTyping,
         raw,
         selectedCategory,
         selectedTagNames,
@@ -226,8 +226,9 @@ const HarborProEditorForm = ({
             ),
             placeholder: t('分享你的想法…內容將自動儲存'),
             themeColors,
+            trackTyping: isNewTopic,
         }),
-        [mountContent, t, themeColors],
+        [isNewTopic, mountContent, t, themeColors],
     );
 
     const injectEditorCommand = useCallback((cmd, payload) => {
@@ -274,6 +275,10 @@ const HarborProEditorForm = ({
             setEditorReady(true);
             return;
         }
+        if (payload.type === 'typing') {
+            onTyping?.();
+            return;
+        }
         if (payload.type === 'change') {
             const nextText = typeof payload.raw === 'string' ? payload.raw : '';
             if (nextText === lastWebViewRawRef.current) {
@@ -297,11 +302,9 @@ const HarborProEditorForm = ({
             return;
         }
         if (payload.type === 'imageDragStart') {
-            trigger('selection');
             return;
         }
         if (payload.type === 'editMap') {
-            trigger('selection');
             setMapModalState({
                 visible: true,
                 mapId: payload.mapId || null,
@@ -315,10 +318,9 @@ const HarborProEditorForm = ({
                 setActiveFormats(formats);
             }
         }
-    }, [activeSectionIndex, mountContent, pushSectionToWebView, setRaw]);
+    }, [activeSectionIndex, mountContent, onTyping, pushSectionToWebView, setRaw]);
 
     const handleSelectSection = useCallback(sectionIndex => {
-        trigger('selection');
         if (sectionIndex == null) {
             sectionAnchorRef.current = null;
             setActiveSectionIndex(null);
@@ -438,7 +440,6 @@ const HarborProEditorForm = ({
             return;
         }
         if (actionKey === 'map') {
-            trigger('selection');
             setMapModalState({ visible: true, mapId: null, initialRaw: '' });
             return;
         }
@@ -447,11 +448,9 @@ const HarborProEditorForm = ({
             return;
         }
         if (editorModeRef.current === 'wysiwyg') {
-            trigger('selection');
             injectEditorCommand(actionKey, {});
             return;
         }
-        trigger('selection');
         handleMarkdownFormatAction(actionKey);
     }, [editorReady, handleInsertImage, handleMarkdownFormatAction, injectEditorCommand]);
 
@@ -462,7 +461,6 @@ const HarborProEditorForm = ({
         if (nextMode === editorModeRef.current) {
             return;
         }
-        trigger('selection');
         markdownFocusedRef.current = false;
         setEditorReady(false);
         setEditorMode(nextMode);
@@ -586,7 +584,6 @@ const HarborProEditorForm = ({
     }, [activeSectionIndex, injectEditorCommand, setRaw]);
 
     const handleToggleAnonymous = useCallback(value => {
-        trigger(value ? 'toggleOn' : 'toggleOff');
         setIsAnonymousEdit(value);
     }, [setIsAnonymousEdit]);
 
@@ -738,6 +735,7 @@ const HarborProEditorForm = ({
                     <TextInput
                         accessibilityLabel={t('話題標題')}
                         multiline
+                        onChange={onTyping}
                         onChangeText={setTitle}
                         placeholder={t('新增標題')}
                         placeholderTextColor={theme.black.third}
@@ -833,6 +831,7 @@ const HarborProEditorForm = ({
                         accessibilityLabel={t('內容')}
                         autoCapitalize="sentences"
                         multiline
+                        onChange={onTyping}
                         onChangeText={handleChangeText}
                         onFocus={() => { markdownFocusedRef.current = true; }}
                         onSelectionChange={handleSelectionChange}

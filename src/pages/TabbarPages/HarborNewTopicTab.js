@@ -3,7 +3,6 @@ import {View, StyleSheet} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 
 import {useTheme} from '../../components/ThemeContext';
-import {trigger} from '../../utils/trigger';
 import {logToFirebase} from '../../utils/firebaseAnalytics';
 
 export const HARBOR_NEW_TOPIC_TAB = 'HarborNewTopic';
@@ -34,7 +33,6 @@ export default function HarborNewTopicTab() {
 
     useFocusEffect(
         useCallback(() => {
-            trigger();
             logToFirebase('funcUse', {funcName: 'harbor_new'});
             const target = lastNonHarborPostTabRouteName;
             requestAnimationFrame(() => {

@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { ARK_HARBOR_AVATAR } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
+import { HarborListBubble } from '../../arkHarbor/components/HarborBubbleList';
 import { HarborReactionIcon } from '../../arkHarbor/topicDetail/HarborReactionControl';
 import {
     activityMeta,
@@ -48,7 +48,8 @@ const HarborActivityLeading = ({
                 styles.iconWrap,
                 { backgroundColor: theme.tonal.primary15 },
             ]}>
-            <Ionicons
+            <PhosphorFeatureIcon
+                weight="duotone"
                 name={fallbackIcon}
                 size={scale(20)}
                 color={theme.themeColor}
@@ -78,7 +79,6 @@ const HarborActivityLeading = ({
                 accessibilityLabel={username}
                 onPress={event => {
                     event.stopPropagation?.();
-                    trigger();
                     onPress(username);
                 }}
                 style={({pressed}) => [
@@ -102,6 +102,9 @@ const HarborActivityRow = ({
     onPress,
     onAvatarPress,
     showDivider = false,
+    bubble = false,
+    previous,
+    swipeAction,
 }) => {
     const { theme } = useTheme();
     const { t, i18n } = useTranslation('my');
@@ -115,14 +118,54 @@ const HarborActivityRow = ({
         ? [item.actingUsername, t(meta.label)].filter(Boolean).join(' · ')
         : t(meta.label);
 
+    const openItem = () => {
+        onPress(item);
+    };
+    const details = (
+        <>
+            <Text
+                numberOfLines={2}
+                style={[styles.title, bubble && styles.bubbleTitle, { color: theme.black.main }]}>
+                {item.title || t('未命名內容')}
+            </Text>
+            {item.excerpt ? (
+                <Text
+                    numberOfLines={2}
+                    style={[styles.excerpt, bubble && styles.bubbleExcerpt, { color: theme.black.third }]}>
+                    {item.excerpt}
+                </Text>
+            ) : null}
+            {item.kind === 'bookmark' && item.reminderAt ? (
+                <View style={styles.reminderRow}>
+                    <PhosphorFeatureIcon
+                        weight="regular"
+                        name="alarm-clock"
+                        size={scale(12)}
+                        color={theme.themeColor}
+                    />
+                    <Text style={[styles.reminderText, { color: theme.themeColor }]}>
+                        {t('提醒於 {{time}}', {
+                            time: formatRelativeTime(item.reminderAt, i18n.language),
+                        })}
+                    </Text>
+                </View>
+            ) : null}
+        </>
+    );
+
+    if (bubble) {
+        return (
+            <HarborListBubble item={item} previous={previous} onPress={openItem} savedIcon={meta.icon} swipeAction={swipeAction}>
+                {details}
+            </HarborListBubble>
+        );
+    }
+
     return (
         <ScalePressable
             accessibilityRole="button"
             style={styles.container}
-            onPress={() => {
-                trigger();
-                onPress(item);
-            }}>
+            onPress={openItem}>
             <HarborActivityLeading
                 avatarUrl={avatarUrl}
                 fallbackIcon={meta.icon}
@@ -142,42 +185,11 @@ const HarborActivityRow = ({
                         {formatRelativeTime(item.createdAt, i18n.language)}
                     </Text>
                 </View>
-                <Text
-                    numberOfLines={2}
-                    style={[styles.title, { color: theme.black.main }]}>
-                    {item.title || t('未命名內容')}
-                </Text>
-                {item.excerpt ? (
-                    <Text
-                        numberOfLines={2}
-                        style={[styles.excerpt, { color: theme.black.third }]}>
-                        {item.excerpt}
-                    </Text>
-                ) : null}
-                {item.kind === 'bookmark' && item.reminderAt ? (
-                    <View style={styles.reminderRow}>
-                        <Ionicons
-                            name="alarm-outline"
-                            size={scale(12)}
-                            color={theme.themeColor}
-                        />
-                        <Text
-                            style={[
-                                styles.reminderText,
-                                { color: theme.themeColor },
-                            ]}>
-                            {t('提醒於 {{time}}', {
-                                time: formatRelativeTime(
-                                    item.reminderAt,
-                                    i18n.language,
-                                ),
-                            })}
-                        </Text>
-                    </View>
-                ) : null}
+                {details}
             </View>
-            <Ionicons
-                name="chevron-forward"
+            <PhosphorFeatureIcon
+                weight="regular"
+                name="caret-right"
                 size={scale(17)}
                 color={theme.black.third}
             />
@@ -263,6 +275,15 @@ const styles = StyleSheet.create({
         fontSize: scale(11),
         lineHeight: verticalScale(16),
         marginTop: verticalScale(3),
+    },
+    bubbleTitle: {
+        fontSize: scale(14),
+        lineHeight: scale(19),
+    },
+    bubbleExcerpt: {
+        fontSize: scale(13),
+        lineHeight: scale(19),
+        marginTop: scale(5),
     },
     reminderRow: {
         flexDirection: 'row',

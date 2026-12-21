@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-    ActivityIndicator,
     Image,
     StyleSheet,
     View,
@@ -10,18 +9,15 @@ import {useTranslation} from 'react-i18next';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import SheetActionButton from '../../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
-import {trigger} from '../../../../utils/trigger';
-import HarborLoginConsentModal from './HarborLoginConsentModal';
 import HarborSectionHeader from './HarborSectionHeader';
 
 const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('my');
-    const [consentVisible, setConsentVisible] = React.useState(false);
     const features = [
         {
             key: 'teamSchedule',
@@ -88,72 +84,32 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                 <Text style={[styles.description, {color: theme.black.third}]}>
                     {t('在一個地方查看你的 Harbor 身份、互動記錄與消息。')}
                 </Text>
-                <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityState={{
-                        busy: isAuthorizing,
-                        disabled: isAuthorizing,
+                <SheetActionButton
+                    style={styles.primaryButton}
+                    label={t(isAuthorizing ? '處理中…' : '登入 Harbor')}
+                    leadingIcon={<PhosphorFeatureIcon name="sign-in" size={scale(18)} color={theme.trueWhite} weight="regular" />}
+                    busy={isAuthorizing}
+                    onPress={() => {
+                        logToFirebase('harbor_login_consent', {
+                            action: 'entry_press',
+                            source: 'my_guest',
+                        });
+                        onLogin();
                     }}
-                    disabled={isAuthorizing}
-                    style={[
-                        styles.primaryButton,
-                        {backgroundColor: theme.themeColor},
-                        theme.viewShadow,
-                        isAuthorizing && styles.disabled,
-                    ]}
-                    onPress={() => {
-                        trigger();
-                        if (!isAuthorizing) {
-                            logToFirebase('harbor_login_consent', {
-                                action: 'entry_press',
-                                source: 'my_guest',
-                            });
-                            setConsentVisible(true);
-                        }
-                    }}>
-                    {isAuthorizing ? (
-                        <ActivityIndicator color={theme.trueWhite} />
-                    ) : (
-                        <PhosphorFeatureIcon
-                            name="sign-in"
-                            size={scale(18)}
-                            color={theme.trueWhite}
-                            weight="regular"
-                        />
-                    )}
-                    <Text
-                        style={[
-                            styles.primaryButtonText,
-                            {color: theme.trueWhite},
-                        ]}>
-                        {t(isAuthorizing ? '處理中…' : '登入 Harbor')}
-                    </Text>
-                </ScalePressable>
-                <ScalePressable
-                    accessibilityRole="button"
+                />
+                <SheetActionButton
                     style={styles.secondaryButton}
+                    variant="text"
+                    label={t('先逛逛論壇')}
+                    trailingIcon={<PhosphorFeatureIcon name="caret-right" size={scale(14)} color={theme.black.third} weight="regular" />}
                     onPress={() => {
-                        trigger();
                         logToFirebase('harbor_login_consent', {
                             action: 'browse',
                             source: 'my_guest',
                         });
                         onBrowse();
-                    }}>
-                    <Text
-                        style={[
-                            styles.secondaryButtonText,
-                            {color: theme.themeColor},
-                        ]}>
-                        {t('先逛逛論壇')}
-                    </Text>
-                    <PhosphorFeatureIcon
-                        name="caret-right"
-                        size={scale(14)}
-                        color={theme.themeColor}
-                        weight="regular"
-                    />
-                </ScalePressable>
+                    }}
+                />
                 <View style={styles.securityNote}>
                     <PhosphorFeatureIcon
                         name="shield"
@@ -221,15 +177,6 @@ const HarborGuestState = ({isAuthorizing, onLogin, onBrowse}) => {
                     </View>
                 ))}
             </View>
-
-            <HarborLoginConsentModal
-                visible={consentVisible}
-                onCancel={() => setConsentVisible(false)}
-                onConfirm={() => {
-                    setConsentVisible(false);
-                    onLogin();
-                }}
-            />
         </View>
     );
 };
@@ -284,39 +231,11 @@ const styles = StyleSheet.create({
         alignSelf: 'center',
         minWidth: scale(216),
         maxWidth: '100%',
-        minHeight: verticalScale(46),
-        borderRadius: scale(999),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(8),
         paddingHorizontal: scale(28),
-        paddingVertical: verticalScale(10),
-    },
-    primaryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(15),
-        fontWeight: '700',
-    },
-    disabled: {
-        opacity: 0.65,
     },
     secondaryButton: {
         alignSelf: 'center',
-        minHeight: 44,
-        borderRadius: scale(999),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: scale(4),
         marginTop: verticalScale(8),
-        paddingHorizontal: scale(18),
-        paddingVertical: verticalScale(8),
-    },
-    secondaryButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '600',
     },
     securityNote: {
         flexDirection: 'row',

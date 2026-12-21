@@ -9,19 +9,15 @@ import React, {
     useImperativeHandle,
     useMemo,
 } from 'react';
-import { View, RefreshControl, StyleSheet } from 'react-native';
-import { AnimatedFlashList } from '@shopify/flash-list';
+import { View, StyleSheet } from 'react-native';
 
 import Text from '../../../components/AppText';
+import { TideAnimatedFlashList } from '../../../components/TideRefresh';
 import { ThemeContext, uiStyle } from '../../../components/ThemeContext';
-import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
-import { LOCAL_AGENDA_URL, UM_API_EVENT, UM_API_TOKEN } from '../../../utils/pathMap';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
+import { EVENT_CACHE_KEY, fetchUMPublicData } from '../../../utils/umPublicData';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
-import {
-    readUMOpenDataCache,
-    UM_EVENT_CACHE_KEY,
-    writeUMOpenDataCache,
-} from '../../../utils/umOpenDataCache';
+import { readUMOpenDataCache } from '../../../utils/umOpenDataCache';
 
 import EventAgendaRow from './components/EventAgendaRow';
 import { NewsRowSeparator } from './components/NewsCard';
@@ -30,18 +26,10 @@ import { buildEventAgenda, formatAgendaDate, formatAgendaWeekday } from './utils
 import { filterUMOpenDataItemsBySearchQuery } from './utils/umOpenDataSearch';
 import { useStickySearchHeader } from './utils/useCollapsingSearchHeader';
 
-import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
-
-// 本機日程快取與線上隔離；正式未切換前沿用線上 key
-const LOCAL_UM_EVENT_CACHE_KEY = 'ARK_UM_OPEN_DATA_EVENT_CACHE_LOCAL_V1';
-// LOCAL_AGENDA_URL 開啟時為完整 URL 否則 null；本機不帶校方 token
-const USE_LOCAL_AGENDA = Boolean(LOCAL_AGENDA_URL);
-const EVENT_URL = USE_LOCAL_AGENDA ? LOCAL_AGENDA_URL : UM_API_EVENT;
-const EVENT_CACHE_KEY = USE_LOCAL_AGENDA ? LOCAL_UM_EVENT_CACHE_KEY : UM_EVENT_CACHE_KEY;
 
 const EventRowSeparator = ({ leadingItem, trailingItem }) => (
     leadingItem?.type === 'event' && trailingItem?.type === 'event'
@@ -110,7 +98,6 @@ const styles = StyleSheet.create({
  */
 const UMEventPage = forwardRef(function UMEventPage({
     topHeaderHeight,
-    useNativeLiquidGlassHeader = false,
     searchQuery = '',
 }, ref) {
     const scrollViewRef = useRef(null);
@@ -127,7 +114,7 @@ const UMEventPage = forwardRef(function UMEventPage({
     const listBottomPad = isLiquidGlassSupported
         ? tabBarHeight + verticalScale(10)
         : verticalScale(10);
-    const { i18n } = useTranslation('common');
+    const { t, i18n } = useTranslation('common');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
 
     const [data, setData] = useState(undefined);
@@ -171,50 +158,29 @@ const UMEventPage = forwardRef(function UMEventPage({
             setIsRefreshing(true);
         }
         try {
-            const res = await axios.get(EVENT_URL, {
-                headers: USE_LOCAL_AGENDA
-                    ? {
-                        Accept: 'application/json',
-                    }
-                    : {
-                        Accept: 'application/json',
-                        Authorization: UM_API_TOKEN,
-                    },
-            });
-            const result = res.data._embedded;
-            if (!Array.isArray(result)) {
-                throw new Error('Invalid UM event response');
-            }
+            const result = await fetchUMPublicData('agenda');
             if (!canApply()) {
                 return;
             }
             hasVisibleDataRef.current = true;
-            setData(result);
-            const metaPayload = res.data?.ark_meta;
-            setArkMeta(
-                metaPayload && typeof metaPayload === 'object' && !Array.isArray(metaPayload)
-                    ? metaPayload
-                    : null,
-            );
-            writeUMOpenDataCache(EVENT_CACHE_KEY, result);
+            setData(result.items);
+            setArkMeta(result.meta || null);
+            return true;
         } catch (error) {
             if (!canApply()) {
                 return;
             }
-            if (
-                error.code !== 'ERR_NETWORK' &&
-                error.code !== 'ECONNABORTED' &&
-                !hasVisibleDataRef.current
-            ) {
-                alert('澳大活動頁，未知錯誤，請聯繫開發者！');
+            if (refreshing || !hasVisibleDataRef.current) {
+                alert(t('未能更新活動，請稍後再試'));
             }
+            return false;
         } finally {
             if (canApply()) {
                 setIsLoading(false);
                 setIsRefreshing(false);
             }
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         let cancelled = false;
@@ -228,7 +194,7 @@ const UMEventPage = forwardRef(function UMEventPage({
             if (cached) {
                 hasVisibleDataRef.current = true;
                 setData(cached.items);
-                setArkMeta(null);
+                setArkMeta(cached.meta || null);
                 setIsLoading(false);
                 if (cached.isFresh) {
                     return;
@@ -291,10 +257,10 @@ const UMEventPage = forwardRef(function UMEventPage({
 
     // 渲染主要內容
     const renderPage = () => {
-        const { themeColor } = theme;
         return (
             <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
-                <AnimatedFlashList
+                <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY}>
+                <TideAnimatedFlashList
                     ref={scrollViewRef}
                     style={{ flex: 1, width: '100%' }}
                     data={listItems}
@@ -323,24 +289,11 @@ const UMEventPage = forwardRef(function UMEventPage({
                     renderItem={renderItem}
                     ItemSeparatorComponent={EventRowSeparator}
                     drawDistance={500}
-                    refreshControl={
-                        <RefreshControl
-                            colors={[themeColor]}
-                            tintColor={themeColor}
-                            refreshing={isRefreshing}
-                            progressViewOffset={topHeaderHeight}
-                            onRefresh={() => {
-                                getData({ refreshing: true });
-                            }}
-                        />
-                    }
+                    refreshing={isRefreshing}
+                    progressViewOffset={topHeaderHeight}
+                    onRefresh={() => getData({ refreshing: true })}
                 />
-                {useNativeLiquidGlassHeader ? null : (
-                    <TopScrollEdgeBackdrop
-                        headerHeight={topHeaderHeight}
-                        scrollY={scrollY}
-                    />
-                )}
+                </ScrollEdgeContent>
             </View>
         );
     };

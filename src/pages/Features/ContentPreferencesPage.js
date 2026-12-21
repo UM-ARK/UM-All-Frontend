@@ -12,7 +12,6 @@ import { scale, verticalScale } from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
 import { uiStyle, useTheme } from '../../components/ThemeContext';
-import { trigger } from '../../utils/trigger';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import {
     WIDE_CONTENT_MAX_WIDTH,
@@ -59,11 +58,11 @@ const ContentPreferencesPage = () => {
     const showStudent = audience === 'all' || audience === 'student';
     const showStaff = audience === 'all' || audience === 'staff';
 
-    const renderToggle = (title, icon, value, next) => (
+    const renderToggle = (title, icon, iconColor, value, next) => (
         <SettingItem
             grouped
             icon={icon}
-            iconColor={themeColor}
+            iconColor={iconColor}
             title={title}
             showArrow={false}
             rightElement={
@@ -76,7 +75,6 @@ const ContentPreferencesPage = () => {
                     trackColor={{ false: theme.disabled, true: themeColor }}
                     value={value}
                     onValueChange={enabled => {
-                        trigger(enabled ? 'toggleOn' : 'toggleOff');
                         selectAudience(next(enabled));
                     }}
                 />
@@ -102,10 +100,7 @@ const ContentPreferencesPage = () => {
                             }
                             : null
                     }>
-                    <SettingSection
-                        title={t('澳大公告')}
-                        icon="megaphone"
-                    />
+                    <SettingSection title={t('澳大公告')} />
                     {isLoading ? (
                         <View
                             style={{
@@ -116,15 +111,15 @@ const ContentPreferencesPage = () => {
                         </View>
                     ) : (
                         <SettingSectionCard>
-                            {renderToggle(t('顯示學生公告'), 'graduation-cap', showStudent,
+                            {renderToggle(t('顯示學生公告'), 'graduation-cap', themeColor, showStudent,
                                 enabled => nextAudience(enabled, showStaff))}
-                            {renderToggle(t('顯示教職員公告'), 'briefcase', showStaff,
+                            {renderToggle(t('顯示教職員公告'), 'briefcase', theme.featureIconTones.orange.foreground, showStaff,
                                 enabled => nextAudience(showStudent, enabled))}
                         </SettingSectionCard>
                     )}
 
                     <Text style={[uiStyle.defaultText, {
-                        marginHorizontal: scale(20), marginVertical: verticalScale(12),
+                        marginHorizontal: scale(28), marginTop: scale(7),
                         fontSize: scale(12), lineHeight: scale(18), color: black.third,
                     }]}>
                         {t('只影響首頁推薦及校園資訊，不影響通知訂閱。')}

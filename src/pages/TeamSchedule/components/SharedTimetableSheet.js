@@ -13,6 +13,7 @@ import ActionSheet, {
     ScrollView,
 } from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
+import SheetActionButton from '../../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {logToFirebase} from '../../../utils/firebaseAnalytics';
 import {trigger} from '../../../utils/trigger';
@@ -110,7 +111,6 @@ const SharedTimetableSheet = ({
         .join('\n');
 
     const handleSave = async () => {
-        trigger();
         if (!canSave) {
             return;
         }
@@ -118,6 +118,7 @@ const SharedTimetableSheet = ({
         try {
             const result = await onSave?.(payload);
             if (result?.conflict) {
+                trigger('error');
                 Alert.alert(
                     t('另一部裝置已更新你的課表'),
                     t('已載入伺服器最新版本，請重新確認要共享的內容。'),
@@ -140,17 +141,15 @@ const SharedTimetableSheet = ({
     };
 
     const handleStop = () => {
-        trigger();
         Alert.alert(
             t('停止共享課表？'),
             t('此組隊的成員將無法再查看你的課表。'),
             [
-                {text: t('取消'), style: 'cancel', onPress: () => trigger()},
+                {text: t('取消'), style: 'cancel'},
                 {
                     text: t('停止共享'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         setSaving(true);
                         try {
                             await onStop?.();
@@ -254,7 +253,6 @@ const SharedTimetableSheet = ({
                         }}
                         disabled={eventStatus !== 'active' || saving}
                         onPress={() => {
-                            trigger();
                             setSharingLevel('time_only');
                         }}
                         style={[
@@ -289,7 +287,6 @@ const SharedTimetableSheet = ({
                         }}
                         disabled={eventStatus !== 'active' || saving}
                         onPress={() => {
-                            trigger();
                             setSharingLevel('course_identity');
                         }}
                         style={[
@@ -353,84 +350,32 @@ const SharedTimetableSheet = ({
                     ) : null}
                     <View style={styles.footerRow}>
                         {serverSnapshot ? (
-                            <ScalePressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                style={styles.footerBtn}
+                                variant="destructive"
+                                compact
+                                label={t('停止共享')}
                                 disabled={saving}
                                 onPress={handleStop}
-                                style={[
-                                    styles.footerBtn,
-                                    {
-                                        backgroundColor: theme.tonal.unread15,
-                                        opacity: saving ? 0.5 : 1,
-                                    },
-                                ]}>
-                                <Text
-                                    style={[
-                                        styles.actionText,
-                                        {color: theme.unread},
-                                    ]}
-                                    numberOfLines={1}>
-                                    {t('停止共享')}
-                                </Text>
-                            </ScalePressable>
+                            />
                         ) : null}
-                        <ScalePressable
-                            accessibilityRole="button"
+                        <SheetActionButton
+                            style={styles.footerBtn}
+                            variant="secondary"
+                            compact={!!serverSnapshot}
+                            label={t('取消')}
                             disabled={saving}
-                            onPress={() => {
-                                trigger();
-                                sheetRef.current?.hide();
-                            }}
-                            style={[
-                                styles.footerBtn,
-                                {
-                                    backgroundColor: theme.white,
-                                    borderColor: theme.themeColorUltraLight,
-                                    borderWidth: StyleSheet.hairlineWidth,
-                                    opacity: saving ? 0.5 : 1,
-                                },
-                            ]}>
-                            <Text
-                                style={[
-                                    styles.actionText,
-                                    {color: theme.themeColor},
-                                ]}
-                                numberOfLines={1}>
-                                {t('取消')}
-                            </Text>
-                        </ScalePressable>
+                            onPress={() => sheetRef.current?.hide()}
+                        />
                         {eventStatus === 'active' ? (
-                            <ScalePressable
-                                accessibilityRole="button"
-                                disabled={!canSave || saving}
+                            <SheetActionButton
+                                style={styles.footerPrimary}
+                                compact={!!serverSnapshot}
+                                label={serverSnapshot ? t('確定更新') : t('確定共享')}
+                                disabled={!canSave}
+                                busy={saving}
                                 onPress={handleSave}
-                                style={[
-                                    styles.footerBtn,
-                                    styles.footerPrimary,
-                                    {
-                                        backgroundColor:
-                                            !canSave || saving
-                                                ? theme.tonal.primary30
-                                                : theme.themeColor,
-                                    },
-                                ]}>
-                                {saving ? (
-                                    <ActivityIndicator
-                                        color={theme.trueWhite}
-                                    />
-                                ) : (
-                                    <Text
-                                        style={[
-                                            styles.actionText,
-                                            {color: theme.trueWhite},
-                                        ]}
-                                        numberOfLines={1}>
-                                        {serverSnapshot
-                                            ? t('確定更新')
-                                            : t('確定共享')}
-                                    </Text>
-                                )}
-                            </ScalePressable>
+                            />
                         ) : null}
                     </View>
                 </View>
@@ -513,22 +458,9 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: scale(8),
     },
-    footerBtn: {
-        alignItems: 'center',
-        borderRadius: scale(10),
-        flex: 1,
-        justifyContent: 'center',
-        minHeight: verticalScale(40),
-        paddingHorizontal: scale(6),
-        paddingVertical: verticalScale(8),
-    },
+    footerBtn: {flex: 1},
     footerPrimary: {
         flex: 1.25,
-    },
-    actionText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(12),
-        fontWeight: '700',
     },
     closedHint: {
         ...uiStyle.defaultText,

@@ -37,10 +37,10 @@ import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkSh
 import HyperlinkText from '../../../../components/HyperlinkText';
 import ImmersiveHeaderBackButton from '../../../../components/ImmersiveHeaderBackButton';
 import ScalePressable from '../../../../components/ScalePressable';
+import { SharedImage } from '../../../../components/SharedImageTransition';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../../utils/glassEffect';
 import { BASE_HOST } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import useFeedImageRatio from './useFeedImageRatio';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
@@ -177,9 +177,9 @@ export const useImmersiveHeroChrome = ({
 
     return {
         topFadeHeight,
-        androidRefreshOffset: Platform.OS === 'android'
+        refreshOffset: Platform.OS === 'android'
             ? insets.top + verticalScale(44)
-            : undefined,
+            : insets.top,
     };
 };
 
@@ -370,6 +370,7 @@ export const useEventHeroLayout = imageUrl => {
     return {
         heroHeight,
         clearPosterTop: Boolean(frame && ratio < 1),
+        ratio,
         frame,
         banner,
         onLoad,
@@ -384,8 +385,10 @@ export const DetailHeroSection = memo(
     ({
         accessibilityLabel,
         contentFit = 'cover',
+        coverTransitionTag,
         eventLayout,
         heroHeight = DETAIL_HERO_HEIGHT,
+        imageTransition = 350,
         imageUrl,
         onImagePress,
         reducedMotion = false,
@@ -417,9 +420,22 @@ export const DetailHeroSection = memo(
             };
         }, [heroHeight, reducedMotion]);
 
-        const showOverlay = imageLoading && hasRemoteUrl;
+        const sharedTag = !reducedMotion && hasRemoteUrl ? coverTransitionTag : undefined;
+        const showOverlay = imageLoading && hasRemoteUrl && !sharedTag;
         const frame = eventLayout?.frame;
         const banner = eventLayout?.banner;
+        const imageFrameRef = useRef(null);
+        const handleImagePress = () => {
+            const ratio = eventLayout?.ratio;
+            if (reducedMotion || !ratio || !imageFrameRef.current?.measureInWindow) {
+                onImagePress?.();
+                return;
+            }
+            imageFrameRef.current.measureInWindow((x, y, width, height) => {
+                const origin = width > 0 && height > 0 ? { x, y, width, height, ratio } : null;
+                onImagePress?.({ origin });
+            });
+        };
 
         return (
             <View
@@ -431,7 +447,7 @@ export const DetailHeroSection = memo(
                         accessibilityLabel={accessibilityLabel}
                         accessibilityRole="button"
                         disabled={!imageUrl || !onImagePress}
-                        onPress={onImagePress}
+                        onPress={handleImagePress}
                         style={styles.heroPressable}>
                         {frame ? (
                             <Image
@@ -442,8 +458,12 @@ export const DetailHeroSection = memo(
                                 blurRadius={banner ? 32 : 55}
                             />
                         ) : null}
-                        <View style={frame ? [frame, frame.borderRadius ? theme.viewShadow : null] : styles.heroImage}>
-                            <Image
+                        <View
+                            ref={imageFrameRef}
+                            collapsable={false}
+                            style={frame ? [frame, frame.borderRadius ? theme.viewShadow : null] : styles.heroImage}>
+                            <SharedImage
+                                sharedTransitionTag={sharedTag}
                                 source={imageUrl}
                                 style={[styles.heroImage, frame?.borderRadius ? { borderRadius: frame.borderRadius } : null]}
                                 contentFit={frame ? 'contain' : contentFit}
@@ -459,7 +479,7 @@ export const DetailHeroSection = memo(
                                     setImageLoading(false);
                                 }}
                                 onError={() => setImageLoading(false)}
-                                transition={reducedMotion ? 0 : 350}
+                                transition={reducedMotion || sharedTag ? 0 : imageTransition}
                             />
                         </View>
                         {!frame ? (
@@ -607,7 +627,6 @@ export const DetailReportButton = memo(({ label, onPress }) => {
             accessibilityRole="button"
             accessibilityLabel={label}
             onPress={() => {
-                trigger();
                 onPress();
             }}
             style={styles.reportButton}>

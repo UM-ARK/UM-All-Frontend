@@ -9,7 +9,6 @@ import ScalePressable from '../../../../components/ScalePressable';
 import Text from '../../../../components/AppText';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {ARK_HARBOR_AVATAR_TEMPLATE} from '../../../../utils/pathMap';
-import {trigger} from '../../../../utils/trigger';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 
 import HarborWikiHistory from './HarborWikiHistory';
@@ -133,7 +132,6 @@ const HarborWikiCredits = memo(({
                                     accessibilityRole="link"
                                     accessibilityLabel={person.username}
                                     onPress={() => {
-                                        trigger();
                                         onPressAuthor?.(person.username);
                                     }}
                                     style={styles.item}>
@@ -149,7 +147,6 @@ const HarborWikiCredits = memo(({
                     accessibilityRole="link"
                     accessibilityLabel={lastEditorUsername}
                     onPress={() => {
-                        trigger();
                         onPressAuthor?.(lastEditorUsername);
                     }}
                     style={styles.lastEditor}>
@@ -175,7 +172,6 @@ const HarborWikiCredits = memo(({
                     accessibilityLabel={label}
                     accessibilityState={{expanded}}
                     onPress={() => {
-                        trigger();
                         const next = !expanded;
                         setExpanded(next);
                         setShowRevisions(false);
@@ -201,7 +197,6 @@ const HarborWikiCredits = memo(({
                     accessibilityRole="button"
                     accessibilityState={{expanded: showRevisions}}
                     onPress={() => {
-                        trigger();
                         const next = !showRevisions;
                         setShowRevisions(next);
                     }}

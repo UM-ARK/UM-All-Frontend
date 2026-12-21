@@ -79,9 +79,13 @@ export const AppUpdateProvider = ({children}) => {
             return {ok: true, hasUpdate: false, serverInfo: null};
         }
 
+        const cached = serverSnapshotRef.current.serverInfo;
+        if (!force && !requestRef.current && cached && lastCheckedAtRef.current !== null &&
+            Date.now() - lastCheckedAtRef.current < APP_UPDATE_CHECK_THROTTLE_MS) {
+            return {ok: true, hasUpdate: isLocalAppOlderThanServer(cached), serverInfo: cached};
+        }
         if (!requestRef.current) {
             const previousSnapshot = serverSnapshotRef.current;
-            lastCheckedAtRef.current = Date.now();
             setIsChecking(true);
             requestRef.current = fetchAppInfoFromServer().then(result => {
                 // 首頁若在請求期間已同步資料，保留首頁最新提供的結果。

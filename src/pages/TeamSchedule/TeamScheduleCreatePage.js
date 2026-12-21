@@ -15,7 +15,6 @@ import {useHeaderHeight} from '@react-navigation/elements';
 import {usePreventRemove} from '@react-navigation/native';
 import moment from 'moment-timezone';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import {
     KeyboardAwareScrollView,
     KeyboardToolbar,
@@ -25,6 +24,7 @@ import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
+import SheetActionButton from '../../components/SheetActionButton';
 import TextInput from '../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
 import PhosphorFeatureIcon from '../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
@@ -137,7 +137,7 @@ const TeamScheduleCreatePage = ({navigation}) => {
     }, [navigation, t]);
 
     useEffect(() => {
-        // 延遲一拍掛載重型週視圖，避免阻塞導航推入動畫與觸覺回饋
+        // 延遲一拍掛載重型週視圖，避免阻塞導航推入動畫
         const timer = setTimeout(() => {
             setGridReady(true);
         }, 120);
@@ -193,7 +193,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
 
     const handleCoursePrefillChange = useCallback(
         enabled => {
-            trigger(enabled ? 'toggleOn' : 'toggleOff');
             if (enabled) {
                 setCoursePrefillEnabled(true);
                 loadCoursePrefill();
@@ -218,13 +217,11 @@ const TeamScheduleCreatePage = ({navigation}) => {
             {
                 text: t('繼續編輯'),
                 style: 'cancel',
-                onPress: () => trigger(),
             },
             {
                 text: t('放棄建立'),
                 style: 'destructive',
                 onPress: () => {
-                    trigger();
                     allowLeaveRef.current = true;
                     navigation.dispatch(data.action);
                 },
@@ -300,7 +297,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
         if (submittingRef.current) {
             return;
         }
-        trigger();
         const localError = validateLocal();
         if (localError) {
             Alert.alert(t('無法建立'), localError);
@@ -514,7 +510,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
                         <ScalePressable
                             accessibilityRole="button"
                             onPress={() => {
-                                trigger();
                                 setDeadlinePickerVisible(true);
                             }}
                             style={styles.deadlinePressArea}>
@@ -545,8 +540,9 @@ const TeamScheduleCreatePage = ({navigation}) => {
                                     ]}>
                                     {deadlineDisplay}
                                 </Text>
-                                <Ionicons
-                                    name="chevron-forward"
+                                <PhosphorFeatureIcon
+                                    weight="regular"
+                                    name="caret-right"
                                     size={scale(15)}
                                     color={theme.black.third}
                                 />
@@ -556,7 +552,6 @@ const TeamScheduleCreatePage = ({navigation}) => {
                             <ScalePressable
                                 accessibilityRole="button"
                                 onPress={() => {
-                                    trigger();
                                     setResponseDeadlineAt(null);
                                 }}
                                 style={[
@@ -668,36 +663,13 @@ const TeamScheduleCreatePage = ({navigation}) => {
                     </View>
                 )}
 
-                <ScalePressable
-                    disabled={isSubmitting}
+                <SheetActionButton
+                    style={{marginTop: verticalScale(20)}}
+                    label={t('建立組隊')}
+                    leadingIcon={<PhosphorFeatureIcon name="plus-circle" size={scale(18)} color={theme.trueWhite} />}
+                    busy={isSubmitting}
                     onPress={handleSubmit}
-                    style={[
-                        styles.submitButton,
-                        {
-                            backgroundColor: theme.white,
-                            opacity: isSubmitting ? 0.7 : 1,
-                        },
-                        theme.viewShadow,
-                    ]}>
-                    {isSubmitting ? (
-                        <ActivityIndicator color={theme.accentForeground} />
-                    ) : (
-                        <>
-                            <PhosphorFeatureIcon
-                                name="plus-circle"
-                                size={scale(18)}
-                                color={theme.themeColor}
-                            />
-                            <Text
-                                style={[
-                                    styles.submitButtonText,
-                                    {color: theme.accentForeground},
-                                ]}>
-                                {t('建立組隊')}
-                            </Text>
-                        </>
-                    )}
-                </ScalePressable>
+                />
             </KeyboardAwareScrollView>
             <KeyboardToolbar />
 
@@ -708,12 +680,10 @@ const TeamScheduleCreatePage = ({navigation}) => {
                 minimumDate={new Date()}
                 maximumDate={moment().add(EVENT_EXPIRY_DAYS, 'days').toDate()}
                 onConfirm={date => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                     setResponseDeadlineAt(wallClockDateToOffsetIso(date, tz));
                 }}
                 onCancel={() => {
-                    trigger();
                     setDeadlinePickerVisible(false);
                 }}
                 confirmTextIOS={t('確定')}
@@ -871,22 +841,6 @@ const styles = StyleSheet.create({
         borderCurve: 'continuous',
         height: verticalScale(385),
         justifyContent: 'center',
-    },
-    submitButton: {
-        alignItems: 'center',
-        borderRadius: scale(12),
-        borderCurve: 'continuous',
-        flexDirection: 'row',
-        gap: scale(6),
-        justifyContent: 'center',
-        marginTop: verticalScale(20),
-        minHeight: verticalScale(44),
-        paddingVertical: verticalScale(10),
-    },
-    submitButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(14),
-        fontWeight: '700',
     },
 });
 

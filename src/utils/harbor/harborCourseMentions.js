@@ -321,6 +321,22 @@ export const loadCourseMentionIndex = async () => {
     }
 };
 
+// 帖子和聊天的分享連結共用索引，預載失敗仍可由課程面板自行讀取。
+export const preloadCourseLinkIndex = () => {
+    if (getCachedCourseMentionIndex()) return;
+    loadCourseMentionIndex().catch(() => {});
+};
+
+// 分享連結沿用目前學位，不能借用另一個學位同名課程的班別數。
+export const getHarborCourseLinkParams = (params, programmeLevel) => {
+    const entry = getCachedCourseMentionIndex()?.get(params.courseCode.trim().toUpperCase());
+    if (!entry) return params;
+    const sectionCount = programmeLevel === PROGRAMME_LEVELS.postgraduate
+        ? entry.pgAdddrop?.sections.size
+        : entry.ugAdddrop?.sections.size ?? (entry.ugPreenroll ? 0 : undefined);
+    return sectionCount == null ? params : { ...params, programmeLevel, sectionCount };
+};
+
 const pickMatchedBucket = (entry, preferredProgrammeLevel) => {
     const preferPG = preferredProgrammeLevel === PROGRAMME_LEVELS.postgraduate;
     if (preferPG) {
@@ -428,6 +444,7 @@ export const resolveCourseMentions = (
             creditUnits,
             source,
             programmeLevel,
+            sectionCount: bucket.sections?.size ?? 0,
             mentionedSection: candidate.section || null,
             matchedSection: sectionInfo ? sectionInfo.section : null,
             sectionTeachers: sectionInfo ? sectionInfo.teachers : [],

@@ -1,12 +1,12 @@
 // 選課 Tab 的導覽入口。全站只認這一個 helper，路由名調整時不必再掃各處呼叫點。
 import { Platform } from 'react-native';
-import { isLiquidGlassSupported } from './glassEffect';
+import { navigateToTabHome, TAB_HOME } from '../navigation/tabRoutes';
 
 /** 底部 Tab 中選課頁的路由名 */
 export const COURSE_TAB_ROUTE = 'CourseTab';
 
-/** iOS 選課 Tab 內建 Native Stack 的首頁路由名 */
-export const COURSE_HOME_ROUTE = 'CourseHome';
+/** 手機選課 Tab 內建 Native Stack 的首頁路由名 */
+export const COURSE_HOME_ROUTE = TAB_HOME[COURSE_TAB_ROUTE];
 
 /** 選課頁內各段落（material top tabs）的路由名 */
 export const COURSE_STUDY_PLAN_SEGMENT = 'CourseStudyPlanSegment';
@@ -67,14 +67,9 @@ export const navigateToCourseTab = (navigation, options = {}) => {
         params: segmentParams,
     };
 
-    navigation.navigate('Tabbar', {
-        screen: COURSE_TAB_ROUTE,
-        // 僅液態玻璃 iOS 掛載內層 CourseNativeStack；非液態玻璃 iOS 直接掛載 CourseTab
-        params: Platform.OS === 'ios' && isLiquidGlassSupported
-            ? {
-                screen: COURSE_HOME_ROUTE,
-                params: topTabTarget,
-            }
-            : topTabTarget,
-    });
+    if (Platform.OS === 'web') {
+        navigation.navigate('Tabbar', { screen: COURSE_TAB_ROUTE, params: topTabTarget }, { pop: true });
+        return;
+    }
+    navigateToTabHome(navigation, COURSE_TAB_ROUTE, topTabTarget);
 };

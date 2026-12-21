@@ -1,6 +1,7 @@
 import React, {
     useCallback,
     useMemo,
+    useState,
 } from 'react';
 import {
     ActivityIndicator,
@@ -8,32 +9,44 @@ import {
     View,
 } from 'react-native';
 
-import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import {FlashList} from '@shopify/flash-list';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
+import escapeRegExp from 'lodash/escapeRegExp';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useTranslation} from 'react-i18next';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
-import TouchableScale from '../../../../components/TouchableScale';
+import SheetActionButton from '../../../../components/SheetActionButton';
+import {useWindowSizeClass} from '../../../../utils/windowSizeClass';
 import {
     buildGroupedHarborSearchItems,
     filterHarborSearchItems,
+    getAlternateHarborSearchQueries,
     getHarborEncyclopediaCategoryId,
+    isHarborEncyclopediaSearchItem,
 } from '../../../../utils/harbor/harborSearch';
-import {trigger} from '../../../../utils/trigger';
 import {logToFirebase} from '../../../../utils/firebaseAnalytics';
+import {usePublicTopicStats} from '../../../../utils/contentStats';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import {
     HarborFullState,
     HarborInlineRetry,
 } from '../components/HarborListStates';
-import HarborTopicCard from '../components/HarborTopicCard';
+import HarborTopicCard, {harborTopicRowAvatarSize, harborTopicRowInsets} from '../components/HarborTopicCard';
+import ControlledActionSheet, {ScrollView as SheetScrollView} from '../../../../components/ControlledActionSheet';
+import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import HarborSearchResultCard from './HarborSearchResultCard';
 
 /** 無輸入時疊加顯示的最近搜尋筆數 */
 const HISTORY_PREVIEW_LIMIT = 3;
+const ORDER_OPTIONS = [
+    {key: 'relevance', label: '相關度'},
+    {key: 'latest', label: '最新發布'},
+    {key: 'likes', label: '最多讚好'},
+    {key: 'views', label: '最多瀏覽'},
+];
 
 /** 將搜尋命中合併進 topic，供 HarborTopicCard 直接複用 */
 const toTopicCardTopic = item => {
@@ -61,18 +74,22 @@ const HarborSearchResults = ({
     resultTab,
     query = '',
     isSearchFocused = false,
-    filtersExpanded = false,
-    headerHeight,
+    order,
     onCollapseSearch,
     onResultPress,
     onAuthorPress,
     onProfilePress,
-    onCategoryPress,
     onClearHistory,
     onComposePress,
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
+    const {isCompact} = useWindowSizeClass();
+    const [sorting, setSorting] = useState(false);
+    const reducedMotion = useAppReducedMotion();
+    const orderOptions = useMemo(() => ORDER_OPTIONS.map(({key, label}) => ({
+        key, label: t(label), value: key,
+    })), [t]);
     const {
         items,
         hasSearched,
@@ -84,31 +101,41 @@ const HarborSearchResults = ({
     } = results;
     const {items: historyRecords} = history;
     const {
-        setQuery,
+        selectOrder,
         runSearch,
         handleLoadMore,
         removeHistory,
     } = actions;
     const isUsersTab = resultTab === 'users';
+    const {onTopicClick, ...topicViewability} = usePublicTopicStats('harbor_search', !isUsersTab && !sorting && !isLoading);
     const isWikiTab = resultTab === 'wiki';
     const encyclopediaCategoryId = getHarborEncyclopediaCategoryId(
         options.categories,
     );
-    // 僅在無輸入、未展開篩選時顯示最近搜尋（聚焦或尚未搜尋）
     const showHistoryPreview =
-        historyRecords.length > 0 &&
-        !query.trim() &&
-        !filtersExpanded &&
+        historyRecords.length > 0 && !query.trim() &&
         (isSearchFocused || !hasSearched);
-    const historyItems = useMemo(
-        () =>
-            historyRecords.slice(0, HISTORY_PREVIEW_LIMIT).map(record => ({
-                id: `history-${record.query.toLowerCase()}`,
-                kind: 'history',
-                ...record,
-            })),
-        [historyRecords],
-    );
+    const highlightPattern = useMemo(() => {
+        const keyword = query.trim();
+        if (!keyword) {
+            return null;
+        }
+        const terms = [keyword, ...getAlternateHarborSearchQueries(keyword)];
+        return new RegExp('(' + terms.map(escapeRegExp).join('|') + ')', 'i');
+    }, [query]);
+    const renderSearchText = useCallback(value => {
+        if (!highlightPattern || !value) {
+            return value;
+        }
+        return value.split(highlightPattern).map((part, index) => index % 2 ? (
+            <Text
+                key={index}
+                style={{color: theme.accentForeground, backgroundColor: theme.tonal.primary15}}>
+                {part}
+            </Text>
+        ) : part);
+    }, [highlightPattern, theme]);
+
     const filteredItems = useMemo(() => {
         if (isUsersTab) {
             const userItems = items.filter(item => item.kind === 'user');
@@ -147,147 +174,93 @@ const HarborSearchResults = ({
     const showComposePrompt =
         typeof onComposePress === 'function' &&
         hasSearched &&
-        !isUsersTab &&
+        resultTab === 'topics' &&
         !isLoading &&
         !isQueryDirty &&
         !error;
+    const hasDiscussion = useMemo(() => filteredItems.some(item =>
+        item.kind !== 'groupHeader' && item.kind !== 'user' &&
+        !isHarborEncyclopediaSearchItem(item, encyclopediaCategoryId),
+    ), [encyclopediaCategoryId, filteredItems]);
     const listData = useMemo(() => {
-        if (!hasSearched) {
-            return historyItems;
-        }
-        if (!showHistoryPreview) {
+        if (!showResultsCount || filteredItems[0]?.kind === 'groupHeader') {
             return filteredItems;
         }
-        // 聚焦時：最近搜尋 → 結果標題 → 既有結果
-        const nextItems = [...historyItems];
-        if (showResultsCount) {
-            nextItems.push({
-                id: 'results-header',
-                kind: 'resultsHeader',
-                count: resultCount,
-            });
+        const label = isUsersTab ? '用戶' : hasDiscussion ? '討論' : '方舟百科';
+        return [
+            {id: 'search-results-header', kind: 'groupHeader', label, count: resultCount},
+            ...filteredItems,
+        ];
+    }, [filteredItems, hasDiscussion, isUsersTab, resultCount, showResultsCount]);
+    const stickyHeaders = useMemo(() => listData.reduce((indices, item, index) => {
+        if (item.kind === 'groupHeader') {
+            indices.push(index);
         }
-        return nextItems.concat(filteredItems);
-    }, [
-        filteredItems,
-        hasSearched,
-        historyItems,
-        resultCount,
-        showHistoryPreview,
-        showResultsCount,
-    ]);
+        return indices;
+    }, []), [listData]);
+
+    const renderHistoryChip = record => (
+        <View
+            key={record.query.toLowerCase()}
+            style={[styles.historyChip, {
+                backgroundColor: theme.white,
+                borderColor: theme.featuresScreen.divider,
+            }]}>
+            <ScalePressable
+                accessibilityRole="button"
+                onPress={() => {
+                    logToFirebase('harbor_search_history', {action: 'open'});
+                    onCollapseSearch();
+                    runSearch({queryOverride: record.query, source: 'history'});
+                }}
+                style={styles.historyMain}>
+                <PhosphorFeatureIcon
+                    name="clock-counter-clockwise"
+                    size={scale(14)}
+                    color={theme.black.third}
+                    weight="regular"
+                />
+                <Text numberOfLines={1} style={[styles.historyText, {color: theme.black.main}]}>
+                    {record.query}
+                </Text>
+            </ScalePressable>
+            <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={t('刪除搜尋記錄：{{query}}', {query: record.query})}
+                onPress={() => {
+                    logToFirebase('harbor_search_history', {action: 'remove'});
+                    removeHistory(record.query);
+                }}
+                style={styles.historyDeleteButton}>
+                <PhosphorFeatureIcon name="x" size={scale(14)} color={theme.black.third} weight="regular" />
+            </ScalePressable>
+        </View>
+    );
 
     const renderItem = useCallback(
-        ({item}) => {
-            if (item.kind === 'history') {
-                return (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            trigger();
-                            logToFirebase('harbor_search_history', {
-                                action: 'open',
-                            });
-                            onCollapseSearch();
-                            setQuery(item.query);
-                            runSearch({
-                                queryOverride: item.query,
-                                source: 'history',
-                            });
-                        }}
-                        style={[
-                            styles.historyRow,
-                            {
-                                backgroundColor: theme.white,
-                                borderBottomColor:
-                                    theme.themeColorUltraLight,
-                            },
-                        ]}>
-                        <PhosphorFeatureIcon
-                            name="clock-counter-clockwise"
-                            size={scale(18)}
-                            color={theme.black.third}
-                            weight="regular"
-                        />
-                        <Text
-                            numberOfLines={2}
-                            style={[
-                                styles.historyText,
-                                {color: theme.black.main},
-                            ]}>
-                            {item.query}
-                        </Text>
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t(
-                                '刪除搜尋記錄：{{query}}',
-                                {query: item.query},
-                            )}
-                            hitSlop={scale(8)}
-                            onPress={async event => {
-                                event.stopPropagation?.();
-                                trigger();
-                                logToFirebase('harbor_search_history', {
-                                    action: 'remove',
-                                });
-                                onCollapseSearch();
-                                await removeHistory(item.query);
-                            }}
-                            style={styles.historyDeleteButton}>
-                            <PhosphorFeatureIcon
-                                name="x"
-                                size={scale(17)}
-                                color={theme.black.third}
-                                weight="regular"
-                            />
-                        </ScalePressable>
-                    </ScalePressable>
-                );
-            }
-
-            if (item.kind === 'resultsHeader') {
-                return (
-                    <Text
-                        style={[
-                            styles.sectionTitle,
-                            styles.resultsTitleAfterHistory,
-                            {color: theme.black.second},
-                        ]}>
-                        {t('{{count}} 個搜尋結果', {count: item.count})}
-                    </Text>
-                );
-            }
-
+        ({item, index, target}) => {
             if (item.kind === 'groupHeader') {
-                const isWikiGroup = item.group === 'wiki';
                 return (
-                    <View style={styles.groupHeader}>
-                        <View
-                            style={[
-                                styles.groupHeaderBadge,
-                                {backgroundColor: theme.tonal.primary15},
-                            ]}>
-                            <PhosphorFeatureIcon
-                                name={isWikiGroup ? 'book-open' : 'messages-square'}
-                                size={scale(14)}
-                                color={theme.themeColor}
-                                weight="duotone"
-                            />
-                            <Text
-                                style={[
-                                    styles.groupHeaderLabel,
-                                    {color: theme.themeColor},
-                                ]}>
-                                {t(item.label)}
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.groupHeaderCount,
-                                    {color: theme.themeColor},
-                                ]}>
-                                {item.count}
-                            </Text>
-                        </View>
+                    <View style={[styles.sectionRow, {backgroundColor: theme.bg_color}]}>
+                        <Text style={[styles.sectionTitle, {color: theme.black.second}]}>
+                            {t(item.label)} · {item.count}
+                        </Text>
+                        {!isUsersTab && (index === 0 || target === 'StickyHeader') ? (
+                            <ScalePressable
+                                accessibilityRole="button"
+                                accessibilityLabel={t('排序')}
+                                hitSlop={scale(6)}
+                                onPress={() => {
+                                    onCollapseSearch();
+                                    setSorting(true);
+                                }}
+                                style={styles.headerAction}>
+                                <Text style={[styles.headerText, {color: theme.accentForeground}]}>
+                                    {orderOptions.find(option => option.key === order)?.label}
+                                </Text>
+                                <PhosphorFeatureIcon name="caret-down" size={scale(13)} color={theme.accentForeground} weight="regular" />
+                            </ScalePressable>
+                        ) : null}
                     </View>
                 );
             }
@@ -310,9 +283,15 @@ const HarborSearchResults = ({
             return (
                 <HarborTopicCard
                     topic={topic}
-                    onPress={() => onResultPress(item)}
+                    isRowLayout={isCompact}
+                    renderSearchText={renderSearchText}
+                    matchedPostNumber={item.postNumber}
+                    onPress={() => {
+                        onTopicClick(item.topic);
+                        const match = highlightPattern && item.excerpt?.match(highlightPattern);
+                        onResultPress(item, match?.[0]);
+                    }}
                     onAuthorPress={onProfilePress}
-                    onCategoryPress={onCategoryPress}
                     preserveAuthorIdentity={item.kind === 'post'}
                 />
             );
@@ -320,129 +299,82 @@ const HarborSearchResults = ({
         [
             onAuthorPress,
             onProfilePress,
-            onCategoryPress,
-            onCollapseSearch,
             onResultPress,
-            removeHistory,
-            runSearch,
-            setQuery,
+            onTopicClick,
+            highlightPattern,
+            onCollapseSearch,
+            isUsersTab,
+            order,
+            orderOptions,
+            isCompact,
+            renderSearchText,
             t,
             theme,
         ],
     );
 
+    const handleCompose = useCallback(() => {
+        onCollapseSearch();
+        onComposePress();
+    }, [onCollapseSearch, onComposePress]);
+
     const renderComposePrompt = useCallback(
         () => (
             <View style={styles.composePrompt}>
-                <Text
-                    style={[
-                        styles.composePromptText,
-                        {color: theme.black.third},
-                    ]}>
-                    {t('沒有找到想要的？')}
-                </Text>
-                <TouchableScale
-                    accessibilityRole="button"
-                    accessibilityLabel={t('發佈話題')}
-                    onPress={() => {
-                        trigger();
-                        onCollapseSearch();
-                        onComposePress();
-                    }}
-                    style={[
-                        styles.composeButton,
-                        {backgroundColor: theme.tonal.primary15},
-                    ]}>
-                    <PhosphorFeatureIcon
-                        name="plus"
-                        size={scale(16)}
-                        color={theme.themeColor}
-                        weight="regular"
-                    />
-                    <Text
-                        style={[
-                            styles.composeButtonText,
-                            {color: theme.themeColor},
-                        ]}>
-                        {t('發佈話題')}
+                {resultCount > 0 ? (
+                    <Text style={[styles.composePromptText, {color: theme.black.third}]}>
+                        {hasDiscussion ? t('沒有找到想要的？') : t('未找到相關討論')}
                     </Text>
-                </TouchableScale>
+                ) : null}
+                <SheetActionButton
+                    label={t('建立話題')}
+                    variant={hasDiscussion ? 'tonal' : 'primary'}
+                    compact
+                    style={styles.composeButton}
+                    onPress={handleCompose}
+                />
             </View>
         ),
-        [onCollapseSearch, onComposePress, t, theme],
+        [handleCompose, hasDiscussion, resultCount, t, theme],
+    );
+    const listHeader = (
+        <>
+            {showHistoryPreview ? (
+                <>
+                    <View style={styles.sectionRow}>
+                        <Text style={[styles.sectionTitle, {color: theme.black.second}]}>
+                            {t('最近搜尋')}
+                        </Text>
+                        <ScalePressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                                onCollapseSearch();
+                                onClearHistory();
+                            }}
+                            style={styles.headerAction}>
+                            <Text style={[styles.headerText, {color: theme.accentForeground}]}>
+                                {t('清除全部')}
+                            </Text>
+                        </ScalePressable>
+                    </View>
+                    <View style={styles.historyChips}>
+                        {historyRecords.slice(0, HISTORY_PREVIEW_LIMIT).map(renderHistoryChip)}
+                    </View>
+                </>
+            ) : null}
+        </>
     );
 
-    const renderListHeader = useCallback(() => {
-        if (showHistoryPreview) {
-            return (
-                <View style={styles.historyHeader}>
-                    <Text
-                        style={[
-                            styles.sectionTitle,
-                            {color: theme.black.second},
-                        ]}>
-                        {t('最近搜尋')}
-                    </Text>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            trigger();
-                            onCollapseSearch();
-                            onClearHistory();
-                        }}
-                        style={styles.clearHistoryButton}>
-                        <Text
-                            style={[
-                                styles.clearHistoryText,
-                                {color: theme.themeColor},
-                            ]}>
-                            {t('清除全部')}
-                        </Text>
-                    </ScalePressable>
-                </View>
-            );
-        }
-        if (!showResultsCount) {
-            return null;
-        }
-        return (
-            <Text
-                style={[
-                    styles.sectionTitle,
-                    {color: theme.black.second},
-                ]}>
-                {t('{{count}} 個搜尋結果', {count: resultCount})}
-            </Text>
-        );
-    }, [
-        onClearHistory,
-        onCollapseSearch,
-        resultCount,
-        showHistoryPreview,
-        showResultsCount,
-        t,
-        theme,
-    ]);
-
     const renderEmptyState = useCallback(() => {
-        if (resultCount > 0) {
+        if (resultCount > 0 || (showHistoryPreview && !hasSearched)) {
             return null;
         }
         if (isLoading) {
             return (
-                <View style={styles.loadingState}>
-                    <ActivityIndicator
-                        size="large"
-                        color={theme.themeColor}
-                    />
-                    <Text
-                        style={[
-                            styles.loadingText,
-                            {color: theme.black.third},
-                        ]}>
-                        {t('正在搜尋 Harbor…')}
-                    </Text>
-                </View>
+                <HarborFullState
+                    loading
+                    description={t('正在搜尋 Harbor…')}
+                />
             );
         }
         // 輸入中等待防抖：只留最近搜尋，不搶先顯示「無結果」
@@ -469,24 +401,28 @@ const HarborSearchResults = ({
                 />
             );
         }
+        if (showComposePrompt) {
+            return (
+                <HarborFullState
+                    icon="messages-square"
+                    title={t('未找到相關討論')}
+                    description={t('不如建立話題，問問其他同學？')}
+                    actionLabel={t('建立話題')}
+                    onAction={handleCompose}
+                />
+            );
+        }
         if (hasSearched) {
             return (
-                <View style={styles.emptyState}>
-                    <HarborFullState
-                        icon="search"
-                        title={
-                            isUsersTab
-                                ? t('沒有找到使用者')
-                                : t('沒有找到搜尋結果')
-                        }
-                        description={
-                            isUsersTab
-                                ? t('試試其他關鍵字。')
-                                : t('試試其他關鍵字或調整搜尋篩選。')
-                        }
-                    />
-                    {showComposePrompt ? renderComposePrompt() : null}
-                </View>
+                <HarborFullState
+                    icon="search"
+                    title={isUsersTab
+                        ? t('沒有找到使用者')
+                        : t('沒有找到搜尋結果')}
+                    description={isUsersTab
+                        ? t('試試其他關鍵字。')
+                        : t('試試其他關鍵字或調整搜尋篩選。')}
+                />
             );
         }
         return (
@@ -504,12 +440,12 @@ const HarborSearchResults = ({
         isLoading,
         isQueryDirty,
         isUsersTab,
-        renderComposePrompt,
+        handleCompose,
         resultCount,
         runSearch,
         showComposePrompt,
+        showHistoryPreview,
         t,
-        theme,
     ]);
 
     const renderFooter = useCallback(() => {
@@ -561,137 +497,188 @@ const HarborSearchResults = ({
     ]);
 
     return (
-        <FlashList
-            data={listData}
-            keyExtractor={item => item.id}
-            renderItem={renderItem}
-            ListHeaderComponent={renderListHeader}
-            ListEmptyComponent={renderEmptyState}
-            ListFooterComponent={renderFooter}
-            onEndReached={isUsersTab ? undefined : handleLoadMore}
-            onEndReachedThreshold={0.35}
-            onScrollBeginDrag={onCollapseSearch}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.listContent}
-            contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={
-                isLiquidGlassSupported ? {top: headerHeight} : undefined
-            }
-        />
+        <>
+            <FlashList
+                key={resultTab + order}
+                data={listData}
+                {...topicViewability}
+                stickyHeaderIndices={stickyHeaders}
+                stickyHeaderConfig={{hideRelatedCell: true}}
+                getItemType={item => item.kind}
+                keyExtractor={item => item.id}
+                renderItem={renderItem}
+                ListHeaderComponent={listHeader}
+                renderScrollComponent={KeyboardAwareScrollView}
+                ItemSeparatorComponent={isCompact && !isUsersTab ? SearchSeparator : undefined}
+                ListEmptyComponent={renderEmptyState}
+                ListFooterComponent={renderFooter}
+                onEndReached={isUsersTab ? undefined : handleLoadMore}
+                onEndReachedThreshold={0.35}
+                onScrollBeginDrag={onCollapseSearch}
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.listContent}
+                contentInsetAdjustmentBehavior="never"
+                automaticallyAdjustsScrollIndicatorInsets={false}
+            />
+            <ControlledActionSheet
+                visible={sorting}
+                animated={!reducedMotion}
+                gestureEnabled
+                useBottomSafeAreaPadding
+                onClose={() => setSorting(false)}
+                containerStyle={[styles.sortSheet, {backgroundColor: theme.white}]}>
+                <View style={styles.sortHeading}>
+                    <Text style={[styles.sortTitle, {color: theme.black.main}]}>{t('排序')}</Text>
+                    <ScalePressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('關閉')}
+                        onPress={() => {
+                            setSorting(false);
+                        }}
+                        style={styles.closeSort}>
+                        <PhosphorFeatureIcon name="x" size={scale(19)} color={theme.black.main} weight="regular" />
+                    </ScalePressable>
+                </View>
+                <View style={styles.sortList}>
+                    <FlashList
+                        renderScrollComponent={SheetScrollView}
+                        data={orderOptions}
+                        extraData={order}
+                        keyExtractor={item => item.key}
+                        renderItem={({item}) => (
+                            <ScalePressable
+                                accessibilityRole="button"
+                                accessibilityState={{selected: order === item.key}}
+                                style={[styles.sortOption, {borderBottomColor: theme.featuresScreen.divider}]}
+                                onPress={() => {
+                                    setSorting(false);
+                                    selectOrder(item.key);
+                                }}>
+                                <Text style={[styles.sortText, {color: theme.black.main}]}>
+                                    {item.label}
+                                </Text>
+                                {order === item.key ? (
+                                    <PhosphorFeatureIcon name="check" size={scale(18)} color={theme.accentForeground} weight="regular" />
+                                ) : null}
+                            </ScalePressable>
+                        )}
+                    />
+                </View>
+            </ControlledActionSheet>
+        </>
     );
 };
 
+const SearchSeparator = ({leadingItem, trailingItem}) => {
+    const {theme} = useTheme();
+    if (leadingItem?.kind === 'groupHeader' || trailingItem?.kind === 'groupHeader') {
+        return null;
+    }
+    return <View style={[styles.separator, {backgroundColor: theme.featuresScreen.divider}]} />;
+};
+
 const styles = StyleSheet.create({
+    sortSheet: {
+        borderTopLeftRadius: scale(22),
+        borderTopRightRadius: scale(22),
+        paddingHorizontal: scale(18),
+    },
+    sortHeading: {
+        minHeight: scale(52),
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    sortTitle: {
+        ...uiStyle.defaultText,
+        fontWeight: '700',
+        fontSize: scale(17),
+    },
+    closeSort: {
+        minWidth: 44,
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    sortList: {
+        height: scale(46) * ORDER_OPTIONS.length,
+    },
+    sortOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        minHeight: scale(46),
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    sortText: {
+        ...uiStyle.defaultText,
+        flex: 1,
+        fontSize: scale(14),
+    },
     listContent: {
-        paddingTop: verticalScale(10),
         paddingBottom: verticalScale(16),
+    },
+    separator: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: harborTopicRowInsets.paddingHorizontal +
+            harborTopicRowAvatarSize + harborTopicRowInsets.gap,
+    },
+    sectionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: scale(34),
+        paddingHorizontal: scale(14),
     },
     sectionTitle: {
         ...uiStyle.defaultText,
         fontSize: scale(12),
-        fontWeight: '700',
-        marginHorizontal: scale(14),
-        marginBottom: verticalScale(8),
+        fontWeight: '600',
+        flexShrink: 1,
     },
-    resultsTitleAfterHistory: {
-        marginTop: verticalScale(12),
-    },
-    groupHeader: {
+    headerAction: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginHorizontal: scale(14),
-        marginTop: verticalScale(10),
-        marginBottom: verticalScale(8),
+        gap: scale(3),
+        paddingVertical: scale(8),
     },
-    groupHeaderBadge: {
-        borderRadius: scale(8),
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: scale(8),
-        paddingVertical: verticalScale(4),
-    },
-    groupHeaderLabel: {
+    headerText: {
         ...uiStyle.defaultText,
         fontSize: scale(12),
-        fontWeight: '700',
-        marginLeft: scale(4),
+        fontWeight: '500',
     },
-    groupHeaderCount: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        fontWeight: '700',
-        marginLeft: scale(4),
-    },
-    historyHeader: {
+    historyChips: {
         flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    clearHistoryButton: {
-        borderRadius: scale(8),
-        marginRight: scale(10),
-        marginBottom: verticalScale(8),
-        paddingHorizontal: scale(8),
-        paddingVertical: verticalScale(4),
-    },
-    clearHistoryText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(10),
-        fontWeight: '700',
-    },
-    historyRow: {
-        minHeight: verticalScale(46),
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: scale(7),
         marginHorizontal: scale(14),
-        paddingHorizontal: scale(8),
+        marginBottom: scale(8),
+    },
+    historyChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        maxWidth: '100%',
+        borderRadius: scale(20),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    historyMain: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 1,
+        paddingLeft: scale(10),
+        minHeight: scale(34),
+        gap: scale(5),
     },
     historyText: {
         ...uiStyle.defaultText,
-        flex: 1,
+        flexShrink: 1,
         fontSize: scale(12),
-        marginHorizontal: scale(9),
     },
     historyDeleteButton: {
         width: scale(30),
-        height: scale(30),
-        borderRadius: scale(9),
+        height: scale(34),
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    resultTypeRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: verticalScale(7),
-    },
-    resultTypeChip: {
-        borderRadius: scale(7),
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: scale(7),
-        paddingVertical: verticalScale(3),
-    },
-    resultTypeText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(9),
-        fontWeight: '700',
-        marginLeft: scale(3),
-    },
-    loadingState: {
-        minHeight: verticalScale(220),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    loadingText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(11),
-        marginTop: verticalScale(10),
-    },
-    emptyState: {
-        paddingBottom: verticalScale(8),
     },
     composePrompt: {
         alignItems: 'center',
@@ -706,17 +693,7 @@ const styles = StyleSheet.create({
         marginBottom: verticalScale(10),
     },
     composeButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderRadius: scale(11),
-        paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(9),
-    },
-    composeButtonText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(13),
-        fontWeight: '700',
-        marginLeft: scale(4),
+        minWidth: scale(140),
     },
     footerLoading: {
         minHeight: verticalScale(54),

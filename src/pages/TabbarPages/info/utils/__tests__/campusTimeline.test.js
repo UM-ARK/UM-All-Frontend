@@ -1,4 +1,4 @@
-import { buildCampusTimeline } from '../campusTimeline';
+import { buildCampusTimeline, selectCampusHero } from '../campusTimeline';
 
 const TODAY = '2026-12-03';
 
@@ -25,6 +25,16 @@ const bulletin = (id, date, titleZh = '', titleEn = '') => ({
 });
 
 const flatItems = timeline => timeline.flatMap(group => group.items);
+
+it('澳大焦點選最新有圖新聞，純文字新聞仍在當日列表', () => {
+    const text = umNews('text', TODAY, { zh_TW: '校園消息' });
+    const photo = umNews('photo', '2026-12-02', { zh_TW: '校園開放日' });
+    photo.common.imageUrls = ['data:image/png;base64,example'];
+    const older = { ...photo, common: { ...photo.common, publishDate: '2026-12-01' } };
+    expect(selectCampusHero([text, older, photo])).toBe(photo);
+    expect(selectCampusHero([text, { ...photo, _id: null }])).toBeNull();
+    expect(buildCampusTimeline({ news: [text], today: TODAY })[0].items[0].item).toBe(text);
+});
 
 describe('buildCampusTimeline', () => {
     it('無搜尋時保留今天，分組按日期升序，同日先活動再公告後新聞', () => {

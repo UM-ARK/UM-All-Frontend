@@ -1,24 +1,24 @@
 import React, { useContext, useCallback, useMemo, memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 
 import Text from '../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { openLink } from '../../../../utils/browser';
-import { trigger } from '../../../../utils/trigger';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
+import { useContentStats } from '../../../../utils/contentStats';
 import { extractArkEventId } from '../../../../utils/umEventDiscussion';
 import { readEventDetailText } from '../utils/umEventAgenda';
 import { getUMEventCardBadge } from '../utils/umEventCardBadge';
+import { arkEventPrefetch } from '../utils/arkEventDetail';
 import FeedReasonLabel, { getFeedReasonKey } from './FeedReasonLabel';
 import { useTranslation } from 'react-i18next';
 
 import { NavigationContext } from '@react-navigation/native';
-import { Image } from 'expo-image';
+import { SharedImage } from '../../../../components/SharedImageTransition';
 import useFeedImageRatio from './useFeedImageRatio';
 import moment from 'moment-timezone';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
 import TouchableScale from '../../../../components/TouchableScale';
 import ScalePressable from '../../../../components/ScalePressable';
 import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
@@ -97,7 +97,7 @@ const staticStyles = StyleSheet.create({
     },
 });
 
-const EventCard = ({ data, cardWidth, inFeed = false }) => {
+const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = false, openDetail, onCardClick, index }) => {
     // NavigationContext組件可以在非基頁面拿到路由信息
     // this.context === this.props.navigation 等同效果
     const navigation = useContext(NavigationContext);
@@ -106,6 +106,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
 
     const { theme } = useTheme();
     const { white, black, imagePlaceholder } = theme;
+    const reducedMotion = useAppReducedMotion();
 
     const imageSize = cardWidth || DEFAULT_IMAGE_SIZE;
     const umEvent = data?.um_event;
@@ -118,7 +119,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         const url = data?.cover_image_url;
         return typeof url === 'string' && url.length > 0 ? url.replace('http:', 'https:') : '';
     }, [data]);
-    const { aspectRatio, onLoad } = useFeedImageRatio(inFeed ? coverImgUrl : null);
+    const { aspectRatio, originalRatio, onLoad } = useFeedImageRatio(inFeed ? coverImgUrl : null);
     const title = useMemo(
         () => (umEvent ? readEventDetailText(umEvent.details, language, 'title') : data?.title),
         [umEvent, data, language],
@@ -130,8 +131,19 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
     const finishTimeStamp = data?.enddatetime;
     const type = data?.type;
     const link = data?.link;
+    // 同一張海報可用於多場活動，配對跟隨卡片 ID，列表回收時一併更新。
+    const coverTransitionTag = allowCoverTransition && data?._id && coverImgUrl
+        && (umEvent ? umEvent.common?.posterUrl?.replace('http:', 'https:') === coverImgUrl : type !== 'WEBSITE')
+        ? `home-event-cover-${data._id}`
+        : undefined;
     // 推薦卡或攢入 ark_event_id／discussion 時透傳，詳情頁可直接顯示討論入口。
     const arkEventId = useMemo(() => extractArkEventId(data, null), [data]);
+    const { ref: statsRef, onLayout: measureCard, onClick: trackListClick } = useContentStats(
+        umEvent ? 'um' : type === 'WEBSITE' ? 'website' : 'ark',
+        umEvent ? arkEventId : data?._id || data?.event_id,
+        !inFeed && Boolean(coverImgUrl),
+        data, 'club_events', index,
+    );
     const discussion = data?.discussion || null;
     const discussionReplyCount = Number(discussion?.reply_count) || 0;
     const umEventBadge = umEvent
@@ -192,34 +204,41 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         coverImage: {
             width: imageSize,
             aspectRatio,
-            backgroundColor: white,
+            backgroundColor: inFeed ? theme.pressOverlay : white,
         },
     }), [white, black, theme, imageSize, inFeed, aspectRatio]);
 
     const handleJumpToDetail = useCallback(() => {
-        trigger();
         const eventData = data;
-        logToFirebase('clickEvent', {
-            content_type: eventData?.um_event ? 'um_event' : type === 'WEBSITE' ? 'website' : 'ark_event',
-            source: inFeed ? 'info_feed' : 'list',
-            in_feed: inFeed ? 1 : 0,
-        });
-        setTimeout(() => {
+        if (inFeed) {onCardClick?.();} else {trackListClick();}
+        // 封面未載入時保留載入提示，ARK 活動仍可從整張卡片展開。
+        const transitionParams = coverTransitionTag && originalRatio ? { coverTransitionTag } : null;
+        const openEvent = openDetail && (!eventData?.um_event || transitionParams)
+            ? openDetail
+            : (screen, params) => navigateAfterDismissingModals(navigation, screen, params);
+        const open = () => {
             if (eventData?.um_event) {
-                navigateAfterDismissingModals(navigation, 'UMEventDetail', {
+                openEvent('UMEventDetail', {
                     data: eventData.um_event,
+                    ...transitionParams,
                     ...(arkEventId ? { arkEventId } : null),
                     ...(discussion ? { discussion } : null),
                 });
             } else if (type === 'WEBSITE') {
                 openLink(link);
             } else {
-                navigateAfterDismissingModals(navigation, 'EventDetail', {
+                openEvent('EventDetail', {
                     data: eventData,
+                    ...transitionParams,
                 });
             }
-        }, 50);
-    }, [arkEventId, data, discussion, navigation, type, link, inFeed]);
+        };
+        if (inFeed && type !== 'WEBSITE') {
+            open();
+        } else {
+            setTimeout(open, 50);
+        }
+    }, [arkEventId, data, discussion, navigation, type, link, inFeed, coverTransitionTag, originalRatio, openDetail, onCardClick, trackListClick]);
 
     // 當前時刻時間戳
     const nowTimeStamp = moment(new Date()).valueOf();
@@ -240,20 +259,26 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
         <CardPressable
             style={dynamic.card}
             {...(!inFeed && { activeOpacity: 0.9 })}
-            onPress={handleJumpToDetail}>
+            {...arkEventPrefetch.handlers(isArk && type !== 'WEBSITE' ? data?._id : null, handleJumpToDetail)}>
             {coverImgUrl || inFeed ? (
                 <View
+                    {...(!inFeed && { ref: statsRef, onLayout: measureCard, collapsable: false })}
                     style={staticStyles.coverWrap}>
-                    {coverImgUrl ? <Image
+                    {coverImgUrl ? <SharedImage
+                        sharedTransitionTag={openDetail ? undefined : coverTransitionTag}
                         source={{ uri: coverImgUrl }}
-                        style={[dynamic.coverImage, { opacity: isFinish ? 0.5 : 1 }]}
+                        style={[
+                            dynamic.coverImage,
+                            { opacity: isFinish ? 0.5 : 1 },
+                            coverTransitionTag && { borderRadius: BORDER_RADIUS },
+                        ]}
                         contentFit="cover"
                         recyclingKey={coverImgUrl}
                         onLoad={onLoad}
                         enforceEarlyResizing
-                        placeholder={imagePlaceholder}
+                        placeholder={inFeed ? undefined : imagePlaceholder}
                         placeholderContentFit="cover"
-                        transition={inFeed ? 0 : 200}
+                        transition={inFeed ? (Platform.OS === 'android' || reducedMotion || originalRatio ? 0 : 140) : 200}
                     /> : null}
 
                     {/* website類型活動展示link圖標 */}
@@ -262,7 +287,8 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                             staticStyles.websiteBadge,
                             { backgroundColor: `${black.main}8C` },
                         ]}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 name={'link'}
                                 size={verticalScale(16)}
                                 color={white}
@@ -359,7 +385,7 @@ const EventCard = ({ data, cardWidth, inFeed = false }) => {
                                     </Text>
                                 </View>
                                 {inFeed && type === 'WEBSITE' ? (
-                                    <Ionicons name="link" size={scale(12)} color={black.third} />
+                                    <PhosphorFeatureIcon weight="regular" name="link" size={scale(12)} color={black.third} />
                                 ) : null}
                                 {/* 有同學回覆時顯示輕量討論數，不喧賓奪主 */}
                                 {discussionReplyCount > 0 ? (

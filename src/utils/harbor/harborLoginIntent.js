@@ -16,6 +16,7 @@ const HARBOR_LOGIN_INTENT_ROUTES = new Set([
     'HarborDrafts',
     'HarborReviewQueue',
     'HarborTopicDetail',
+    'NotificationSettings',
     'Tabbar',
     'TeamScheduleDetail',
 ]);

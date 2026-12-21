@@ -1,17 +1,17 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
     ActivityIndicator,
     Alert,
+    Animated,
     AppState,
     StyleSheet,
     View,
 } from 'react-native';
 
-import {isLiquidGlassSupported} from '../../../utils/glassEffect';
 import {useFocusEffect} from '@react-navigation/native';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {FlashList} from '@shopify/flash-list';
-import {Image} from 'expo-image';
+import {MenuView} from '@react-native-menu/menu';
 import {useTranslation} from 'react-i18next';
 import {
     KeyboardAvoidingView,
@@ -28,7 +28,13 @@ import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
 import HyperlinkText from '../../../components/HyperlinkText';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
+import {SCROLL_EDGE_FADE_DISTANCE} from '../../../components/TopScrollEdgeBackdrop';
+import {useAndroidScrollIndicator} from '../../../components/AndroidScrollIndicator';
+import HarborScrollEdgeBackdrop, {HarborBlurTarget} from './components/HarborScrollEdgeBackdrop';
+import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
+import {useWindowSizeClass} from '../../../utils/windowSizeClass';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
+import {useOpenHarborContentLink} from '../../../navigation/useOpenAppLink';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
 import {
@@ -37,7 +43,13 @@ import {
     markHarborChatChannelRead,
     sendHarborChatMessage,
 } from '../../../utils/harbor/harborApi';
-import {mergeHarborChatMessages} from '../../../utils/harbor/harborChat';
+import {
+    getHarborChannelErrorNotice,
+    getHarborChatAccessReason,
+    getHarborChatNotice,
+    getHarborChatPlainText,
+    mergeHarborChatMessages,
+} from '../../../utils/harbor/harborChat';
 import {
     getHarborChatMessagesCacheKey,
     patchHarborChatChannelMessagesCache,
@@ -50,39 +62,70 @@ import {
     saveLocalHarborChatDraft,
 } from '../../../utils/harbor/harborChatDrafts';
 import {getHarborDraftAccountId} from '../../../utils/harbor/harborDrafts';
-import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
-import {HarborFullState} from './components/HarborListStates';
+import {ChatAvatar} from './components/HarborChatContent';
+import ArkLinkCard from './components/ArkLinkCard';
+import HarborDirectMessageSettingsModal from './components/HarborDirectMessageSettingsModal';
+import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
+import HarborBubbleGlass from './topicDetail/HarborBubbleGlass';
+import HarborBubbleFrame, {HarborBubbleLabel} from './components/HarborBubbleFrame';
+import {bubbleAvatar, bubbleAvatarGap, bubbleGutter, bubbleOppositeGap} from './topicDetail/harborBubbleLayout';
+import HarborChatState from './components/HarborChatState';
 
 const CHAT_POLL_INTERVAL_MS = 8000;
 const CHAT_DRAFT_SAVE_DELAY_MS = 250;
 const NEAR_END_THRESHOLD = verticalScale(64);
 
-const HarborChatProfileButton = ({
-    accessibilityLabel,
-    onPress,
-    themeColor,
-}) => (
-    <ScalePressable
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="button"
-        onPress={() => {
-            trigger();
-            onPress();
-        }}
-        style={styles.headerProfileButton}>
-        <PhosphorFeatureIcon
-            color={themeColor}
-            name="user-circle"
-            size={scale(22)}
-            weight="regular"
-        />
-    </ScalePressable>
-);
+const getChatSendErrorMessage = (error, t) => {
+    const {status, data} = error?.response || {};
+    const notice = getHarborChannelErrorNotice(t, error);
+    if (notice) {
+        return notice;
+    }
+    // 私訊設定及訊息內容限制通常只有 errors 文字，沒有獨立錯誤碼。
+    if (status === 400 || status === 422) {
+        const errors = Array.isArray(data?.errors) ? data.errors : [data?.errors];
+        const reason = errors
+            .filter(item => typeof item === 'string')
+            .map(getHarborChatPlainText)
+            .filter(Boolean)
+            .join('\n');
+        return reason || t('Harbor 未能接受這則訊息。');
+    }
+    if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+        return t('連線逾時，請先查看對話，避免重複傳送。');
+    }
+    return '';
+};
 
-const createHarborChatProfileButton = props => () => (
-    <HarborChatProfileButton {...props} />
-);
+const HarborChatTitle = ({avatarUrl, title, isGroup, onPress}) => {
+    const {theme} = useTheme();
+    const {t} = useTranslation('harbor');
+    const {width} = useWindowSizeClass();
+    return (
+        <ScalePressable
+            accessibilityRole={onPress ? 'button' : 'header'}
+            accessibilityHint={onPress ? t('查看個人檔案') : undefined}
+            disabled={!onPress}
+            onPress={() => {
+                onPress?.();
+            }}
+            style={[styles.headerTitle, {maxWidth: width * 0.62}]}>
+            <HarborBubbleGlass />
+            <ChatAvatar avatarUrl={avatarUrl} isGroup={isGroup} size={Math.min(scale(30), 34)} />
+            <View style={styles.headerText}>
+                <Text numberOfLines={1} style={[styles.headerName, {color: theme.black.main}]}>
+                    {title || t('私聊')}
+                </Text>
+                {isGroup != null && title ? (
+                    <Text numberOfLines={1} style={[styles.headerCaption, {color: theme.harborChat.accent}]}>
+                        {isGroup ? t('群聊') : t('私聊')}
+                    </Text>
+                ) : null}
+            </View>
+        </ScalePressable>
+    );
+};
 
 const getHarborChatPeerUsername = ({
     channelUsers,
@@ -110,235 +153,72 @@ const getHarborChatPeerUsername = ({
     return otherMessage?.user?.username || '';
 };
 
-const formatMessageTime = (value, language) => {
-    const date = moment(value);
-    if (!date.isValid()) {
-        return '';
+const formatChatDate = (date, t) => {
+    const today = moment();
+    if (date.isSame(today, 'day')) {
+        return t('今天');
     }
-    const now = moment();
-    const isEnglish = String(language).toLowerCase().startsWith('en');
-    if (date.isSame(now, 'day')) {
-        return date.format('HH:mm');
+    if (date.isSame(today.subtract(1, 'day'), 'day')) {
+        return t('昨天');
     }
-    if (date.isSame(now, 'year')) {
-        return isEnglish
-            ? date.format('M/D HH:mm')
-            : date.format('M月D日 HH:mm');
-    }
-    return date.format('YYYY/M/D HH:mm');
+    return date.format('YYYY/M/D');
 };
 
-const MessageAvatar = ({user}) => {
-    const {theme} = useTheme();
-    const [failed, setFailed] = useState(false);
-
-    useEffect(() => {
-        setFailed(false);
-    }, [user.avatarUrl]);
-
-    if (user.avatarUrl && !failed) {
-        return (
-            <Image
-                contentFit="cover"
-                onError={() => setFailed(true)}
-                placeholder={theme.imagePlaceholder}
-                placeholderContentFit="cover"
-                source={{uri: user.avatarUrl}}
-                style={styles.messageAvatar}
-                transition={160}
-            />
-        );
-    }
-
-    return (
-        <View
-            style={[
-                styles.messageAvatar,
-                styles.avatarFallback,
-                {backgroundColor: theme.tonal.primary15},
-            ]}>
-            <PhosphorFeatureIcon
-                color={theme.themeColor}
-                name="user"
-                size={scale(20)}
-            />
-        </View>
-    );
-};
-
-const getArkAppLinkCardContent = (appLink, t) => {
-    switch (appLink.type) {
-        case 'course':
-            return {
-                description: t('查看課程資料、班別與時間'),
-                icon: 'book-open',
-                label: t('ARK ALL · 課程'),
-                title: appLink.params.courseCode,
-            };
-        case 'club':
-            return {
-                description: t('查看社團資料與活動'),
-                icon: 'users',
-                label: t('ARK ALL · 社團'),
-                title: t('社團 #{{id}}', {id: appLink.params.clubNum}),
-            };
-        case 'event':
-            return {
-                description: t('查看校園活動詳情'),
-                icon: 'sparkles',
-                label: t('ARK ALL · 活動'),
-                title: t('校園活動'),
-            };
-        case 'harborTopic':
-            return {
-                description: t('查看 Harbor 帖子與回覆'),
-                icon: 'messages-square',
-                label: t('ARK ALL · Harbor'),
-                title: t('Harbor 帖子 #{{id}}', {
-                    id: appLink.params.topicId,
-                }),
-            };
-        case 'team':
-            return {
-                description: t('查看活動詳情與共享課表'),
-                icon: 'calendar-check',
-                label: t('ARK ALL · 組隊約時間'),
-                title: t('組隊活動'),
-            };
-        default:
-            return null;
-    }
-};
-
-const ArkAppLinkCard = ({appLink, navigation, title}) => {
+const HarborChatMessage = ({isGroup, isOwn, message, previous, next, navigation, onPressLink}) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
-    const content = getArkAppLinkCardContent(appLink, t);
-
-    if (!content) {
-        return null;
-    }
-
-    // 分享時附帶的標題（如活動名稱）優先顯示，沒有才用類型默認標題
-    const cardTitle = title || content.title;
-
-    return (
-        <ScalePressable
-            accessibilityHint={t('在 ARK ALL 內開啟')}
-            accessibilityLabel={`${content.label}，${cardTitle}`}
-            accessibilityRole="link"
-            onPress={() => {
-                trigger();
-                navigation.navigate(appLink.routeName, appLink.params);
-            }}
-            style={[
-                styles.appLinkCard,
-                {
-                    backgroundColor: theme.white,
-                    borderColor: theme.themeColorUltraLight,
-                },
-            ]}>
-            <View
-                style={[
-                    styles.appLinkIcon,
-                    {backgroundColor: theme.tonal.primary15},
-                ]}>
-                <PhosphorFeatureIcon
-                    color={theme.themeColor}
-                    name={content.icon}
-                    size={scale(22)}
-                />
-            </View>
-            <View style={styles.appLinkContent}>
-                <Text
-                    numberOfLines={1}
-                    style={[styles.appLinkLabel, {color: theme.themeColor}]}>
-                    {content.label}
-                </Text>
-                <Text
-                    numberOfLines={3}
-                    style={[styles.appLinkTitle, {color: theme.black.main}]}>
-                    {cardTitle}
-                </Text>
-                <Text
-                    numberOfLines={2}
-                    style={[styles.appLinkDescription, {color: theme.black.third}]}>
-                    {content.description}
-                </Text>
-            </View>
-            <PhosphorFeatureIcon
-                color={theme.black.third}
-                name="caret-right"
-                size={scale(19)}
-                weight="regular"
-            />
-        </ScalePressable>
-    );
-};
-
-const HarborChatMessage = ({isGroup, isOwn, language, message, navigation}) => {
-    const {theme} = useTheme();
-    const {t} = useTranslation('harbor');
-    const content = message.deleted
-        ? t('此訊息已刪除')
-        : message.content;
-    const parts = message.deleted
-        ? [{type: 'text', content}]
-        : splitArkAppLinkContent(content);
+    const date = moment(message.createdAt);
+    const dayStart = date.isValid() && (!previous || !date.isSame(previous.createdAt, 'day'));
+    const joinsNext = next && message.user.username && next.user.username === message.user.username &&
+        date.isSame(next.createdAt, 'day') && moment(next.createdAt).diff(date, 'seconds') < 300;
+    const parts = useMemo(() => message.deleted
+        ? [{type: 'text', content: t('此訊息已刪除')}]
+        : splitArkAppLinkContent(message.content), [message.content, message.deleted, t]);
+    const inlineTime = parts.length === 1 && parts[0].type === 'text';
 
     return (
-        <View
-            style={[
+        <>
+            {dayStart ? (
+                <HarborBubbleLabel backgroundColor={theme.harborChat.date}>
+                    {formatChatDate(date, t)}
+                </HarborBubbleLabel>
+            ) : null}
+            <View style={[
                 styles.messageRow,
                 isOwn && styles.messageRowOwn,
+                joinsNext && styles.messageJoined,
             ]}>
-            {!isOwn ? <MessageAvatar user={message.user} /> : null}
-            <View
-                style={[
-                    styles.messageColumn,
-                    isOwn && styles.messageColumnOwn,
-                ]}>
-                {!isOwn && isGroup ? (
-                    <Text
-                        numberOfLines={1}
-                        style={[
-                            styles.messageAuthor,
-                            {color: theme.black.third},
-                        ]}>
-                        {message.user.displayName || message.user.username}
-                    </Text>
+                {!isOwn ? (
+                    <View style={styles.messageAvatar}>
+                        {!joinsNext ? <ChatAvatar avatarUrl={message.user.avatarUrl} size={bubbleAvatar} /> : null}
+                    </View>
                 ) : null}
-                <View
-                    style={[
-                        styles.messageParts,
-                        isOwn && styles.messagePartsOwn,
-                    ]}>
-                    {parts.map((part, index) => part.type === 'appLink' ? (
-                        <ArkAppLinkCard
-                            appLink={part.appLink}
-                            key={`${part.type}-${index}`}
-                            navigation={navigation}
-                            title={part.title}
-                        />
-                    ) : (
-                        <View
-                            key={`${part.type}-${index}`}
-                            style={[
-                                styles.bubble,
-                                {
-                                    backgroundColor: isOwn
-                                        ? theme.themeColor
-                                        : theme.tonal.primary15,
-                                },
-                            ]}>
+                <HarborBubbleFrame
+                    backgroundColor={isOwn ? theme.harborChat.outgoing : theme.white}
+                    own={isOwn}
+                    showTail={!joinsNext}
+                    style={styles.bubble}>
+                    {!isOwn && isGroup ? (
+                        <Text
+                            numberOfLines={1}
+                            style={[styles.messageAuthor, {color: theme.harborChat.accent}]}>
+                            {message.user.displayName || message.user.username}
+                        </Text>
+                    ) : null}
+                    <View style={inlineTime ? styles.messageLine : styles.messageStack}>
+                        {parts.map((part, index) => part.type === 'appLink' ? (
+                            <ArkLinkCard
+                                part={part}
+                                key={`${part.type}-${index}`}
+                                onPressLink={onPressLink}
+                                variant="chat"
+                            />
+                        ) : (
                             <HyperlinkText
+                                key={`${part.type}-${index}`}
                                 linkStyle={[
                                     styles.messageLink,
-                                    {
-                                        color: isOwn
-                                            ? theme.trueWhite
-                                            : theme.themeColor,
-                                    },
+                                    {color: isOwn ? theme.trueWhite : theme.harborChat.accent},
                                 ]}
                                 navigation={navigation}>
                                 <Text
@@ -348,37 +228,44 @@ const HarborChatMessage = ({isGroup, isOwn, language, message, navigation}) => {
                                         {
                                             color: isOwn
                                                 ? theme.trueWhite
-                                                : message.deleted
-                                                    ? theme.black.third
-                                                    : theme.black.main,
+                                                : message.deleted ? theme.black.third : theme.black.main,
                                         },
                                     ]}>
                                     {part.content}
                                 </Text>
                             </HyperlinkText>
-                        </View>
-                    ))}
-                </View>
-                <Text
-                    style={[
-                        styles.messageTime,
-                        {color: theme.black.third},
-                    ]}>
-                    {formatMessageTime(message.createdAt, language)}
-                    {message.edited ? ` · ${t('已編輯')}` : ''}
-                </Text>
+                        ))}
+                        <Text style={[
+                            styles.messageTime,
+                            {color: isOwn ? theme.harborChat.outgoingTime : theme.black.third},
+                        ]}>
+                            {date.isValid() ? date.format('HH:mm') : ''}
+                            {message.edited ? ` · ${t('已編輯')}` : ''}
+                        </Text>
+                    </View>
+                </HarborBubbleFrame>
             </View>
-        </View>
+        </>
     );
 };
 
 const HarborChatChannelPage = ({navigation, route}) => {
     const {theme} = useTheme();
-    const {t, i18n} = useTranslation('harbor');
+    const openLink = useOpenHarborContentLink(navigation);
+    const {t} = useTranslation('harbor');
+    const reducedMotion = useAppReducedMotion();
+    const [isSettingsVisible, setIsSettingsVisible] = useState(false);
+    const [edgeScrollY] = useState(() => new Animated.Value(0));
+    const edgeOffsetRef = useRef(0);
+    const blurTarget = useRef(null);
     const {user} = useHarborSession();
+    const accessReason = getHarborChatAccessReason(user);
     const headerHeight = useHeaderHeight();
     const insets = useSafeAreaInsets();
     const isKeyboardVisible = useKeyboardState(state => state.isVisible);
+    const [composerHeight, setComposerHeight] = useState(
+        scale(48) + Math.max(insets.bottom, scale(8)),
+    );
     const listRef = useRef(null);
     const initialScrollRef = useRef(false);
     const isNearEndRef = useRef(true);
@@ -416,11 +303,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const [isLoading, setIsLoading] = useState(!initialCachedResult);
     const [isLoadingPast, setIsLoadingPast] = useState(false);
     const [isSending, setIsSending] = useState(false);
-    const [error, setError] = useState(false);
+    const [error, setError] = useState(null);
+    const [channelBlocked, setChannelBlocked] = useState(false);
     const username = user?.username || '';
     // 鎖屏通知只帶編號，對話名稱及成員由目前帳號載入。
     useEffect(() => {
-        if (!username || !channelId || route.params?.isGroup != null) {
+        if (accessReason || !username || !channelId || route.params?.isGroup != null) {
             return;
         }
         const controller = new AbortController();
@@ -429,6 +317,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             if (channel && !controller.signal.aborted) {
                 navigation.setParams({
                     channelTitle: channel.title,
+                    channelAvatarUrl: channel.avatarUrl,
                     channelUsers: channel.users,
                     isGroup: channel.isGroup,
                 });
@@ -437,7 +326,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             // 補充資料暫不可用時仍可讀取訊息，沿用通用標題。
         });
         return () => controller.abort();
-    }, [channelId, navigation, route.params?.isGroup, username]);
+    }, [accessReason, channelId, navigation, route.params?.isGroup, username]);
     const draftAccountId = getHarborDraftAccountId(user);
     const cacheIdentityRef = useRef(`${username}:${channelId}`);
     const peerUsername = useMemo(
@@ -552,48 +441,56 @@ const HarborChatChannelPage = ({navigation, route}) => {
         [flushDraft],
     );
 
-    useEffect(() => {
-        const canOpenPeerProfile = Boolean(peerUsername);
-        navigation.setOptions({
-            headerTitle: route.params?.channelTitle || t('Chat'),
-            // 液態玻璃 iOS 使用原生 UIBarButtonItem，其餘平台回退為 JS 按鈕
-            headerRight: canOpenPeerProfile
-                ? isLiquidGlassSupported
-                    ? undefined
-                    : createHarborChatProfileButton({
-                          accessibilityLabel: t('查看個人檔案'),
-                          onPress: openPeerProfile,
-                          themeColor: theme.black.main,
-                      })
-                : undefined,
-            unstable_headerRightItems:
-                canOpenPeerProfile && isLiquidGlassSupported
-                    ? () => [
-                          {
-                              type: 'button',
-                              label: t('查看個人檔案'),
-                              accessibilityLabel: t('查看個人檔案'),
-                              icon: {
-                                  type: 'sfSymbol',
-                                  name: 'person.crop.circle',
-                              },
-                              tintColor: theme.black.main,
-                              onPress: () => {
-                                  trigger();
-                                  openPeerProfile();
-                              },
-                          },
-                      ]
-                    : undefined,
-        });
-    }, [
-        navigation,
-        openPeerProfile,
-        peerUsername,
-        route.params?.channelTitle,
-        t,
-        theme.black.main,
+    const renderTitle = useCallback(() => (
+        <HarborChatTitle
+            avatarUrl={route.params?.channelAvatarUrl}
+            title={route.params?.channelTitle}
+            isGroup={route.params?.isGroup}
+            onPress={peerUsername ? openPeerProfile : undefined}
+        />
+    ), [
+        openPeerProfile, peerUsername, route.params?.channelAvatarUrl,
+        route.params?.channelTitle, route.params?.isGroup,
     ]);
+
+    const renderMenu = useCallback(() => (
+        <MenuView
+            actions={[
+                ...(peerUsername ? [{id: 'profile', title: t('查看個人檔案')}] : []),
+                {id: 'settings', title: t('私聊設定')},
+            ]}
+            onPressAction={({nativeEvent}) => {
+                if (nativeEvent.event === 'profile') {
+                    openPeerProfile();
+                } else if (nativeEvent.event === 'settings') {
+                    setIsSettingsVisible(true);
+                }
+            }}
+            shouldOpenOnLongPress={false}>
+            <View
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={t('更多')}
+                style={styles.headerMenu}>
+                <HarborBubbleGlass />
+                <PhosphorFeatureIcon
+                    name="dots-three"
+                    size={scale(22)}
+                    color={theme.black.main}
+                    weight="bold"
+                />
+            </View>
+        </MenuView>
+    ), [openPeerProfile, peerUsername, t, theme.black.main]);
+
+    useLayoutEffect(() => {
+        navigation.setOptions({
+            headerTitle: renderTitle,
+            headerRight: renderMenu,
+            headerRightBackgroundVisible: false,
+            scrollEdgeEffects: {top: 'hidden'},
+        });
+    }, [navigation, renderMenu, renderTitle]);
 
     useEffect(() => {
         const cacheIdentity = `${username}:${channelId}`;
@@ -613,7 +510,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
         setMessages(messagesRef.current);
         setCanLoadMorePast(Boolean(cachedResult?.canLoadMorePast));
         setIsLoading(!cachedResult);
-        setError(false);
+        setError(null);
+        setChannelBlocked(false);
         initialScrollRef.current = false;
         lastMarkedReadRef.current = 0;
     }, [channelId, username]);
@@ -639,7 +537,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 return;
             }
             if (!channelId) {
-                setError(true);
+                setChannelBlocked(true);
+                setError(t('找不到此對話，請重新開啟私聊列表。'));
                 setIsLoading(false);
                 return;
             }
@@ -681,14 +580,16 @@ const HarborChatChannelPage = ({navigation, route}) => {
                     return nextMessages;
                 });
                 setCanLoadMorePast(result.canLoadMorePast);
-                setError(false);
+                setError(null);
                 if (!poll) {
                     logHarborOperation('chat_messages_load', 'success', {stage: 'latest'});
                 }
             } catch (error) {
-                if (!poll) {
+                const blocked = [401, 403, 404].includes(error?.response?.status);
+                if (!poll || blocked) {
+                    setChannelBlocked(blocked);
                     logHarborOperation('chat_messages_load', 'failure', {stage: 'latest', error});
-                    setError(true);
+                    setError(getHarborChannelErrorNotice(t, error) || t('暫時無法取得訊息。'));
                 }
             } finally {
                 loadingRef.current = false;
@@ -697,11 +598,14 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 }
             }
         },
-        [channelId, markLatestRead, patchCachedMessages, username],
+        [channelId, markLatestRead, patchCachedMessages, t, username],
     );
 
     useFocusEffect(
         useCallback(() => {
+            if (accessReason || channelBlocked) {
+                return;
+            }
             let poller = null;
             const startPoller = () => {
                 if (poller) {
@@ -734,7 +638,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 stopPoller();
                 subscription.remove();
             };
-        }, [loadLatest]),
+        }, [accessReason, channelBlocked, loadLatest]),
     );
 
     const loadPast = useCallback(async () => {
@@ -762,7 +666,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             Alert.alert(
                 t('無法載入較早訊息'),
                 t('請檢查網絡後再試。'),
-                [{text: t('確定'), onPress: () => trigger()}],
+                [{text: t('確定')}],
             );
         } finally {
             setIsLoadingPast(false);
@@ -774,7 +678,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
         if (!content || isSending) {
             return;
         }
-        trigger();
         setIsSending(true);
         try {
             const messageId = await sendHarborChatMessage(channelId, content);
@@ -808,20 +711,30 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 });
             }
             await loadLatest();
-            requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}));
+            requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: !reducedMotion}));
         } catch (error) {
             logHarborOperation('chat_send', 'failure', {error});
+            const reason = getChatSendErrorMessage(error, t);
             Alert.alert(
                 t('訊息傳送失敗'),
-                t('訊息仍保留在輸入框，請稍後再試。'),
-                [{text: t('確定'), onPress: () => trigger()}],
+                reason
+                    ? `${reason}\n\n${t('訊息仍保留在輸入框。')}`
+                    : t('訊息仍保留在輸入框，請稍後再試。'),
+                [{text: t('確定')}],
             );
         } finally {
             setIsSending(false);
         }
-    }, [channelId, draft, flushDraft, isSending, loadLatest, t, updateMessages, user]);
+    }, [channelId, draft, flushDraft, isSending, loadLatest, reducedMotion, t, updateMessages, user]);
 
+    const {indicator, updateIndicator} = useAndroidScrollIndicator(headerHeight, composerHeight);
     const handleListScroll = useCallback(event => {
+        updateIndicator(event.nativeEvent);
+        const offset = Math.max(0, Math.min(event.nativeEvent.contentOffset.y, SCROLL_EDGE_FADE_DISTANCE));
+        if (offset !== edgeOffsetRef.current) {
+            edgeOffsetRef.current = offset;
+            edgeScrollY.setValue(offset);
+        }
         if (isKeyboardAnimatingRef.current) {
             return;
         }
@@ -830,13 +743,13 @@ const HarborChatChannelPage = ({navigation, route}) => {
         isNearEndRef.current =
             contentOffset.y + layoutMeasurement.height >=
             contentSize.height - NEAR_END_THRESHOLD;
-    }, []);
+    }, [edgeScrollY, updateIndicator]);
 
     const scrollToLatest = useCallback((animated = true) => {
         requestAnimationFrame(() => {
-            listRef.current?.scrollToEnd({animated});
+            listRef.current?.scrollToEnd({animated: animated && !reducedMotion});
         });
-    }, []);
+    }, [reducedMotion]);
 
     const handleListLayout = useCallback(event => {
         const height = event.nativeEvent.layout.height;
@@ -852,7 +765,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
     }, [scrollToLatest]);
 
     const dismissKeyboard = useCallback(() => {
-        trigger();
         KeyboardController.dismiss();
     }, []);
 
@@ -881,273 +793,314 @@ const HarborChatChannelPage = ({navigation, route}) => {
 
     const contentContainerStyle = useMemo(
         () => ({
-            paddingTop:
-                (isLiquidGlassSupported ? headerHeight : 0) + verticalScale(12),
-            paddingBottom: verticalScale(16),
+            paddingTop: headerHeight + verticalScale(12),
+            paddingBottom: composerHeight + scale(6),
         }),
-        [headerHeight],
+        [composerHeight, headerHeight],
     );
+
+    const settingsModal = (
+        <HarborDirectMessageSettingsModal
+            onClose={() => setIsSettingsVisible(false)}
+            username={username}
+            visible={isSettingsVisible}
+        />
+    );
+
+    if (accessReason || channelBlocked) {
+        return (
+            <>
+                {settingsModal}
+                <HarborChatState
+                    actionLabel={t('返回私聊列表')}
+                    description={getHarborChatNotice(t, accessReason) || error}
+                    icon="lock"
+                    onAction={() => navigation.navigate('HarborChatList')}
+                    title={t('無法載入對話')}
+                />
+            </>
+        );
+    }
 
     if (isLoading && messages.length === 0) {
         return (
-            <View style={[styles.center, {backgroundColor: theme.bg_color}]}>
-                <ActivityIndicator color={theme.themeColor} size="small" />
-            </View>
+            <>
+                <HarborChatState loading />
+                {settingsModal}
+            </>
         );
     }
 
     return (
-        <View style={[styles.page, {backgroundColor: theme.bg_color}]}>
+        <View style={[styles.page, {backgroundColor: theme.harborChat.wallpaper.topLeft}]}>
+            <HarborBubbleBackground wallpaper={theme.harborChat.wallpaper} />
             <KeyboardAvoidingView
                 automaticOffset
                 behavior="padding"
                 style={styles.page}>
-                <FlashList
-                    ref={listRef}
-                    contentContainerStyle={contentContainerStyle}
-                    data={messages}
-                    keyExtractor={item => String(item.id)}
-                    keyboardDismissMode="interactive"
-                    keyboardShouldPersistTaps="handled"
-                    ListEmptyComponent={
-                        error ? (
-                            <HarborFullState
+                <View style={styles.page}>
+                    <HarborBlurTarget target={blurTarget} style={styles.page}>
+                    <FlashList
+                        ref={listRef}
+                        contentContainerStyle={contentContainerStyle}
+                        contentInsetAdjustmentBehavior="never"
+                        automaticallyAdjustsScrollIndicatorInsets={false}
+                        showsVerticalScrollIndicator={!indicator}
+                        scrollIndicatorInsets={{top: headerHeight, bottom: composerHeight, right: 1}}
+                        data={messages}
+                        keyExtractor={item => String(item.id)}
+                        keyboardDismissMode="interactive"
+                        keyboardShouldPersistTaps="handled"
+                        ListHeaderComponent={
+                            canLoadMorePast ? (
+                                <ScalePressable
+                                    accessibilityRole="button"
+                                    disabled={isLoadingPast}
+                                    onPress={() => {
+                                        loadPast();
+                                    }}
+                                    style={[styles.loadPastButton, {backgroundColor: theme.white}]}>
+                                    {isLoadingPast ? (
+                                        <ActivityIndicator
+                                            color={theme.harborChat.accent}
+                                            size="small"
+                                        />
+                                    ) : (
+                                        <Text
+                                            style={[
+                                                styles.loadPastText,
+                                                {color: theme.harborChat.accent},
+                                            ]}>
+                                            {t('載入較早訊息')}
+                                        </Text>
+                                    )}
+                                </ScalePressable>
+                            ) : null
+                        }
+                        onContentSizeChange={() => {
+                            if (!initialScrollRef.current && messages.length > 0) {
+                                initialScrollRef.current = true;
+                                listRef.current?.scrollToEnd({animated: false});
+                            }
+                        }}
+                        onLayout={handleListLayout}
+                        onScroll={handleListScroll}
+                        renderItem={({item, index}) => (
+                            <HarborChatMessage
+                                onPressLink={openLink}
+                                isGroup={isGroup}
+                                isOwn={item.user.username === user?.username}
+                                previous={messages[index - 1]}
+                                next={messages[index + 1]}
+                                message={item}
+                                navigation={navigation}
+                            />
+                        )}
+                        scrollEventThrottle={16}
+                    />
+                    </HarborBlurTarget>
+                    {!messages.length && error ? (
+                        <View style={[StyleSheet.absoluteFill, {top: headerHeight, bottom: composerHeight}]}>
+                            <HarborChatState
+                                embedded
                                 actionLabel={t('重試')}
-                                description={t('暫時無法取得 Chat 訊息。')}
-                                icon="warning-circle"
+                                description={error}
+                                icon="cloud-slash"
                                 onAction={loadLatest}
                                 title={t('無法載入對話')}
                             />
-                        ) : (
-                            <HarborFullState
-                                description={t('傳送第一則訊息，開始這段 Chat。')}
-                                icon="message-circle"
-                                title={t('開始聊聊吧')}
-                            />
-                        )
-                    }
-                    ListHeaderComponent={
-                        canLoadMorePast ? (
-                            <ScalePressable
-                                accessibilityRole="button"
-                                disabled={isLoadingPast}
-                                onPress={() => {
-                                    trigger();
-                                    loadPast();
-                                }}
-                                style={styles.loadPastButton}>
-                                {isLoadingPast ? (
-                                    <ActivityIndicator
-                                        color={theme.themeColor}
-                                        size="small"
-                                    />
-                                ) : (
-                                    <Text
-                                        style={[
-                                            styles.loadPastText,
-                                            {color: theme.themeColor},
-                                        ]}>
-                                        {t('載入較早訊息')}
-                                    </Text>
-                                )}
-                            </ScalePressable>
-                        ) : null
-                    }
-                    onContentSizeChange={() => {
-                        if (!initialScrollRef.current && messages.length > 0) {
-                            initialScrollRef.current = true;
-                            listRef.current?.scrollToEnd({animated: false});
-                        }
-                    }}
-                    onLayout={handleListLayout}
-                    onScroll={handleListScroll}
-                    renderItem={({item}) => (
-                        <HarborChatMessage
-                            isGroup={isGroup}
-                            isOwn={item.user.username === user?.username}
-                            language={i18n.language}
-                            message={item}
-                            navigation={navigation}
-                        />
-                    )}
-                    scrollEventThrottle={16}
-                />
-                <View
-                    style={[
-                        styles.composer,
-                        {
-                            backgroundColor: theme.white,
-                            borderTopColor: theme.disabled,
-                            paddingBottom: isKeyboardVisible
-                                ? verticalScale(8)
-                                : Math.max(
-                                    insets.bottom,
-                                    verticalScale(8),
-                                ),
-                        },
-                    ]}>
-                    <TextInput
-                        accessibilityLabel={t('Chat 訊息')}
-                        maxLength={6000}
-                        multiline
-                        onBlur={() => flushDraft(draftRef.current)}
-                        onChangeText={handleDraftChange}
-                        placeholder={t('輸入訊息')}
-                        placeholderTextColor={theme.black.third}
-                        style={[
-                            styles.input,
-                            {
-                                backgroundColor: theme.tonal.primary08,
-                                color: theme.black.main,
-                            },
-                        ]}
-                        value={draft}
-                    />
-                    {isKeyboardVisible ? (
-                        <ScalePressable
-                            accessibilityLabel={t('完成')}
-                            accessibilityRole="button"
-                            hitSlop={scale(8)}
-                            onPress={dismissKeyboard}
-                            style={styles.doneButton}>
-                            <Text
-                                style={[
-                                    styles.doneText,
-                                    {color: theme.themeColor},
-                                ]}>
-                                {t('完成')}
-                            </Text>
-                        </ScalePressable>
+                        </View>
+                    ) : !messages.length && !canLoadMorePast ? (
+                        <View
+                            pointerEvents="none"
+                            style={[styles.emptyChat, {top: headerHeight, bottom: composerHeight}]}>
+                            <HarborBubbleFrame
+                                backgroundColor={theme.white}
+                                showTail={false}
+                                style={styles.emptyBubble}>
+                                <PhosphorFeatureIcon
+                                    color={theme.harborChat.accent}
+                                    name="message-circle"
+                                    size={scale(21)}
+                                />
+                                <Text style={[styles.emptyTitle, {color: theme.harborChat.accent}]}>
+                                    {t('開始聊聊吧')}
+                                </Text>
+                            </HarborBubbleFrame>
+                        </View>
                     ) : null}
-                    <ScalePressable
-                        accessibilityLabel={t('傳送')}
-                        accessibilityRole="button"
-                        accessibilityState={{disabled: !draft.trim() || isSending}}
-                        disabled={!draft.trim() || isSending}
-                        onPress={sendMessage}
+                    {indicator}
+                    <View
+                        pointerEvents="box-none"
+                        onLayout={event => {
+                            const height = event.nativeEvent.layout.height;
+                            if (height !== composerHeight) {
+                                setComposerHeight(height);
+                                if (isNearEndRef.current) {
+                                    scrollToLatest(false);
+                                }
+                            }
+                        }}
                         style={[
-                            styles.sendButton,
-                            {
-                                backgroundColor:
-                                    !draft.trim() || isSending
-                                        ? theme.disabled
-                                        : theme.themeColor,
-                            },
+                            styles.composer,
+                            {paddingBottom: isKeyboardVisible ? scale(6) : Math.max(insets.bottom, scale(8))},
                         ]}>
-                        {isSending ? (
-                            <ActivityIndicator
-                                color={theme.trueWhite}
-                                size="small"
+                        <View style={styles.inputSurface}>
+                            <HarborBubbleGlass />
+                            <TextInput
+                                accessibilityLabel={t('私聊訊息')}
+                                maxLength={6000}
+                                multiline
+                                onBlur={() => flushDraft(draftRef.current)}
+                                onChangeText={handleDraftChange}
+                                placeholder={t('輸入訊息')}
+                                placeholderTextColor={theme.black.third}
+                                style={[styles.input, {color: theme.black.main}]}
+                                value={draft}
                             />
-                        ) : (
-                            <PhosphorFeatureIcon
-                                color={theme.trueWhite}
-                                name="paper-plane-tilt"
-                                size={scale(17)}
-                            />
-                        )}
-                    </ScalePressable>
+                            {isKeyboardVisible ? (
+                                <ScalePressable
+                                    accessibilityLabel={t('完成')}
+                                    accessibilityRole="button"
+                                    hitSlop={scale(4)}
+                                    onPress={dismissKeyboard}
+                                    style={styles.doneButton}>
+                                    <Text style={[styles.doneText, {color: theme.harborChat.accent}]}>
+                                        {t('完成')}
+                                    </Text>
+                                </ScalePressable>
+                            ) : null}
+                        </View>
+                        <ScalePressable
+                            accessibilityLabel={t('傳送')}
+                            accessibilityRole="button"
+                            accessibilityState={{disabled: !draft.trim() || isSending}}
+                            disabled={!draft.trim() || isSending}
+                            onPress={sendMessage}
+                            style={styles.sendButton}>
+                            <HarborBubbleGlass tintColor={draft.trim() || isSending ? theme.harborChat.action : undefined} />
+                            {isSending ? (
+                                <ActivityIndicator color={theme.trueWhite} size="small" />
+                            ) : (
+                                <PhosphorFeatureIcon
+                                    color={draft.trim() ? theme.trueWhite : theme.black.third}
+                                    name="paper-plane-tilt"
+                                    weight="regular"
+                                    size={scale(20)}
+                                />
+                            )}
+                        </ScalePressable>
+                    </View>
                 </View>
             </KeyboardAvoidingView>
+            <HarborScrollEdgeBackdrop
+                headerHeight={headerHeight}
+                scrollY={edgeScrollY}
+                blurTarget={blurTarget}
+                backgroundColor={theme.harborChat.wallpaper.topLeft}
+            />
+            {settingsModal}
         </View>
     );
 };
 
 const styles = StyleSheet.create({
-    appLinkCard: {
+    bubble: {
+        flexShrink: 1,
+        gap: scale(1),
+    },
+    emptyChat: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
         alignItems: 'center',
-        borderRadius: scale(15),
-        borderWidth: StyleSheet.hairlineWidth,
-        flexDirection: 'row',
-        gap: scale(9),
-        maxWidth: '100%',
-        paddingHorizontal: scale(11),
-        paddingVertical: verticalScale(11),
-        width: scale(240),
-    },
-    appLinkContent: {
-        flex: 1,
-    },
-    appLinkDescription: {
-        ...uiStyle.defaultText,
-        fontSize: scale(10),
-        lineHeight: verticalScale(14),
-        marginTop: verticalScale(3),
-    },
-    appLinkIcon: {
-        alignItems: 'center',
-        borderRadius: scale(11),
-        height: scale(42),
         justifyContent: 'center',
-        width: scale(42),
     },
-    appLinkLabel: {
+    emptyBubble: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(6),
+        paddingHorizontal: scale(14),
+        paddingVertical: scale(9),
+    },
+    emptyTitle: {
         ...uiStyle.defaultText,
-        fontSize: scale(9),
-        fontWeight: '620',
+        fontSize: scale(14),
+        fontWeight: '600',
     },
-    appLinkTitle: {
+    headerMenu: {
+        width: Math.min(scale(38), 44),
+        height: Math.min(scale(38), 44),
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    headerTitle: {
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(7),
+        paddingLeft: scale(4),
+        paddingRight: scale(14),
+        paddingVertical: scale(3),
+    },
+    headerText: {
+        flexShrink: 1,
+        alignItems: 'flex-start',
+    },
+    headerName: {
         ...uiStyle.defaultText,
         fontSize: scale(13),
-        fontWeight: '700',
-        marginTop: verticalScale(1),
+        fontWeight: '650',
     },
-    avatarFallback: {
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    bubble: {
-        maxWidth: '100%',
-        borderRadius: scale(15),
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(9),
-    },
-    center: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerProfileButton: {
-        width: scale(36),
-        height: scale(36),
-        borderRadius: scale(18),
-        alignItems: 'center',
-        justifyContent: 'center',
+    headerCaption: {
+        ...uiStyle.defaultText,
+        fontSize: scale(10),
+        fontWeight: '500',
     },
     composer: {
-        borderTopWidth: StyleSheet.hairlineWidth,
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
         flexDirection: 'row',
         alignItems: 'flex-end',
-        gap: scale(8),
+        gap: scale(7),
         paddingHorizontal: scale(10),
-        paddingTop: verticalScale(8),
+        paddingTop: scale(8),
     },
     doneButton: {
-        height: scale(38),
+        height: scale(40),
         justifyContent: 'center',
-        paddingHorizontal: scale(4),
+        paddingRight: scale(14),
     },
     doneText: {
         ...uiStyle.defaultText,
         fontSize: scale(13),
         fontWeight: '700',
     },
+    inputSurface: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+    },
     input: {
         ...uiStyle.defaultText,
         flex: 1,
-        minHeight: verticalScale(38),
+        minHeight: scale(40),
         maxHeight: verticalScale(110),
-        borderRadius: scale(16),
-        fontSize: scale(13),
-        lineHeight: verticalScale(18),
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(9),
+        fontSize: scale(14),
+        lineHeight: scale(20),
+        paddingHorizontal: scale(14),
+        paddingVertical: scale(10),
     },
     loadPastButton: {
-        minHeight: verticalScale(38),
+        minHeight: scale(32),
+        borderRadius: scale(16),
+        alignSelf: 'center',
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: scale(12),
+        marginBottom: scale(6),
     },
     loadPastText: {
         ...uiStyle.defaultText,
@@ -1156,61 +1109,59 @@ const styles = StyleSheet.create({
     },
     messageAuthor: {
         ...uiStyle.defaultText,
-        fontSize: scale(9),
-        marginBottom: verticalScale(3),
-        marginLeft: scale(3),
+        fontSize: scale(12),
+        fontWeight: '600',
     },
     messageAvatar: {
-        width: scale(34),
-        height: scale(34),
-        borderRadius: scale(10),
-        marginRight: scale(8),
+        width: bubbleAvatar,
+        marginRight: bubbleAvatarGap,
     },
-    messageColumn: {
-        maxWidth: '78%',
-        alignItems: 'flex-start',
-    },
-    messageColumnOwn: {
+    messageLine: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'flex-end',
+        columnGap: scale(5),
+    },
+    messageStack: {
+        gap: scale(3),
     },
     messageLink: {
         textDecorationLine: 'underline',
     },
-    messageParts: {
-        alignItems: 'flex-start',
-        gap: verticalScale(5),
-        maxWidth: '100%',
-    },
-    messagePartsOwn: {
-        alignItems: 'flex-end',
-    },
     messageRow: {
         flexDirection: 'row',
-        alignItems: 'flex-start',
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(5),
+        alignItems: 'flex-end',
+        marginLeft: bubbleGutter,
+        marginRight: bubbleOppositeGap,
+        paddingBottom: scale(9),
+    },
+    messageJoined: {
+        paddingBottom: scale(3),
     },
     messageRowOwn: {
+        marginLeft: bubbleOppositeGap,
+        marginRight: bubbleGutter,
         justifyContent: 'flex-end',
     },
     messageText: {
         ...uiStyle.defaultText,
-        fontSize: scale(13),
-        lineHeight: verticalScale(19),
+        maxWidth: '100%',
+        fontSize: scale(14),
+        lineHeight: scale(20),
     },
     messageTime: {
         ...uiStyle.defaultText,
-        fontSize: scale(8),
-        marginHorizontal: scale(3),
-        marginTop: verticalScale(3),
+        alignSelf: 'flex-end',
+        marginLeft: 'auto',
+        fontSize: scale(10),
     },
     page: {
         flex: 1,
     },
     sendButton: {
-        width: scale(38),
-        height: scale(38),
-        borderRadius: scale(14),
+        width: scale(40),
+        height: scale(40),
+        borderRadius: scale(20),
         alignItems: 'center',
         justifyContent: 'center',
     },

@@ -1,34 +1,38 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
     View,
-    ScrollView,
+    ActivityIndicator,
+    StyleSheet,
     Linking,
     Alert,
     Platform,
     Switch,
 } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../../components/ThemeContext';
+import { useTheme, uiStyle } from '../../components/ThemeContext';
 import AppText from '../../components/AppText';
+import ScalePressable from '../../components/ScalePressable';
+import InfoSharedSearchBar from '../TabbarPages/info/components/InfoSharedSearchBar';
+import { saveLanguagePreference } from '../../i18n/i18n';
 import { isLiquidGlassSupported } from '../../utils/glassEffect';
 import { useHarborSession } from '../../contexts/HarborSessionContext';
 import { useAppUpdate } from '../../contexts/AppUpdateContext';
 import { useSupportUs } from '../../contexts/SupportUsContext';
 import { openLink } from '../../utils/browser';
-import { trigger } from '../../utils/trigger';
+import { logToFirebase } from '../../utils/firebaseAnalytics';
 // @expo/ui MenuView 用 SwiftUI Host + matchContents 反向量測，無明確寬度會塌陷。
 import { MenuView } from '@expo/ui/community/menu';
 import {
     USUAL_Q,
-    USER_AGREE,
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
     GITHUB_UPDATE_PLAN,
     ARK_WIKI_ABOUT_ARK,
     GITHUB_ACTIVITY,
-    CAMPUS_SANDBOX,
     ARK_HARBOR_FEEDBACK_CATEGORY_ID,
     ARK_HARBOR_FEEDBACK_CATEGORY_SLUG,
 } from '../../utils/pathMap';
@@ -41,10 +45,41 @@ import { PROGRAMME_LEVELS } from '../../utils/courseProgramme';
 import {
     SettingSection,
     SettingSectionCard,
+    SettingGroupRow,
     SettingItem,
-    SettingSegmentControl,
 } from './components/SettingPrimitives';
 import SettingReduceMotionItem from './components/SettingReduceMotionItem';
+import useSettingSearch from './useSettingSearch';
+
+const openSettingLink = (funcName, url) => {
+    logToFirebase('funcUse', { funcName, source: 'settings' });
+    openLink(url);
+};
+
+const SettingRow = ({ item }) => {
+    const { theme } = useTheme();
+    const { first, last, actions, onPressAction, id, ...props } = item;
+    const row = id === 'motion' ? (
+        <SettingReduceMotionItem compact />
+    ) : (
+        <SettingItem grouped compact menu={!!actions} {...props} />
+    );
+
+    return (
+        <SettingGroupRow first={first} last={last}>
+            {actions ? (
+                <MenuView
+                    actions={actions}
+                    onPressAction={onPressAction}
+                    shouldOpenOnLongPress={false}
+                    colorScheme={theme.isLight ? 'light' : 'dark'}
+                    style={{ width: '100%' }}>
+                    {row}
+                </MenuView>
+            ) : row}
+        </SettingGroupRow>
+    );
+};
 
 /**
  * 設置頁面主元件
@@ -56,8 +91,8 @@ const SettingPage = ({ navigation }) => {
     const insets = useSafeAreaInsets();
     const { bg_color, black, themeColor, featureIconTones } = theme;
     const { t, i18n } = useTranslation(['setting', 'about', 'common', 'my']);
-    const { status, user, login } = useHarborSession();
-    const showNotifications = CAMPUS_SANDBOX || (Platform.OS !== 'web' && status === 'signedIn');
+    const { status, user, login, policies } = useHarborSession();
+    const showNotifications = Platform.OS !== 'web';
     const { openSupportUs } = useSupportUs();
     const { programmeLevel, setProgrammeLevel } = useProgrammeLevel();
     const {
@@ -68,13 +103,18 @@ const SettingPage = ({ navigation }) => {
     const [showUpdateTester, setShowUpdateTester] = useState(__DEV__ && Platform.OS !== 'web');
     const versionTaps = useRef({ startedAt: 0, count: 0 });
 
-    /**
-     * 處理主題變更
-     * @param {number} index - 主題模式索引（0:系統, 1:淺色, 2:深色）
-     */
-    const handleThemeChange = async index => {
-        await setThemeMode(index);
-    };
+    const [query, setQuery] = useState('');
+    const { keyword, label, rowsFor, notifications } = useSettingSearch({
+        query, t, language: i18n.language, username: user?.username,
+        canLoadNotifications: showNotifications && status === 'signedIn',
+    });
+    const listRef = useRef(null);
+    const saving = useRef(false);
+
+    const search = useCallback(text => {
+        setQuery(text);
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }, []);
 
     /**
      * 顯示 Harbor 操作錯誤
@@ -96,7 +136,6 @@ const SettingPage = ({ navigation }) => {
                 [
                     {
                         text: t('確定', { ns: 'my' }),
-                        onPress: () => trigger(),
                     },
                 ],
                 { cancelable: false },
@@ -121,7 +160,6 @@ const SettingPage = ({ navigation }) => {
      * @param {Object} event - MenuView onPressAction 事件
      */
     const handleFeedbackAction = event => {
-        trigger();
         switch (event.nativeEvent.event) {
             case 'harbor':
                 if (status === 'signedIn') {
@@ -135,12 +173,10 @@ const SettingPage = ({ navigation }) => {
                         {
                             text: t('取消'),
                             style: 'cancel',
-                            onPress: () => trigger(),
                         },
                         {
                             text: t('登入 Harbor', { ns: 'my' }),
                             onPress: async () => {
-                                trigger();
                                 try {
                                     const signedIn = await login({
                                         routeName: 'HarborComposer',
@@ -165,19 +201,36 @@ const SettingPage = ({ navigation }) => {
                 );
                 break;
             case 'github':
-                openLink(GITHUB_UPDATE_PLAN);
+                openSettingLink('settings_github_issues', GITHUB_UPDATE_PLAN);
                 break;
             default:
                 break;
         }
     };
 
-    /**
-     * 處理語言變更
-     * @param {string} lang - 語言代碼（'tc' 或 'en'）
-     */
-    const handleLanguageChange = lang => {
-        i18n.changeLanguage(lang);
+    const choiceMenu = (options, selectedIndex, onSelect) => {
+        return {
+            value: options[selectedIndex].label,
+            actions: options.map(({ key, label }, index) => ({
+                id: key,
+                title: label,
+                state: index === selectedIndex ? 'on' : 'off',
+            })),
+            onPressAction: async event => {
+                const index = options.findIndex(option => option.key === event.nativeEvent.event);
+                if (saving.current || index < 0 || index === selectedIndex) {
+                    return;
+                }
+                saving.current = true;
+                try {
+                    await onSelect(options[index].key, index);
+                } catch {
+                    Alert.alert(t('無法儲存設定，請再試一次。'));
+                } finally {
+                    saving.current = false;
+                }
+            },
+        };
     };
 
     /**
@@ -192,13 +245,11 @@ const SettingPage = ({ navigation }) => {
                 {
                     text: t('setting:Cancel'),
                     style: 'cancel',
-                    onPress: () => trigger(),
                 },
                 {
                     text: t('setting:Confirm'),
                     style: 'destructive',
                     onPress: async () => {
-                        trigger();
                         await AsyncStorage.clear();
                         reloadAppAsync();
                     },
@@ -260,8 +311,8 @@ const SettingPage = ({ navigation }) => {
 
     // 語言選項
     const languageOptions = [
-        { key: 'tc', label: '繁中' },
-        { key: 'en', label: 'EN' },
+        { key: 'tc', label: '繁體中文' },
+        { key: 'en', label: 'English' },
     ];
     const languageIndex = i18n.language === 'en' ? 1 : 0;
     const programmeLevelOptions = [
@@ -278,333 +329,279 @@ const SettingPage = ({ navigation }) => {
         ? 1
         : 0;
 
+    const updateBadge = hasUpdate ? (
+        <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: scale(4),
+            borderRadius: scale(12),
+            paddingHorizontal: scale(7),
+            paddingVertical: verticalScale(3),
+            backgroundColor: theme.tonal.unread15,
+        }}>
+            <View style={{ width: scale(5), height: scale(5), borderRadius: scale(3), backgroundColor: theme.unread }} />
+            <AppText style={{ ...uiStyle.defaultText, color: theme.unreadForeground, fontSize: scale(10), fontWeight: '600' }}>
+                {t('有新版本', { ns: 'common' })}
+            </AppText>
+        </View>
+    ) : null;
+
+    const { green, pink, orange } = featureIconTones;
+    const groups = [
+        [{ title: 'Harbor' }, [
+            status === 'signedIn' && user && {
+                id: 'account',
+                icon: 'user-circle',
+                iconColor: themeColor,
+                ...label('setting:Harbor 帳戶', '賬戶 account', 'my:帳戶設定'),
+                value: `@${user.username}`,
+                onPress: () => navigation.navigate('HarborAccountSettings'),
+            },
+        ]],
+        [label('setting:Appearance'), [
+            {
+                id: 'theme',
+                icon: 'sun',
+                iconColor: orange.foreground,
+                ...label('setting:Theme', '外觀 深色模式 淺色模式 夜間模式 dark mode light mode', 'setting:System', 'setting:Light', 'setting:Dark'),
+                ...choiceMenu(themeOptions, themeMode, async (_, index) => {
+                    const result = await setThemeMode(index);
+                    if (result !== 'ok') {
+                        throw result;
+                    }
+                }),
+            },
+            {
+                id: 'language',
+                icon: 'translate',
+                iconColor: themeColor,
+                ...label('setting:Language', '中文 英文 繁體中文 English Traditional Chinese'),
+                ...choiceMenu(languageOptions, languageIndex, async language => {
+                    const result = await saveLanguagePreference(language);
+                    if (result !== 'ok') {
+                        throw result;
+                    }
+                    await i18n.changeLanguage(language);
+                }),
+            },
+            {
+                id: 'motion',
+                ...label('setting:減少動態效果', '動畫 動效 animation', 'setting:簡化粒子、縮放和轉場效果。關閉時跟隨系統設定。'),
+            },
+        ]],
+        [label('setting:Courses'), [
+            {
+                id: 'programme',
+                icon: 'graduation-cap',
+                iconColor: themeColor,
+                ...label('setting:Programme Level', '課程模式 programme level', 'setting:Undergraduate', 'setting:Postgraduate'),
+                ...choiceMenu(programmeLevelOptions, programmeLevelIndex, setProgrammeLevel),
+            },
+        ]],
+        [label(showNotifications ? 'common:內容與通知' : 'common:內容偏好'), [
+            {
+                id: 'content',
+                icon: 'funnel',
+                iconColor: green.foreground,
+                ...label('common:內容偏好'),
+                onPress: () => navigation.navigate('ContentPreferences'),
+            },
+            showNotifications && {
+                id: 'notifications',
+                icon: 'bell',
+                iconColor: pink.foreground,
+                ...label('common:通知設定', '推送 推播 push'),
+                onPress: () => navigation.navigate('NotificationSettings'),
+            },
+        ]],
+        [label('setting:Application'), [
+            {
+                id: 'update',
+                icon: 'cloud-arrow-down',
+                iconColor: green.foreground,
+                ...label('setting:Check Update', '升級 upgrade'),
+                subtitle: hasUpdate && serverInfo?.app_version
+                    ? `v${localVersion} → v${serverInfo.app_version}`
+                    : undefined,
+                rightElement: updateBadge,
+                onPress: handleCheckUpdate,
+            },
+            {
+                id: 'system',
+                icon: 'gear',
+                iconColor: black.third,
+                ...label('setting:App Settings', '', 'setting:App Settings Hint'),
+                onPress: () => Linking.openSettings(),
+            },
+            {
+                id: 'browser',
+                icon: 'globe',
+                iconColor: themeColor,
+                ...label('setting:Browser Cache Help', Platform.OS === 'android' ? 'Chrome 瀏覽器緩存' : 'Safari 瀏覽器緩存', 'setting:Browser Cache Help Hint'),
+                onPress: handleBrowserCacheHelp,
+            },
+            {
+                id: 'clear',
+                icon: 'trash',
+                iconColor: pink.foreground,
+                ...label('setting:Clear Cache', '清除本地數據 清除數據'),
+                onPress: handleClearCache,
+            },
+        ]],
+        [label('setting:About'), [
+            {
+                id: 'support',
+                icon: 'heart',
+                iconColor: pink.foreground,
+                ...label('common:支持我們'),
+                onPress: () => openSupportUs('setting'),
+            },
+            {
+                id: 'faq',
+                icon: 'help-circle',
+                iconColor: orange.foreground,
+                ...label('setting:Common Issues', 'FAQ'),
+                onPress: () => openSettingLink('settings_faq', USUAL_Q),
+            },
+            {
+                id: 'about',
+                icon: 'info',
+                iconColor: themeColor,
+                ...label('common:ABOUT'),
+                title: `${t('common:ABOUT')} ARK ALL`,
+                onPress: () => openSettingLink('settings_about', ARK_WIKI_ABOUT_ARK),
+            },
+            {
+                id: 'version',
+                icon: Platform.OS === 'android' ? 'android-logo' : 'apple-logo',
+                iconColor: black.main,
+                ...label('setting:Version'),
+                value: `v${localVersion}`,
+                showArrow: false,
+                onPress: showUpdateTester ? undefined : handleVersionPress,
+            },
+            {
+                id: 'activity',
+                icon: 'pulse',
+                iconColor: green.foreground,
+                ...label('setting:Activity'),
+                onPress: () => openSettingLink('settings_activity', GITHUB_ACTIVITY),
+            },
+            {
+                id: 'source',
+                icon: 'github-logo',
+                iconColor: black.second,
+                ...label('setting:原始碼', '開源 GitHub open source'),
+                onPress: () => openSettingLink('settings_source', GITHUB_PAGE),
+            },
+            {
+                id: 'licences',
+                icon: 'file-text',
+                iconColor: themeColor,
+                ...label('setting:第三方授權', 'license licence', 'setting:圖示與字體', 'setting:直接依賴', 'setting:間接依賴'),
+                onPress: () => navigation.navigate('ThirdPartyNotices'),
+            },
+            {
+                id: 'privacy',
+                icon: 'shield',
+                iconColor: green.foreground,
+                ...label('common:協議及確認紀錄',
+                    '私隱 隱私 privacy', 'setting:User Agreement'),
+                onPress: policies.open,
+            },
+        ]],
+        [label('setting:Contact'), [
+            {
+                id: 'feedback',
+                icon: 'message-circle',
+                iconColor: themeColor,
+                ...label('setting:Feedback', '', 'setting:Forum Feedback', 'setting:GitHub Issues'),
+                actions: [
+                    {
+                        id: 'harbor',
+                        title: t('setting:Forum Feedback'),
+                        image: Platform.OS === 'android'
+                            ? require('../../static/img/tabbar/forum-regular.png')
+                            : 'bubble.left.and.bubble.right',
+                        imageColor: themeColor,
+                        titleColor: themeColor,
+                    },
+                    {
+                        id: 'github',
+                        title: t('setting:GitHub Issues'),
+                        image: Platform.OS === 'android'
+                            ? require('../../static/img/feedback-code.png')
+                            : 'chevron.left.forwardslash.chevron.right',
+                        imageColor: themeColor,
+                        titleColor: themeColor,
+                    },
+                ],
+                onPressAction: handleFeedbackAction,
+            },
+            {
+                id: 'website',
+                icon: 'globe',
+                iconColor: themeColor,
+                ...label('setting:Official Website'),
+                value: BASE_HOST,
+                onPress: () => openSettingLink('settings_website', BASE_HOST),
+            },
+            {
+                id: 'email',
+                icon: 'envelope',
+                iconColor: orange.foreground,
+                ...label('setting:Email', '電郵 email'),
+                value: MAIL,
+                onPress: () => openSettingLink('settings_email', 'mailto:' + MAIL),
+            },
+        ]],
+    ];
+
+    const rows = rowsFor(groups);
+
     return (
         <View style={{ flex: 1, backgroundColor: bg_color }}>
-            <ScrollView
+            <FlashList
+                ref={listRef}
+                data={rows}
+                keyExtractor={item => item.id}
+                getItemType={item => item.heading ? 'heading' : item.actions ? item.id : 'setting'}
+                renderItem={({ item }) => item.heading
+                    ? <SettingSection title={item.heading} />
+                    : <SettingRow item={item} />}
+                renderScrollComponent={KeyboardAwareScrollView}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="never"
                 contentContainerStyle={{
                     paddingTop: isLiquidGlassSupported ? headerHeight : 0,
                     paddingBottom: Math.max(insets.bottom, verticalScale(16)) + verticalScale(14),
-                }}>
-                {status === 'signedIn' && user ? (
+                }}
+                ListHeaderComponent={(
+                    <InfoSharedSearchBar
+                        placeholder={t('搜尋設置')}
+                        value={query}
+                        onChangeText={search}
+                        containerStyle={styles.search}
+                    />
+                )}
+                ListEmptyComponent={notifications.loading || notifications.failed ? null : (
+                    <AppText style={[styles.empty, { color: black.third }]}>
+                        {t('沒有符合的項目')}
+                    </AppText>
+                )}
+                ListFooterComponent={notifications.loading ? (
+                    <ActivityIndicator style={{ marginTop: scale(18) }} color={themeColor} />
+                ) : notifications.failed ? (
+                    <ScalePressable accessibilityRole="button" onPress={notifications.retry}>
+                        <AppText style={[styles.empty, { color: themeColor }]}>
+                            {t('未能搜尋通知選項，輕觸重試')}
+                        </AppText>
+                    </ScalePressable>
+                ) : showUpdateTester && !keyword ? (
                     <>
-                        <SettingSection
-                            title="Harbor"
-                            icon="user-circle"
-                        />
-
-                        <SettingSectionCard>
-                            <SettingItem
-                                grouped
-                                icon="user-circle"
-                                iconColor={themeColor}
-                                title={t('帳戶設定', { ns: 'my' })}
-                                subtitle={`@${user.username}`}
-                                onPress={() =>
-                                    navigation.navigate(
-                                        'HarborAccountSettings',
-                                    )
-                                }
-                            />
-                        </SettingSectionCard>
-                    </>
-                ) : null}
-
-                {/* 外觀設置分區 */}
-                <SettingSection
-                    title={t('setting:Appearance')}
-                    icon="palette"
-                />
-
-                <SettingSectionCard>
-                    <SettingItem
-                        grouped
-                        icon="sun"
-                        iconColor={featureIconTones.orange.foreground}
-                        title={t('setting:Theme')}
-                        subtitle={themeOptions[themeMode].label}
-                        showArrow={false}
-                        rightElement={
-                            <SettingSegmentControl
-                                options={themeOptions}
-                                selectedIndex={themeMode}
-                                onChange={handleThemeChange}
-                            />
-                        }
-                    />
-                    <SettingItem
-                        grouped
-                        icon="translate"
-                        iconColor={featureIconTones.blue.foreground}
-                        title={t('setting:Language')}
-                        subtitle={
-                            i18n.language === 'tc' ? '繁體中文' : 'English'
-                        }
-                        showArrow={false}
-                        rightElement={
-                            <SettingSegmentControl
-                                options={languageOptions}
-                                selectedIndex={languageIndex}
-                                onChange={index =>
-                                    handleLanguageChange(
-                                        languageOptions[index].key,
-                                    )
-                                }
-                            />
-                        }
-                    />
-                    <SettingReduceMotionItem />
-                </SettingSectionCard>
-
-                <SettingSection title={t('setting:Courses')} icon="graduation-cap" />
-
-                <SettingSectionCard>
-                    <SettingItem
-                        grouped
-                        icon="graduation-cap"
-                        iconColor={themeColor}
-                        title={t('setting:Programme Level')}
-                        subtitle={programmeLevelOptions[programmeLevelIndex].label}
-                        showArrow={false}
-                        rightElement={
-                            <SettingSegmentControl
-                                options={programmeLevelOptions}
-                                selectedIndex={programmeLevelIndex}
-                                onChange={index =>
-                                    setProgrammeLevel(
-                                        programmeLevelOptions[index].key,
-                                    )
-                                }
-                            />
-                        }
-                    />
-                </SettingSectionCard>
-
-                <SettingSection
-                    title={t(showNotifications ? '內容與通知' : '內容偏好', { ns: 'common' })}
-                    icon="sliders-horizontal"
-                />
-
-                <SettingSectionCard>
-                    <SettingItem
-                        grouped
-                        icon="funnel"
-                        iconColor={themeColor}
-                        title={t('內容偏好', { ns: 'common' })}
-                        onPress={() =>
-                            navigation.navigate('ContentPreferences')
-                        }
-                    />
-                    {showNotifications ? (
-                        <SettingItem
-                            grouped
-                            icon="bell"
-                            iconColor={themeColor}
-                            title={t('通知設定', { ns: 'common' })}
-                            onPress={() =>
-                                navigation.navigate('NotificationSettings')
-                            }
-                        />
-                    ) : null}
-                </SettingSectionCard>
-
-                {/* 應用設置分區 */}
-                <SettingSection title={t('setting:Application')} icon="grid" />
-
-                <SettingSectionCard>
-                    <SettingItem
-                        grouped
-                        icon="trash"
-                        iconColor={featureIconTones.pink.foreground}
-                        title={t('setting:Clear Cache')}
-                        onPress={handleClearCache}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="globe"
-                        iconColor={themeColor}
-                        title={t('setting:Browser Cache Help')}
-                        subtitle={t('setting:Browser Cache Help Hint')}
-                        onPress={handleBrowserCacheHelp}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="cloud-arrow-down"
-                        iconColor={featureIconTones.green.foreground}
-                        title={t('setting:Check Update')}
-                        subtitle={hasUpdate && serverInfo?.app_version
-                            ? `v${localVersion} → v${serverInfo.app_version}`
-                            : `v${localVersion}`}
-                        onPress={handleCheckUpdate}
-                        rightElement={hasUpdate ? (
-                            <View style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: scale(4),
-                                borderRadius: scale(12),
-                                paddingHorizontal: scale(7),
-                                paddingVertical: verticalScale(3),
-                                backgroundColor: theme.tonal.unread15,
-                            }}>
-                                <View style={{ width: scale(5), height: scale(5), borderRadius: scale(3), backgroundColor: theme.unread }} />
-                                <AppText style={{ color: theme.unreadForeground, fontSize: scale(10), fontWeight: '600' }}>
-                                    {t('有新版本', { ns: 'common' })}
-                                </AppText>
-                            </View>
-                        ) : null}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="gear"
-                        iconColor={featureIconTones.blue.foreground}
-                        title={t('setting:App Settings')}
-                        subtitle={t('setting:App Settings Hint')}
-                        onPress={() => Linking.openSettings()}
-                    />
-                </SettingSectionCard>
-
-                {/* 關於分區 */}
-                <SettingSection
-                    title={t('setting:About')}
-                    icon="info"
-                />
-
-                <SettingSectionCard>
-                    <SettingItem
-                        grouped
-                        icon={
-                            Platform.OS === 'android'
-                                ? 'android-logo'
-                                : 'apple-logo'
-                        }
-                        iconColor={black.main}
-                        title={t('setting:Version')}
-                        subtitle={`v${localVersion}`}
-                        showArrow={false}
-                        onPress={Platform.OS === 'web' || showUpdateTester ? undefined : handleVersionPress}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="github-logo"
-                        iconColor={black.second}
-                        title={t('setting:Open Source')}
-                        onPress={() => {
-                            trigger();
-                            openLink(GITHUB_PAGE);
-                        }}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="help-circle"
-                        iconColor={featureIconTones.blue.foreground}
-                        title={t('setting:Common Issues')}
-                        onPress={() => {
-                            trigger();
-                            openLink(USUAL_Q);
-                        }}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="shield"
-                        iconColor={featureIconTones.blue.foreground}
-                        title={t('setting:Privacy Policy')}
-                        onPress={() => {
-                            trigger();
-                            openLink(USER_AGREE);
-                        }}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="hand-heart"
-                        iconColor={featureIconTones.pink.foreground}
-                        title={t('支持我們', { ns: 'common' })}
-                        onPress={() => openSupportUs('setting')}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="pulse"
-                        iconColor={featureIconTones.orange.foreground}
-                        title={t('setting:Activity')}
-                        onPress={() => {
-                            trigger();
-                            openLink(GITHUB_ACTIVITY);
-                        }}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="graduation-cap"
-                        iconColor={featureIconTones.blue.foreground}
-                        title={`${t('common:ABOUT')} ARK ALL`}
-                        onPress={() => {
-                            trigger();
-                            openLink(ARK_WIKI_ABOUT_ARK);
-                        }}
-                    />
-                </SettingSectionCard>
-
-                {/* 聯繫我們分區 */}
-                <SettingSection title={t('setting:Contact')} icon="envelope" />
-
-                <SettingSectionCard>
-                    <MenuView
-                        actions={[
-                            {
-                                id: 'harbor',
-                                title: t('setting:Forum Feedback'),
-                                image: Platform.OS === 'android'
-                                    ? require('../../static/img/tabbar/forum-regular.png')
-                                    : 'bubble.left.and.bubble.right',
-                                imageColor: themeColor,
-                                titleColor: themeColor,
-                            },
-                            {
-                                id: 'github',
-                                title: t('setting:GitHub Issues'),
-                                image: Platform.OS === 'android'
-                                    ? require('../../static/img/feedback-code.png')
-                                    : 'chevron.left.forwardslash.chevron.right',
-                                imageColor: themeColor,
-                                titleColor: themeColor,
-                            },
-                        ]}
-                        onOpenMenu={() => trigger()}
-                        onPressAction={handleFeedbackAction}
-                        shouldOpenOnLongPress={false}
-                        style={{ width: '100%' }}>
-                        <SettingItem
-                            grouped
-                            icon="message-circle"
-                            iconColor={featureIconTones.green.foreground}
-                            title={t('setting:Feedback')}
-                        />
-                    </MenuView>
-                    <SettingItem
-                        grouped
-                        icon="globe"
-                        iconColor={featureIconTones.blue.foreground}
-                        title={t('setting:Official Website')}
-                        subtitle={BASE_HOST}
-                        onPress={() => {
-                            trigger();
-                            openLink(BASE_HOST);
-                        }}
-                    />
-                    <SettingItem
-                        grouped
-                        icon="envelope"
-                        iconColor={featureIconTones.blue.foreground}
-                        title={t('setting:Email')}
-                        subtitle={MAIL}
-                        onPress={() => {
-                            trigger();
-                            Linking.openURL('mailto:' + MAIL);
-                        }}
-                    />
-                </SettingSectionCard>
-
-                {showUpdateTester ? (
-                    <>
-                        <SettingSection title={t('更新測試工具', { ns: 'common' })} icon="wrench" />
+                        <SettingSection title={t('更新測試工具', { ns: 'common' })} />
 
                         <SettingSectionCard>
                             <SettingItem
@@ -620,10 +617,7 @@ const SettingPage = ({ navigation }) => {
                                         value={isPreviewMode}
                                         trackColor={{ false: theme.themeColorUltraLight, true: themeColor }}
                                         ios_backgroundColor={theme.themeColorUltraLight}
-                                        onValueChange={enabled => {
-                                            trigger(enabled ? 'toggleOn' : 'toggleOff');
-                                            togglePreviewMode();
-                                        }}
+                                        onValueChange={() => togglePreviewMode()}
                                     />
                                 }
                             />
@@ -648,7 +642,6 @@ const SettingPage = ({ navigation }) => {
                                 title={t('3 秒後模擬自動彈出', { ns: 'common' })}
                                 subtitle={t('點擊後切回首頁，3 秒自動彈出更新卡片', { ns: 'common' })}
                                 onPress={() => {
-                                    trigger();
                                     schedulePreviewAutoPrompt(3000);
                                 }}
                             />
@@ -666,10 +659,23 @@ const SettingPage = ({ navigation }) => {
                         </SettingSectionCard>
                     </>
                 ) : null}
-
-            </ScrollView>
+            />
         </View>
     );
 };
+
+const styles = StyleSheet.create({
+    search: {
+        paddingHorizontal: scale(13),
+        paddingTop: verticalScale(12),
+        paddingBottom: 0,
+    },
+    empty: {
+        ...uiStyle.defaultText,
+        textAlign: 'center',
+        marginTop: scale(36),
+        fontSize: scale(14),
+    },
+});
 
 export default SettingPage;

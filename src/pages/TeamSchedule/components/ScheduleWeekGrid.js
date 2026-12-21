@@ -260,14 +260,12 @@ const ScheduleWeekGrid = ({
             return;
         }
         if (isReadonlyMode) {
-            trigger();
             onSlotPress?.(slotItem);
             return;
         }
         if (!interactive || !isSlotEditable(slotItem)) {
             return;
         }
-        trigger('selection');
         onDraftChange?.(toggleDraftSlot(
             draftRef.current || createEmptyDraft({
                 mode: isCandidateMode ? 'candidate' : 'availability',

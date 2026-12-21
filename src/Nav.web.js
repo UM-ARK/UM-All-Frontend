@@ -3,7 +3,7 @@
 // 論壇、Wiki、推送、快捷操作等純手機能力不進 web 包
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { TouchableOpacity } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from './pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {
     NavigationContainer,
     useNavigationContainerRef,
@@ -21,7 +21,7 @@ import ArkEvents from './pages/TabbarPages/info/ArkEvents';
 import LocalCourse from './pages/TabbarPages/course/pages/what2Reg/pages/LocalCourse';
 import UMOrg from './pages/Features/UMOrg';
 import { useTheme } from './components/ThemeContext';
-import { APP_LINKING } from './utils/appLinks';
+import { APP_LINKING, APP_LINK_PATHS } from './utils/appLinks';
 import { createNavigationScreenTracker } from './utils/navigationAnalytics';
 import { useWindowSizeClass } from './utils/windowSizeClass';
 
@@ -47,12 +47,13 @@ const WEB_LINKING = {
                     SettingPage: 'settings',
                 },
             },
-            LocalCourse: withBasePath(APP_LINKING.config.screens.LocalCourse),
-            ClubDetail: withBasePath(APP_LINKING.config.screens.ClubDetail),
-            EventDetail: withBasePath(APP_LINKING.config.screens.EventDetail),
+            LocalCourse: withBasePath(APP_LINK_PATHS.LocalCourse),
+            ClubDetail: withBasePath(APP_LINK_PATHS.ClubDetail),
+            EventDetail: withBasePath(APP_LINK_PATHS.EventDetail),
             AllEvents: withBasePath('events'),
             ArkEvents: withBasePath('ark-events'),
             UMOrg: withBasePath('org'),
+            ThirdPartyNotices: withBasePath('settings/licenses'),
         },
     },
 };
@@ -129,8 +130,9 @@ const Nav = () => {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                             }}>
-                            <Ionicons
-                                name="chevron-back"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-left"
                                 size={22}
                                 color={black.main}
                             />
@@ -141,6 +143,11 @@ const Nav = () => {
                     name="Tabbar"
                     component={Tabbar}
                     options={{ headerShown: false }}
+                />
+                <Stack.Screen
+                    name="ThirdPartyNotices"
+                    getComponent={() => require('./pages/Features/ThirdPartyNoticesPage').default}
+                    options={{ headerTitle: t('setting:第三方授權') }}
                 />
 
                 {/* 服務頁 */}

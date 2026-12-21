@@ -8,7 +8,6 @@ import React, {
 import {
     Linking,
     Platform,
-    RefreshControl,
     StyleSheet,
     View,
 } from 'react-native';
@@ -17,7 +16,6 @@ import axios from 'axios';
 import Toast from 'react-native-simple-toast';
 import { useTranslation } from 'react-i18next';
 import Animated, {
-    FadeInUp,
     useAnimatedScrollHandler,
     useSharedValue,
 } from 'react-native-reanimated';
@@ -27,7 +25,11 @@ import {
     verticalScale,
 } from 'react-native-size-matters';
 
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { LinkBreak } from 'phosphor-react-native/src/icons/LinkBreak';
 import Text from '../../../../components/AppText';
+import PageState from '../../../../components/PageState';
+import { TideScrollView } from '../../../../components/TideRefresh';
 import ARKImageView from '../../../../components/ARKImageView';
 import DialogDIY from '../../../../components/DialogDIY';
 import HyperlinkText from '../../../../components/HyperlinkText';
@@ -43,7 +45,6 @@ import {
     GET,
     MAIL,
 } from '../../../../utils/pathMap';
-import { trigger } from '../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../utils/windowSizeClass';
 import {
     CLUB_HERO_HEIGHT,
@@ -57,7 +58,6 @@ import {
 } from '../components/DetailHeroLayout';
 import EventCard from '../components/EventCard';
 import { ClubDetailSkeleton } from '../components/DetailPageSkeleton';
-import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const PHOTO_GAP = scale(8);
 const PHOTO_COLUMNS = 3;
@@ -191,33 +191,6 @@ const createStyles = theme => {
             marginTop: verticalScale(8),
             fontSize: moderateScale(13),
         },
-        errorCard: {
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: scale(24),
-            backgroundColor: theme.bg_color,
-        },
-        errorText: {
-            ...uiStyle.defaultText,
-            color: black.second,
-            fontSize: moderateScale(14),
-            textAlign: 'center',
-            marginTop: verticalScale(10),
-            marginBottom: verticalScale(14),
-        },
-        retryButton: {
-            paddingHorizontal: scale(18),
-            paddingVertical: verticalScale(9),
-            borderRadius: scale(12),
-            backgroundColor: tonal.primary15,
-        },
-        retryButtonText: {
-            ...uiStyle.defaultText,
-            color: themeColor,
-            fontSize: moderateScale(14),
-            fontWeight: '700',
-        },
         bottomSpacer: {
             height: verticalScale(40),
         },
@@ -268,14 +241,15 @@ const ClubDetail = ({ navigation, route }) => {
     const shareClub = useCallback(() => {
         const url = ARK_CLUB_SHARE_URL(clubNum);
         openShare({
-            title: clubData?.name || 'ARK ALL',
+            title: clubData?.name || route.params?.data?.name || t('組織'),
+            summary: clubData?.intro || clubTagMap(clubData?.tag),
             url,
         });
-    }, [clubData?.name, clubNum, openShare]);
+    }, [clubData, clubNum, openShare, route.params?.data?.name, t]);
 
     // club_num=0 為 ARK ALL 管理員帳號，不可用 truthy 判斷
-    const { androidRefreshOffset, topFadeHeight } = useImmersiveHeroChrome({
-        canShare: hasClubNum,
+    const { refreshOffset, topFadeHeight } = useImmersiveHeroChrome({
+        canShare: hasClubNum && Boolean(clubData?.name || route.params?.data?.name),
         heroHeight: CLUB_HERO_HEIGHT,
         navigation,
         onShare: shareClub,
@@ -293,15 +267,22 @@ const ClubDetail = ({ navigation, route }) => {
                 },
             });
             const json = res.data;
+            if (String(json.code) === '2') {
+                setEventData([]);
+                return true;
+            }
             if (json.message === 'success') {
                 const rawEvents = Array.isArray(json.content) ? json.content : [];
                 setEventData(rawEvents.map(itm => ({
                     ...itm,
                     cover_image_url: resolveDetailMediaUrl(itm?.cover_image_url),
                 })));
+                return true;
             }
+            return false;
         } catch (err) {
             console.log('err', err);
+            return false;
         }
     }, []);
 
@@ -338,15 +319,22 @@ const ClubDetail = ({ navigation, route }) => {
                 };
                 setClubData(normalizedClub);
                 setLoadError(false);
-                getEventData(club_num);
+                const events = getEventData(club_num);
+                if (refreshing) {
+                    const updated = await events;
+                    if (!updated) {
+                        Toast.show(t('活動資料載入失敗，請檢查網絡後再試'));
+                    }
+                    return updated;
+                }
             } else {
                 throw new Error(json.message || 'Load failed');
             }
         } catch (err) {
             console.log('err', err);
             if (refreshing) {
-                trigger('error');
                 Toast.show(t('組織資料載入失敗，請檢查網絡後再試'));
+                return false;
             } else {
                 setLoadError(true);
             }
@@ -368,7 +356,7 @@ const ClubDetail = ({ navigation, route }) => {
 
     const handleRefresh = useCallback(() => {
         if (clubNum == null || clubNum === '') { return; }
-        getData(clubNum, { refreshing: true });
+        return getData(clubNum, { refreshing: true });
     }, [clubNum, getData]);
 
     const scrollHandler = useAnimatedScrollHandler({
@@ -399,21 +387,18 @@ const ClubDetail = ({ navigation, route }) => {
         : Boolean(clubData?.intro);
 
     const handleOpenCover = useCallback(() => {
-        trigger();
         setViewerImages(photos.length > 0 ? photos : ARK_LETTER_IMG);
         imageScrollViewer.current?.handleOpenImage(0);
     }, [photos]);
 
     const handleOpenLogo = useCallback(() => {
         if (!clubData?.logo_url) { return; }
-        trigger();
         setViewerImages(clubData.logo_url);
         imageScrollViewer.current?.handleOpenImage(0);
     }, [clubData?.logo_url]);
 
     const handleOpenPhoto = useCallback(index => {
         if (!photos.length) { return; }
-        trigger();
         setViewerImages(photos);
         imageScrollViewer.current?.handleOpenImage(index);
     }, [photos]);
@@ -426,42 +411,24 @@ const ClubDetail = ({ navigation, route }) => {
         ? Math.floor((eventGridWidth - EVENT_CARD_MARGIN * EVENT_COLUMNS) / EVENT_COLUMNS)
         : undefined;
 
-    const enterAnimation = delay => (
-        reducedMotion ? undefined : FadeInUp.delay(delay).duration(350)
-    );
-
     if (isLoading && !clubData) {
         return <ClubDetailSkeleton />;
     }
 
     if (loadError && !clubData) {
         return (
-            <View style={styles.errorCard}>
-                <PhosphorFeatureIcon
-                    color={theme.black.third}
-                    name="cloud-slash"
-                    size={scale(36)}
-                />
-                <Text style={styles.errorText}>
-                    {hasClubNum
-                        ? t('組織資料載入失敗，請檢查網絡後再試')
-                        : t('無效的組織連結')}
-                </Text>
-                {hasClubNum ? (
-                    <ScalePressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                            trigger();
-                            getData(clubNum);
-                        }}
-                        style={styles.retryButton}>
-                        <Text style={styles.retryButtonText}>{t('重試')}</Text>
-                    </ScalePressable>
-                ) : null}
-            </View>
+            <PageState
+                fullPage
+                tone="orange"
+                icon={hasClubNum ? CloudSlash : LinkBreak}
+                title={hasClubNum
+                    ? t('組織資料載入失敗，請檢查網絡後再試')
+                    : t('無效的組織連結')}
+                actionLabel={t('重試')}
+                onAction={hasClubNum ? () => getData(clubNum) : undefined}
+            />
         );
     }
-
     return (
         <View style={styles.page}>
             <ARKImageView ref={imageScrollViewer} imageUrls={viewerImages} />
@@ -476,7 +443,7 @@ const ClubDetail = ({ navigation, route }) => {
                 handleCancel={() => setReportChoice(false)}
             />
 
-            <Animated.ScrollView
+            <TideScrollView
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 contentInsetAdjustmentBehavior={
                     Platform.OS === 'web' ? 'automatic' : 'never'
@@ -485,15 +452,9 @@ const ClubDetail = ({ navigation, route }) => {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 alwaysBounceHorizontal={false}
-                refreshControl={
-                    <RefreshControl
-                        colors={[theme.themeColor]}
-                        progressViewOffset={androidRefreshOffset}
-                        tintColor={theme.themeColor}
-                        refreshing={isRefreshing}
-                        onRefresh={handleRefresh}
-                    />
-                }>
+                progressViewOffset={refreshOffset}
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}>
                 <DetailHeroSection
                     accessibilityLabel={t('查看組織封面大圖')}
                     heroHeight={CLUB_HERO_HEIGHT}
@@ -505,7 +466,7 @@ const ClubDetail = ({ navigation, route }) => {
                 />
 
                 <View style={styles.contentWrapper}>
-                    <Animated.View entering={enterAnimation(80)}>
+                    <Animated.View>
                         <DetailSurfaceCard style={styles.profileCard}>
                             <View style={styles.profileRow}>
                                 <ScalePressable
@@ -625,6 +586,7 @@ const ClubDetail = ({ navigation, route }) => {
                                     <EventCard
                                         cardWidth={eventCardWidth}
                                         data={item}
+                                        index={index}
                                         key={item?._id || `${item?.title || 'event'}-${index}`}
                                     />
                                 ))}
@@ -633,7 +595,6 @@ const ClubDetail = ({ navigation, route }) => {
                                 <ScalePressable
                                     accessibilityRole="button"
                                     onPress={() => {
-                                        trigger();
                                         navigation.navigate('AllEvents', { clubData });
                                     }}
                                     style={styles.checkAllButton}>
@@ -656,7 +617,7 @@ const ClubDetail = ({ navigation, route }) => {
 
                     <View style={styles.bottomSpacer} />
                 </View>
-            </Animated.ScrollView>
+            </TideScrollView>
         </View>
     );
 };

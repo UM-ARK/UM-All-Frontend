@@ -4,13 +4,12 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
-import { trigger } from '../../../../utils/trigger';
 import ArkEventRow from './ArkEventRow';
 
 import { NavigationContext } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { scale, verticalScale } from 'react-native-size-matters';
-import Ionicons from "@react-native-vector-icons/ionicons";
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 const staticStyles = StyleSheet.create({
     container: {
@@ -48,7 +47,7 @@ const getEventKey = item => (
     item?._id || item?.id || `${item?.title}-${item?.startdatetime}`
 );
 
-const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, error = false, searchQuery = '', total = 0 }) => {
+const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, error = false, searchQuery = '', total = 0, active }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
     const { t } = useTranslation('common');
@@ -56,7 +55,6 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
 
     const allLabel = searchQuery ? t('全部 {{count}} 項', { count: total }) : t('全部');
     const handlePressAll = useCallback(() => {
-        trigger();
         navigation.push('ArkEvents', { searchQuery });
     }, [navigation, searchQuery]);
 
@@ -105,7 +103,7 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
                         {index > 0 && (
                             <View style={[staticStyles.divider, { backgroundColor: tonal.primary15 }]} />
                         )}
-                        <ArkEventRow event={item} />
+                        <ArkEventRow event={item} inPreview active={active} index={index} />
                     </View>
                 ))}
             </View>
@@ -152,7 +150,7 @@ const ArkEventsPreview = ({ events = [], ongoingCount = 0, loading = false, erro
                             }}>
                             {allLabel}
                         </Text>
-                        <Ionicons name="chevron-forward" size={scale(14)} color={themeColor} />
+                        <PhosphorFeatureIcon weight="regular" name="caret-right" size={scale(14)} color={themeColor} />
                     </ScalePressable>
                 )}
             </View>

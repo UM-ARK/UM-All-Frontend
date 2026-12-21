@@ -27,7 +27,6 @@ const SearchBarSection = ({
     onPressAction,
     showOfficial = true,
     liquidGlass = false,
-    trigger,
 }) => {
     const { themeColor, black, white } = theme;
     const [isFocused, setIsFocused] = useState(false);
@@ -88,7 +87,6 @@ const SearchBarSection = ({
                     ref={textInputRef}
                     onFocus={() => {
                         setIsFocused(true);
-                        trigger();
                     }}
                     onBlur={() => setIsFocused(false)}
                     maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}

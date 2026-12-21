@@ -7,7 +7,6 @@ import React, {
     useState,
 } from 'react';
 import {
-    ActivityIndicator,
     Platform,
     StyleSheet,
     View,
@@ -26,7 +25,8 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import Text from '../../../../components/AppText';
-import ScalePressable from '../../../../components/ScalePressable';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import PageState from '../../../../components/PageState';
 import ARKImageView from '../../../../components/ARKImageView';
 import HyperlinkText from '../../../../components/HyperlinkText';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
@@ -36,7 +36,8 @@ import {
 } from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../utils/trigger';
+import { useAppShare } from '../../../../contexts/AppShareContext';
+import { ARK_UM_EVENT_SHARE_URL } from '../../../../utils/pathMap';
 import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
 import {
     DetailHeroSection,
@@ -44,6 +45,7 @@ import {
     useImmersiveHeroChrome,
 } from '../components/DetailHeroLayout';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
+import { getUmOriginalUrl } from '../utils/umOriginalUrl';
 import UMEventDiscussionSection, {
     UMEventDiscussionBar,
     useUmEventDiscussion,
@@ -488,7 +490,6 @@ const InfoRow = React.memo(
 );
 
 const UMEventDetail = ({ navigation, route }) => {
-    const { theme } = useTheme();
     const { t } = useTranslation('harbor');
     const { data, arkEventId } = route.params || {};
     const [loaded, setLoaded] = useState(null);
@@ -513,27 +514,21 @@ const UMEventDetail = ({ navigation, route }) => {
     }, [arkEventId, data, attempt]);
 
     if (!data && (!loaded || loaded.arkEventId !== arkEventId)) {
-        return <ActivityIndicator style={{ flex: 1 }} color={theme.themeColor} />;
+        return <PageState fullPage loading tone="orange" />;
     }
     if (!data && loaded?.failed) {
         return (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: scale(24) }}>
-                <Text style={[uiStyle.defaultText, { color: theme.black.main, fontSize: scale(15) }]}>
-                    {t('活動可能已下架，或網絡暫時無法連線。')}
-                </Text>
-                <ScalePressable
-                    accessibilityRole="button"
-                    style={{ padding: scale(14) }}
-                    onPress={() => {
-                        trigger();
-                        setLoaded(null);
-                        setAttempt(value => value + 1);
-                    }}>
-                    <Text style={[uiStyle.defaultText, { color: theme.themeColor, fontSize: scale(15) }]}>
-                        {t('重試')}
-                    </Text>
-                </ScalePressable>
-            </View>
+            <PageState
+                fullPage
+                tone="orange"
+                icon={CloudSlash}
+                title={t('活動可能已下架，或網絡暫時無法連線。')}
+                actionLabel={t('重試')}
+                onAction={() => {
+                    setLoaded(null);
+                    setAttempt(value => value + 1);
+                }}
+            />
         );
     }
     return (
@@ -547,6 +542,7 @@ const UMEventDetail = ({ navigation, route }) => {
 
 const UMEventContent = ({ navigation, route }) => {
     const { theme } = useTheme();
+    const { openShare } = useAppShare();
     const { i18n, t } = useTranslation('harbor');
     const currentLanguage = i18n.resolvedLanguage || i18n.language;
     const styles = useMemo(() => createStyles(theme), [theme]);
@@ -638,12 +634,6 @@ const UMEventContent = ({ navigation, route }) => {
     }, [eventData]);
 
     const eventLayout = useEventHeroLayout(parsedData.imageUrls);
-    const { topFadeHeight } = useImmersiveHeroChrome({
-        clearPosterTop: eventLayout.clearPosterTop,
-        heroHeight: eventLayout.heroHeight,
-        navigation,
-        scrollY,
-    });
 
     const languageMode = useMemo(() => [
         {
@@ -717,6 +707,34 @@ const UMEventContent = ({ navigation, route }) => {
         () => parsedData[`title_${locale}`] || parsedData.title_cn || parsedData.title_en || '',
         [locale, parsedData],
     );
+    const shareEvent = useCallback(() => {
+        const { dateFrom, dateTo, timeFrom, timeTo } = parsedData;
+        const dates = [dateFrom, dateTo].filter(Boolean).map(value => moment(value)).filter(value => value.isValid())
+            .map(value => value.format('YYYY.MM.DD'));
+        const times = [timeFrom, timeTo].filter(Boolean).map(value => moment(value)).filter(value => value.isValid())
+            .map(value => value.format('HH:mm'));
+        openShare({
+            title: eventTopicTitle,
+            summary: [
+                [...new Set(dates)].join(' – '),
+                [...new Set(times)].join(' – '),
+                parsedData['venue_' + locale],
+                parsedData['organiser_' + locale],
+                parsedData['content_' + locale],
+            ].filter(Boolean).join(' · '),
+            url: ARK_UM_EVENT_SHARE_URL(arkEventId),
+            originalUrl: getUmOriginalUrl(eventData, locale),
+        });
+    }, [arkEventId, eventData, eventTopicTitle, locale, openShare, parsedData]);
+    const { topFadeHeight } = useImmersiveHeroChrome({
+        canShare: Boolean(arkEventId && eventTopicTitle),
+        clearPosterTop: eventLayout.clearPosterTop,
+        heroHeight: eventLayout.heroHeight,
+        navigation,
+        onShare: shareEvent,
+        scrollY,
+        shareAccessibilityLabel: t('分享', { ns: 'common' }),
+    });
     const {
         discussionBarHeight, setDiscussionBarHeight,
         handleDiscussionCompose, handleOpenDiscussionTopic, handleScrollToDiscussion,
@@ -736,13 +754,11 @@ const UMEventContent = ({ navigation, route }) => {
         if (!opt || opt.langIndex === selectedLanguage) {
             return;
         }
-        trigger('selection');
         setSelectedLanguage(opt.langIndex);
     }, [languageSegmentOptions, selectedLanguage]);
 
-    const handleImagePress = useCallback(() => {
-        trigger();
-        imageScrollViewer.current?.handleOpenImage(0);
+    const handleImagePress = useCallback(options => {
+        imageScrollViewer.current?.handleOpenImage(0, options);
     }, []);
 
     return (
@@ -760,6 +776,7 @@ const UMEventContent = ({ navigation, route }) => {
                 showsVerticalScrollIndicator={false}>
                 <DetailHeroSection
                     accessibilityLabel={t('查看活動海報大圖', { ns: 'common' })}
+                    coverTransitionTag={route.params.coverTransitionTag}
                     eventLayout={eventLayout}
                     heroHeight={eventLayout.heroHeight}
                     reducedMotion={reducedMotion}

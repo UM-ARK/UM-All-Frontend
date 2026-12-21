@@ -2,14 +2,12 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import {scale, verticalScale} from 'react-native-size-matters';
 
 import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
-import {trigger} from '../../../../utils/trigger';
 import HarborProfileCard from './HarborProfileCard';
 import HarborQuickActions from './HarborQuickActions';
 import HarborStatsCard from './HarborStatsCard';
@@ -29,7 +27,6 @@ const QUICK_ACTION_ROUTES = {
             title: t('贊過'),
         }),
     drafts: navigation => navigation.navigate('HarborDrafts'),
-    badges: navigation => navigation.navigate('HarborBadges'),
 };
 
 const HarborProfileOverview = ({
@@ -107,10 +104,12 @@ const HarborProfileOverview = ({
         <View style={styles.container}>
             <HarborProfileCard
                 user={user}
-                onProfilePress={() =>
+                onProfilePress={avatarFrame =>
                     navigation.navigate('HarborProfile', {
                         username: user.username,
                         mode: 'preview',
+                        fromMy: true,
+                        avatarFrame,
                     })
                 }
                 onEditProfilePress={
@@ -174,7 +173,6 @@ const HarborProfileOverview = ({
                             {borderTopColor: theme.disabled},
                         ]}
                         onPress={() => {
-                            trigger();
                             navigation.navigate('HarborReviewQueue');
                         }}>
                         <View style={myCardStyles.iconColumn}>
@@ -218,8 +216,9 @@ const HarborProfileOverview = ({
                             </View>
                         ) : null}
                         <View style={myCardStyles.iconColumn}>
-                            <Ionicons
-                                name="chevron-forward"
+                            <PhosphorFeatureIcon
+                                weight="regular"
+                                name="caret-right"
                                 size={scale(17)}
                                 color={theme.black.third}
                             />

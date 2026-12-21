@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../../../components/ThemeContext';
 import { openHarborComposer } from '../../../utils/harbor/harborNavigation';
-import { trigger } from '../../../utils/trigger';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborTopicList from './components/HarborTopicList';
@@ -22,7 +21,6 @@ const HarborComposeButton = ({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={() => {
-            trigger();
             onPress();
         }}
         style={styles.headerComposeButton}>
@@ -52,6 +50,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
     const isTagPage = Boolean(tag);
     const isRecentReadsPage = route.name === 'HarborRecentReads';
     const isUnseenPage = route.name === 'HarborUnseenTopics';
+    const isWatchingPage = route.name === 'HarborWatchingTopics';
     // 僅分類話題頁顯示發帖入口，並預選當前分類
     const canCompose =
         !isTagPage && Number.isFinite(categoryId) && categoryId > 0;
@@ -63,6 +62,8 @@ const HarborTopicListPage = ({ route, navigation }) => {
                 ? { view: 'read' }
                 : isUnseenPage
                 ? { view: 'latest', filter: 'unseen' }
+                : isWatchingPage
+                ? { view: 'latest', filter: 'watching' }
                 : isTagPage
                 ? { view: 'latest', tag }
                 : {
@@ -70,7 +71,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
                     categoryId,
                     categorySlug,
                 },
-        [categoryId, categorySlug, isRecentReadsPage, isTagPage, isUnseenPage, tag],
+        [categoryId, categorySlug, isRecentReadsPage, isTagPage, isUnseenPage, isWatchingPage, tag],
     );
 
     const handleComposePress = useCallback(() => {
@@ -86,6 +87,8 @@ const HarborTopicListPage = ({ route, navigation }) => {
                 ? t('最近閱讀', {ns: 'my'})
                 : isUnseenPage
                     ? t('未看帖子')
+                : isWatchingPage
+                    ? t('關注話題')
                 : isTagPage
                     ? `#${typeof tag === 'string' ? tag : tag?.name || ''}`
                     : categoryName || t('分類話題'),
@@ -112,7 +115,6 @@ const HarborTopicListPage = ({ route, navigation }) => {
                               },
                               tintColor: theme.black.main,
                               onPress: () => {
-                                  trigger();
                                   handleComposePress();
                               },
                           },
@@ -126,6 +128,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
         isRecentReadsPage,
         isTagPage,
         isUnseenPage,
+        isWatchingPage,
         navigation,
         t,
         tag,
@@ -178,23 +181,27 @@ const HarborTopicListPage = ({ route, navigation }) => {
             <HarborTopicList
                 source={source}
                 navigation={navigation}
-                preserveItemsUntilRefresh
+                preserveItemsUntilRefresh={!isWatchingPage}
                 isTopicPressAllowed={isTopicPressAllowed}
                 contentContainerStyle={contentStyle}
                 contentInsetAdjustmentBehavior={
                     isLiquidGlassSupported ? 'never' : 'automatic'
                 }
+                automaticallyAdjustsScrollIndicatorInsets={!isLiquidGlassSupported}
                 scrollIndicatorInsets={
-                    isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    isLiquidGlassSupported ? { top: headerHeight, right: 1 } : undefined
                 }
                 refreshProgressViewOffset={
                     isLiquidGlassSupported ? headerHeight + verticalScale(8) : 0
                 }
+                emptyDescription={isWatchingPage ? t('長按帖子選擇「關注話題」，有新回覆時就會收到通知。') : undefined}
                 emptyTitle={
                     isRecentReadsPage
                         ? t('暫時沒有閱讀紀錄', {ns: 'my'})
                         : isUnseenPage
                         ? t('暫時沒有未看帖子')
+                        : isWatchingPage
+                        ? t('暫時沒有關注話題')
                         : isTagPage
                         ? t('這個標籤暫時沒有話題')
                         : t('這個分類暫時沒有話題')

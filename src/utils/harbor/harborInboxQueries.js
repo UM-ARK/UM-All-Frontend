@@ -1,5 +1,6 @@
 import {
     fetchHarborQueryCache,
+    invalidateHarborQueryCache,
     patchHarborQueryCachePrefix,
     readHarborQueryCache,
     setHarborQueryNamespaceLimit,
@@ -17,6 +18,18 @@ export function getHarborInboxQueryKey(username, filter) {
         String(username || '').trim().toLowerCase(),
         filter || 'all',
     ];
+}
+
+export function invalidateHarborInboxFirstPages(username) {
+    if (!username) {
+        return;
+    }
+    // 避免審核前的請求回來後，重新寫入舊的未讀狀態。
+    for (const filter of ['all', 'unread']) {
+        invalidateHarborQueryCache(getHarborInboxQueryKey(username, filter), {
+            cancelInFlight: true,
+        });
+    }
 }
 
 export function readHarborInboxFirstPage(username, filter) {

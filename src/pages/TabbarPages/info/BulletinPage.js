@@ -1,6 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
@@ -8,15 +7,19 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import moment from 'moment-timezone';
 
 import Text from '../../../components/AppText';
+import { FileText } from 'phosphor-react-native/src/icons/FileText';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import PageState from '../../../components/PageState';
+import { TideFlashList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useCampusCardRead } from '../../../utils/campusSubscription';
-import { trigger } from '../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import { filterBulletins, filterBulletinsByAudience, loadBulletins, readCachedBulletins } from './utils/umBulletins';
 import { usePageBulletinAudience } from './utils/bulletinAudience';
-import { bulletinTitle, openBulletin } from './utils/bulletinDisplay';
+import { bulletinTitle, isBulletinUrl, openBulletin } from './utils/bulletinDisplay';
+import { bulletinPrefetch } from './utils/useBulletinDetail';
 
 const AUDIENCE_FILTERS = [
     { value: 'all', label: '全部' },
@@ -39,7 +42,6 @@ export function BulletinAudienceFilter({ audience, setAudience }) {
                         accessibilityState={{ selected }}
                         onPress={() => {
                             if (selected) {return;}
-                            trigger('selection');
                             setAudience(value);
                         }}
                         style={{
@@ -67,7 +69,7 @@ function publishedLabel(date, t) {
     return day.format(day.year() === today.year() ? 'M/D' : 'YYYY/M/D');
 }
 
-export function BulletinCard({ item, cardWidth }) {
+export function BulletinCard({ item, cardWidth, openDetail, onCardClick }) {
     const navigation = useNavigation();
     const isRead = useCampusCardRead({ _id: `um_bulletin:${item.id}` });
     const { theme } = useTheme();
@@ -78,10 +80,10 @@ export function BulletinCard({ item, cardWidth }) {
     return (
         <ScalePressable
             accessibilityRole="link"
-            onPress={() => {
-                trigger();
-                openBulletin(navigation, item, cardWidth ? 'info_feed' : 'bulletin_list');
-            }}
+            {...bulletinPrefetch.handlers(cardWidth && isBulletinUrl(item.url) ? item.url : null, () => {
+                if (isBulletinUrl(item.url)) {onCardClick?.();}
+                openBulletin(navigation, item, cardWidth ? 'info_feed' : 'bulletin_list', openDetail);
+            })}
             style={{
                 width: cardWidth || '100%', backgroundColor: theme.white,
                 padding: scale(cardWidth ? 8 : 13), gap: scale(cardWidth ? 5 : 6),
@@ -155,9 +157,12 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
                 if (cached?.length) {setItems(cached);}
             }
             const next = await loadBulletins({ force, audience: 'all' });
-            if (generation.current === key) {setItems(next);}
+            if (generation.current !== key) {return;}
+            setItems(next);
+            return true;
         } catch {
             if (generation.current === key) {setFailed(true);}
+            return false;
         } finally {
             if (generation.current === key) {setLoading(false);}
         }
@@ -174,7 +179,7 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
     }, [audience, searchQuery]);
 
     return (
-        <FlashList
+        <TideFlashList
             ref={list}
             data={results}
             maintainVisibleContentPosition={{ disabled: true }}
@@ -196,8 +201,8 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
             ListHeaderComponent={
                 <View>
                     {audience !== 'none' && <BulletinAudienceFilter audience={audience} setAudience={setAudience} />}
-                    {failed ? (
-                        <ScalePressable accessibilityRole="button" onPress={() => {trigger(); refresh(true);}}>
+                    {failed && results.length > 0 ? (
+                        <ScalePressable accessibilityRole="button" onPress={() => {refresh(true);}}>
                             <Text style={[uiStyle.defaultText, { color: theme.themeColor, padding: scale(12) }]}>
                                 {t('公告更新失敗，點按重試')}
                             </Text>
@@ -205,7 +210,18 @@ export default forwardRef(function BulletinPage({ topHeaderHeight, searchQuery, 
                     ) : null}
                 </View>
             }
-            ListEmptyComponent={failed ? null : (
+            ListEmptyComponent={failed ? (
+                <PageState
+                    tone="pink"
+                    icon={CloudSlash}
+                    title={t('公告載入失敗')}
+                    description={t('請檢查網絡後再試')}
+                    actionLabel={t('重試')}
+                    onAction={() => refresh(true)}
+                />
+            ) : !loading && !searchQuery && !items.length ? (
+                <PageState tone="pink" icon={FileText} title={t('沒有相關公告')} />
+            ) : (
                 <View style={{ padding: scale(20), alignItems: 'center' }}>
                     {loading ? <ActivityIndicator color={theme.themeColor} /> : (
                         <Text style={[uiStyle.defaultText, { color: theme.black.third }]}>{t('沒有相關公告')}</Text>

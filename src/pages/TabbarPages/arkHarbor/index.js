@@ -2,7 +2,6 @@ import React, {
     useCallback,
     useContext,
     useEffect,
-    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -11,26 +10,21 @@ import {
     Alert,
     Animated,
     AppState,
+    Platform,
     StyleSheet,
     View,
 } from 'react-native';
 
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import { HeaderHeightContext } from '@react-navigation/elements';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
 import PagerView from 'react-native-pager-view';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import Text from '../../../components/AppText';
 import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentControl';
-import ScalePressable from '../../../components/ScalePressable';
-import SearchFieldContainer from '../../../components/SearchFieldContainer';
-import TopScrollEdgeBackdrop, {
-    SCROLL_EDGE_FADE_HEIGHT,
-} from '../../../components/TopScrollEdgeBackdrop';
-import { uiStyle, useTheme } from '../../../components/ThemeContext';
+import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
@@ -39,28 +33,22 @@ import {
     fetchHarborSiteCapabilities,
     getHarborTopicViews,
 } from '../../../utils/harbor/harborApi';
-import { trigger } from '../../../utils/trigger';
-import HarborLoginConsentModal from '../my/components/HarborLoginConsentModal';
-import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
+import HarborHeaderAction from './components/HarborHeaderAction';
 import HarborDrawerContent from './components/HarborDrawerContent';
-import { harborTopicRowInsets } from './components/HarborTopicCard';
+import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
+import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborScrollEdgeBackdrop';
 import HarborTopicList from './components/HarborTopicList';
 import { createHarborNativeStack } from './HarborNativeStack';
 import HarborTopicDetail from './HarborTopicDetail';
-import searchFieldStyles, {
-    SEARCH_FIELD_ICON_SIZE,
-    SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER,
-    SEARCH_FIELD_MIN_HEIGHT,
-    TOP_SEGMENT_SEARCH_GAP,
-} from '../../../components/searchFieldStyles';
+import { isHarborWikiTopic } from '../../../utils/harbor/harborWiki';
+import HarborFeedSearch, { HarborSearchEntry } from './search/HarborFeedSearch';
+import { SEARCH_FIELD_MIN_HEIGHT } from '../../../components/searchFieldStyles';
 
 const VIEW_CONFIG = {
     latest: { label: '最新', analytics: 'latest' },
     top: { label: '熱門', analytics: 'top' },
 };
-// 對齊服務頁頂部液態玻璃膠囊高度；搜尋列固定顯示，不再隨滾動收合。
-const STICKY_TOOLBAR_HEIGHT = verticalScale(38);
-const SEARCH_BAR_ROW_HEIGHT = SEARCH_FIELD_MIN_HEIGHT + TOP_SEGMENT_SEARCH_GAP;
+const STICKY_TOOLBAR_HEIGHT = Math.max(SEARCH_FIELD_MIN_HEIGHT, verticalScale(38));
 const Drawer = createDrawerNavigator();
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
@@ -69,121 +57,25 @@ const HarborStickyToolbar = ({
     currentIndex,
     tabPosition,
     onChange,
-    status,
-    sessionLabel,
-    onSessionPress,
-    onMenuPress,
-    onChatPress,
-    onComposePress,
-    onSearchPress,
-    chatUnreadCount,
-    chatVisible,
+    renderHeaderLeft,
+    renderHeaderRight,
     onToolbarLayout,
-    toolbarHeight,
+    headerHeight,
     topInset,
     scrollY,
+    blurTarget,
     backgroundColor,
     isCompact,
-    useNativeHeader = false,
 }) => {
-    const { theme } = useTheme();
-    const { t } = useTranslation('harbor');
     const insets = useSafeAreaInsets();
-    const isSignedIn = status === 'signedIn';
-    const showLoginPromptBadge =
-        status === 'signedOut' || status === 'expired';
-    const searchBarForeground = isCompact ? theme.harborSearch.foreground : theme.black.third;
-
-    const renderSearchButton = (liquidGlass = false) => (
-        <SearchFieldContainer
-            liquidGlass={liquidGlass}
-            accessibilityRole="button"
-            accessibilityLabel={t('搜尋 Harbor')}
-            onPress={() => {
-                trigger();
-                onSearchPress();
-            }}
-            fieldStyle={{
-                backgroundColor: isCompact
-                    ? theme.harborSearch.background
-                    : theme.white,
-                borderColor: theme.themeColorUltraLight,
-                borderWidth: isCompact ? 0 : StyleSheet.hairlineWidth,
-            }}>
-            <PhosphorFeatureIcon
-                name="search"
-                size={SEARCH_FIELD_ICON_SIZE}
-                color={searchBarForeground}
-                weight="regular"
-            />
-            <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={SEARCH_FIELD_MAX_FONT_SIZE_MULTIPLIER}
-                style={[
-                    searchFieldStyles.text,
-                    { color: searchBarForeground },
-                ]}>
-                {t('搜尋 Harbor')}
-            </Text>
-        </SearchFieldContainer>
-    );
-
-    const searchBarHorizontalPadding = isCompact
-        ? harborTopicRowInsets.paddingHorizontal
-        : scale(6);
-    const searchBarContent = (
-        <View
-            style={[
-                styles.searchBarRow,
-                isCompact && styles.compactSearchBarRow,
-                {
-                    paddingLeft: Math.max(
-                        insets.left,
-                        searchBarHorizontalPadding,
-                    ),
-                    paddingRight: isCompact
-                        ? Math.max(insets.right, searchBarHorizontalPadding)
-                        : searchBarHorizontalPadding,
-                },
-            ]}>
-            {renderSearchButton(false)}
-        </View>
-    );
-
-    if (useNativeHeader) {
-        const useLiquidGlassSearch = isLiquidGlassSupported;
-        return (
-            <View pointerEvents="box-none" style={styles.stickyHeader}>
-                {useLiquidGlassSearch ? null : (
-                    <TopScrollEdgeBackdrop
-                        headerHeight={toolbarHeight + SEARCH_BAR_ROW_HEIGHT}
-                        fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
-                        scrollY={scrollY}
-                        backgroundColor={backgroundColor}
-                        zIndex={1}
-                    />
-                )}
-                <View
-                    pointerEvents="box-none"
-                    style={[
-                        styles.nativeStickySearchRow,
-                        isCompact && styles.compactSearchBarRow,
-                        { marginTop: toolbarHeight },
-                    ]}>
-                    {renderSearchButton(useLiquidGlassSearch)}
-                </View>
-            </View>
-        );
-    }
 
     return (
         <View pointerEvents="box-none" style={styles.stickyHeader}>
-            <TopScrollEdgeBackdrop
-                headerHeight={toolbarHeight + SEARCH_BAR_ROW_HEIGHT}
-                fadeHeight={SCROLL_EDGE_FADE_HEIGHT}
+            <HarborScrollEdgeBackdrop
+                headerHeight={headerHeight}
                 scrollY={scrollY}
+                blurTarget={blurTarget}
                 backgroundColor={backgroundColor}
-                zIndex={1}
             />
             <View
                 pointerEvents="box-none"
@@ -199,23 +91,8 @@ const HarborStickyToolbar = ({
                         minHeight: topInset + STICKY_TOOLBAR_HEIGHT,
                     },
                 ]}>
-                <View style={[styles.toolbarSide, styles.toolbarLeft]}>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('開啟選單')}
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            onMenuPress();
-                        }}
-                        style={styles.toolbarIconButton}>
-                        <PhosphorFeatureIcon
-                            name="list"
-                            size={scale(20)}
-                            color={theme.black.second}
-                            weight="regular"
-                        />
-                    </ScalePressable>
+                <View style={styles.toolbarSide}>
+                    {renderHeaderLeft()}
                 </View>
 
                 <NativeHeaderSegmentControl
@@ -224,106 +101,14 @@ const HarborStickyToolbar = ({
                     selectedIndex={currentIndex}
                     position={tabPosition}
                     onChange={index => {
-                        trigger(currentIndex === index ? 'tap' : 'selection');
                         onChange(index);
                     }}
                 />
 
                 <View style={[styles.toolbarSide, styles.toolbarRight]}>
-                    <View style={styles.toolbarRightActions}>
-                        {isSignedIn ? null : (
-                            <ScalePressable
-                                accessibilityRole="button"
-                                accessibilityLabel={sessionLabel}
-                                disabled={
-                                    status === 'restoring' ||
-                                    status === 'authorizing'
-                                }
-                                onPress={() => {
-                                    trigger();
-                                    onSessionPress();
-                                }}
-                                style={styles.sessionButton}>
-                                <PhosphorFeatureIcon
-                                    name="sign-in"
-                                    size={scale(14)}
-                                    color={theme.black.second}
-                                    weight="regular"
-                                />
-                                <Text
-                                    numberOfLines={1}
-                                    style={[
-                                        styles.sessionText,
-                                        { color: theme.black.second },
-                                    ]}>
-                                    {sessionLabel}
-                                </Text>
-                                {showLoginPromptBadge ? (
-                                    <View
-                                        pointerEvents="none"
-                                        style={[
-                                            styles.loginPromptBadge,
-                                            {backgroundColor: theme.unread},
-                                        ]}
-                                    />
-                                ) : null}
-                            </ScalePressable>
-                        )}
-                        {isSignedIn && chatVisible ? (
-                            <ScalePressable
-                                accessibilityRole="button"
-                                accessibilityLabel={t('Chat')}
-                                hitSlop={scale(8)}
-                                onPress={() => {
-                                    trigger();
-                                    onChatPress();
-                                }}
-                                style={styles.toolbarIconButton}>
-                                <PhosphorFeatureIcon
-                                    name="message-circle"
-                                    size={scale(19)}
-                                    color={theme.black.second}
-                                    weight="regular"
-                                />
-                                {chatUnreadCount > 0 ? (
-                                    <View
-                                        style={[
-                                            styles.chatUnreadBadge,
-                                            {backgroundColor: theme.unread},
-                                        ]}>
-                                        <Text
-                                            style={[
-                                                styles.chatUnreadText,
-                                                {color: theme.trueWhite},
-                                            ]}>
-                                            {chatUnreadCount > 99
-                                                ? '99+'
-                                                : chatUnreadCount}
-                                        </Text>
-                                    </View>
-                                ) : null}
-                            </ScalePressable>
-                        ) : null}
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('建立話題')}
-                            hitSlop={scale(8)}
-                            onPress={() => {
-                                trigger();
-                                onComposePress();
-                            }}
-                            style={styles.toolbarIconButton}>
-                            <PhosphorFeatureIcon
-                                name="plus"
-                                size={scale(20)}
-                                color={theme.black.second}
-                                weight="regular"
-                            />
-                        </ScalePressable>
-                    </View>
+                    {renderHeaderRight()}
                 </View>
             </View>
-            {searchBarContent}
         </View>
     );
 };
@@ -339,13 +124,20 @@ const HarborFeedPane = ({
     onTopicPress,
     isActive,
     onScrollOffset,
+    onSearchPress,
+    searching,
 }) => {
     const source = useMemo(() => ({view}), [view]);
+    const searchEntry = useMemo(() => (
+        <HarborSearchEntry onPress={onSearchPress} hidden={searching} />
+    ), [onSearchPress, searching]);
+    const { indicator, updateIndicator } = useAndroidScrollIndicator(scrollIndicatorInsets.top);
     const handleScroll = useCallback(
         event => {
             onScrollOffset(view, event.nativeEvent.contentOffset.y);
+            updateIndicator(event.nativeEvent);
         },
-        [onScrollOffset, view],
+        [onScrollOffset, updateIndicator, view],
     );
 
     return (
@@ -357,13 +149,18 @@ const HarborFeedPane = ({
                 onCapabilities={onCapabilities}
                 isTopicPressAllowed={isTopicPressAllowed}
                 topicPressDelay={80}
+                highlightRow
+                ListHeaderComponent={searchEntry}
                 contentContainerStyle={contentContainerStyle}
+                automaticallyAdjustsScrollIndicatorInsets={false}
                 scrollIndicatorInsets={scrollIndicatorInsets}
+                showsVerticalScrollIndicator={Platform.OS !== 'android'}
                 refreshProgressViewOffset={refreshProgressViewOffset}
                 onTopicPress={onTopicPress}
                 onScroll={handleScroll}
                 isActive={isActive}
             />
+            {indicator}
         </View>
     );
 };
@@ -371,24 +168,24 @@ const HarborFeedPane = ({
 /**
  * Harbor 原生首頁：多視圖話題列表（分類／標籤入口在側邊抽屜）。
  */
-const ForumPage = ({ navigation }) => {
+const ForumPage = ({ navigation: drawerNavigation }) => {
+    const navigation = drawerNavigation.getParent();
     const { theme } = useTheme();
     const { isCompact, isExpanded } = useWindowSizeClass();
-    const useNativeHeader = isLiquidGlassSupported && !isExpanded;
-    const useNativeLiquidGlassHeader =
-        useNativeHeader && isLiquidGlassSupported;
-    const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
     const insets = useSafeAreaInsets();
+    const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
     const backgroundColor = isCompact ? theme.harbor_bg_color : theme.bg_color;
     const { t } = useTranslation('harbor');
     const {
         status,
+        policies,
         login,
         chatUnreadCount,
         refreshChatUnreadCount,
     } = useHarborSession();
     const isFocused = useIsFocused();
     const pagerRef = useRef(null);
+    const blurTarget = useRef(null);
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
     const pageScrollPosition = useRef(new Animated.Value(0)).current;
     const scrollY = useRef(new Animated.Value(0)).current;
@@ -399,6 +196,9 @@ const ForumPage = ({ navigation }) => {
     const capabilitiesControllerRef = useRef(null);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [selectedTopic, setSelectedTopic] = useState(null);
+    const [searchOrigin, setSearchOrigin] = useState(null);
+    const searching = searchOrigin !== null;
+    const closeSearch = useCallback(() => setSearchOrigin(null), []);
     const [detailPaneWidth, setDetailPaneWidth] = useState(0);
     const [toolbarHeight, setToolbarHeight] = useState(
         insets.top + STICKY_TOOLBAR_HEIGHT,
@@ -409,7 +209,6 @@ const ForumPage = ({ navigation }) => {
         latest: true,
         top: false,
     });
-    const [consentVisible, setConsentVisible] = useState(false);
 
     const loadCapabilities = useCallback(() => {
         capabilitiesControllerRef.current?.abort();
@@ -591,15 +390,8 @@ const ForumPage = ({ navigation }) => {
         pageScrollPosition,
     ]);
 
-    const handleSessionPress = useCallback(() => {
-        if (status === 'restoring' || status === 'authorizing') {
-            return;
-        }
-        setConsentVisible(true);
-    }, [status]);
-
-    const handleLoginConfirm = useCallback(async () => {
-        setConsentVisible(false);
+    const handleSessionPress = useCallback(async () => {
+        if (policies.blocked) return policies.open();
         if (status === 'restoring' || status === 'authorizing') {
             return;
         }
@@ -612,36 +404,34 @@ const ForumPage = ({ navigation }) => {
             Alert.alert(
                 t('Harbor 登入失敗'),
                 t('暫時無法登入 Harbor，請稍後再試。'),
-                [{ text: t('確定'), onPress: () => trigger() }],
+                [{ text: t('確定') }],
             );
         }
-    }, [login, status, t]);
+    }, [login, policies.blocked, policies.open, status, t]);
 
-    const sessionLabel =
+    const sessionLabel = policies.blocked ? t('common:查看協議更新') :
         status === 'restoring'
             ? t('正在同步…')
             : status === 'authorizing'
                 ? t('登入中…')
                 : t('登入');
 
-    const effectiveToolbarHeight = useNativeHeader
-        ? nativeHeaderHeight || insets.top + STICKY_TOOLBAR_HEIGHT
-        : toolbarHeight;
-    const stickyHeaderHeight = effectiveToolbarHeight + SEARCH_BAR_ROW_HEIGHT;
     const contentContainerStyle = useMemo(
         () => ({
-            paddingTop: stickyHeaderHeight + verticalScale(4),
+            paddingTop: toolbarHeight + verticalScale(4),
         }),
-        [stickyHeaderHeight],
+        [toolbarHeight],
     );
+    // 搜尋入口隨列表捲動，指示器只需避開固定工具列和浮動底欄。
     const scrollIndicatorInsets = useMemo(
-        () =>
-            useNativeLiquidGlassHeader
-                ? { top: stickyHeaderHeight }
-                : undefined,
-        [stickyHeaderHeight, useNativeLiquidGlassHeader],
+        () => ({
+            top: contentContainerStyle.paddingTop,
+            bottom: isLiquidGlassSupported ? tabBarHeight : 0,
+            right: 1,
+        }),
+        [contentContainerStyle, tabBarHeight],
     );
-    const refreshProgressViewOffset = stickyHeaderHeight + verticalScale(8);
+    const refreshProgressViewOffset = toolbarHeight + verticalScale(8);
 
     const handleToolbarLayout = useCallback(event => {
         const nextHeight = Math.ceil(event.nativeEvent.layout.height);
@@ -650,183 +440,69 @@ const ForumPage = ({ navigation }) => {
         );
     }, []);
 
-    const drawerNavigation = useNativeHeader
-        ? navigation.getParent()
-        : navigation;
     const handleMenuPress = useCallback(() => {
-        (drawerNavigation?.openDrawer ?? navigation.openDrawer)?.();
-    }, [drawerNavigation, navigation]);
+        drawerNavigation.openDrawer();
+    }, [drawerNavigation]);
+    const handleSearchPress = useCallback(labelX => {
+        const offset = scrollOffsetsRef.current[currentViewRef.current] ?? 0;
+        setSearchOrigin({ labelX, top: contentContainerStyle.paddingTop - offset });
+    }, [contentContainerStyle]);
     const handleChatPress = useCallback(() => {
         navigation.navigate('HarborChatList');
     }, [navigation]);
     const handleComposePress = useCallback(() => {
+        if (policies.blocked) return policies.open();
         navigation.navigate('HarborComposer', {
             mode: 'newTopic',
         });
-    }, [navigation]);
-    const handleSearchPress = useCallback(() => {
-        navigation.navigate('HarborSearch');
-    }, [navigation]);
+    }, [navigation, policies.blocked, policies.open]);
 
-    useLayoutEffect(() => {
-        if (!useNativeHeader) {
-            return;
+    const renderHeaderLeft = useCallback(() => (
+        <HarborHeaderAction label={t('開啟選單')} icon="list" onPress={handleMenuPress} />
+    ), [handleMenuPress, t]);
+
+    const rightActions = useMemo(() => {
+        const actions = [];
+        if (status !== 'signedIn') {
+            actions.push({
+                label: sessionLabel,
+                disabled: (status === 'restoring' && !policies.blocked) || status === 'authorizing',
+                badge: status === 'signedOut' || status === 'expired' ? '' : null,
+                onPress: handleSessionPress,
+            });
+        } else if (capabilities?.chat !== false) {
+            actions.push({
+                label: t('私聊'),
+                icon: 'message-circle',
+                badge: chatUnreadCount > 99 ? '99+' : chatUnreadCount > 0 ? chatUnreadCount : null,
+                onPress: handleChatPress,
+            });
         }
-        const isSignedIn = status === 'signedIn';
-        const showLoginPromptBadge =
-            status === 'signedOut' || status === 'expired';
-        const chatVisible = capabilities?.chat !== false;
-
-        navigation.setOptions({
-            headerShown: true,
-            contentStyle: { backgroundColor },
-            headerLeft: () => (
-                <View style={styles.nativeHeaderSide}>
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('開啟選單')}
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            handleMenuPress();
-                        }}
-                        style={styles.nativeHeaderIconButton}>
-                        <PhosphorFeatureIcon
-                            name="list"
-                            size={scale(20)}
-                            color={theme.black.second}
-                            weight="regular"
-                        />
-                    </ScalePressable>
-                </View>
-            ),
-            headerTitle: () => (
-                <NativeHeaderSegmentControl
-                    compact
-                    options={segmentOptions}
-                    selectedIndex={currentIndex}
-                    position={tabPosition}
-                    onChange={index => {
-                        trigger(currentIndex === index ? 'tap' : 'selection');
-                        selectView(index);
-                    }}
-                />
-            ),
-            headerRight: () => (
-                <View style={styles.nativeHeaderSide}>
-                    {isSignedIn ? null : (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={sessionLabel}
-                            disabled={
-                                status === 'restoring' ||
-                                status === 'authorizing'
-                            }
-                            onPress={() => {
-                                trigger();
-                                handleSessionPress();
-                            }}
-                            style={styles.sessionButton}>
-                            <PhosphorFeatureIcon
-                                name="sign-in"
-                                size={scale(14)}
-                                color={theme.black.second}
-                                weight="regular"
-                            />
-                            <Text
-                                numberOfLines={1}
-                                style={[
-                                    styles.sessionText,
-                                    { color: theme.black.second },
-                                ]}>
-                                {sessionLabel}
-                            </Text>
-                            {showLoginPromptBadge ? (
-                                <View
-                                    pointerEvents="none"
-                                    style={[
-                                        styles.loginPromptBadge,
-                                        { backgroundColor: theme.unread },
-                                    ]}
-                                />
-                            ) : null}
-                        </ScalePressable>
-                    )}
-                    {isSignedIn && chatVisible ? (
-                        <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('Chat')}
-                            hitSlop={scale(8)}
-                            onPress={() => {
-                                trigger();
-                                handleChatPress();
-                            }}
-                            style={styles.nativeHeaderIconButton}>
-                            <PhosphorFeatureIcon
-                                name="message-circle"
-                                size={scale(19)}
-                                color={theme.black.second}
-                                weight="regular"
-                            />
-                            {chatUnreadCount > 0 ? (
-                                <View
-                                    style={[
-                                        styles.chatUnreadBadge,
-                                        { backgroundColor: theme.unread },
-                                    ]}>
-                                    <Text
-                                        style={[
-                                            styles.chatUnreadText,
-                                            { color: theme.trueWhite },
-                                        ]}>
-                                        {chatUnreadCount > 99
-                                            ? '99+'
-                                            : chatUnreadCount}
-                                    </Text>
-                                </View>
-                            ) : null}
-                        </ScalePressable>
-                    ) : null}
-                    <ScalePressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('建立話題')}
-                        hitSlop={scale(8)}
-                        onPress={() => {
-                            trigger();
-                            handleComposePress();
-                        }}
-                        style={styles.nativeHeaderIconButton}>
-                        <PhosphorFeatureIcon
-                            name="plus"
-                            size={scale(20)}
-                            color={theme.black.second}
-                            weight="regular"
-                        />
-                    </ScalePressable>
-                </View>
-            ),
+        actions.push({
+            label: t('建立話題'),
+            icon: 'plus',
+            primary: true,
+            onPress: handleComposePress,
         });
+        return actions;
     }, [
-        backgroundColor,
         capabilities?.chat,
         chatUnreadCount,
-        currentIndex,
         handleChatPress,
         handleComposePress,
-        handleMenuPress,
         handleSessionPress,
-        navigation,
-        segmentOptions,
-        selectView,
+        policies.blocked,
         sessionLabel,
         status,
         t,
-        tabPosition,
-        theme.black.second,
-        theme.trueWhite,
-        theme.unread,
-        useNativeHeader,
     ]);
+    const renderHeaderRight = useCallback(() => (
+        <View style={styles.headerRight}>
+            {rightActions.map(action => (
+                <HarborHeaderAction key={action.icon || 'session'} {...action} />
+            ))}
+        </View>
+    ), [rightActions]);
 
     // Drawer 側滑開合時攔截貼文點擊，避免誤進詳情後返回造成主頁刷新感
     useEffect(() => {
@@ -872,10 +548,6 @@ const ForumPage = ({ navigation }) => {
     const handleSplitTopicPress = useCallback(topic => {
         setSelectedTopic(topic);
     }, []);
-    const detailNavigation =
-        navigation.getParent()?.getParent() ||
-        navigation.getParent() ||
-        navigation;
 
     return (
         <View style={[styles.page, { backgroundColor }]}>
@@ -884,11 +556,16 @@ const ForumPage = ({ navigation }) => {
                     styles.contentClip,
                     isExpanded ? styles.splitContentClip : null,
                 ]}>
+                <HarborBlurTarget target={blurTarget} style={isExpanded ? styles.splitPager : styles.pager}>
                 <AnimatedPagerView
                     ref={pagerRef}
+                    scrollEnabled={!searching}
+                    pointerEvents={searching ? 'none' : 'auto'}
+                    accessibilityElementsHidden={searching}
+                    importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     style={[
                         styles.pager,
-                        isExpanded ? styles.splitPager : null,
+                        isExpanded && Platform.OS !== 'android' ? styles.splitPager : null,
                     ]}
                     initialPage={0}
                     onPageScroll={handlePageScroll}
@@ -916,16 +593,21 @@ const ForumPage = ({ navigation }) => {
                                             : undefined
                                     }
                                     isActive={
-                                        enabledViews[currentIndex] === view
+                                        !searching && enabledViews[currentIndex] === view
                                     }
                                     onScrollOffset={handleScrollOffset}
+                                    onSearchPress={handleSearchPress}
+                                    searching={searching}
                                 />
                             ) : null}
                         </View>
                     ))}
                 </AnimatedPagerView>
+                </HarborBlurTarget>
                 <View
-                    pointerEvents="box-none"
+                    pointerEvents={searching ? 'none' : 'box-none'}
+                    accessibilityElementsHidden={searching}
+                    importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     style={[
                         styles.sharedHeader,
                         isExpanded ? styles.splitSharedHeader : null,
@@ -935,24 +617,27 @@ const ForumPage = ({ navigation }) => {
                         currentIndex={currentIndex}
                         tabPosition={tabPosition}
                         onChange={selectView}
-                        status={status}
-                        sessionLabel={sessionLabel}
-                        onSessionPress={handleSessionPress}
-                        onMenuPress={handleMenuPress}
-                        onChatPress={handleChatPress}
-                        onComposePress={handleComposePress}
-                        onSearchPress={handleSearchPress}
-                        chatUnreadCount={chatUnreadCount}
-                        chatVisible={capabilities?.chat !== false}
+                        renderHeaderLeft={renderHeaderLeft}
+                        renderHeaderRight={renderHeaderRight}
                         onToolbarLayout={handleToolbarLayout}
-                        toolbarHeight={effectiveToolbarHeight}
+                        headerHeight={toolbarHeight}
                         topInset={insets.top}
                         scrollY={scrollY}
+                        blurTarget={blurTarget}
                         backgroundColor={backgroundColor}
                         isCompact={isCompact}
-                        useNativeHeader={useNativeHeader}
                     />
                 </View>
+                {searching ? (
+                    <HarborFeedSearch
+                        navigation={navigation}
+                        origin={searchOrigin}
+                        toolbarHeight={toolbarHeight}
+                        onClose={closeSearch}
+                        onTopicPress={isExpanded ? handleSplitTopicPress : undefined}
+                        style={isExpanded && styles.splitSharedHeader}
+                    />
+                ) : null}
                 {isExpanded ? (
                     <View
                         style={[styles.detailPane, { paddingTop: insets.top }]}
@@ -961,13 +646,19 @@ const ForumPage = ({ navigation }) => {
                         }>
                         {selectedTopic ? (
                             <HarborTopicDetail
+                                key={selectedTopic.id}
                                 route={{
                                     params: {
                                         topicId: selectedTopic.id,
                                         topicTitle: selectedTopic.title,
+                                        initialPost: selectedTopic.initialPost,
+                                        initialReplyCount: selectedTopic.replyCount,
+                                        postNumber: selectedTopic.postNumber,
+                                        searchHighlight: selectedTopic.searchHighlight,
+                                        isWiki: isHarborWikiTopic(selectedTopic),
                                     },
                                 }}
-                                navigation={detailNavigation}
+                                navigation={navigation}
                                 isSplitPane
                                 availableWidth={detailPaneWidth}
                             />
@@ -975,11 +666,6 @@ const ForumPage = ({ navigation }) => {
                     </View>
                 ) : null}
             </View>
-            <HarborLoginConsentModal
-                visible={consentVisible}
-                onCancel={() => setConsentVisible(false)}
-                onConfirm={handleLoginConfirm}
-            />
         </View>
     );
 };
@@ -1023,95 +709,10 @@ const styles = StyleSheet.create({
     toolbarRight: {
         alignItems: 'flex-end',
     },
-    toolbarLeft: {
+    headerRight: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: scale(2),
-    },
-    toolbarRightActions: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: scale(2),
-        maxWidth: '100%',
-    },
-    toolbarIconButton: {
-        width: scale(30),
-        height: scale(30),
-        borderRadius: scale(10),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    nativeHeaderSide: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: scale(4),
-    },
-    nativeHeaderIconButton: {
-        width: scale(32),
-        height: scale(32),
-        borderRadius: scale(16),
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    nativeStickySearchRow: {
-        zIndex: 2,
-        height: SEARCH_BAR_ROW_HEIGHT,
-        paddingTop: TOP_SEGMENT_SEARCH_GAP,
-        justifyContent: 'center',
-        paddingHorizontal: scale(6),
-    },
-    chatUnreadBadge: {
-        position: 'absolute',
-        top: scale(1),
-        right: scale(0),
-        minWidth: scale(13),
-        height: scale(13),
-        borderRadius: scale(7),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scale(3),
-    },
-    chatUnreadText: {
-        ...uiStyle.defaultText,
-        fontSize: scale(6),
-        fontWeight: '700',
-    },
-    sessionButton: {
-        maxWidth: '100%',
-        minHeight: scale(30),
-        borderRadius: scale(8),
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        paddingHorizontal: scale(6),
-        paddingVertical: verticalScale(2),
-    },
-    sessionText: {
-        ...uiStyle.defaultText,
-        flexShrink: 1,
-        fontSize: scale(10),
-        fontWeight: '700',
-        marginLeft: scale(4),
-    },
-    loginPromptBadge: {
-        position: 'absolute',
-        top: scale(2),
-        right: scale(1),
-        width: scale(6),
-        height: scale(6),
-        borderRadius: scale(3),
-    },
-    searchBarRow: {
-        // 與 nativeStickySearchRow／資訊頁一致，避免 Scroll Edge 遮罩蓋住實色搜尋列
-        zIndex: 2,
-        height: SEARCH_BAR_ROW_HEIGHT,
-        paddingTop: TOP_SEGMENT_SEARCH_GAP,
-        justifyContent: 'center',
-        paddingHorizontal: scale(6),
-    },
-    compactSearchBarRow: {
-        paddingHorizontal: harborTopicRowInsets.paddingHorizontal,
+        gap: scale(5),
     },
     sharedHeader: {
         position: 'absolute',
@@ -1130,8 +731,6 @@ const styles = StyleSheet.create({
         flex: 1,
     },
 });
-
-const HarborNativeStack = createHarborNativeStack(ForumPage);
 
 const HarborDrawerNavigator = () => {
     const { theme } = useTheme();
@@ -1161,11 +760,11 @@ const HarborDrawerNavigator = () => {
             }}>
             <Drawer.Screen
                 name="HarborHome"
-                component={isLiquidGlassSupported ? HarborNativeStack : ForumPage}
+                component={ForumPage}
                 options={{ title: 'Harbor' }}
             />
         </Drawer.Navigator>
     );
 };
 
-export default HarborDrawerNavigator;
+export default createHarborNativeStack(HarborDrawerNavigator);

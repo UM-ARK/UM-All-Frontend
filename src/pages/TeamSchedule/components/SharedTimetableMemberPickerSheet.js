@@ -9,12 +9,12 @@ import {
 import {FlashList} from '@shopify/flash-list';
 import {Image} from 'expo-image';
 import {useTranslation} from 'react-i18next';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {scale, verticalScale} from 'react-native-size-matters';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import Text from '../../../components/AppText';
-import ActionSheet from '../../../components/ControlledActionSheet';
+import ActionSheet, {ScrollView as SheetScrollView} from '../../../components/ControlledActionSheet';
 import ScalePressable from '../../../components/ScalePressable';
 import TextInput from '../../../components/AppTextInput';
 import searchFieldStyles, {
@@ -24,7 +24,6 @@ import searchFieldStyles, {
 } from '../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {ARK_HARBOR_AVATAR_TEMPLATE} from '../../../utils/pathMap';
-import {trigger} from '../../../utils/trigger';
 import {getSharedTimetableMemberOptions} from '../utils/sharedTimetableMembers';
 
 const SharedTimetableMemberPickerSheet = ({
@@ -93,13 +92,13 @@ const SharedTimetableMemberPickerSheet = ({
                         accessibilityRole="button"
                         hitSlop={scale(8)}
                         onPress={() => {
-                            trigger();
                             sheetRef.current?.hide();
                         }}
                         style={styles.closeButton}>
-                        <Ionicons
+                        <PhosphorFeatureIcon
+                            weight="regular"
                             color={theme.black.second}
-                            name="close"
+                            name="x"
                             size={scale(22)}
                         />
                     </ScalePressable>
@@ -113,7 +112,8 @@ const SharedTimetableMemberPickerSheet = ({
                             borderColor: theme.themeColorUltraLight,
                         },
                     ]}>
-                    <Ionicons
+                    <PhosphorFeatureIcon
+                        weight="regular"
                         color={theme.black.third}
                         name="search"
                         size={SEARCH_FIELD_ICON_SIZE}
@@ -140,19 +140,20 @@ const SharedTimetableMemberPickerSheet = ({
                             accessibilityRole="button"
                             hitSlop={scale(8)}
                             onPress={() => {
-                                trigger();
                                 setQuery('');
                             }}
                             style={searchFieldStyles.clearButton}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="fill"
                                 color={theme.black.third}
-                                name="close-circle"
+                                name="x-circle"
                                 size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                             />
                         </Pressable>
                     ) : null}
                 </View>
                 <FlashList
+                    renderScrollComponent={SheetScrollView}
                     contentContainerStyle={styles.memberListContent}
                     data={options}
                     keyboardShouldPersistTaps="handled"
@@ -177,7 +178,6 @@ const SharedTimetableMemberPickerSheet = ({
                                 accessibilityRole="button"
                                 accessibilityState={{selected}}
                                 onPress={() => {
-                                    trigger();
                                     onSelect(item);
                                     sheetRef.current?.hide();
                                 }}
@@ -228,9 +228,10 @@ const SharedTimetableMemberPickerSheet = ({
                                     </Text>
                                 </View>
                                 {selected ? (
-                                    <Ionicons
+                                    <PhosphorFeatureIcon
+                                        weight="fill"
                                         color={theme.themeColor}
-                                        name="checkmark-circle"
+                                        name="check-circle"
                                         size={scale(21)}
                                     />
                                 ) : null}

@@ -6,17 +6,20 @@ import Nav from './src/Nav';
 import { uiStyle } from './src/components/ThemeContext';
 import { refreshActiveCourseCatalogs } from './src/utils/checkCoursesKits';
 import { getLocalStorage } from './src/utils/storageKits';
+import { preloadFrequentFeatures } from './src/utils/customFrequentFeatures';
 import { ThemeProvider, themes } from './src/components/ThemeContext';
 import { getPreciseDeviceName } from './src/utils/iosModel';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LiftProvider } from 'react-native-lift';
 import { scale } from 'react-native-size-matters';
 import Toast, { BaseToast, ErrorToast } from 'react-native-toast-message';
 import { getApp } from '@react-native-firebase/app';
 import { getAnalytics, setUserProperty } from '@react-native-firebase/analytics';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { HarborSessionProvider } from './src/contexts/HarborSessionContext';
+import HarborPolicyModal from './src/components/HarborPolicyModal';
 import { SchedulingSessionProvider } from './src/contexts/SchedulingSessionContext';
 import { AppShareProvider } from './src/contexts/AppShareContext';
 import { AppUpdateProvider } from './src/contexts/AppUpdateContext';
@@ -28,6 +31,16 @@ import HarborAuthorizationLoadingOverlay from './src/components/HarborAuthorizat
 
 const { width: PAGE_WIDTH } = Dimensions.get('window');
 const LOGO_WIDTH = PAGE_WIDTH * 0.5;
+
+// 所有話題詳情頁共用一個浮層，避免堆疊頁面時重複註冊同名 Portal。
+const AppNavigation = () => {
+    const insets = useSafeAreaInsets();
+    return (
+        <LiftProvider insets={insets}>
+            <Nav />
+        </LiftProvider>
+    );
+};
 
 const App = () => {
     const [appTheme, setAppTheme] = useState(themes.light);
@@ -68,6 +81,7 @@ const App = () => {
         };
 
         loadSavedTheme();
+        preloadFrequentFeatures();
     }, []);
 
     const theme = appTheme;
@@ -190,8 +204,9 @@ const App = () => {
                                             <ReducedMotionProvider>
                                                 <AppUpdateProvider>
                                                     <SupportUsProvider>
-                                                        <Nav />
+                                                        <AppNavigation />
                                                     </SupportUsProvider>
+                                                    <HarborPolicyModal />
                                                 </AppUpdateProvider>
                                                 <HarborAuthorizationLoadingOverlay />
                                             </ReducedMotionProvider>

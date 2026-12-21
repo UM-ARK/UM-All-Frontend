@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, AppState, Platform, StyleSheet, View } from '
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scale } from 'react-native-size-matters';
+import { scale, verticalScale } from 'react-native-size-matters';
 import { useTranslation } from 'react-i18next';
 
 import { Info } from 'phosphor-react-native/src/icons/Info';
@@ -12,11 +12,13 @@ import { useProgrammeLevel } from '../../../../../contexts/ProgrammeLevelContext
 import { PROGRAMME_LEVELS } from '../../../../../utils/courseProgramme';
 import Text from '../../../../../components/AppText';
 import ScalePressable from '../../../../../components/ScalePressable';
+import SheetActionButton from '../../../../../components/SheetActionButton';
 import SegmentedTabControl from '../../../../../components/SegmentedTabControl';
 import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage, setLocalStorageSilently } from '../../../../../utils/storageKits';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 import { getCourseCodeCandidates, getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
+import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { trigger } from '../../../../../utils/trigger';
 import { WIDE_CONTENT_MAX_WIDTH } from '../../../../../utils/windowSizeClass';
 import { useCourseChrome } from '../../context/CourseChromeContext';
@@ -46,30 +48,33 @@ function getPlanLevel(plan) {
 function useStudyTimetable(plan) {
     const { planSlots, isHistoricalPeriod } = useCoursePlan();
     const focused = useIsFocused();
-    const [now, setNow] = useState(Date.now);
+    const [currentCodes, setCurrentCodes] = useState(() => new Set());
     useEffect(() => {
-        if (!focused || !plan || isHistoricalPeriod || !planSlots.length) return;
-        setNow(Date.now());
-        const timer = setInterval(() => setNow(Date.now()), 30000);
-        return () => clearInterval(timer);
-    }, [focused, isHistoricalPeriod, plan, planSlots]);
-
-    return useMemo(() => {
-        const currentCodes = new Set();
-        // 課表按澳門時間排課，歷史學期不標示為正在上課。
-        const date = new Date(now + 8 * 3600000);
-        const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
-        if (plan && !isHistoricalPeriod) {
+        if (!plan || isHistoricalPeriod || !planSlots.length) {
+            setCurrentCodes(previous => previous.size ? new Set() : previous);
+            return;
+        }
+        if (!focused) return;
+        const update = () => {
+            // 課表按澳門時間排課，只有上課狀態改變時才更新畫面。
+            const date = new Date(Date.now() + 8 * 3600000);
+            const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+            const next = new Set();
             for (const slot of planSlots) {
                 if (slot.Day === DAYS[date.getUTCDay()] &&
                     minutes >= parseTimeToMinutes(slot['Time From']) &&
                     minutes < parseTimeToMinutes(slot['Time To'])) {
-                    currentCodes.add(normalizeCode(slot['Course Code']));
+                    next.add(normalizeCode(slot['Course Code']));
                 }
             }
-        }
-        return { currentCodes };
-    }, [isHistoricalPeriod, now, plan, planSlots]);
+            setCurrentCodes(previous => previous.size === next.size &&
+                [...next].every(code => previous.has(code)) ? previous : next);
+        };
+        update();
+        const timer = setInterval(update, 30000);
+        return () => clearInterval(timer);
+    }, [focused, isHistoricalPeriod, plan, planSlots]);
+    return { currentCodes };
 }
 
 export default function StudyPlan() {
@@ -179,7 +184,6 @@ export default function StudyPlan() {
     const reportError = message => {
         setError(message);
         if (Platform.OS !== 'web') Alert.alert('study plan', t(message));
-        trigger('error');
     };
 
     useEffect(() => {
@@ -210,6 +214,7 @@ export default function StudyPlan() {
         saving.current = false;
         setBusy(false);
         if (result !== 'ok') {
+            if (next?.plan !== plan) trigger('error');
             reportError('未能儲存變更，請再試一次。');
             return false;
         }
@@ -258,7 +263,7 @@ export default function StudyPlan() {
             result: saved ? (next.partial ? 'partial' : 'success') : 'failed',
             ...(!saved && { reason: 'storage' }),
         });
-        if (saved) trigger('success');
+        if (saved && !next.partial) trigger('success');
         return saved;
     };
 
@@ -278,7 +283,6 @@ export default function StudyPlan() {
         const title = t('是否刪除？');
         const message = t('此裝置上的 study plan 和勾選紀錄將一併刪除。');
         const onConfirm = async () => {
-            trigger();
             if (await save(null)) {
                 logToFirebase('study_plan_manage', { action: 'delete' });
                 trigger('success');
@@ -299,7 +303,6 @@ export default function StudyPlan() {
         try {
             await setProgrammeLevel(planLevel);
             logToFirebase('study_plan_manage', { action: 'switch_level' });
-            trigger('success');
         } catch {
             reportError('未能切換課表，請再試一次。');
         } finally {
@@ -309,22 +312,25 @@ export default function StudyPlan() {
 
     const action = (label, onPress, color = theme.accentForeground) => (
         <ScalePressable accessibilityRole="button" disabled={busy} onPress={() => {
-            trigger();
             setError('');
             onPress();
         }} style={styles.action}>
             <Text style={[styles.text, { color }]}>{t(label)}</Text>
         </ScalePressable>
     );
+    const empty = !loading && !loadFailed && !plan;
     return (
-        <View style={[styles.page, { paddingTop: topChromeHeight + scale(10), paddingBottom: bottom }]}>
-            {!!error && (
+        <View style={[styles.page, {
+            paddingTop: empty ? topChromeHeight : topChromeHeight + scale(10),
+            paddingBottom: empty ? overlayTabBarOffset(bottom) + verticalScale(10) : bottom,
+        }]}>
+            {!!error && !editing && (
                 <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
                     style={[styles.text, styles.error, { backgroundColor: theme.tonal.unread15, color: theme.black.main }]}>
                     {t(error)}
                 </Text>
             )}
-            {!loading && plan && !editing && (
+            {!loading && plan && (
                 <View style={styles.fixedSummary}>
                     <StudyPlanCredits plan={progress} timetableReady={timetableReady} />
                     <View style={styles.filters}>
@@ -334,7 +340,6 @@ export default function StudyPlan() {
                             onChange={index => {
                                 const next = FILTERS[index];
                                 if (next === filter) return;
-                                trigger('selection');
                                 logToFirebase('study_plan_filter', { filter_type: ['all', 'pending', 'ongoing', 'completed'][index] });
                                 setFilterSnapshot(next === '全部' ? null : { plan, selectedCodes, years: progress.years });
                                 setFilter(next);
@@ -352,12 +357,7 @@ export default function StudyPlan() {
                     setLoading(true);
                     setLoadAttempt(value => value + 1);
                 })
-            ) : !plan || editing ? (
-                <StudyPlanImport busy={busy} onImport={importPlan} onCancel={plan ? () => {
-                    setEditing(false);
-                    setError('');
-                } : undefined} />
-            ) : (
+            ) : plan ? (
                 <StudyPlanTree
                     key={filter}
                     initialView={view.current[filter]}
@@ -398,7 +398,7 @@ export default function StudyPlan() {
                                     accessibilityRole="button"
                                     disabled={busy}
                                     style={[styles.notice, { backgroundColor: theme.tonal.primary15 }]}
-                                    onPress={() => { trigger(); setError(''); switchToPlanLevel(); }}>
+                                    onPress={() => { setError(''); switchToPlanLevel(); }}>
                                     <Info weight="duotone" size={scale(18)} color={theme.accentForeground} />
                                     <View style={styles.noticeCopy}>
                                         <Text style={[styles.caption, { color: theme.black.second }]}>
@@ -416,23 +416,35 @@ export default function StudyPlan() {
                     ) : null}
                     listFooter={(
                         <View style={styles.listFooter}>
-                            <ScalePressable
-                                accessibilityRole="button"
+                            <SheetActionButton
+                                variant="tonal"
+                                label={t('重新匯入')}
                                 disabled={busy}
-                                style={[styles.reimport, { backgroundColor: theme.tonal.primary15 }]}
                                 onPress={() => {
-                                    trigger();
                                     setError('');
                                     logToFirebase('study_plan_manage', { action: 'reimport' });
                                     setEditing(true);
-                                }}>
-                                <Text style={[styles.reimportLabel, { color: theme.accentForeground }]}>{t('重新匯入')}</Text>
-                            </ScalePressable>
+                                }}
+                            />
                             <View style={styles.row}>
                                 {action('刪除 study plan', confirmDelete, theme.unreadForeground)}
                             </View>
                         </View>
                     )}
+                />
+            ) : null}
+            {!loading && !loadFailed && (
+                <StudyPlanImport
+                    initialImport={!plan}
+                    visible={editing}
+                    busy={busy}
+                    error={error}
+                    onOpen={() => setEditing(true)}
+                    onImport={importPlan}
+                    onClose={() => {
+                        setEditing(false);
+                        setError('');
+                    }}
                 />
             )}
         </View>
@@ -452,7 +464,5 @@ const styles = StyleSheet.create({
     text: { ...uiStyle.defaultText, fontSize: scale(13) },
     caption: { ...uiStyle.defaultText, fontSize: scale(12) },
     action: { padding: scale(12) },
-    reimport: { minHeight: scale(44), alignItems: 'center', justifyContent: 'center', borderRadius: scale(12) },
-    reimportLabel: { ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '600' },
     error: { padding: scale(12), marginHorizontal: scale(16), marginBottom: scale(10), borderRadius: scale(12) },
 });

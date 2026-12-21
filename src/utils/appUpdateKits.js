@@ -5,7 +5,6 @@ import * as Device from 'expo-device';
 import { getUtils } from '@react-native-firebase/app';
 import { APPSTORE_URL, BASE_HOST, BASE_URI, GET, GITHUB_RELEASE_URL, PLAYSTORE_URL } from './pathMap';
 import { versionStringCompare } from './versionKits';
-import { trigger } from './trigger';
 import { getLocalStorage, removeLocalStorageItems, setLocalStorage } from './storageKits';
 
 export const APP_UPDATE_COOLDOWN_MS = 5 * 24 * 60 * 60 * 1000;
@@ -32,16 +31,27 @@ export function getLocalAppVersion() {
     return Application.nativeApplicationVersion ?? '';
 }
 
+let lastAppInfo;
+
 /**
- * 向伺服器取得 APP 資訊（與首頁 getAppData 相同端點）
+ * 向伺服器取得 APP 資訊
  * @returns {Promise<{ ok: true, content: object } | { ok: false, reason: 'api' | 'network' }>}
  */
 export async function fetchAppInfoFromServer() {
     const URL = BASE_URI + GET.APP_INFO;
     try {
-        const res = await axios.get(URL);
+        const cached = lastAppInfo;
+        const res = await axios.get(URL, {
+            timeout: 8000,
+            headers: cached?.etag ? { 'If-None-Match': cached.etag } : undefined,
+            validateStatus: status => status === 200 || status === 304,
+        });
+        if (res.status === 304 && cached?.etag) {
+            return { ok: true, content: cached.content };
+        }
         const json = res.data;
         if (json?.message === 'success' && json.content) {
+            lastAppInfo = { content: json.content, etag: res.headers?.etag };
             return { ok: true, content: json.content };
         }
         return { ok: false, reason: 'api' };
@@ -268,7 +278,7 @@ export function getAppUpdateChannels(options = {}) {
             {
                 label: 'App Store',
                 detail: '官方商店更新',
-                icon: 'logo-apple',
+                icon: 'apple-logo',
                 url: APPSTORE_URL,
             },
         ];
@@ -277,19 +287,19 @@ export function getAppUpdateChannels(options = {}) {
     const official = {
         label: '官網 APK',
         detail: '從 ARK ALL 官網下載安裝，適用華為等無 Google 服務裝置',
-        icon: 'globe-outline',
+        icon: 'globe',
         url: BASE_HOST,
     };
     const github = {
         label: 'GitHub Release APK',
         detail: '從 GitHub 下載最新版 APK',
-        icon: 'logo-github',
+        icon: 'github-logo',
         url: GITHUB_RELEASE_URL,
     };
     const play = {
         label: 'Google Play Store',
         detail: '推薦，自動接收後續更新',
-        icon: 'logo-google-playstore',
+        icon: 'google-play-logo',
         url: PLAYSTORE_URL,
     };
 
@@ -358,7 +368,6 @@ export function showAppStoreUpdateAlert(serverInfo) {
             style: 'default',
             isPreferred: true,
             onPress: () => {
-                trigger();
                 const url = getPrimaryAppUpdateUrl();
                 openAppUpdateUrl(url);
             },

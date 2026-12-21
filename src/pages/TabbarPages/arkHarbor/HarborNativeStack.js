@@ -1,15 +1,14 @@
 import { createTabNativeStack } from '../../../navigation/createTabNativeStack';
 
 /**
- * iOS 論壇分頁單頁 Native Stack：
- * 僅為論壇 1 級首頁提供原生 UINavigationBar（液態玻璃頂欄與 scrollEdgeEffects），
- * 2 級子頁統一由外層 Root Stack 承接。
+ * 抽屜只包住首頁，詳情頁的側滑手勢完全交由 Native Stack 處理。
  */
 export const createHarborNativeStack = HomeComponent =>
     createTabNativeStack({
-        homeRouteName: 'HarborFeedHome',
+        tab: 'ForumTabbar',
         HomeComponent,
-        getHomeOptions: ({ isExpanded }) => ({
-            headerShown: !isExpanded,
+        getHomeOptions: () => ({
+            // 首頁工具列與列表搜尋共用同一個轉場區域。
+            headerShown: false,
         }),
     });

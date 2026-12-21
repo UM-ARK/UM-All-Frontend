@@ -12,15 +12,14 @@ const PressableCard = ({
     contentStyle,
 }) => {
     const handlePress = useCallback(event => {
-        trigger();
         if (onPress) {
             onPress(event);
         }
     }, [onPress]);
 
     const handleLongPress = useCallback(event => {
-        trigger('longPress');
         if (onLongPress) {
+            trigger('longPress');
             onLongPress(event);
         }
     }, [onLongPress]);
@@ -33,7 +32,7 @@ const PressableCard = ({
             disabled && styles.disabled,
         ]}
             onPress={handlePress}
-            onLongPress={handleLongPress}
+            onLongPress={onLongPress ? handleLongPress : undefined}
             disabled={disabled}>
             <View style={[styles.content, contentStyle]}>{children}</View>
         </Pressable>

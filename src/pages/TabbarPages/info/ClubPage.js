@@ -1,16 +1,19 @@
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, } from 'react';
-import { View, RefreshControl, TouchableOpacity, Alert, SectionList, Dimensions, FlatList, Platform, Animated, } from 'react-native';
+import { View, TouchableOpacity, Alert, Dimensions, FlatList, Platform, Animated, } from 'react-native';
 
 import Text from '../../../components/AppText';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import PageState from '../../../components/PageState';
+import { TideSectionList } from '../../../components/TideRefresh';
 import ScalePressable from '../../../components/ScalePressable';
-import TopScrollEdgeBackdrop from '../../../components/TopScrollEdgeBackdrop';
+import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { uiStyle, ThemeContext, } from '../../../components/ThemeContext';
+import Skeleton, { SkeletonBone } from '../../../components/Skeleton';
 import { BASE_HOST, USUAL_Q } from '../../../utils/pathMap';
 import { clubTagList, clubTagMap } from '../../../utils/clubMap';
 import { openLink } from '../../../utils/browser';
-import { trigger } from '../../../utils/trigger';
 import { overlayTabBarOffset } from '../../../utils/tabBarLayout';
-import ClubCard from './components/ClubCard';
+import ClubCard, { clubCardStyles } from './components/ClubCard';
 import ArkEventsPreview from './components/ArkEventsPreview';
 import { useArkEvents } from './useArkEvents';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
@@ -29,40 +32,17 @@ const CLUB_COLUMN_GAP = scale(6);
 const CLUB_CELL_MAX_WIDTH = scale(122);
 /** 非首個區段標題比首個區段多出的頂部內距 */
 const SECTION_HEADER_EXTRA_TOP_PADDING = scale(12);
-const CLUB_SKELETON_LOGO_SIZE = verticalScale(45);
 /** 各區段列數，模擬 ARK／學生會／學會等分組 */
 const SKELETON_SECTION_ROWS = [2, 2, 3];
 const SKELETON_TITLE_WIDTHS = ['22%', '34%', '28%'];
 
-const ClubSkeletonCard = ({ cellWidth, white, tonal }) => (
+const ClubSkeletonCard = ({ cellWidth, white }) => (
     <View style={{ width: cellWidth }}>
-        <View
-            style={{
-                borderRadius: scale(10),
-                backgroundColor: white,
-                justifyContent: 'space-around',
-                alignItems: 'center',
-                paddingVertical: scale(8),
-                margin: scale(3),
-                width: '100%',
-            }}>
-            <View
-                style={{
-                    width: CLUB_SKELETON_LOGO_SIZE,
-                    height: CLUB_SKELETON_LOGO_SIZE,
-                    borderRadius: scale(50),
-                    backgroundColor: tonal.primary15,
-                }}
-            />
-            <View
-                style={{
-                    marginTop: scale(5),
-                    height: verticalScale(10),
-                    width: '70%',
-                    borderRadius: scale(4),
-                    backgroundColor: tonal.primary08,
-                }}
-            />
+        <View style={[clubCardStyles.card, { backgroundColor: white }]}>
+            <SkeletonBone style={clubCardStyles.logo} />
+            <View style={clubCardStyles.titleWrapper}>
+                <SkeletonBone muted width="90%" height={verticalScale(10)} />
+            </View>
         </View>
     </View>
 );
@@ -106,7 +86,7 @@ const buildSections = (clubDataList) => {
     return sections;
 };
 
-function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false, searchQuery = '' }) {
+function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
     const { theme } = useContext(ThemeContext);
     const { themeColor, black, white } = theme;
     const insets = useSafeAreaInsets();
@@ -133,7 +113,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
     const { t } = useTranslation('common');
     const reducedMotion = useAppReducedMotion();
     const isSearching = (searchQuery || '').trim().length > 0;
-    const { groups, events, total, loading, error, refresh } = useArkEvents(true, active, searchQuery);
+    const { ongoingCount, events, total, loading, error, refresh } = useArkEvents(true, active, searchQuery);
     const showEventsPreview = !isSearching || total > 0 || loading || error;
 
     useEffect(() => {
@@ -309,17 +289,25 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
 
     const renderBottomInfo = useCallback(() => (
         <View style={{ marginBottom: overlayTabBarOffset(tabBarHeight) + scale(20) }}>
-            <Text
-                style={{
-                    ...uiStyle.defaultText,
-                    color: black.third,
-                    alignSelf: 'center',
-                    fontSize: scale(12),
-                }}>
-                {'\n\n\n\n' + (allClubs === null
-                    ? t('組織列表載入失敗，請下拉重試。')
-                    : '已有 ' + allClubs.length + ' 個組織進駐~~') + '\n'}
-            </Text>
+            {allClubs === null ? (
+                <PageState
+                    tone="orange"
+                    icon={CloudSlash}
+                    title={t('組織列表載入失敗，請下拉重試。')}
+                    actionLabel={t('重試')}
+                    onAction={() => getData({ force: true })}
+                />
+            ) : (
+                <Text
+                    style={{
+                        ...uiStyle.defaultText,
+                        color: black.third,
+                        alignSelf: 'center',
+                        fontSize: scale(12),
+                    }}>
+                    {'\n\n\n\n已有 ' + allClubs.length + ' 個組織進駐~~\n'}
+                </Text>
+            )}
             <Text
                 style={{
                     ...uiStyle.defaultText,
@@ -346,7 +334,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 </Text>
             </TouchableOpacity>
         </View>
-    ), [allClubs, black.third, t, tabBarHeight, themeColor]);
+    ), [allClubs, black.third, getData, t, tabBarHeight, themeColor]);
 
     const windowWidth = Dimensions.get('window').width - insets.left - insets.right;
     const rawCellWidth =
@@ -358,9 +346,9 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
 
     // 組織列表骨架：區段標題 + 三欄圓形 Logo 卡
     const renderClubSkeleton = useCallback(() => {
-        const { white, tonal } = theme;
+        const { white } = theme;
         return (
-            <View style={{ paddingBottom: scale(40) }}>
+            <Skeleton style={{ paddingBottom: scale(40) }}>
                 {SKELETON_SECTION_ROWS.map((rowCount, sectionIndex) => (
                     <View key={`club-skeleton-section-${sectionIndex}`}>
                         <View
@@ -371,12 +359,11 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                                 paddingTop: sectionIndex === 0 ? scale(8) : scale(20),
                                 paddingBottom: scale(8),
                             }}>
-                            <View
+                            <SkeletonBone
                                 style={{
                                     height: verticalScale(15),
                                     width: SKELETON_TITLE_WIDTHS[sectionIndex],
                                     borderRadius: scale(4),
-                                    backgroundColor: tonal.primary15,
                                 }}
                             />
                         </View>
@@ -394,14 +381,13 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                                         key={`club-skeleton-card-${sectionIndex}-${rowIndex}-${itemIndex}`}
                                         cellWidth={cellWidth}
                                         white={white}
-                                        tonal={tonal}
                                     />
                                 ))}
                             </View>
                         ))}
                     </View>
                 ))}
-            </View>
+            </Skeleton>
         );
     }, [cellWidth, theme]);
 
@@ -431,7 +417,6 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                             return (
                                 <ScalePressable
                                     onPress={() => {
-                                        trigger('selection');
                                         scrollToSection(isEventsItem ? -1 : sectionIndex);
                                     }}
                                     style={{
@@ -461,7 +446,8 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 </View>
             ) : null}
 
-            <SectionList
+            <ScrollEdgeContent headerHeight={headerHeight} scrollY={scrollY}>
+            <TideSectionList
                 ref={sectionListRef}
                 style={{ flex: 1, width: '100%' }}
                 contentInsetAdjustmentBehavior="never"
@@ -477,8 +463,9 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                         }}
                         style={{ paddingHorizontal: CLUB_GRID_HORIZONTAL_PADDING, paddingVertical: scale(8) }}>
                         <ArkEventsPreview
+                            active={active}
                             events={events}
-                            ongoingCount={groups.ongoing.length}
+                            ongoingCount={ongoingCount}
                             loading={loading}
                             error={error}
                             searchQuery={searchQuery.trim()}
@@ -538,23 +525,19 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                         ))}
                     </View>
                 )}
-                refreshControl={
-                    <RefreshControl
-                        colors={[themeColor]}
-                        tintColor={themeColor}
-                        refreshing={isRefreshing}
-                        progressViewOffset={headerHeight - nativeTopInset}
-                        onRefresh={async () => {
-                            if (!isLoading) {
-                                const request = getData({ refreshing: true, force: true });
-                                refresh();
-                                if (!(await request)) {
-                                    Alert.alert(t('組織列表更新失敗，請下拉重試。'));
-                                }
-                            }
-                        }}
-                    />
-                }
+                refreshing={isRefreshing}
+                progressViewOffset={headerHeight - nativeTopInset}
+                onRefresh={async () => {
+                    if (isLoading) {return;}
+                    const [clubsUpdated, eventsUpdated] = await Promise.all([
+                        getData({ refreshing: true, force: true }),
+                        refresh(),
+                    ]);
+                    if (!clubsUpdated) {
+                        Alert.alert(t('組織列表更新失敗，請下拉重試。'));
+                    }
+                    return clubsUpdated && eventsUpdated;
+                }}
                 onScroll={handleScroll}
                 scrollEventThrottle={16}
                 onScrollBeginDrag={handleScrollStart}
@@ -577,9 +560,7 @@ function ClubPage({ active, topChromeHeight, useNativeLiquidGlassHeader = false,
                 // Android + Fabric：removeClippedSubviews 與 sticky 區段標題會導致掛載索引錯亂而閃退（addViewAt / IndexOutOfBounds）
                 removeClippedSubviews={Platform.OS === 'ios'}
             />
-            {useNativeLiquidGlassHeader ? null : (
-                <TopScrollEdgeBackdrop headerHeight={headerHeight} scrollY={scrollY} />
-            )}
+            </ScrollEdgeContent>
         </View>
     );
 }

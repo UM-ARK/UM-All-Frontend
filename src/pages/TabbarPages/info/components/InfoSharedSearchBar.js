@@ -12,7 +12,7 @@ import {
     StyleSheet,
     View,
 } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import Animated, {
     useAnimatedStyle,
     useDerivedValue,
@@ -33,8 +33,8 @@ import searchFieldStyles, {
     SEARCH_FIELD_MIN_HEIGHT,
 } from '../../../../components/searchFieldStyles';
 import { useTheme } from '../../../../components/ThemeContext';
+import { GlassView } from '../../../../utils/glassEffect';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
-import { trigger } from '../../../../utils/trigger';
 
 const TIMING_MS = 220;
 const PLACEHOLDER_ROTATE_MS = 4000;
@@ -57,6 +57,9 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     onSubmitEditing,
     onCancel,
     onFocus,
+    onBlur,
+    liquidGlass = false,
+    maxLength = onSubmitEditing ? 100 : undefined,
     placeholder,
     cancelLabel,
     clearAccessibilityLabel,
@@ -134,7 +137,6 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     }, [onFocus]);
 
     const handleCancel = useCallback(() => {
-        trigger();
         inputRef.current?.blur();
         setSearchActive(false);
         onChangeText?.('');
@@ -142,11 +144,11 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
     }, [onCancel, onChangeText]);
 
     const handleClear = useCallback(() => {
-        trigger();
         onChangeText?.('');
     }, [onChangeText]);
 
     const showPlaceholder = rotatePlaceholder && !searchActive && !value;
+    const Field = liquidGlass ? GlassView : View;
 
     return (
         <View style={[styles.outer, containerStyle]}>
@@ -157,13 +159,15 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                             styles.shadowWrap,
                             viewShadow,
                         ]}>
-                        <View
+                        <Field
+                            {...(liquidGlass ? { isInteractive: true } : {})}
                             style={[
                                 searchFieldStyles.field,
                                 styles.pillField,
-                                { backgroundColor: white },
+                                !liquidGlass && { backgroundColor: white },
                             ]}>
-                            <Ionicons
+                            <PhosphorFeatureIcon
+                                weight="regular"
                                 name="search"
                                 size={SEARCH_FIELD_ICON_SIZE}
                                 color={black.third}
@@ -174,11 +178,12 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                                     autoFocus={autoFocusSearch}
                                     value={value}
                                     onSubmitEditing={onSubmitEditing}
-                                    maxLength={onSubmitEditing ? 100 : undefined}
+                                    maxLength={maxLength}
                                     autoCapitalize={onSubmitEditing ? 'none' : undefined}
                                     autoCorrect={onSubmitEditing ? false : undefined}
                                     onChangeText={onChangeText}
                                     onFocus={handleFocus}
+                                    onBlur={onBlur}
                                     placeholder={showPlaceholder ? '' : placeholder}
                                     accessibilityLabel={placeholder}
                                     placeholderTextColor={black.third}
@@ -218,14 +223,15 @@ const InfoSharedSearchBar = forwardRef(function InfoSharedSearchBar({
                                     accessibilityRole="button"
                                     accessibilityLabel={clearAccessibilityLabel ?? t('清除搜尋', { ns: 'common' })}
                                     style={searchFieldStyles.clearButton}>
-                                    <Ionicons
-                                        name="close-circle"
+                                    <PhosphorFeatureIcon
+                                        weight="fill"
+                                        name="x-circle"
                                         size={SEARCH_FIELD_CLEAR_ICON_SIZE}
                                         color={black.third}
                                     />
                                 </TouchableScale>
                             ) : null}
-                        </View>
+                        </Field>
                     </View>
                 </Animated.View>
 
