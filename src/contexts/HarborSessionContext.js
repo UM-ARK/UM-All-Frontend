@@ -25,6 +25,7 @@ import {
     fetchHarborChatChannels,
     fetchHarborInboxUnreadCount,
     isHarborCredentialRejected,
+    markHarborChatChannelRead,
     revokeHarborCredentials,
     setActiveHarborCredentials,
     setHarborCredentialRejectedHandler,
@@ -355,6 +356,7 @@ export const HarborSessionProvider = ({ children }) => {
                 );
                 if (
                     mountedRef.current &&
+                    chatChannelsInFlightRef.current?.promise === request &&
                     sessionGenerationRef.current === generation &&
                     userRef.current?.username === username &&
                     credentialsRef.current?.userApiKey === credentialKey
@@ -395,6 +397,36 @@ export const HarborSessionProvider = ({ children }) => {
             result => result?.unreadCount ?? null,
         );
     }, [refreshChatChannels]);
+
+    const markChatChannelRead = useCallback(async (channelId, messageId) => {
+        const credentials = credentialsRef.current;
+        if (!credentials || !isCurrentSession(credentials, sessionGeneration)) {
+            return;
+        }
+        await markHarborChatChannelRead(channelId, messageId);
+        if (!isCurrentSession(credentials, sessionGeneration)) {
+            return;
+        }
+
+        // 通知直達對話時，返回列表才首次取得焦點，不能沿用已讀前的快取或請求。
+        const wasRefreshing = Boolean(chatChannelsInFlightRef.current);
+        chatChannelsInFlightRef.current = null;
+        chatChannelsFetchedAtRef.current = 0;
+        const channel = chatChannelsRef.current.find(item => item.id === channelId);
+        const readThroughLatest = channel?.lastMessageId && channel.lastMessageId <= messageId;
+        if (readThroughLatest && (channel.unreadCount || channel.mentionCount)) {
+            const items = chatChannelsRef.current.map(item =>
+                item.id === channelId ? {...item, unreadCount: 0, mentionCount: 0} : item,
+            );
+            chatChannelsRef.current = items;
+            setChatChannels(items);
+            patchChatUnreadCount(items.reduce((total, item) => total + item.unreadCount, 0));
+        }
+        // 只讀到較早的訊息時，由伺服器計算餘下的未讀數。
+        if (wasRefreshing || !readThroughLatest) {
+            refreshChatChannels({force: true}).catch(() => {});
+        }
+    }, [isCurrentSession, patchChatUnreadCount, refreshChatChannels, sessionGeneration]);
 
     const expireSession = useCallback(
         async expectedCredentialKey => {
@@ -980,6 +1012,7 @@ export const HarborSessionProvider = ({ children }) => {
             sessionGeneration,
             sessionFromLogin,
             consumeLoginIntent,
+            markChatChannelRead,
             patchInboxUnreadCount,
             patchChatUnreadCount,
             patchChatPreference,
@@ -1009,6 +1042,7 @@ export const HarborSessionProvider = ({ children }) => {
             inboxUnreadCount,
             login,
             logout,
+            markChatChannelRead,
             patchChatUnreadCount,
             patchChatPreference,
             patchInboxUnreadCount,

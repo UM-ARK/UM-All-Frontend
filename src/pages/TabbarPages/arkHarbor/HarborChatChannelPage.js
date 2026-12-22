@@ -40,7 +40,6 @@ import {splitArkAppLinkContent} from '../../../utils/appLinks';
 import {
     fetchHarborChatChannels,
     fetchHarborChatMessages,
-    markHarborChatChannelRead,
     sendHarborChatMessage,
 } from '../../../utils/harbor/harborApi';
 import {
@@ -258,7 +257,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const [edgeScrollY] = useState(() => new Animated.Value(0));
     const edgeOffsetRef = useRef(0);
     const blurTarget = useRef(null);
-    const {user} = useHarborSession();
+    const {user, markChatChannelRead} = useHarborSession();
     const accessReason = getHarborChatAccessReason(user);
     const headerHeight = useHeaderHeight();
     const insets = useSafeAreaInsets();
@@ -516,19 +515,18 @@ const HarborChatChannelPage = ({navigation, route}) => {
         lastMarkedReadRef.current = 0;
     }, [channelId, username]);
 
-    const markLatestRead = useCallback(
-        nextMessages => {
-            const latest = nextMessages[nextMessages.length - 1];
-            if (latest?.id && latest.id > lastMarkedReadRef.current) {
-                lastMarkedReadRef.current = latest.id;
-                markHarborChatChannelRead(channelId, latest.id).catch(() => {
-                    if (lastMarkedReadRef.current === latest.id) {
+    const markReadThrough = useCallback(
+        messageId => {
+            if (messageId > lastMarkedReadRef.current) {
+                lastMarkedReadRef.current = messageId;
+                markChatChannelRead(channelId, messageId).catch(() => {
+                    if (lastMarkedReadRef.current === messageId) {
                         lastMarkedReadRef.current = 0;
                     }
                 });
             }
         },
-        [channelId],
+        [channelId, markChatChannelRead],
     );
 
     const loadLatest = useCallback(
@@ -576,9 +574,11 @@ const HarborChatChannelPage = ({navigation, route}) => {
                             result.items,
                         ),
                     }));
-                    markLatestRead(nextMessages);
                     return nextMessages;
                 });
+                if (navigation.isFocused()) {
+                    markReadThrough(result.items.reduce((latest, item) => Math.max(latest, item.id), 0));
+                }
                 setCanLoadMorePast(result.canLoadMorePast);
                 setError(null);
                 if (!poll) {
@@ -598,7 +598,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 }
             }
         },
-        [channelId, markLatestRead, patchCachedMessages, t, username],
+        [channelId, markReadThrough, navigation, patchCachedMessages, t, username],
     );
 
     useFocusEffect(
@@ -703,12 +703,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 updateMessages(current =>
                     mergeHarborChatMessages(current, [optimisticMessage]),
                 );
-                lastMarkedReadRef.current = messageId;
-                markHarborChatChannelRead(channelId, messageId).catch(() => {
-                    if (lastMarkedReadRef.current === messageId) {
-                        lastMarkedReadRef.current = 0;
-                    }
-                });
+                markReadThrough(messageId);
             }
             await loadLatest();
             requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: !reducedMotion}));
@@ -725,7 +720,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
         } finally {
             setIsSending(false);
         }
-    }, [channelId, draft, flushDraft, isSending, loadLatest, reducedMotion, t, updateMessages, user]);
+    }, [channelId, draft, flushDraft, isSending, loadLatest, markReadThrough, reducedMotion, t, updateMessages, user]);
 
     const {indicator, updateIndicator} = useAndroidScrollIndicator(headerHeight, composerHeight);
     const handleListScroll = useCallback(event => {
