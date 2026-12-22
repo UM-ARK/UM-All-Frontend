@@ -252,12 +252,12 @@ const HarborReplyBubble = ({
         }
         lastTap.current = { id: post.id, time: now };
     };
-    const author = own ? null : (
+    const author = (
         <ScalePressable
             accessibilityRole="link"
             accessibilityLabel={authorAccessibilityLabel}
             disabled={!post.username}
-            style={s.avatarLink}
+            style={own ? s.ownAvatarLink : s.avatarLink}
             onPress={() => {
                 onPressAuthor(post.username);
             }}>
@@ -311,7 +311,7 @@ const HarborReplyBubble = ({
     return (
         <ReplySwipe canReply={canReply} onReply={onReply}>
             <BubbleLine bubble={bubble}>
-                {author}
+                {own ? null : author}
                 <BubbleMenu
                     itemKey={post.id}
                     actions={menuActions}
@@ -391,6 +391,7 @@ const HarborReplyBubble = ({
                     {postContentToggle}
                     {separateFooter ? footer : null}
                 </BubbleMenu>
+                {own ? author : null}
             </BubbleLine>
         </ReplySwipe>
     );
@@ -465,6 +466,7 @@ const s = StyleSheet.create({
     op: { ...uiStyle.defaultText, fontSize: scale(9), paddingHorizontal: scale(4), borderRadius: scale(4) },
     floor: { marginLeft: 'auto' },
     avatarLink: { marginRight: bubbleAvatarGap },
+    ownAvatarLink: { marginLeft: bubbleAvatarGap },
     avatar: { width: bubbleAvatar, height: bubbleAvatar, borderRadius: bubbleAvatar / 2 },
     childAvatar: { width: bubbleChildAvatar, height: bubbleChildAvatar, borderRadius: bubbleChildAvatar / 2 },
     previewAvatar: { width: scale(18), height: scale(18), borderRadius: scale(9), borderWidth: scale(1) },
