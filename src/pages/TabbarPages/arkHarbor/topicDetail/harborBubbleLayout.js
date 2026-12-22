@@ -93,6 +93,8 @@ export const bubbleChildGap = scale(22);
 
 export const bubbleBodyWidth = (width, { nested, own }) => {
     const left = nested ? bubbleChildIndent : own ? bubbleOppositeGap : bubbleIndent;
-    const right = own ? bubbleGutter : nested ? bubbleChildGap : bubbleOppositeGap;
+    const right = own
+        ? bubbleGutter + (nested ? bubbleChildAvatar : bubbleAvatar) + bubbleAvatarGap
+        : nested ? bubbleChildGap : bubbleOppositeGap;
     return width - left - right - 2 * bubblePadding;
 };

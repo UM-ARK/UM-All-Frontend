@@ -25,11 +25,14 @@ import {
     fetchHarborChatChannels,
     fetchHarborInboxUnreadCount,
     isHarborCredentialRejected,
+    markHarborChatChannelRead,
     revokeHarborCredentials,
     setActiveHarborCredentials,
     setHarborCredentialRejectedHandler,
 } from '../utils/harbor/harborApi';
 import { fetchHarborReviewCount } from '../utils/harbor/harborReview';
+import { syncHarborPushRead } from '../utils/harbor/harborPushRead';
+import { getHarborChatReadSnapshot } from '../utils/harbor/harborChat';
 import { logHarborOperation } from '../utils/harbor/harborAnalytics';
 import {
     clearHarborCredentials,
@@ -247,6 +250,18 @@ export const HarborSessionProvider = ({ children }) => {
         return nextCount;
     }, []);
 
+    const markOpenedPushRead = useCallback(push => {
+        const credentials = credentialsRef.current;
+        const username = userRef.current?.username;
+        return syncHarborPushRead(push, {
+            username,
+            isCurrent: () => credentials && username &&
+                isCurrentSession(credentials, push.sessionGeneration) &&
+                Number(userRef.current?.id) === push.userId,
+            refreshInboxUnreadCount,
+        });
+    }, [isCurrentSession, refreshInboxUnreadCount]);
+
     const patchReviewCount = useCallback((count, expectedUsername) => {
         if (
             !credentialsRef.current ||
@@ -355,6 +370,7 @@ export const HarborSessionProvider = ({ children }) => {
                 );
                 if (
                     mountedRef.current &&
+                    chatChannelsInFlightRef.current?.promise === request &&
                     sessionGenerationRef.current === generation &&
                     userRef.current?.username === username &&
                     credentialsRef.current?.userApiKey === credentialKey
@@ -390,11 +406,37 @@ export const HarborSessionProvider = ({ children }) => {
         return request;
     }, []);
 
-    const refreshChatUnreadCount = useCallback(() => {
-        return refreshChatChannels().then(
+    const refreshChatUnreadCount = useCallback(options => {
+        return refreshChatChannels(options).then(
             result => result?.unreadCount ?? null,
         );
     }, [refreshChatChannels]);
+
+    const markChatChannelRead = useCallback(async (channelId, messageId) => {
+        const credentials = credentialsRef.current;
+        if (!credentials || !isCurrentSession(credentials, sessionGeneration)) {
+            return;
+        }
+        await markHarborChatChannelRead(channelId, messageId);
+        if (!isCurrentSession(credentials, sessionGeneration)) {
+            return;
+        }
+
+        // 通知直達對話時，返回列表才首次取得焦點，不能沿用已讀前的快取或請求。
+        const wasRefreshing = Boolean(chatChannelsInFlightRef.current);
+        chatChannelsInFlightRef.current = null;
+        chatChannelsFetchedAtRef.current = 0;
+        const snapshot = getHarborChatReadSnapshot(chatChannelsRef.current, channelId, messageId);
+        if (snapshot && snapshot.items !== chatChannelsRef.current) {
+            chatChannelsRef.current = snapshot.items;
+            setChatChannels(snapshot.items);
+            patchChatUnreadCount(snapshot.unreadCount);
+        }
+        // 只讀到較早的訊息時，由伺服器計算餘下的未讀數。
+        if (wasRefreshing || !snapshot) {
+            refreshChatChannels({force: true}).catch(() => {});
+        }
+    }, [isCurrentSession, patchChatUnreadCount, refreshChatChannels, sessionGeneration]);
 
     const expireSession = useCallback(
         async expectedCredentialKey => {
@@ -980,6 +1022,8 @@ export const HarborSessionProvider = ({ children }) => {
             sessionGeneration,
             sessionFromLogin,
             consumeLoginIntent,
+            markChatChannelRead,
+            markOpenedPushRead,
             patchInboxUnreadCount,
             patchChatUnreadCount,
             patchChatPreference,
@@ -1009,6 +1053,8 @@ export const HarborSessionProvider = ({ children }) => {
             inboxUnreadCount,
             login,
             logout,
+            markChatChannelRead,
+            markOpenedPushRead,
             patchChatUnreadCount,
             patchChatPreference,
             patchInboxUnreadCount,

@@ -22,6 +22,7 @@ import { LocalCourseSheetScreen } from './pages/TabbarPages/course/pages/what2Re
 import { useTheme } from './components/ThemeContext';
 import { appShareScreenLayout } from './contexts/AppShareContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
+import { invalidateHarborInboxFirstPages } from './utils/harbor/harborInboxQueries';
 import { useCampusPresence } from './utils/campusSubscription';
 import { useContentStatsSession } from './utils/contentStats';
 import { usePushRegistration } from './contexts/PushRegistrationContext';
@@ -59,6 +60,8 @@ const Nav = () => {
         pendingLoginIntent,
         refreshChatUnreadCount,
         refreshInboxUnreadCount,
+        refreshReviewCount,
+        sessionGeneration,
         status: harborStatus,
         user: harborUser,
     } = useHarborSession();
@@ -275,7 +278,10 @@ const Nav = () => {
         }
 
         const target = hasNotificationHarborUserId
-            ? getHarborPushNavigationTarget(data)
+            ? getHarborPushNavigationTarget(data, {
+                sessionGeneration,
+                receivedAt: pendingNotificationResponse.notification.date,
+            })
             : {
                 routeName: 'HarborInbox',
                 params: undefined,
@@ -290,9 +296,13 @@ const Nav = () => {
         logPushEvent('notification.response.handled', {
             result: target.kind || 'inbox_account_unverified',
         });
+        if (!target.params) {
+            invalidateHarborInboxFirstPages(harborUser?.username);
+        }
         Promise.allSettled([
             refreshInboxUnreadCount(),
             refreshChatUnreadCount(),
+            ...(data.type === 'harbor_review' ? [refreshReviewCount()] : []),
         ]);
         requestAnimationFrame(() => {
             openPushTarget(navigationRef, target);
@@ -302,10 +312,13 @@ const Nav = () => {
         consumePendingNotificationResponse,
         harborStatus,
         harborUser?.id,
+        harborUser?.username,
         navigationRef,
         pendingNotificationResponse,
         refreshChatUnreadCount,
         refreshInboxUnreadCount,
+        refreshReviewCount,
+        sessionGeneration,
         t,
     ]);
 

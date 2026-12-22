@@ -144,7 +144,7 @@ export default function HarborFeedSearch({ navigation, origin, toolbarHeight, on
 
     return (
         <View style={[StyleSheet.absoluteFill, styles.overlay, style]}>
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg_color }, fade]} />
+            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.harbor_bg_color }, fade]} />
             <Animated.View style={[styles.results, { marginTop: toolbarHeight }, fade]}>
                 <HarborSearchPage navigation={navigation} searchBar={searchBar} onTopicPress={onTopicPress} />
             </Animated.View>

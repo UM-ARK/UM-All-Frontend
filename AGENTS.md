@@ -21,10 +21,11 @@
 - **主題與排版**：顏色全取 `useTheme()`（`src/components/ThemeContext.js`），日常容器用 `theme.tonal` 淺底配原色前景，跨平台陰影用 `theme.viewShadow`（勿手寫 `shadowColor`/`elevation`），文字套 `uiStyle.defaultText` 與 `scale()`。
 - **按壓、觸覺與動效**：一般按壓用 `ScalePressable`，預設不震動（禁按下鋪淺藍底）。長按、拖曳、索引預覽開始時及重要提交結果確定時各回饋一次。手指連續滑選、排序換位或切換預覽章節時，才可用 `trigger` 的限頻刻度，詳見[觸覺規範](.agents/rules/ui-layout-design.md#三觸覺回饋語意trigger)。Modal 轉場與程式化捲動須尊重 `useAppReducedMotion()`。
 - **液態玻璃**：每頁只點綴 2–4 個懸浮點（如導覽列、Tabbar、FAB），`isLiquidGlassSupported` 為 `false` 時須手動提供實色／`theme.glass` 與 `theme.viewShadow` 降級。
-- **寬屏響應式**：一律用 `useWindowSizeClass()`（`isExpanded`、`WIDE_CONTENT_MAX_WIDTH`）做「分殼不分內容」，禁止自寫 `width >= 768` 等魔法斷點或為排版分叉 `.web.js`。
+- **寬屏響應式**：用 `useWindowSizeClass()`（`isExpanded`、`WIDE_CONTENT_MAX_WIDTH`）按可用空間調整佈局，同一內容的視覺樣式、按壓回饋及動效與手機版一致。禁止自寫 `width >= 768` 等魔法斷點或為排版分叉 `.web.js`。
 - **列表與鍵盤**：新增或重構動態內容列表（如重要日期、搜尋結果、公告）一律用 `@shopify/flash-list` 的 `FlashList`，每個項目獨立交給 `renderItem`。即使目前資料少，也不可用 `ScrollView` 配 `.map()` 一次渲染整份列表。`.map()` 可用於整理資料或渲染列內固定欄位。含輸入框時，列表用 `renderScrollComponent={KeyboardAwareScrollView}`（參考 `ImportantDatesPanel.js`），一般表單用 `KeyboardAwareScrollView`。
 - **i18n**：新 key 優先用港澳繁中；繁中文案即 key 時**只寫 `src/i18n/en-us.json`**，勿在 `zh-hk.js` 新增 identity map。
 - **外鏈、埋點與錯誤**：外鏈統一走 `openLink` 並以 `logToFirebase('funcUse', ...)` 記錄（不可記為 `screen_view`，禁放高基數／個人字串）；使用者觸發的請求或持久化失敗須清楚回饋（`Alert`/`Toast`＋狀態回滾，勿靜默吞錯）。
+- **Harbor 通知直達**：詳情頁可能先於列表開啟。改動推送、已讀或審核時，按[通知直達與未讀同步](.agents/skills/verify-ark-all/features/harbor-push-read.md)補行為測試，涵蓋首次返回和舊請求遲到。收件匣通知、私聊訊息及待審案件分開計算，查看案件不可扣減待審數。
 
 ## 驗證與自動化守門
 
@@ -49,5 +50,6 @@
 | Web 版建置與部署至 `umall.one/webAPP/` | `.agents/skills/web-deploy/SKILL.md` |
 | 更新澳大校曆、v2 課程目錄、Harbor Emoji、App Icon | `.agents/skills/update-um-data/SKILL.md` |
 | 模擬器驗收流程（agent-device／Maestro／DebugView） | `.agents/skills/verify-ark-all/SKILL.md` |
+| 底部面板、停靠點切換、搵課預覽回彈及課程詳情拖曳跳位 | `.agents/skills/verify-ark-all/features/action-sheet.md` |
 | 觸覺回饋、選單滑選、拖曳換位及索引刻度的測試與真機手感 | `.agents/skills/verify-ark-all/features/haptics.md` |
 | RN／Expo CNG 排錯（Watchman、iOS Maven 403、RN Debugger MCP、截圖狀態列） | `.agents/skills/rn-debugging/SKILL.md` |

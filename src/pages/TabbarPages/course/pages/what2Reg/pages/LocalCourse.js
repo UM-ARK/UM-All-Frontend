@@ -490,10 +490,7 @@ const LocalCourse = (props) => {
                     accessibilityLabel={t('在澳大網頁搜索「{{name}}」', { ns: 'catalog', name: title })}
                     hitSlop={8}
                     style={{ paddingHorizontal: scale(8), paddingVertical: scale(4) }}
-                    onPress={() => {
-                        if (afterClose) afterClose(() => openTeacherSearch(title));
-                        else openTeacherSearch(title);
-                    }}>
+                    onPress={() => openTeacherSearch(title)}>
                     <PhosphorFeatureIcon name="search" size={scale(17)} color={themeColor} />
                 </ScalePressable>
             )}

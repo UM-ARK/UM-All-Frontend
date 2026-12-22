@@ -9,6 +9,7 @@ import {
 
 import Text from '../../../../../../components/AppText';
 import { useTheme, uiStyle } from '../../../../../../components/ThemeContext';
+import TimetableCourseCode from '../../../components/TimetableCourseCode';
 import { getTimetableMeetingLabel, getTimetableSectionLabel } from '../utils/timetableLabels';
 
 /** 手機五欄課表的單卡寬度基準；卡片比這更寬（iPad／桌面）時文字才等比放大 */
@@ -106,7 +107,11 @@ const OverviewCourseCardContent = ({ course, frame }) => {
 
     return (
         <>
-            <Text
+            <TimetableCourseCode
+                code={tiny
+                    ? [course['Course Code'], meetingLabel].filter(Boolean).join(' · ')
+                    : course['Course Code']}
+                singleLine={tiny}
                 style={[
                     styles.courseCode,
                     {
@@ -114,12 +119,7 @@ const OverviewCourseCardContent = ({ course, frame }) => {
                         lineHeight: ms(codeLine),
                     },
                 ]}
-                adjustsFontSizeToFit={tiny && !!meetingLabel}
-                numberOfLines={codeLines}>
-                {tiny
-                    ? [course['Course Code'], meetingLabel].filter(Boolean).join(' · ')
-                    : `${course['Course Code'].substring(0, 4)}\n${course['Course Code'].substring(4, 8)}`}
-            </Text>
+            />
             {showSection ? (
                 <Text
                     style={[

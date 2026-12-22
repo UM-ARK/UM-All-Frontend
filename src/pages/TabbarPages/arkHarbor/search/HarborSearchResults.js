@@ -19,7 +19,6 @@ import Text from '../../../../components/AppText';
 import ScalePressable from '../../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import SheetActionButton from '../../../../components/SheetActionButton';
-import {useWindowSizeClass} from '../../../../utils/windowSizeClass';
 import {
     buildGroupedHarborSearchItems,
     filterHarborSearchItems,
@@ -34,7 +33,7 @@ import {
     HarborFullState,
     HarborInlineRetry,
 } from '../components/HarborListStates';
-import HarborTopicCard, {harborTopicRowAvatarSize, harborTopicRowInsets} from '../components/HarborTopicCard';
+import HarborTopicCard, {HarborTopicSeparator} from '../components/HarborTopicCard';
 import ControlledActionSheet, {ScrollView as SheetScrollView} from '../../../../components/ControlledActionSheet';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import HarborSearchResultCard from './HarborSearchResultCard';
@@ -84,7 +83,6 @@ const HarborSearchResults = ({
 }) => {
     const {theme} = useTheme();
     const {t} = useTranslation('harbor');
-    const {isCompact} = useWindowSizeClass();
     const [sorting, setSorting] = useState(false);
     const reducedMotion = useAppReducedMotion();
     const orderOptions = useMemo(() => ORDER_OPTIONS.map(({key, label}) => ({
@@ -241,7 +239,7 @@ const HarborSearchResults = ({
         ({item, index, target}) => {
             if (item.kind === 'groupHeader') {
                 return (
-                    <View style={[styles.sectionRow, {backgroundColor: theme.bg_color}]}>
+                    <View style={[styles.sectionRow, {backgroundColor: theme.harbor_bg_color}]}>
                         <Text style={[styles.sectionTitle, {color: theme.black.second}]}>
                             {t(item.label)} · {item.count}
                         </Text>
@@ -283,7 +281,6 @@ const HarborSearchResults = ({
             return (
                 <HarborTopicCard
                     topic={topic}
-                    isRowLayout={isCompact}
                     renderSearchText={renderSearchText}
                     matchedPostNumber={item.postNumber}
                     onPress={() => {
@@ -306,7 +303,6 @@ const HarborSearchResults = ({
             isUsersTab,
             order,
             orderOptions,
-            isCompact,
             renderSearchText,
             t,
             theme,
@@ -509,7 +505,7 @@ const HarborSearchResults = ({
                 renderItem={renderItem}
                 ListHeaderComponent={listHeader}
                 renderScrollComponent={KeyboardAwareScrollView}
-                ItemSeparatorComponent={isCompact && !isUsersTab ? SearchSeparator : undefined}
+                ItemSeparatorComponent={isUsersTab ? undefined : SearchSeparator}
                 ListEmptyComponent={renderEmptyState}
                 ListFooterComponent={renderFooter}
                 onEndReached={isUsersTab ? undefined : handleLoadMore}
@@ -571,11 +567,10 @@ const HarborSearchResults = ({
 };
 
 const SearchSeparator = ({leadingItem, trailingItem}) => {
-    const {theme} = useTheme();
     if (leadingItem?.kind === 'groupHeader' || trailingItem?.kind === 'groupHeader') {
         return null;
     }
-    return <View style={[styles.separator, {backgroundColor: theme.featuresScreen.divider}]} />;
+    return <HarborTopicSeparator />;
 };
 
 const styles = StyleSheet.create({
@@ -617,11 +612,6 @@ const styles = StyleSheet.create({
     },
     listContent: {
         paddingBottom: verticalScale(16),
-    },
-    separator: {
-        height: StyleSheet.hairlineWidth,
-        marginLeft: harborTopicRowInsets.paddingHorizontal +
-            harborTopicRowAvatarSize + harborTopicRowInsets.gap,
     },
     sectionRow: {
         flexDirection: 'row',

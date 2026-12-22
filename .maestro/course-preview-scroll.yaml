@@ -1,0 +1,34 @@
+appId: one.umall
+name: 從搵課預覽班別，鬆手後仍可停在末班並回捲
+env:
+  COURSE_RESULT: 'GELH 1000,.*'
+  COURSE_CODE: GELH1000
+  FIRST_SECTION: '001'
+  LAST_SECTION: '013'
+---
+# 從目前的搵課搜尋結果開始，保留已排課表。只用班別按鈕作定位，不點按。
+- tapOn: '${COURSE_RESULT}'
+- tapOn: 模擬課表預覽
+- waitForAnimationToEnd
+- swipe:
+    start: 44%, 85%
+    end: 44%, 45%
+    duration: 320
+- waitForAnimationToEnd
+- assertVisible: '.* · ${COURSE_CODE}-${FIRST_SECTION}'
+- assertNotVisible: '.* · ${COURSE_CODE}-${LAST_SECTION}'
+- swipe:
+    start: 41%, 86%
+    end: 41%, 46%
+    duration: 240
+- waitForAnimationToEnd
+- assertVisible: '.* · ${COURSE_CODE}-${LAST_SECTION}'
+- assertNotVisible: '.* · ${COURSE_CODE}-${FIRST_SECTION}'
+- swipe:
+    start: 44%, 45%
+    end: 44%, 84%
+    duration: 240
+- waitForAnimationToEnd
+- assertVisible: '.* · ${COURSE_CODE}-${FIRST_SECTION}'
+- assertNotVisible: '.* · ${COURSE_CODE}-${LAST_SECTION}'
+- tapOn: 取消

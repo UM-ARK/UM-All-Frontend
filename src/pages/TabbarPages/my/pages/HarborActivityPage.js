@@ -24,7 +24,7 @@ import {invalidateHarborQueryCache} from '../../../../utils/harbor/harborQueryCa
 import {publishHarborTopicUpdate} from '../../../../utils/harbor/harborTopicUpdates';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
-import HarborTopicCard from '../../arkHarbor/components/HarborTopicCard';
+import HarborTopicCard, {HarborTopicSeparator} from '../../arkHarbor/components/HarborTopicCard';
 import { isHarborWikiTopic } from '../../../../utils/harbor/harborWiki';
 import HarborActivityRow from '../components/HarborActivityRow';
 
@@ -49,6 +49,7 @@ const HarborActivityPage = ({
     const headerHeight = React.useContext(HeaderHeightContext) || 0;
     const kind = embeddedKind || route?.params?.kind || 'all';
     const isTopicsKind = kind === 'topics';
+    const backgroundColor = isTopicsKind ? theme.harbor_bg_color : embedded ? theme.white : theme.bg_color;
     const showBubbles = !embedded && isBubbleActivity(kind);
     const title = embeddedTitle || route?.params?.title || t('所有活動');
     // 可從 route 指定用戶名（個人資料頁查看他人活動）；否則用當前登入用戶
@@ -374,15 +375,7 @@ const HarborActivityPage = ({
 
     if (isLoading) {
         return (
-            <View
-                style={[
-                    styles.loading,
-                    {
-                        backgroundColor: embedded
-                            ? theme.white
-                            : theme.bg_color,
-                    },
-                ]}>
+            <View style={[styles.loading, {backgroundColor}]}>
                 {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
                 <ActivityIndicator size="large" color={theme.themeColor} />
             </View>
@@ -398,11 +391,7 @@ const HarborActivityPage = ({
             style={[
                 styles.container,
                 showBubbles && {paddingTop: headerHeight},
-                {
-                    backgroundColor: embedded
-                        ? theme.white
-                        : theme.bg_color,
-                },
+                {backgroundColor},
             ]}>
             {!embedded && (showBubbles || !items.length) ? <HarborListBackground headerHeight={headerHeight} /> : null}
             <TideFlashList
@@ -433,7 +422,7 @@ const HarborActivityPage = ({
                 scrollEventThrottle={16}
                 renderItem={renderItem}
                 ItemSeparatorComponent={
-                    isTopicsKind || showBubbles ? undefined : ListSeparator
+                    isTopicsKind ? HarborTopicSeparator : showBubbles ? undefined : ListSeparator
                 }
                 ListHeaderComponent={
                     loadError && items.length > 0 ? (
@@ -521,7 +510,7 @@ const styles = StyleSheet.create({
         paddingBottom: verticalScale(32),
     },
     topicsContent: {
-        paddingHorizontal: scale(6),
+        paddingHorizontal: 0,
     },
     bubbleContent: {
         paddingHorizontal: 0,

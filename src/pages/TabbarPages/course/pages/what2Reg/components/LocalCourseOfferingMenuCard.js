@@ -262,7 +262,10 @@ const LocalCourseOfferingMenuCard = ({
     };
 
     const handleAction = actionId => {
-        if (afterClose) afterClose(() => runAction(actionId));
+        const navigates = actionId === `${keyPrefix}-harbor-discuss` ||
+            actionId === `${keyPrefix}-coursesim` ||
+            actionId === `${keyPrefix}-add-coursesim`;
+        if (afterClose && navigates) afterClose(() => runAction(actionId));
         else runAction(actionId);
     };
 

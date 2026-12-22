@@ -2,6 +2,7 @@ import {
     formatHarborChatListTime,
     getHarborChatAccessReason,
     getHarborChatPlainText,
+    getHarborChatReadSnapshot,
     getHarborChatStartFailureReason,
     getHarborSessionChatCapability,
     mergeHarborChatMessages,
@@ -15,6 +16,30 @@ jest.mock('../../pathMap', () => ({
 }));
 
 describe('Harbor Chat 資料', () => {
+    it('通知直達讀到最新訊息後，列表與總數只扣該對話一次', () => {
+        const channels = [
+            {id: 9, lastMessageId: 33, unreadCount: 3, mentionCount: 1},
+            {id: 10, lastMessageId: 34, unreadCount: 2, mentionCount: 1},
+        ];
+        const result = getHarborChatReadSnapshot(channels, 9, 33);
+        expect(result).toEqual({
+            items: [
+                {id: 9, lastMessageId: 33, unreadCount: 0, mentionCount: 0},
+                {id: 10, lastMessageId: 34, unreadCount: 2, mentionCount: 1},
+            ],
+            unreadCount: 2,
+        });
+        expect(getHarborChatReadSnapshot(result.items, 9, 33)).toEqual(result);
+    });
+
+    it('通知之後有新訊息、缺少最新編號或未載入列表時，保留未讀並等候伺服器', () => {
+        const channel = {id: 9, lastMessageId: 34, unreadCount: 2};
+        expect(getHarborChatReadSnapshot([channel], 9, 33)).toBeNull();
+        expect(getHarborChatReadSnapshot([{...channel, lastMessageId: null}], 9, 33)).toBeNull();
+        expect(getHarborChatReadSnapshot([], 9, 33)).toBeNull();
+        expect(channel.unreadCount).toBe(2);
+    });
+
     it('只保留私聊頻道並讀取未讀數', () => {
         const result = normalizeHarborDirectMessageChannels({
             public_channels: [{id: 1, title: '公開頻道'}],

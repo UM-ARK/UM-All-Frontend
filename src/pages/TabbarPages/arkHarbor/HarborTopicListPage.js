@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '../../../components/ThemeContext';
 import { openHarborComposer } from '../../../utils/harbor/harborNavigation';
-import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import HarborTopicList from './components/HarborTopicList';
 
@@ -39,8 +38,6 @@ const createHarborComposeButton = props => () => (
 
 const HarborTopicListPage = ({ route, navigation }) => {
     const { theme } = useTheme();
-    const { isCompact } = useWindowSizeClass();
-    const backgroundColor = isCompact ? theme.harbor_bg_color : theme.bg_color;
     const { t } = useTranslation(['harbor', 'my']);
     const headerHeight = useHeaderHeight();
     const categoryId = Number(route.params?.categoryId);
@@ -177,7 +174,7 @@ const HarborTopicListPage = ({ route, navigation }) => {
     );
 
     return (
-        <View style={[styles.page, { backgroundColor }]}>
+        <View style={[styles.page, { backgroundColor: theme.harbor_bg_color }]}>
             <HarborTopicList
                 source={source}
                 navigation={navigation}

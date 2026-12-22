@@ -30,6 +30,7 @@ import SheetActionButton from '../../../../components/SheetActionButton';
 import TextInput from '../../../../components/AppTextInput';
 import {uiStyle, useTheme} from '../../../../components/ThemeContext';
 import {useHarborSession} from '../../../../contexts/HarborSessionContext';
+import useHarborPushRead from '../../../../contexts/useHarborPushRead';
 import {useAppReducedMotion} from '../../../../contexts/ReducedMotionContext';
 import {useOpenHarborContentLink} from '../../../../navigation/useOpenAppLink';
 import {stripHtml} from '../../../../utils/harbor/harborApi';
@@ -597,6 +598,8 @@ const HarborReviewQueuePage = ({navigation, route}) => {
     const imageViewerRef = useRef(null);
     const previousSessionRef = useRef(null);
     const previousReviewRefreshRef = useRef(null);
+    const push = route?.params?.harborPush;
+    useHarborPushRead(push, isDetailPage && !isDetailLoading && push?.reviewableId === Number(selectedReviewable?.id));
 
     useEffect(() => {
         navigation?.setOptions?.({
@@ -609,10 +612,13 @@ const HarborReviewQueuePage = ({navigation, route}) => {
             if (
                 isDetailPage ||
                 status !== 'signedIn' ||
-                requestActiveRef.current ||
+                (requestActiveRef.current && !refresh) ||
                 (more && nextPage == null)
             ) {
                 return;
+            }
+            if (refresh) {
+                queueControllerRef.current?.abort();
             }
             requestActiveRef.current = true;
             const controller = new AbortController();
@@ -803,6 +809,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 setSelectedId(null);
                 setSelectedReviewable(null);
                 Toast.show(t('此案件已完成或不再存在'));
+                refreshReviewCount().catch(() => {});
                 returnToReviewQueue();
             } else {
                 setSelectedId(null);
@@ -816,7 +823,7 @@ const HarborReviewQueuePage = ({navigation, route}) => {
                 setIsDetailLoading(false);
             }
         }
-    }, [isDetailPage, navigation, returnToReviewQueue, t]);
+    }, [isDetailPage, navigation, refreshReviewCount, returnToReviewQueue, t]);
 
     useEffect(() => {
         if (

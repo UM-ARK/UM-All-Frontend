@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scale } from 'react-native-size-matters';
 
 import { nativeSearchBarOptions } from '../../../../components/nativeSearchBarOptions';
 import { useTheme } from '../../../../components/ThemeContext';
@@ -11,8 +10,8 @@ import { harborTopicRowInsets } from '../components/HarborTopicCard';
 
 export function useSearchMargins() {
     const insets = useSafeAreaInsets();
-    const { isCompact, isExpanded } = useWindowSizeClass();
-    const margin = isCompact ? harborTopicRowInsets.paddingHorizontal : scale(6);
+    const { isExpanded } = useWindowSizeClass();
+    const margin = harborTopicRowInsets.paddingHorizontal;
     return {
         marginLeft: Math.max(insets.left, margin),
         marginRight: isExpanded ? margin : Math.max(insets.right, margin),

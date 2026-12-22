@@ -118,8 +118,7 @@ const HarborTopicCard = ({
     onAuthorPress,
     isPressAllowed,
     pressDelay,
-    highlightRow,
-    isRowLayout = false,
+    isRowLayout = true,
     preserveAuthorIdentity = false,
     renderSearchText,
     matchedPostNumber,
@@ -146,8 +145,7 @@ const HarborTopicCard = ({
     const isWikiEntry =
         isHarborEncyclopediaTopic(topic) && !preserveAuthorIdentity;
     const isWikiRow = isRowLayout && isWikiEntry;
-    const useRowHighlight = isRowLayout && highlightRow;
-    const cardPressDelay = useRowHighlight ? 0 : pressDelay;
+    const cardPressDelay = isRowLayout ? 0 : pressDelay;
     const hideAuthor =
         isWikiEntry || isHarborSystemUsername(author.username);
     const wikiUpdatedAt = isWikiEntry
@@ -435,7 +433,7 @@ const HarborTopicCard = ({
                     menuRef.current?.open();
                 }
             } : undefined}
-            pressOverlay={useRowHighlight ? theme.pressOverlay : undefined}
+            pressOverlay={isRowLayout ? theme.pressOverlay : undefined}
             unstable_pressDelay={cardPressDelay}
             onLayout={isRowLayout ? undefined : event =>
                 setCardWidth(event.nativeEvent.layout.width)
@@ -547,6 +545,11 @@ const HarborTopicCard = ({
     );
 };
 
+export const HarborTopicSeparator = () => {
+    const { theme } = useTheme();
+    return <View style={[styles.topicSeparator, {backgroundColor: theme.disabled}]} />;
+};
+
 export const harborTopicCardInsets = {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: scale(12),
@@ -558,6 +561,11 @@ export const harborTopicCardInsets = {
 };
 
 const styles = StyleSheet.create({
+    topicSeparator: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: harborTopicRowInsets.paddingHorizontal +
+            harborTopicRowAvatarSize + harborTopicRowInsets.gap,
+    },
     card: harborTopicCardInsets,
     authorRow: {
         flexDirection: 'row',

@@ -26,13 +26,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from 'i18next';
 import {
     BottomSheetTextInput,
+    KEYBOARD_STATUS,
+    useBottomSheetInternal,
     useBottomSheetScrollableCreator,
 } from '@gorhom/bottom-sheet';
 import { ScrollView } from 'react-native-gesture-handler';
 import lodash from 'lodash';
 import { useFocusEffect } from '@react-navigation/native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { Easing } from 'react-native-reanimated';
+import Reanimated, { Easing, useAnimatedStyle } from 'react-native-reanimated';
 
 import PhosphorFeatureIcon from '../../../info/home/search/components/PhosphorFeatureIcon';
 import Text from '../../../../../components/AppText';
@@ -71,6 +73,7 @@ import {
 } from '../../utils/courseInfoMenu';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import TimetableEmptyState from '../../components/TimetableEmptyState';
+import TimetableCourseCode from '../../components/TimetableCourseCode';
 import ManualCourseList from './components/ManualCourseList';
 import LocalCourseSheet from '../what2Reg/components/LocalCourseSheet';
 import { createTimetableMatcher } from '../what2Reg/utils/search';
@@ -131,6 +134,21 @@ const daySorter = {
 
 const isTimetableView = value =>
     value === 'detail' || value === 'overview';
+
+// 從搵課直接開啟時，面板首次量度前已有完整班別，不能讓列表以內容高度作為可視高度。
+function CourseSearchViewport({ children }) {
+    const { animatedSheetHeight, animatedLayoutState, animatedKeyboardState } = useBottomSheetInternal();
+    const viewport = useAnimatedStyle(() => {
+        const { handleHeight } = animatedLayoutState.get();
+        const keyboard = animatedKeyboardState.get();
+        const keyboardHeight = keyboard.status === KEYBOARD_STATUS.SHOWN ? keyboard.heightWithinContainer : 0;
+        return {
+            height: Math.max(0, animatedSheetHeight.get() - Math.max(0, handleHeight) - keyboardHeight),
+        };
+    });
+
+    return <Reanimated.View style={viewport}>{children}</Reanimated.View>;
+}
 
 /** 具體課表欄內的固定寬度課格。 */
 function TimetableDetailCard({
@@ -860,7 +878,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     cardMotion={getTimetableCardMotion(slotKey)}
                     backgroundColor={getCardColor(course, visiblePlanCourseCodes, visibleConflictSlotKeys)}>
                     {/* 課號 */}
-                    <Text
+                    <TimetableCourseCode
+                        code={course['Course Code']}
                         style={{
                             ...uiStyle.defaultText,
                             color: black.main,
@@ -868,16 +887,8 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                             lineHeight: scale(20),
                             textAlign: 'center',
                             fontWeight: '700',
-                        }}>
-                        {course['Course Code'].substring(0, 4) + '\n'}
-                        <Text
-                            style={{
-                                fontSize: scale(18),
-                                fontWeight: 'bold',
-                            }}>
-                            {course['Course Code'].substring(4, 8)}
-                        </Text>
-                    </Text>
+                        }}
+                    />
 
                     {/* Section */}
                     <Text
@@ -1776,9 +1787,11 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     setReplacementCourseCode(null);
                     setReplacementTarget(null);
                 }}>
-                {bottomSheetMode === 'replacement'
-                    ? replacementTarget && renderReplacementSearch()
-                    : renderCourseSearch()}
+                <CourseSearchViewport>
+                    {bottomSheetMode === 'replacement'
+                        ? replacementTarget && renderReplacementSearch()
+                        : renderCourseSearch()}
+                </CourseSearchViewport>
             </CustomBottomSheet>
             {detailSlot ? (
                 <LocalCourseSheet

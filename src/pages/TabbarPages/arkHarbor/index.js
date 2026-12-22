@@ -149,7 +149,6 @@ const HarborFeedPane = ({
                 onCapabilities={onCapabilities}
                 isTopicPressAllowed={isTopicPressAllowed}
                 topicPressDelay={80}
-                highlightRow
                 ListHeaderComponent={searchEntry}
                 contentContainerStyle={contentContainerStyle}
                 automaticallyAdjustsScrollIndicatorInsets={false}
@@ -174,7 +173,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
     const { isCompact, isExpanded } = useWindowSizeClass();
     const insets = useSafeAreaInsets();
     const tabBarHeight = useContext(BottomTabBarHeightContext) ?? insets.bottom + 49;
-    const backgroundColor = isCompact ? theme.harbor_bg_color : theme.bg_color;
+    const backgroundColor = theme.harbor_bg_color;
     const { t } = useTranslation('harbor');
     const {
         status,
@@ -640,7 +639,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                 ) : null}
                 {isExpanded ? (
                     <View
-                        style={[styles.detailPane, { paddingTop: insets.top }]}
+                        style={[styles.detailPane, { paddingTop: insets.top, backgroundColor: theme.bg_color }]}
                         onLayout={event =>
                             setDetailPaneWidth(event.nativeEvent.layout.width)
                         }>
@@ -752,7 +751,7 @@ const HarborDrawerNavigator = () => {
                     backgroundColor: theme.bg_color,
                 },
                 sceneStyle: {
-                    backgroundColor: isCompact ? theme.harbor_bg_color : theme.bg_color,
+                    backgroundColor: theme.harbor_bg_color,
                 },
                 swipeEdgeWidth: scale(38),
                 swipeMinDistance: scale(18),
