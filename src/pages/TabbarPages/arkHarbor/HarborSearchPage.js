@@ -228,12 +228,12 @@ const HarborSearchContent = ({route, navigation, searchBar, embedded = false, on
         () => [
             styles.page,
             {
-                backgroundColor: theme.bg_color,
+                backgroundColor: theme.harbor_bg_color,
                 paddingTop: !embedded && isLiquidGlassSupported ? headerHeight : 0,
                 paddingBottom: embedded ? overlayTabBarOffset(tabBarHeight) : 0,
             },
         ],
-        [embedded, headerHeight, tabBarHeight, theme.bg_color],
+        [embedded, headerHeight, tabBarHeight, theme.harbor_bg_color],
     );
 
     const categoryOptions = useMemo(

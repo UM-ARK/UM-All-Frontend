@@ -58,5 +58,8 @@
 ## 四、寬屏響應式佈局與 `.web.js` 邊界
 
 - **唯一尺寸來源**：一律使用 `useWindowSizeClass()`（`src/utils/windowSizeClass.js`：`compact < 600`、`medium 600–839`、`expanded 840–1199`、`large ≥ 1200` 及 `TOP_TAB_STRIP_MAX_WIDTH`、`WIDE_CONTENT_MAX_WIDTH`），禁止自寫 `width > 900` 或頂層 `Dimensions.get`。
-- **分殼不分內容**：同一組子元件只寫一次，`isExpanded` 決定裝進左右分欄或單欄殼子；左欄固定手機寬度（360）讓內容元件無須感知寬屏；網格／多欄量測自身容器 `onLayout` 而非從窗口寬度扣減左欄。多欄分類卡複用 `src/utils/balanceColumns.js`。
+- **分殼不分內容**：同一組子元件只寫一次，由外層按 `isExpanded` 決定單欄或左右分欄。左欄固定手機寬度（360）時，內容元件無須感知寬屏。網格／多欄用 `onLayout` 量測自身容器，勿從窗口寬度扣減左欄。多欄分類卡複用 `src/utils/balanceColumns.js`。
+- **跨尺寸視覺一致**：iPad、摺疊屏及其他寬屏可增加詳情欄、調整欄寬與間距，或在空間足夠時增加網格欄數。共用元件統一處理背景、分隔線、載入骨架、按壓回饋及動效，更新時涵蓋中等寬度和分欄內的單欄內容。
+  - 例如 Harbor 在手機點帖會開啟詳情頁，寬屏可在右欄顯示詳情。兩者的單欄列表都用整行高亮，只有實際排成雙欄瀑布流時才用卡片。
+  - 勿因 `isCompact` 為 `false` 就把單欄列表換成舊卡片或停用按壓動效。窗口寬度無法代表分欄後每個列表的可用空間。
 - **`.web.js` 嚴格邊界**：一般頁面與業務元件**不分叉 `.web.js`**；僅當平台 API 或純原生元件完全不支援 Web（如路由殼子 `Nav.web.js`、`Tabbar.web.js`、`src/web-stubs/`、使用 `@expo/ui/community/menu` 的 `SettingPage.web.js`）才可分叉。

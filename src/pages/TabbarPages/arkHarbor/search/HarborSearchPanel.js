@@ -104,7 +104,7 @@ const HarborSearchPanel = memo(
                     styles.searchPanel,
                     margins,
                     {
-                        backgroundColor: theme.bg_color,
+                        backgroundColor: theme.harbor_bg_color,
                     },
                 ]}>
                 <View style={styles.resultTabRow}>

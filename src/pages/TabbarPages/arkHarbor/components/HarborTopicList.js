@@ -48,7 +48,6 @@ import {
     reconcileHarborTopicListItems,
     subscribeHarborTopicUpdates,
 } from '../../../../utils/harbor/harborTopicUpdates';
-import { useWindowSizeClass } from '../../../../utils/windowSizeClass';
 import { isHarborWikiTopic } from '../../../../utils/harbor/harborWiki';
 import {
     HarborFullState,
@@ -58,7 +57,7 @@ import {
 import HarborBubbleBackground from '../topicDetail/HarborBubbleBackground';
 import HarborTopicMenu from './HarborTopicMenu';
 import {
-    harborTopicRowAvatarSize,
+    HarborTopicSeparator,
     harborTopicRowInsets,
 } from './HarborTopicCard';
 
@@ -106,12 +105,8 @@ const fetchTopicListPage = async source => {
     };
 };
 
-const HarborTopicSeparator = ({ trailingItem }) => {
-    const { theme } = useTheme();
-    return trailingItem?.isHarborRecommendation ? null : (
-        <View style={[styles.topicSeparator, {backgroundColor: theme.disabled}]} />
-    );
-};
+const FeedSeparator = ({ trailingItem }) =>
+    trailingItem?.isHarborRecommendation ? null : <HarborTopicSeparator />;
 
 const HarborTopicList = ({
     source,
@@ -126,7 +121,6 @@ const HarborTopicList = ({
     onCapabilities,
     isTopicPressAllowed,
     topicPressDelay,
-    highlightRow,
     onScroll,
     onScrollBeginDrag,
     onScrollEndDrag,
@@ -134,14 +128,12 @@ const HarborTopicList = ({
     emptyTitle,
     emptyDescription,
     onTopicPress,
-    isSplitPane = false,
     isTwoColumn = false,
     isActive = true,
     preserveItemsUntilRefresh = false,
 }) => {
     const { theme } = useTheme();
-    const { isCompact } = useWindowSizeClass();
-    const isRowLayout = (isCompact || isSplitPane) && !isTwoColumn;
+    const isRowLayout = !isTwoColumn;
     const { t } = useTranslation('harbor');
     const { status, login, sessionGeneration, user } = useHarborSession();
     const userId = status === 'signedIn' ? user?.id : null;
@@ -802,7 +794,6 @@ const HarborTopicList = ({
                     onAuthorPress={handleAuthorPress}
                     isPressAllowed={isTopicPressAllowed}
                     pressDelay={topicPressDelay}
-                    highlightRow={highlightRow}
                     isRowLayout={isRowLayout}
                 />
             </>
@@ -817,7 +808,6 @@ const HarborTopicList = ({
             isSessionReady,
             isTopicPressAllowed,
             topicPressDelay,
-            highlightRow,
             isRowLayout,
             t,
             theme.black.third,
@@ -1063,7 +1053,7 @@ const HarborTopicList = ({
                     : `harbor-topic-${item.id}`
             }
             renderItem={renderTopic}
-            ItemSeparatorComponent={isRowLayout ? HarborTopicSeparator : undefined}
+            ItemSeparatorComponent={isRowLayout ? FeedSeparator : undefined}
             extraData={manualUnread}
             ListHeaderComponent={header}
             ListEmptyComponent={emptyState}
@@ -1100,11 +1090,6 @@ const HarborTopicList = ({
 };
 
 const styles = StyleSheet.create({
-    topicSeparator: {
-        height: StyleSheet.hairlineWidth,
-        marginLeft: harborTopicRowInsets.paddingHorizontal +
-            harborTopicRowAvatarSize + harborTopicRowInsets.gap,
-    },
     recommendationHeader: {
         flexDirection: 'row',
         alignItems: 'center',
