@@ -49,5 +49,6 @@
 | Web 版建置與部署至 `umall.one/webAPP/` | `.agents/skills/web-deploy/SKILL.md` |
 | 更新澳大校曆、v2 課程目錄、Harbor Emoji、App Icon | `.agents/skills/update-um-data/SKILL.md` |
 | 模擬器驗收流程（agent-device／Maestro／DebugView） | `.agents/skills/verify-ark-all/SKILL.md` |
+| 底部面板、停靠點切換、搵課預覽回彈及課程詳情拖曳跳位 | `.agents/skills/verify-ark-all/features/action-sheet.md` |
 | 觸覺回饋、選單滑選、拖曳換位及索引刻度的測試與真機手感 | `.agents/skills/verify-ark-all/features/haptics.md` |
 | RN／Expo CNG 排錯（Watchman、iOS Maven 403、RN Debugger MCP、截圖狀態列） | `.agents/skills/rn-debugging/SKILL.md` |

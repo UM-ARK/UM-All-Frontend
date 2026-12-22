@@ -15,6 +15,8 @@ description: 在 iOS 或 Android 驗收 ARK ALL 行動端的手機與寬屏視�
 
 選課、學期切換、課程目錄或排課儲存的驗收從[選課三分頁與升級回歸](features/course-plan.md)開始。分開記錄舊資料升級、寫入失敗及裝置重開的結果。全新安裝加課成功無法涵蓋升級流程。
 
+改動課程面板、停靠點或捲動容器時，按[底部面板手勢](features/action-sheet.md)區分搵課預覽和課卡詳情。前者要從搵課帶入資料，後者要觀察第二次拖曳的起點。只看展開後的截圖會漏掉兩種故障。
+
 ## 啟動
 
 - 通知設定聯測先用 `sh scripts/verify-notification-preferences.sh doctor` 讀取 8019 沙盒狀態，再按[通知流程](features/notification-preferences.md)測試。不要用正式推送測試開關。
