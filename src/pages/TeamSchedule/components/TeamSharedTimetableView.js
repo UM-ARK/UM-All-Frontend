@@ -13,6 +13,7 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import CourseActionMenuCard from '../../TabbarPages/course/components/CourseActionMenuCard';
+import TimetableCourseCode from '../../TabbarPages/course/components/TimetableCourseCode';
 import {getSlotKey} from '../../TabbarPages/course/hooks/useConflict';
 import {
     getCourseInfoMenuActions,
@@ -323,13 +324,13 @@ const WeeklyOverview = ({meetings, aggregate = false, aggregateMemberCount = 0, 
                                       ? theme.TIME_TABLE_COLOR[colorIndexForCourse(courseCode, theme.TIME_TABLE_COLOR.length)]
                                       : theme.tonal.primary15;
                                 const tiny = frame.height < verticalScale(38);
-                                const courseLabel =
-                                    courseCode && !tiny && courseCode.length > 4
-                                        ? `${courseCode.substring(0, 4)}\n${courseCode.substring(4)}`
-                                        : courseCode;
                                 const card = (
                                     <View style={[styles.overviewMeeting, styles.overviewMeetingFill, {backgroundColor: cardColor}]}>
-                                        <Text numberOfLines={tiny ? 1 : 2} style={[styles.meetingText, {color: aggregate || !courseCode ? theme.themeColor : theme.black.main}]}>{aggregate ? t('{{count}} 人上課', {count: meetingCount}) : courseLabel || t('上課')}</Text>
+                                        {aggregate || !courseCode ? (
+                                            <Text numberOfLines={tiny ? 1 : 2} style={[styles.meetingText, {color: theme.themeColor}]}>{aggregate ? t('{{count}} 人上課', {count: meetingCount}) : t('上課')}</Text>
+                                        ) : (
+                                            <TimetableCourseCode code={courseCode} singleLine={tiny} style={[styles.meetingText, {color: theme.black.main}]} />
+                                        )}
                                         {!aggregate && courseCode && !tiny ? <Text numberOfLines={1} style={[styles.sectionText, {color: theme.black.second}]}>{slot.identity.section}</Text> : null}
                                         {!tiny ? <Text numberOfLines={1} style={[styles.meetingTime, {color: theme.black.third}]}>{formatMinute(slot.startMinute)}–{formatMinute(slot.endMinute)}</Text> : null}
                                     </View>
