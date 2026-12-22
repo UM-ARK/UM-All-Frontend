@@ -77,13 +77,14 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
     const reducedMotion = useAppReducedMotion();
     const { openShare } = useAppShare();
     const sheet = useRef(null);
+    const [snapIndex, setSnapIndex] = useState(0);
     const pendingAction = useRef(null);
     const screenTracker = useRef(null);
     const { courseCode } = params;
     const { prefix, suffix } = splitCourseCode(courseCode);
     const sheetHeight = Math.min(height * 0.88, height - insets.top - scale(30));
 
-    // 等原生面板完全收起後，才跳頁、開外鏈或顯示分享面板。
+    // 跳頁及分享先收起面板，瀏覽網頁則保留目前班別和捲動位置。
     const afterClose = useCallback(action => {
         if (pendingAction.current) return;
         pendingAction.current = action;
@@ -115,6 +116,9 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
             useBottomSafeAreaPadding={false}
             snapPoints={startExpanded ? [100] : [compactSnap, 100]}
             initialSnapIndex={0}
+            // 切換停靠點時更新 ActionSheet 11 的拖曳起點，避免下一次下拉沿用半開時的位置。
+            onSnapIndexChange={setSnapIndex}
+            overdrawEnabled={startExpanded || snapIndex > 0}
             containerStyle={{
                 backgroundColor: theme.bg_color,
                 borderTopLeftRadius: scale(24),
