@@ -62,7 +62,7 @@ export default function CourseQuickActions({ courseCode, programmeLevel, preenro
                         accessibilityRole="button"
                         accessibilityLabel={t(id === 'coursesim' ? '模擬課表預覽' : label, { ns: 'catalog' })}
                         onPress={() => {
-                            if (afterClose) afterClose(() => run(id));
+                            if (afterClose && (id === 'harbor-discuss' || id === 'coursesim')) afterClose(() => run(id));
                             else run(id);
                         }}
                         style={{
