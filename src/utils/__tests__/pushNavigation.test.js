@@ -43,6 +43,15 @@ describe('pushNavigation', () => {
         expect(getHarborPushNavigationTarget(data)).toMatchObject({routeName: 'HarborInbox'});
     });
 
+    it('未能識別接收帳號或缺少案件編號時，不會帶入已讀目標', () => {
+        const data = {source: 'harbor', type: 'harbor_review'};
+        for (const payload of [{...data, reviewableId: 17}, {...data, harborUserId: 23}]) {
+            const target = getHarborPushNavigationTarget(payload, {sessionGeneration: 4});
+            expect(target.routeName).toBe('HarborInbox');
+            expect(target.params).toBeUndefined();
+        }
+    });
+
     it('每則校園通知只開啟指定內容', () => {
         const target = (key, body) => getCampusPushNavigationTarget({source: 'activity', type: 'campus_event', key}, body);
         const arkEventId = '6b1fe53c104c6e8aa046a413';

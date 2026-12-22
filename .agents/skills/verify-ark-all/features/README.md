@@ -12,6 +12,7 @@
 | [冷啟動、主分頁與卡片轉場](navigation.md) | 升級 Expo、React Navigation 或改動主分頁、卡片頂欄與安全區 | agent-device |
 | [外部課程分享連結](course-link.md) | 改動 App 連結、域名關聯或課程詳情路由 | agent-device 與外部連結 |
 | [Harbor 登入及回跳](harbor-login.md) | 改動授權、主機取址、代理或正式版回跳 | Jest、匿名跳轉及裝置登入 |
+| [Harbor 通知直達與未讀同步](harbor-push-read.md) | 推送直達、收件匣、私聊已讀、審核隊列及角標 | Jest、本機測試帳號、裝置通知 |
 | [Harbor 與方舟百科帖子](harbor-wiki.md) | 改動 `HarborTopicDetail`、方舟百科正文或章節導航 | agent-device Deep Link 直達 |
 | [校巴地圖和到站面板](campus-bus.md) | 改動地圖、面板、深色模式或寬屏佈局 | agent-device |
 | [更新提醒](app-update.md) | 改動首頁更新膠囊、更新彈窗或版本預覽 | agent-device 與 App 內的更新測試工具 |

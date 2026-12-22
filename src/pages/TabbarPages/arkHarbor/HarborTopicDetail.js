@@ -36,6 +36,7 @@ import HarborScrollEdgeBackdrop, { HarborBlurTarget } from './components/HarborS
 import { useAppShare } from '../../../contexts/AppShareContext';
 import { harborShareExcerpt } from '../../../utils/shareText';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import useHarborPushRead from '../../../contexts/useHarborPushRead';
 import { useAppReducedMotion } from '../../../contexts/ReducedMotionContext';
 import { useOpenHarborContentLink } from '../../../navigation/useOpenAppLink';
 import { openLocalCourse } from '../course/utils/courseInfoMenu';
@@ -294,6 +295,8 @@ const HarborTopicDetail = ({
 
     const fromUmEvent = route.params?.fromUmEvent === true;
     const loadedTopicId = Number(topic?.id);
+    const push = route.params?.harborPush;
+    useHarborPushRead(push, push?.topicId === topicId && loadedTopicId === topicId && !isLoading && !errorMessage);
     useFocusEffect(useCallback(() => {
         if (sessionStatus === 'signedIn' && harborUser?.id && loadedTopicId === topicId) {
             setManualUnread(harborUser.id, topicId, false).catch(() => {

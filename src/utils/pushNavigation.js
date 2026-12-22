@@ -47,7 +47,33 @@ export function getCampusPushNavigationTarget(data, body) {
     return null;
 }
 
-export function getHarborPushNavigationTarget(data) {
+export function getHarborPushNavigationTarget(data, {sessionGeneration, receivedAt} = {}) {
+    const target = resolveHarborPushTarget(data);
+    if (!target?.params || sessionGeneration == null) {
+        return target;
+    }
+    const userId = positiveInteger(data.harborUserId);
+    if (!userId) {
+        return {routeName: 'HarborInbox', params: undefined};
+    }
+    const date = Number(receivedAt);
+    return {
+        ...target,
+        params: {
+            ...target.params,
+            harborPush: {
+                ...target.params,
+                kind: target.kind,
+                userId,
+                sessionGeneration,
+                notificationType: positiveInteger(data.notificationType),
+                receivedAt: date > 0 ? (date < 1e12 ? date * 1000 : date) : null,
+            },
+        },
+    };
+}
+
+function resolveHarborPushTarget(data) {
     if (!data || data.source !== 'harbor') {
         return null;
     }

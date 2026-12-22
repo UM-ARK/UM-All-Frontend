@@ -31,6 +31,8 @@ import {
     setHarborCredentialRejectedHandler,
 } from '../utils/harbor/harborApi';
 import { fetchHarborReviewCount } from '../utils/harbor/harborReview';
+import { syncHarborPushRead } from '../utils/harbor/harborPushRead';
+import { getHarborChatReadSnapshot } from '../utils/harbor/harborChat';
 import { logHarborOperation } from '../utils/harbor/harborAnalytics';
 import {
     clearHarborCredentials,
@@ -248,6 +250,18 @@ export const HarborSessionProvider = ({ children }) => {
         return nextCount;
     }, []);
 
+    const markOpenedPushRead = useCallback(push => {
+        const credentials = credentialsRef.current;
+        const username = userRef.current?.username;
+        return syncHarborPushRead(push, {
+            username,
+            isCurrent: () => credentials && username &&
+                isCurrentSession(credentials, push.sessionGeneration) &&
+                Number(userRef.current?.id) === push.userId,
+            refreshInboxUnreadCount,
+        });
+    }, [isCurrentSession, refreshInboxUnreadCount]);
+
     const patchReviewCount = useCallback((count, expectedUsername) => {
         if (
             !credentialsRef.current ||
@@ -392,8 +406,8 @@ export const HarborSessionProvider = ({ children }) => {
         return request;
     }, []);
 
-    const refreshChatUnreadCount = useCallback(() => {
-        return refreshChatChannels().then(
+    const refreshChatUnreadCount = useCallback(options => {
+        return refreshChatChannels(options).then(
             result => result?.unreadCount ?? null,
         );
     }, [refreshChatChannels]);
@@ -412,18 +426,14 @@ export const HarborSessionProvider = ({ children }) => {
         const wasRefreshing = Boolean(chatChannelsInFlightRef.current);
         chatChannelsInFlightRef.current = null;
         chatChannelsFetchedAtRef.current = 0;
-        const channel = chatChannelsRef.current.find(item => item.id === channelId);
-        const readThroughLatest = channel?.lastMessageId && channel.lastMessageId <= messageId;
-        if (readThroughLatest && (channel.unreadCount || channel.mentionCount)) {
-            const items = chatChannelsRef.current.map(item =>
-                item.id === channelId ? {...item, unreadCount: 0, mentionCount: 0} : item,
-            );
-            chatChannelsRef.current = items;
-            setChatChannels(items);
-            patchChatUnreadCount(items.reduce((total, item) => total + item.unreadCount, 0));
+        const snapshot = getHarborChatReadSnapshot(chatChannelsRef.current, channelId, messageId);
+        if (snapshot && snapshot.items !== chatChannelsRef.current) {
+            chatChannelsRef.current = snapshot.items;
+            setChatChannels(snapshot.items);
+            patchChatUnreadCount(snapshot.unreadCount);
         }
         // 只讀到較早的訊息時，由伺服器計算餘下的未讀數。
-        if (wasRefreshing || !readThroughLatest) {
+        if (wasRefreshing || !snapshot) {
             refreshChatChannels({force: true}).catch(() => {});
         }
     }, [isCurrentSession, patchChatUnreadCount, refreshChatChannels, sessionGeneration]);
@@ -1013,6 +1023,7 @@ export const HarborSessionProvider = ({ children }) => {
             sessionFromLogin,
             consumeLoginIntent,
             markChatChannelRead,
+            markOpenedPushRead,
             patchInboxUnreadCount,
             patchChatUnreadCount,
             patchChatPreference,
@@ -1043,6 +1054,7 @@ export const HarborSessionProvider = ({ children }) => {
             login,
             logout,
             markChatChannelRead,
+            markOpenedPushRead,
             patchChatUnreadCount,
             patchChatPreference,
             patchInboxUnreadCount,

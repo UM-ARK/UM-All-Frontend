@@ -34,6 +34,7 @@ import HarborScrollEdgeBackdrop, {HarborBlurTarget} from './components/HarborScr
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {useWindowSizeClass} from '../../../utils/windowSizeClass';
 import {useHarborSession} from '../../../contexts/HarborSessionContext';
+import useHarborPushRead from '../../../contexts/useHarborPushRead';
 import {useOpenHarborContentLink} from '../../../navigation/useOpenAppLink';
 import {logHarborOperation} from '../../../utils/harbor/harborAnalytics';
 import {splitArkAppLinkContent} from '../../../utils/appLinks';
@@ -305,6 +306,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const [error, setError] = useState(null);
     const [channelBlocked, setChannelBlocked] = useState(false);
     const username = user?.username || '';
+    const push = route.params?.harborPush;
+    useHarborPushRead(push, push?.channelId === channelId && messages.some(item => item.id === push.messageId));
     // 鎖屏通知只帶編號，對話名稱及成員由目前帳號載入。
     useEffect(() => {
         if (accessReason || !username || !channelId || route.params?.isGroup != null) {

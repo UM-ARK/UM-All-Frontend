@@ -299,6 +299,17 @@ export const normalizeHarborChatChannel = (channel, tracking = {}) => {
     };
 };
 
+export const getHarborChatReadSnapshot = (channels, channelId, messageId) => {
+    const channel = channels.find(item => item.id === channelId);
+    if (!channel?.lastMessageId || !Number.isSafeInteger(messageId) || messageId < channel.lastMessageId) {
+        return null;
+    }
+    const items = channel.unreadCount || channel.mentionCount
+        ? channels.map(item => item === channel ? {...item, unreadCount: 0, mentionCount: 0} : item)
+        : channels;
+    return {items, unreadCount: items.reduce((total, item) => total + item.unreadCount, 0)};
+};
+
 export const normalizeHarborDirectMessageChannels = data => {
     const channels = Array.isArray(data?.direct_message_channels)
         ? data.direct_message_channels

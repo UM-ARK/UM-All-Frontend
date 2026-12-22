@@ -161,6 +161,7 @@ export const PushRegistrationProvider = ({children}) => {
         login,
         refreshInboxUnreadCount,
         refreshChatUnreadCount,
+        refreshReviewCount,
     } = useHarborSession();
     const harborSessionStatus = ARK_HARBOR_LOCAL ? 'signedOut' : sessionStatus;
     // 協議待確認時，HarborSession 會暫停提供已登入狀態。
@@ -1072,7 +1073,8 @@ export const PushRegistrationProvider = ({children}) => {
                 );
                 Promise.allSettled([
                     refreshInboxUnreadCount(),
-                    refreshChatUnreadCount(),
+                    refreshChatUnreadCount({force: data.type === 'harbor_chat'}),
+                    ...(data.type === 'harbor_review' ? [refreshReviewCount()] : []),
                 ]);
             });
         const responseSubscription =
@@ -1101,6 +1103,7 @@ export const PushRegistrationProvider = ({children}) => {
         captureNotificationResponse,
         refreshChatUnreadCount,
         refreshInboxUnreadCount,
+        refreshReviewCount,
     ]);
 
     useEffect(() => {

@@ -25,6 +25,7 @@
 - **列表與鍵盤**：新增或重構動態內容列表（如重要日期、搜尋結果、公告）一律用 `@shopify/flash-list` 的 `FlashList`，每個項目獨立交給 `renderItem`。即使目前資料少，也不可用 `ScrollView` 配 `.map()` 一次渲染整份列表。`.map()` 可用於整理資料或渲染列內固定欄位。含輸入框時，列表用 `renderScrollComponent={KeyboardAwareScrollView}`（參考 `ImportantDatesPanel.js`），一般表單用 `KeyboardAwareScrollView`。
 - **i18n**：新 key 優先用港澳繁中；繁中文案即 key 時**只寫 `src/i18n/en-us.json`**，勿在 `zh-hk.js` 新增 identity map。
 - **外鏈、埋點與錯誤**：外鏈統一走 `openLink` 並以 `logToFirebase('funcUse', ...)` 記錄（不可記為 `screen_view`，禁放高基數／個人字串）；使用者觸發的請求或持久化失敗須清楚回饋（`Alert`/`Toast`＋狀態回滾，勿靜默吞錯）。
+- **Harbor 通知直達**：詳情頁可能先於列表開啟。改動推送、已讀或審核時，按[通知直達與未讀同步](.agents/skills/verify-ark-all/features/harbor-push-read.md)補行為測試，涵蓋首次返回和舊請求遲到。收件匣通知、私聊訊息及待審案件分開計算，查看案件不可扣減待審數。
 
 ## 驗證與自動化守門
 

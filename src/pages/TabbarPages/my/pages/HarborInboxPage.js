@@ -41,6 +41,7 @@ import {
     patchHarborInboxNotificationRead,
     patchHarborInboxNotificationsReadAll,
     readHarborInboxFirstPage,
+    subscribeHarborInboxInvalidation,
 } from '../../../../utils/harbor/harborInboxQueries';
 import {ARK_HARBOR_ABSOLUTE_URL, ARK_HARBOR_AVATAR} from '../../../../utils/pathMap';
 import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
@@ -323,7 +324,10 @@ const useInboxList = ({
             !readHarborInboxFirstPage(username, notificationFilter)) {
             loadItems();
         }
+        // 快速返回時，詳情頁的已讀請求可能在收件匣重新取得焦點後才完成。
+        const unsubscribe = subscribeHarborInboxInvalidation(username, loadItems);
         return () => {
+            unsubscribe();
             controllerRef.current?.abort();
             controllerRef.current = null;
             setIsLoadingMore(false);

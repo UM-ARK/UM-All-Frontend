@@ -9,6 +9,7 @@ import {
 const INBOX_NAMESPACE = 'inbox';
 const INBOX_FRESH_MS = 10 * 1000;
 const INBOX_STALE_MS = 2 * 60 * 1000;
+const invalidationListeners = new Set();
 
 setHarborQueryNamespaceLimit(INBOX_NAMESPACE, 10);
 
@@ -20,16 +21,27 @@ export function getHarborInboxQueryKey(username, filter) {
     ];
 }
 
+export function subscribeHarborInboxInvalidation(username, reload) {
+    const listener = account => {
+        if (account === username) {
+            reload();
+        }
+    };
+    invalidationListeners.add(listener);
+    return () => invalidationListeners.delete(listener);
+}
+
 export function invalidateHarborInboxFirstPages(username) {
     if (!username) {
         return;
     }
-    // 避免審核前的請求回來後，重新寫入舊的未讀狀態。
+    // 避免已讀前的請求回來後，重新寫入舊的未讀狀態。
     for (const filter of ['all', 'unread']) {
         invalidateHarborQueryCache(getHarborInboxQueryKey(username, filter), {
             cancelInFlight: true,
         });
     }
+    invalidationListeners.forEach(listener => listener(username));
 }
 
 export function readHarborInboxFirstPage(username, filter) {
