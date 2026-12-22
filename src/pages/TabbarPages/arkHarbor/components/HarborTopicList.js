@@ -134,13 +134,14 @@ const HarborTopicList = ({
     emptyTitle,
     emptyDescription,
     onTopicPress,
+    isSplitPane = false,
     isTwoColumn = false,
     isActive = true,
     preserveItemsUntilRefresh = false,
 }) => {
     const { theme } = useTheme();
     const { isCompact } = useWindowSizeClass();
-    const isRowLayout = isCompact && !isTwoColumn;
+    const isRowLayout = (isCompact || isSplitPane) && !isTwoColumn;
     const { t } = useTranslation('harbor');
     const { status, login, sessionGeneration, user } = useHarborSession();
     const userId = status === 'signedIn' ? user?.id : null;
