@@ -51,7 +51,7 @@
         {
             "group": "direct",
             "name": "@expo/ui",
-            "version": "58.2.0",
+            "version": "58.2.1",
             "license": "MIT",
             "ids": [
                 6
@@ -125,7 +125,7 @@
         {
             "group": "direct",
             "name": "@react-native-menu/menu",
-            "version": "2.3.6",
+            "version": "2.4.0",
             "license": "MIT",
             "ids": [
                 14
@@ -134,7 +134,7 @@
         {
             "group": "direct",
             "name": "@react-native-vector-icons/fontawesome6",
-            "version": "14.0.0",
+            "version": "14.0.2",
             "license": "MIT",
             "ids": [
                 15
@@ -143,7 +143,7 @@
         {
             "group": "direct",
             "name": "@react-navigation/bottom-tabs",
-            "version": "7.22.1",
+            "version": "7.24.0",
             "license": "MIT",
             "ids": [
                 16
@@ -152,7 +152,7 @@
         {
             "group": "direct",
             "name": "@react-navigation/drawer",
-            "version": "7.14.6",
+            "version": "7.15.0",
             "license": "MIT",
             "ids": [
                 16
@@ -161,7 +161,7 @@
         {
             "group": "direct",
             "name": "@react-navigation/elements",
-            "version": "2.9.47",
+            "version": "2.9.49",
             "license": "MIT",
             "ids": [
                 16
@@ -170,7 +170,7 @@
         {
             "group": "direct",
             "name": "@react-navigation/material-top-tabs",
-            "version": "7.8.3",
+            "version": "7.8.5",
             "license": "MIT",
             "ids": [
                 16
@@ -179,7 +179,7 @@
         {
             "group": "direct",
             "name": "@react-navigation/native",
-            "version": "7.5.3",
+            "version": "7.5.5",
             "license": "MIT",
             "ids": [
                 16
@@ -188,7 +188,7 @@
         {
             "group": "direct",
             "name": "@react-navigation/native-stack",
-            "version": "7.21.2",
+            "version": "7.22.0",
             "license": "MIT",
             "ids": [
                 16
@@ -215,7 +215,7 @@
         {
             "group": "direct",
             "name": "@shopify/flash-list",
-            "version": "2.3.2",
+            "version": "2.3.3",
             "license": "MIT",
             "ids": [
                 18
@@ -224,7 +224,7 @@
         {
             "group": "direct",
             "name": "axios",
-            "version": "1.22.0",
+            "version": "1.23.0",
             "license": "MIT",
             "ids": [
                 19
@@ -233,7 +233,7 @@
         {
             "group": "direct",
             "name": "expo",
-            "version": "58.1.4",
+            "version": "58.1.5",
             "license": "MIT",
             "ids": [
                 6
@@ -431,7 +431,7 @@
         {
             "group": "direct",
             "name": "expo-sharing",
-            "version": "58.0.24",
+            "version": "58.0.25",
             "license": "MIT",
             "ids": [
                 6
@@ -440,7 +440,7 @@
         {
             "group": "direct",
             "name": "expo-splash-screen",
-            "version": "58.0.15",
+            "version": "58.0.16",
             "license": "MIT",
             "ids": [
                 6
@@ -476,7 +476,7 @@
         {
             "group": "direct",
             "name": "firebase",
-            "version": "13.5.0",
+            "version": "13.5.1",
             "license": "Apache-2.0",
             "ids": [
                 5
@@ -485,7 +485,7 @@
         {
             "group": "direct",
             "name": "i18next",
-            "version": "27.2.11",
+            "version": "27.2.16",
             "license": "MIT",
             "ids": [
                 21
@@ -549,7 +549,7 @@
         {
             "group": "direct",
             "name": "qs",
-            "version": "6.17.1",
+            "version": "6.17.2",
             "license": "BSD-3-Clause",
             "ids": [
                 29
@@ -576,7 +576,7 @@
         {
             "group": "direct",
             "name": "react-i18next",
-            "version": "18.0.3",
+            "version": "18.0.4",
             "license": "MIT",
             "ids": [
                 31
@@ -694,7 +694,7 @@
         {
             "group": "direct",
             "name": "react-native-localize",
-            "version": "3.8.0",
+            "version": "3.8.1",
             "license": "MIT",
             "ids": [
                 44
@@ -739,7 +739,7 @@
         {
             "group": "direct",
             "name": "react-native-quick-crypto",
-            "version": "1.1.10",
+            "version": "1.1.12",
             "license": "MIT",
             "ids": [
                 49
@@ -820,7 +820,7 @@
         {
             "group": "direct",
             "name": "react-native-tab-view",
-            "version": "4.3.5",
+            "version": "4.3.6",
             "license": "MIT",
             "ids": [
                 45
@@ -838,7 +838,7 @@
         {
             "group": "direct",
             "name": "react-native-toast-message",
-            "version": "2.5.2",
+            "version": "2.5.3",
             "license": "MIT",
             "ids": [
                 58
@@ -874,7 +874,7 @@
         {
             "group": "direct",
             "name": "react-native-worklets",
-            "version": "0.14.2",
+            "version": "0.14.3",
             "license": "MIT",
             "ids": [
                 61
@@ -892,7 +892,16 @@
         {
             "group": "indirect",
             "name": "@babel/code-frame",
-            "version": "7.29.7",
+            "version": "7.29.20",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/compat-data",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -910,7 +919,7 @@
         {
             "group": "indirect",
             "name": "@babel/core",
-            "version": "7.29.7",
+            "version": "7.29.21",
             "license": "MIT",
             "ids": [
                 82
@@ -928,7 +937,16 @@
         {
             "group": "indirect",
             "name": "@babel/generator",
-            "version": "7.29.8",
+            "version": "7.29.21",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-annotate-as-pure",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -946,6 +964,15 @@
         {
             "group": "indirect",
             "name": "@babel/helper-compilation-targets",
+            "version": "7.29.17",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-compilation-targets",
             "version": "7.29.7",
             "license": "MIT",
             "ids": [
@@ -955,7 +982,25 @@
         {
             "group": "indirect",
             "name": "@babel/helper-create-class-features-plugin",
+            "version": "7.29.20",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-create-class-features-plugin",
             "version": "7.29.7",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-create-regexp-features-plugin",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 82
@@ -990,8 +1035,8 @@
         },
         {
             "group": "indirect",
-            "name": "@babel/helper-globals",
-            "version": "7.29.7",
+            "name": "@babel/helper-member-expression-to-functions",
+            "version": "7.29.18",
             "license": "MIT",
             "ids": [
                 82
@@ -1009,7 +1054,25 @@
         {
             "group": "indirect",
             "name": "@babel/helper-module-imports",
+            "version": "7.29.17",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-module-imports",
             "version": "7.29.7",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-module-transforms",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 82
@@ -1027,7 +1090,25 @@
         {
             "group": "indirect",
             "name": "@babel/helper-optimise-call-expression",
+            "version": "7.29.17",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-optimise-call-expression",
             "version": "7.29.7",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-plugin-utils",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1054,7 +1135,25 @@
         {
             "group": "indirect",
             "name": "@babel/helper-replace-supers",
+            "version": "7.29.17",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-replace-supers",
             "version": "7.29.7",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-skip-transparent-expression-wrappers",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1081,7 +1180,7 @@
         {
             "group": "indirect",
             "name": "@babel/helper-string-parser",
-            "version": "7.29.7",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 82
@@ -1099,7 +1198,16 @@
         {
             "group": "indirect",
             "name": "@babel/helper-validator-identifier",
-            "version": "7.29.7",
+            "version": "7.29.20",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/helper-validator-option",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1126,7 +1234,7 @@
         {
             "group": "indirect",
             "name": "@babel/helpers",
-            "version": "7.29.7",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 270
@@ -1144,7 +1252,7 @@
         {
             "group": "indirect",
             "name": "@babel/parser",
-            "version": "7.29.8",
+            "version": "7.29.21",
             "license": "MIT",
             "ids": [
                 182
@@ -1243,7 +1351,7 @@
         {
             "group": "indirect",
             "name": "@babel/plugin-transform-arrow-functions",
-            "version": "7.29.7",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1279,6 +1387,15 @@
         {
             "group": "indirect",
             "name": "@babel/plugin-transform-class-properties",
+            "version": "7.29.17",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/plugin-transform-class-properties",
             "version": "7.29.7",
             "license": "MIT",
             "ids": [
@@ -1289,6 +1406,15 @@
             "group": "indirect",
             "name": "@babel/plugin-transform-class-static-block",
             "version": "7.29.7",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/plugin-transform-classes",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 82
@@ -1369,6 +1495,15 @@
         {
             "group": "indirect",
             "name": "@babel/plugin-transform-nullish-coalescing-operator",
+            "version": "7.29.17",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/plugin-transform-nullish-coalescing-operator",
             "version": "7.29.7",
             "license": "MIT",
             "ids": [
@@ -1388,6 +1523,15 @@
             "group": "indirect",
             "name": "@babel/plugin-transform-optional-catch-binding",
             "version": "7.29.7",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/plugin-transform-optional-chaining",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1477,7 +1621,7 @@
         {
             "group": "indirect",
             "name": "@babel/plugin-transform-shorthand-properties",
-            "version": "7.29.7",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1486,7 +1630,7 @@
         {
             "group": "indirect",
             "name": "@babel/plugin-transform-template-literals",
-            "version": "7.29.7",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1496,6 +1640,15 @@
             "group": "indirect",
             "name": "@babel/plugin-transform-typescript",
             "version": "7.29.7",
+            "license": "MIT",
+            "ids": [
+                82
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@babel/plugin-transform-unicode-regex",
+            "version": "7.29.17",
             "license": "MIT",
             "ids": [
                 82
@@ -1522,7 +1675,7 @@
         {
             "group": "indirect",
             "name": "@babel/runtime",
-            "version": "7.29.7",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 82
@@ -1539,15 +1692,6 @@
         },
         {
             "group": "indirect",
-            "name": "@babel/template",
-            "version": "7.29.7",
-            "license": "MIT",
-            "ids": [
-                82
-            ]
-        },
-        {
-            "group": "indirect",
             "name": "@babel/traverse",
             "version": "7.29.18",
             "license": "MIT",
@@ -1558,7 +1702,7 @@
         {
             "group": "indirect",
             "name": "@babel/traverse",
-            "version": "7.29.8",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 82
@@ -1576,7 +1720,7 @@
         {
             "group": "indirect",
             "name": "@babel/types",
-            "version": "7.29.8",
+            "version": "7.29.20",
             "license": "MIT",
             "ids": [
                 82
@@ -1594,7 +1738,7 @@
         {
             "group": "indirect",
             "name": "@expo/cli",
-            "version": "58.1.26",
+            "version": "58.1.27",
             "license": "MIT",
             "ids": [
                 6,
@@ -1613,7 +1757,7 @@
         {
             "group": "indirect",
             "name": "@expo/config",
-            "version": "58.0.13",
+            "version": "58.0.14",
             "license": "MIT",
             "ids": [
                 6
@@ -1622,7 +1766,7 @@
         {
             "group": "indirect",
             "name": "@expo/config-plugins",
-            "version": "58.0.14",
+            "version": "58.0.15",
             "license": "MIT",
             "ids": [
                 6
@@ -1703,7 +1847,7 @@
         {
             "group": "indirect",
             "name": "@expo/inline-modules",
-            "version": "0.2.11",
+            "version": "0.2.12",
             "license": "MIT",
             "ids": [
                 6
@@ -1721,7 +1865,7 @@
         {
             "group": "indirect",
             "name": "@expo/local-build-cache-provider",
-            "version": "58.0.13",
+            "version": "58.0.14",
             "license": "MIT",
             "ids": [
                 6
@@ -1757,7 +1901,7 @@
         {
             "group": "indirect",
             "name": "@expo/metro-config",
-            "version": "58.0.28",
+            "version": "58.0.29",
             "license": "MIT",
             "ids": [
                 6
@@ -1802,7 +1946,7 @@
         {
             "group": "indirect",
             "name": "@expo/plist",
-            "version": "0.10.2",
+            "version": "0.10.3",
             "license": "MIT",
             "ids": [
                 6
@@ -1811,7 +1955,7 @@
         {
             "group": "indirect",
             "name": "@expo/prebuild-config",
-            "version": "58.0.21",
+            "version": "58.0.22",
             "license": "MIT",
             "ids": [
                 6
@@ -2090,7 +2234,7 @@
         {
             "group": "indirect",
             "name": "@firebase/auth",
-            "version": "1.13.12",
+            "version": "1.13.13",
             "license": "Apache-2.0",
             "ids": [
                 5
@@ -2108,7 +2252,7 @@
         {
             "group": "indirect",
             "name": "@firebase/auth-compat",
-            "version": "0.6.17",
+            "version": "0.6.18",
             "license": "Apache-2.0",
             "ids": [
                 5
@@ -2198,7 +2342,16 @@
         {
             "group": "indirect",
             "name": "@firebase/database",
-            "version": "1.1.7",
+            "version": "1.1.8",
+            "license": "Apache-2.0",
+            "ids": [
+                5
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "@firebase/database-compat",
+            "version": "2.1.10",
             "license": "Apache-2.0",
             "ids": [
                 5
@@ -2208,15 +2361,6 @@
             "group": "indirect",
             "name": "@firebase/database-compat",
             "version": "2.1.8",
-            "license": "Apache-2.0",
-            "ids": [
-                5
-            ]
-        },
-        {
-            "group": "indirect",
-            "name": "@firebase/database-compat",
-            "version": "2.1.9",
             "license": "Apache-2.0",
             "ids": [
                 5
@@ -3269,7 +3413,7 @@
         {
             "group": "indirect",
             "name": "@react-native-vector-icons/common",
-            "version": "14.0.0",
+            "version": "14.0.2",
             "license": "MIT",
             "ids": [
                 15
@@ -3402,7 +3546,7 @@
         {
             "group": "indirect",
             "name": "@react-navigation/core",
-            "version": "7.25.1",
+            "version": "7.25.3",
             "license": "MIT",
             "ids": [
                 16
@@ -3555,7 +3699,7 @@
         {
             "group": "indirect",
             "name": "@types/react",
-            "version": "19.3.3",
+            "version": "19.3.4",
             "license": "MIT",
             "ids": [
                 65
@@ -3897,7 +4041,7 @@
         {
             "group": "indirect",
             "name": "babel-preset-expo",
-            "version": "58.0.31",
+            "version": "58.0.32",
             "license": "MIT",
             "ids": [
                 6
@@ -4813,7 +4957,7 @@
         {
             "group": "indirect",
             "name": "expo-modules-autolinking",
-            "version": "58.1.0",
+            "version": "58.1.1",
             "license": "MIT",
             "ids": [
                 6
@@ -4831,7 +4975,7 @@
         {
             "group": "indirect",
             "name": "expo-modules-core",
-            "version": "58.2.3",
+            "version": "58.2.4",
             "license": "MIT",
             "ids": [
                 6
@@ -6631,8 +6775,26 @@
         },
         {
             "group": "indirect",
+            "name": "regenerate",
+            "version": "1.5.0",
+            "license": "MIT",
+            "ids": [
+                211
+            ]
+        },
+        {
+            "group": "indirect",
             "name": "regenerate-unicode-properties",
             "version": "10.2.2",
+            "license": "MIT",
+            "ids": [
+                211
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "regenerate-unicode-properties",
+            "version": "10.3.0",
             "license": "MIT",
             "ids": [
                 211
@@ -6658,6 +6820,15 @@
         },
         {
             "group": "indirect",
+            "name": "regexpu-core",
+            "version": "6.6.0",
+            "license": "MIT",
+            "ids": [
+                211
+            ]
+        },
+        {
+            "group": "indirect",
             "name": "regjsgen",
             "version": "0.8.0",
             "license": "MIT",
@@ -6667,8 +6838,26 @@
         },
         {
             "group": "indirect",
+            "name": "regjsgen",
+            "version": "0.9.0",
+            "license": "MIT",
+            "ids": [
+                323
+            ]
+        },
+        {
+            "group": "indirect",
             "name": "regjsparser",
             "version": "0.13.2",
+            "license": "BSD-2-Clause",
+            "ids": [
+                324
+            ]
+        },
+        {
+            "group": "indirect",
+            "name": "regjsparser",
+            "version": "1.0.2",
             "license": "BSD-2-Clause",
             "ids": [
                 324

@@ -3,9 +3,13 @@ import { Alert, Keyboard, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import * as Clipboard from 'expo-clipboard';
 import moment from 'moment';
+import { CalendarBlank } from 'phosphor-react-native/src/icons/CalendarBlank';
+import { CalendarDot } from 'phosphor-react-native/src/icons/CalendarDot';
+import { CalendarDots } from 'phosphor-react-native/src/icons/CalendarDots';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { scale, verticalScale } from 'react-native-size-matters';
+import Svg, { Rect } from 'react-native-svg';
 
 import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import { ScrollView as SheetScrollView } from '../../../../components/ControlledActionSheet';
@@ -104,6 +108,26 @@ export function TimetableDifferences({ onClose, children }) {
                 )}
                 ListFooterComponent={<>{children}</>}
             />
+        </View>
+    );
+}
+
+function WeekViewExample({ tint }) {
+    const { theme } = useTheme();
+    const size = scale(28);
+
+    return (
+        <View pointerEvents="none" aria-hidden style={styles.weekExample}>
+            <CalendarDot size={size} color={theme.black.third} weight="duotone" />
+            <View style={[styles.weekIcon, { backgroundColor: theme.tonal.primary30 }]}>
+                <CalendarBlank size={size} color={tint} weight="duotone" />
+                <Svg width={size} height={size} viewBox="0 0 256 256" style={styles.weekSquares}>
+                    {[63, 91, 119, 147, 175].map(x => (
+                        <Rect key={x} x={x} y={143} width={18} height={18} rx={3} fill={tint} />
+                    ))}
+                </Svg>
+            </View>
+            <CalendarDots size={size} color={theme.black.third} weight="duotone" />
         </View>
     );
 }
@@ -241,11 +265,12 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
                         <Text style={body}>
                             {t(useSIWeb
                                 ? '登入後，點擊左側選單的「Timetable」，全選並複製課表。'
-                                : '開啟 Timetable Calendar，點擊周視圖，全選並複製課表。')}
+                                : '開啟 Timetable Calendar，點選中間的日曆圖示（週視圖）。')}
                         </Text>
+                        {!useSIWeb && <WeekViewExample tint={tint} />}
                     </Step>
                     <Step number={3}>
-                        <Text style={body}>{t('貼上課表')}</Text>
+                        <Text style={body}>{t(useSIWeb ? '貼上課表' : '看到整週課表後，全選並複製，再回來貼上。')}</Text>
                     </Step>
                 </View>
                 <TextInput
@@ -307,6 +332,15 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
 
 const styles = StyleSheet.create({
     ...importStyles,
+    weekExample: {
+        alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center',
+        columnGap: scale(8), marginTop: verticalScale(6),
+    },
+    weekIcon: {
+        alignItems: 'center', justifyContent: 'center',
+        width: scale(38), height: scale(36), borderRadius: scale(10),
+    },
+    weekSquares: { position: 'absolute' },
     card: {
         borderRadius: scale(14), padding: scale(14),
         marginBottom: verticalScale(10), rowGap: verticalScale(4),
