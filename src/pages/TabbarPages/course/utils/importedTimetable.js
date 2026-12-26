@@ -1,11 +1,11 @@
 import { parseTimeToMinutes } from '../hooks/useConflict';
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const WEB_MEETING = /(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\s+([A-Z]{4}\d{4})(?:\/\d{4})*\s*\((\d{3})\)\s*([A-Za-z0-9/-]+)?\s*\((Lecture|Lab\/Tutorial|Lab|Tutorial)\)/g;
-const APP_MEETING = /(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2}),\s*([A-Z]{4}\d{4})-(\d{3})(?:-(LAB-L\d+))?\s*\((Lecture|Lab|Tutorial)\)(?:[ \t]*--[ \t]*([A-Za-z0-9/-]+)(?=\s|$))?/g;
+const WEB_MEETING = /(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\s+([A-Z]{4}\d{4})(?:\/\d{4})*\s*\((\d{3})\)\s*([A-Za-z0-9-]+(?:[^\S\r\n]*\/[^\S\r\n]*[A-Za-z0-9-]+)*)?\s*\((Lecture|Lab\/Tutorial|Lab|Tutorial)\)/g;
+const APP_MEETING = /(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2}),\s*([A-Z]{4}\d{4})-(\d{3})(?:-(LAB-L\d+))?\s*\((Lecture|Lab|Tutorial)\)(?:[ \t]*--[ \t]*([A-Za-z0-9-]+(?:[^\S\r\n]*\/[^\S\r\n]*[A-Za-z0-9-]+)*)(?=\s|$))?/g;
 
 const normalizeRoom = room => {
-    const value = String(room ?? '').trim().toUpperCase().replace(/\s*[-–—]\s*/g, '-');
+    const value = String(room ?? '').trim().toUpperCase().replace(/\s*[-–—]\s*/g, '-').replace(/\s*\/\s*/g, '/');
     return value && !['TBA', 'TBC', 'TBD', '-', 'N/A'].includes(value) ? value : null;
 };
 
