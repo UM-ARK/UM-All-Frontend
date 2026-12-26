@@ -43,6 +43,9 @@ jest.mock('../../../../utils/courseNavigation', () => ({ COURSE_TIMETABLE_SEGMEN
 jest.mock('../../../../utils/storageKits', () => ({ getLocalStorage: async () => true }));
 jest.mock('phosphor-react-native/src/icons/ArrowsClockwise', () => ({ ArrowsClockwise: () => null }));
 jest.mock('phosphor-react-native/src/icons/Books', () => ({ Books: () => null }));
+jest.mock('phosphor-react-native/src/icons/CalendarBlank', () => ({ CalendarBlank: () => null }));
+jest.mock('phosphor-react-native/src/icons/CalendarDot', () => ({ CalendarDot: () => null }));
+jest.mock('phosphor-react-native/src/icons/CalendarDots', () => ({ CalendarDots: () => null }));
 jest.mock('phosphor-react-native/src/icons/Check', () => ({ Check: () => null }));
 jest.mock('phosphor-react-native/src/icons/CheckCircle', () => ({ CheckCircle: () => null }));
 jest.mock('phosphor-react-native/src/icons/PlusCircle', () => ({ PlusCircle: () => null }));
