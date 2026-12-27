@@ -37,6 +37,7 @@ import {
     extractVehiclePlates,
     isBusLiveSnapshotFresh,
     isCachedBusLiveUsable,
+    isOutsideOperatingHours,
     normalizeBusLive,
 } from './bus/busModel';
 
@@ -542,6 +543,13 @@ const BusScreen = ({navigation}) => {
                 text: snapshot.observerMode === 'scheduled_idle'
                     ? t('目前停駛')
                     : t('巴士服務暫停'),
+            };
+        }
+        if (isOutsideOperatingHours(snapshot)) {
+            return {
+                color: black.third,
+                icon: 'clock',
+                text: snapshot.vehicles?.length ? t('即時巴士位置') : t('非正常營運時段'),
             };
         }
         if (snapshot.serviceStatus === 'running' && snapshot.vehicles?.length === 0) {
