@@ -182,6 +182,7 @@ export const PushRegistrationProvider = ({children}) => {
     const [pendingNotificationResponse, setPendingNotificationResponse] =
         useState(null);
     const mountedRef = useRef(true);
+    const permissionReadRef = useRef(0);
     const harborStateRef = useRef(harborState);
     const registrationRef = useRef(registration);
     const accountKeyRef = useRef(accountKey);
@@ -189,6 +190,7 @@ export const PushRegistrationProvider = ({children}) => {
     const autoEnableAccountRef = useRef(null);
     const handledResponseIdsRef = useRef(new Set());
     const reconcileRef = useRef(null);
+    const registrationInFlightRef = useRef(null);
     const localeSyncRef = useRef(null);
     const localeSyncInFlightRef = useRef(null);
     const localeSyncTimerRef = useRef(null);
@@ -207,8 +209,12 @@ export const PushRegistrationProvider = ({children}) => {
     }, [accountKey]);
 
     const updatePermission = useCallback(async () => {
+        const readId = ++permissionReadRef.current;
         try {
             const nextPermission = await readVisiblePushPermission();
+            if (readId !== permissionReadRef.current || !mountedRef.current) {
+                return null;
+            }
             foregroundPermission = nextPermission;
             logPushEvent('permission.read', {
                 status: nextPermission.status,
@@ -453,10 +459,17 @@ export const PushRegistrationProvider = ({children}) => {
                 expectedAccountKey || accountKeyRef.current;
             if (
                 !operationAccountKey ||
-                accountKeyRef.current !== operationAccountKey
+                accountKeyRef.current !== operationAccountKey ||
+                registrationInFlightRef.current?.accountKey === operationAccountKey
             ) {
                 return null;
             }
+            const operation = {accountKey: operationAccountKey};
+            registrationInFlightRef.current = operation;
+            const isCurrent = () => mountedRef.current &&
+                registrationInFlightRef.current === operation &&
+                accountKeyRef.current === operationAccountKey &&
+                harborStateRef.current.desiredEnabled === true;
             const initialSchedulingSessionId =
                 getSchedulingSession()?.sessionId || 'exchange';
             const notificationLocale = getPushNotificationLocale(
@@ -469,7 +482,7 @@ export const PushRegistrationProvider = ({children}) => {
                     reason: 'harbor',
                     requestPermission,
                     upgradeProvisional,
-                    isCurrent: () => accountKeyRef.current === operationAccountKey,
+                    isCurrent,
                     singleFlightKey:
                         `${operationAccountKey}:${initialSchedulingSessionId}:` +
                         notificationLocale,
@@ -485,7 +498,7 @@ export const PushRegistrationProvider = ({children}) => {
                         return authorizationContext;
                     },
                     registerEndpoint: (payload, authorizationContext) => {
-                        if (!isPushAuthorizationCurrent({
+                        if (!isCurrent() || !isPushAuthorizationCurrent({
                             expectedAccountKey: operationAccountKey,
                             authorizationContext,
                             currentAccountKey: accountKeyRef.current,
@@ -504,17 +517,19 @@ export const PushRegistrationProvider = ({children}) => {
                         );
                     },
                     onStateChange: patch => {
+                        // 登記成功後待帳號和 session 核對完成才一併寫入語言。
+                        if (!isCurrent() || patch.status === 'registered') {
+                            return;
+                        }
                         updateRegistration({
                             ...patch,
-                            ...(patch.status === 'registered'
-                                ? {registeredAppVersion: Application.nativeApplicationVersion} : {}),
                             retryAt: null,
                             errorCode: null,
                         }).catch(() => {});
                     },
                 });
                 const currentSchedulingSession = getSchedulingSession();
-                if (!isPushAuthorizationCurrent({
+                if (!isCurrent() || !isPushAuthorizationCurrent({
                     expectedAccountKey: operationAccountKey,
                     authorizationContext: result.authorizationContext,
                     currentAccountKey: accountKeyRef.current,
@@ -526,7 +541,7 @@ export const PushRegistrationProvider = ({children}) => {
                 }
                 await updatePermission();
                 const schedulingSessionBeforeCommit = getSchedulingSession();
-                if (!isPushAuthorizationCurrent({
+                if (!isCurrent() || !isPushAuthorizationCurrent({
                     expectedAccountKey: operationAccountKey,
                     authorizationContext: result.authorizationContext,
                     currentAccountKey: accountKeyRef.current,
@@ -539,6 +554,7 @@ export const PushRegistrationProvider = ({children}) => {
                 await updateRegistration({
                     status: 'registered',
                     endpointId: result.endpointId,
+                    registeredAppVersion: Application.nativeApplicationVersion,
                     retryCount: 0,
                     retryAt: null,
                     errorCode: null,
@@ -549,6 +565,9 @@ export const PushRegistrationProvider = ({children}) => {
                             i18n.resolvedLanguage || i18n.language,
                         ),
                 });
+                if (!isCurrent()) {
+                    return null;
+                }
                 const committedState = await updateHarborState({
                     desiredEnabled: true,
                     pendingAction: null,
@@ -563,7 +582,7 @@ export const PushRegistrationProvider = ({children}) => {
             } catch (error) {
                 const currentSchedulingSession = getSchedulingSession();
                 if (
-                    accountKeyRef.current !== operationAccountKey ||
+                    !isCurrent() ||
                     (operationSchedulingSessionId &&
                         operationSchedulingSessionId !==
                             currentSchedulingSession?.sessionId)
@@ -600,6 +619,15 @@ export const PushRegistrationProvider = ({children}) => {
                 }, operationAccountKey);
                 logPushError('harbor.registration.failed', error);
                 throw error;
+            } finally {
+                if (registrationInFlightRef.current === operation) {
+                    const syncPending = isCurrent() && registrationRef.current.status === 'registered' &&
+                        registrationRef.current.localeSyncPending;
+                    registrationInFlightRef.current = null;
+                    if (syncPending) {
+                        localeSyncRef.current?.().catch(() => {});
+                    }
+                }
             }
         },
         [
@@ -616,12 +644,32 @@ export const PushRegistrationProvider = ({children}) => {
     }, [reconcileHarborPush]);
 
     const syncNotificationLocale = useCallback(() => {
+        const operationAccountKey = accountKeyRef.current;
+        const isCurrent = () => mountedRef.current &&
+            accountKeyRef.current === operationAccountKey &&
+            harborStateRef.current.desiredEnabled === true &&
+            harborStateRef.current.pendingAction !== 'disable';
+        const current = registrationRef.current;
         if (
-            harborSessionStatus !== 'signedIn' ||
-            !accountKeyRef.current ||
-            harborStateRef.current.desiredEnabled !== true
+            harborSessionStatus !== 'signedIn' || authorizationPhase ||
+            !operationAccountKey || !isCurrent() || !registrationRestored ||
+            !harborCredentialPush || !foregroundPermission?.usable ||
+            // 重啟或切換帳號後，舊有 registering 狀態未必仍有請求在執行。
+            registrationInFlightRef.current?.accountKey === operationAccountKey ||
+            (current.status === 'retry_pending' &&
+                !canAutomaticallyRetryPushRegistration(current, Date.now(), RETRY_MAX_COUNT)) ||
+            (current.status === 'idle' && current.errorCode)
         ) {
             return Promise.resolve(null);
+        }
+        // 啟用意願不等同已有裝置，補登記或更新版本的 PUT 會一併帶上當前語言。
+        if (
+            current.status !== 'registered' || !current.endpointId ||
+            harborStateRef.current.pendingAction === 'enable' ||
+            (Application.nativeApplicationVersion &&
+                current.registeredAppVersion !== Application.nativeApplicationVersion)
+        ) {
+            return reconcileHarborPush({requestPermission: false, expectedAccountKey: operationAccountKey});
         }
         const desiredLocale = getPushNotificationLocale(
             i18n.resolvedLanguage || i18n.language,
@@ -632,18 +680,18 @@ export const PushRegistrationProvider = ({children}) => {
         ) {
             return Promise.resolve(desiredLocale);
         }
-        if (localeSyncInFlightRef.current) {
-            return localeSyncInFlightRef.current;
+        if (localeSyncInFlightRef.current?.accountKey === operationAccountKey) {
+            return localeSyncInFlightRef.current.request;
         }
 
-        const operationAccountKey = accountKeyRef.current;
+        const isCurrentEndpoint = () => isCurrent() &&
+            registrationRef.current.status === 'registered' &&
+            registrationRef.current.endpointId === current.endpointId &&
+            registrationInFlightRef.current?.accountKey !== operationAccountKey;
         let completedLocale = null;
         let needsFullRegistration = false;
         const request = runPushSchedulingOperation(async () => {
-            if (
-                accountKeyRef.current !== operationAccountKey ||
-                harborStateRef.current.desiredEnabled !== true
-            ) {
+            if (!isCurrentEndpoint() || !foregroundPermission?.usable) {
                 return null;
             }
             const notificationLocale = getPushNotificationLocale(
@@ -651,6 +699,9 @@ export const PushRegistrationProvider = ({children}) => {
             );
             await updateRegistration({localeSyncPending: true});
             const installationId = await getSchedulingDeviceId();
+            if (!isCurrentEndpoint() || !foregroundPermission?.usable) {
+                return null;
+            }
             const response = await patchCurrentPushEndpointLocale(
                 installationId,
                 notificationLocale,
@@ -667,7 +718,7 @@ export const PushRegistrationProvider = ({children}) => {
                 error.code = 'push_locale_response_invalid';
                 throw error;
             }
-            if (accountKeyRef.current !== operationAccountKey) {
+            if (!isCurrentEndpoint()) {
                 return null;
             }
             completedLocale = response.endpoint.notificationLocale;
@@ -683,45 +734,51 @@ export const PushRegistrationProvider = ({children}) => {
             });
             return completedLocale;
         }).catch(async error => {
-            needsFullRegistration = [
-                'push_endpoint_not_found',
-                'push_endpoint_not_ready',
-            ].includes(error?.code);
-            await updateRegistration({localeSyncPending: true});
+            if (!isCurrentEndpoint()) {
+                return null;
+            }
             logPushError('notification.locale.sync.failed', error);
+            if (error?.code === 'push_endpoint_not_found' ||
+                error?.code === 'push_endpoint_not_ready') {
+                // 先清除失效的裝置，避免重試期間再向同一裝置送出 PATCH。
+                await updateRegistration({
+                    ...DEFAULT_PUSH_REGISTRATION_STATE,
+                    localeSyncPending: true,
+                });
+                needsFullRegistration = true;
+            }
             return null;
         }).finally(() => {
-            if (localeSyncInFlightRef.current === request) {
+            if (localeSyncInFlightRef.current?.request === request) {
                 localeSyncInFlightRef.current = null;
             }
-            if (
-                accountKeyRef.current !== operationAccountKey ||
-                harborStateRef.current.desiredEnabled !== true
-            ) {
+            if (!isCurrent()) {
                 return;
             }
             const currentLocale = getPushNotificationLocale(
                 i18n.resolvedLanguage || i18n.language,
             );
-            if (needsFullRegistration) {
-                setTimeout(() => {
-                    reconcileRef.current?.({requestPermission: false}).catch(
-                        () => {},
-                    );
-                }, 0);
-            } else if (completedLocale && completedLocale !== currentLocale) {
-                setTimeout(() => {
-                    localeSyncRef.current?.().catch(() => {});
-                }, 0);
+            if (needsFullRegistration || (completedLocale && completedLocale !== currentLocale)) {
+                return localeSyncRef.current?.();
             }
         });
-        localeSyncInFlightRef.current = request;
+        localeSyncInFlightRef.current = {accountKey: operationAccountKey, request};
         return request;
-    }, [harborSessionStatus, updateRegistration]);
+    }, [
+        authorizationPhase, harborCredentialPush, harborSessionStatus,
+        reconcileHarborPush, registrationRestored, updateRegistration,
+    ]);
 
     useEffect(() => {
         localeSyncRef.current = syncNotificationLocale;
     }, [syncNotificationLocale]);
+
+    const refreshPermissionAndSync = useCallback(async () => {
+        const nextPermission = await updatePermission();
+        if (nextPermission?.usable) {
+            await localeSyncRef.current?.();
+        }
+    }, [updatePermission]);
 
     const scheduleNotificationLocaleSync = useCallback(() => {
         if (localeSyncTimerRef.current) {
@@ -729,65 +786,29 @@ export const PushRegistrationProvider = ({children}) => {
         }
         localeSyncTimerRef.current = setTimeout(() => {
             localeSyncTimerRef.current = null;
-            localeSyncRef.current?.().catch(() => {});
+            refreshPermissionAndSync().catch(() => {});
         }, LOCALE_SYNC_DEBOUNCE_MS);
-    }, []);
+    }, [refreshPermissionAndSync]);
 
     useEffect(() => {
         const handleLanguageChanged = () => {
             if (harborStateRef.current.desiredEnabled !== true) {
                 return;
             }
-            updateRegistration({localeSyncPending: true}).catch(() => {});
             scheduleNotificationLocaleSync();
         };
         i18n.on('languageChanged', handleLanguageChanged);
         return () => {
             i18n.off('languageChanged', handleLanguageChanged);
         };
-    }, [scheduleNotificationLocaleSync, updateRegistration]);
+    }, [scheduleNotificationLocaleSync]);
 
+    // 冷啟動還原帳號或從系統設定開啟通知後，同樣先判斷是否需要登記。
     useEffect(() => {
-        const notificationLocale = getPushNotificationLocale(
-            i18n.resolvedLanguage || i18n.language,
-        );
-        if (
-            harborSessionStatus === 'signedIn' &&
-            accountKey &&
-            harborState.desiredEnabled &&
-            registration.status === 'registered' &&
-            registration.registeredLocale !== notificationLocale
-        ) {
+        if (accountKey && permission?.usable) {
             syncNotificationLocale().catch(() => {});
         }
-    }, [
-        accountKey,
-        harborSessionStatus,
-        harborState.desiredEnabled,
-        registration.registeredLocale,
-        registration.status,
-        syncNotificationLocale,
-    ]);
-
-    useEffect(() => {
-        if (
-            harborSessionStatus === 'signedIn' &&
-            accountKey &&
-            harborState.desiredEnabled &&
-            canAutomaticallyRetryPushRegistration(
-                registrationRef.current,
-                Date.now(),
-                RETRY_MAX_COUNT,
-            )
-        ) {
-            reconcileHarborPush({requestPermission: false}).catch(() => {});
-        }
-    }, [
-        accountKey,
-        harborSessionStatus,
-        harborState.desiredEnabled,
-        reconcileHarborPush,
-    ]);
+    }, [accountKey, permission?.usable, syncNotificationLocale]);
 
     const enableHarborPush = useCallback(async ({automaticAccountKey, requestPermission = true} = {}) => {
         const operationAccountKey =
@@ -868,42 +889,6 @@ export const PushRegistrationProvider = ({children}) => {
         registrationRestored,
         sessionFromLogin,
         user,
-    ]);
-
-    // 上次登記因欠缺權限中斷，從系統設定開啟通知後直接繼續。
-    useEffect(() => {
-        if (harborSessionStatus !== 'signedIn' || authorizationPhase ||
-            !accountKey || !registrationRestored || !harborCredentialPush ||
-            !permission?.usable || !harborState.desiredEnabled ||
-            harborState.pendingAction !== 'enable' || harborState.errorCode !== 'push_permission_required') {
-            return;
-        }
-        reconcileHarborPush({requestPermission: false, expectedAccountKey: accountKey}).catch(() => {});
-    }, [
-        accountKey, authorizationPhase, harborCredentialPush, harborSessionStatus,
-        harborState.desiredEnabled, harborState.errorCode, harborState.pendingAction,
-        permission?.usable, reconcileHarborPush, registrationRestored,
-    ]);
-
-    // 升級後更新裝置版本，讓後端只發送此版本能直達的通知。
-    const versionSyncAccount = useRef(null);
-    useEffect(() => {
-        if (
-            harborSessionStatus !== 'signedIn' || !accountKey || !registrationRestored ||
-            !harborCredentialPush || !permission?.usable || !harborState.desiredEnabled ||
-            harborState.pendingAction || registration.status !== 'registered' ||
-            !Application.nativeApplicationVersion ||
-            registration.registeredAppVersion === Application.nativeApplicationVersion ||
-            versionSyncAccount.current === accountKey
-        ) {
-            return;
-        }
-        versionSyncAccount.current = accountKey;
-        reconcileHarborPush({requestPermission: false, expectedAccountKey: accountKey}).catch(() => {});
-    }, [
-        accountKey, harborCredentialPush, harborSessionStatus, harborState.desiredEnabled,
-        harborState.pendingAction, permission?.usable, reconcileHarborPush,
-        registration.registeredAppVersion, registration.status, registrationRestored,
     ]);
 
     const disableHarborPush = useCallback(async ({automatic = false} = {}) => {
@@ -1111,34 +1096,15 @@ export const PushRegistrationProvider = ({children}) => {
             if (nextState !== 'active') {
                 return;
             }
-            updatePermission().catch(() => {});
+            refreshPermissionAndSync().catch(() => {});
             if (harborStateRef.current.pendingAction === 'disable') {
                 disableHarborPush({automatic: true}).catch(() => {});
-            } else if (
-                harborStateRef.current.desiredEnabled === true &&
-                canAutomaticallyRetryPushRegistration(
-                    registrationRef.current,
-                    Date.now(),
-                    RETRY_MAX_COUNT,
-                )
-            ) {
-                reconcileRef.current?.({requestPermission: false}).catch(
-                    () => {},
-                );
-            } else if (
-                harborStateRef.current.desiredEnabled === true &&
-                registrationRef.current.registeredLocale !==
-                    getPushNotificationLocale(
-                        i18n.resolvedLanguage || i18n.language,
-                    )
-            ) {
-                localeSyncRef.current?.().catch(() => {});
             }
         });
         return () => subscription.remove();
     }, [
         disableHarborPush,
-        updatePermission,
+        refreshPermissionAndSync,
     ]);
 
     useEffect(() => {
