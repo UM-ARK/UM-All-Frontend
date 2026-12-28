@@ -686,6 +686,9 @@ function getTopicUnreadCount(topic, highestPostNumber, lastReadPostNumber) {
     return 0;
 }
 
+const hasNewTopicMarker = topic =>
+    Boolean(topic?.unseen || toCount(topic?.new_posts) > 0);
+
 function normalizeTopicSummary(topic, context) {
     const categoryId = toNumberOrNull(
         topic?.category_id ?? topic?.category?.id,
@@ -763,7 +766,7 @@ function normalizeTopicSummary(topic, context) {
         lastReadPostNumber,
         highestPostNumber,
         isUnread: unreadCount > 0 || topic?.unread === true,
-        isNew: Boolean(topic?.unseen || toCount(topic?.new_posts) > 0),
+        isNew: hasNewTopicMarker(topic),
         pinned: statuses.pinned,
         pinnedGlobally: statuses.pinnedGlobally,
         closed: statuses.closed,
@@ -2688,7 +2691,7 @@ export async function fetchHarborInboxUnreadCount(
 }
 
 /**
- * 論壇 Tab 角標用：計算指定時間後新建立的話題數。
+ * 論壇 Tab 角標只計算指定時間後仍未看過的新話題。訪客的閱讀狀態由本機處理。
  * 首次建立基準時只讀取第一頁；既有基準最多掃描 10 頁、計算 100 個新話題。
  */
 export async function fetchHarborForumBadgeSnapshot({
@@ -2738,7 +2741,12 @@ export async function fetchHarborForumBadgeSnapshot({
                 hasValidSince &&
                 Number.isFinite(createdTimestamp) &&
                 createdTimestamp > sinceTimestamp &&
-                topicId != null
+                topicId > 0 &&
+                (publicOnly || (
+                    !toCount(topic?.last_read_post_number) &&
+                    topic?.unseen !== false && hasNewTopicMarker(topic)
+                )) &&
+                newTopicIds.size < 100
             ) {
                 newTopicIds.add(topicId);
             }
@@ -2765,7 +2773,7 @@ export async function fetchHarborForumBadgeSnapshot({
             latestTimestamp == null
                 ? ''
                 : new Date(latestTimestamp).toISOString(),
-        topicCount: Math.min(100, newTopicIds.size),
+        topicIds: [...newTopicIds],
     };
 }
 

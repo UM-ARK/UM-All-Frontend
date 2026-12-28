@@ -333,6 +333,7 @@ const HarborTopicDetail = ({
         loadTopic,
         posts,
         requestedPostNumber: sentReply?.number ?? requestedPostNumber,
+        sessionGeneration,
         sessionStatusRef,
         setIsLoadingNext,
         setTopic,

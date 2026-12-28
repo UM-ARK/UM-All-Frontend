@@ -25,6 +25,7 @@ import { fetchHarborTopicList, harborTopicPrefetch, HARBOR_TOPIC_NOTIFICATION_LE
 import { readManualUnread, useManualUnread } from '../../../../utils/harbor/harborManualUnread';
 import {
     fetchHarborQueryCache,
+    invalidateHarborQueryCache,
     patchHarborQueryCache,
     readHarborQueryCache,
     setHarborQueryNamespaceLimit,
@@ -108,8 +109,14 @@ const fetchTopicListPage = async source => {
 const FeedSeparator = ({ trailingItem }) =>
     trailingItem?.isHarborRecommendation ? null : <HarborTopicSeparator />;
 
+const applyTopicMarkers = (items, markers) => markers.size
+    ? items.map(item => markers.has(item.id)
+        ? {...item, isNew: markers.get(item.id)} : item)
+    : items;
+
 const HarborTopicList = ({
     source,
+    forumBadge,
     navigation,
     ListHeaderComponent,
     contentContainerStyle,
@@ -146,6 +153,11 @@ const HarborTopicList = ({
     const isVisible = isActive && isScreenFocused;
     const isVisibleRef = useRef(isVisible);
     isVisibleRef.current = isVisible;
+    const forumBadgeRef = useRef(null);
+    forumBadgeRef.current = isVisible ? forumBadge : null;
+    const topicMarkers = useRef(new Map());
+    const listRef = useRef(null);
+    const scrollToNewTopics = useRef(false);
     const controllerRef = useRef(null);
     const requestGenerationRef = useRef(0);
     const firstPageLoadingRef = useRef(false);
@@ -172,6 +184,7 @@ const HarborTopicList = ({
     const [clock, setClock] = useState(() => Date.now());
     const sourceKey = getHarborTopicSourceKey(source);
     const isSessionReady = status !== 'restoring' && status !== 'authorizing';
+    const pendingBadge = isVisible && isSessionReady && forumBadge?.pending ? forumBadge : null;
     const { onTopicClick, ...topicViewability } = usePublicTopicStats('harbor_list', isActive && isSessionReady);
     const supportsRecommendations =
         status === 'signedIn' &&
@@ -226,7 +239,8 @@ const HarborTopicList = ({
     }, []);
 
     const loadFirstPage = useCallback(
-        async ({ refresh = false, showIndicator = refresh } = {}) => {
+        async ({ refresh = false, showIndicator = refresh, forBadge = false } = {}) => {
+            const badge = forumBadgeRef.current;
             const errorScope =
                 refresh || itemsRef.current.length > 0 ? 'refresh' : 'initial';
             const activeRateLimit = getActiveRateLimit();
@@ -244,7 +258,7 @@ const HarborTopicList = ({
                 setIsRefreshing(false);
                 return;
             }
-            if (firstPageLoadingRef.current) {
+            if (firstPageLoadingRef.current && !forBadge) {
                 if (showIndicator) {
                     setIsRefreshing(true);
                 }
@@ -268,6 +282,10 @@ const HarborTopicList = ({
             setFirstPageError(null);
 
             try {
+                if (badge?.pending) {
+                    // 強制刷新也會共用進行中的請求，先取消進入論壇前發出的舊請求。
+                    invalidateHarborQueryCache(activeCacheKeyRef.current, {cancelInFlight: true});
+                }
                 // 同步開始取推薦，首批只採用已到達的快取，避免稍後插入話題令列表跳動。
                 if (supportsRecommendations) {
                     void fetchHarborRecommendationCandidates(sessionGeneration).catch(() => {});
@@ -280,7 +298,7 @@ const HarborTopicList = ({
                         signal,
                     }),
                     {
-                        force: refresh,
+                        force: refresh || !!badge?.pending,
                         freshMs: TOPIC_LIST_CACHE_FRESH_MS,
                         namespace: TOPIC_LIST_CACHE_NAMESPACE,
                         staleMs: TOPIC_LIST_CACHE_STALE_MS,
@@ -301,10 +319,17 @@ const HarborTopicList = ({
                     ...itemsRef.current,
                     ...recommendationItemsRef.current,
                 ];
-                const nextItems = reconcileHarborTopicListItems(
+                const reconciled = reconcileHarborTopicListItems(
                     result.items,
                     localReadItems,
                 );
+                const currentBadge = badge && badge === forumBadgeRef.current ? badge : null;
+                // 訪客沒有伺服器紅點。已從其他入口看過的帖子亦可能仍在等待 timings 寫入。
+                const markers = new Map();
+                currentBadge?.guestTopicIds?.forEach(id => markers.set(id, true));
+                currentBadge?.readTopicIds?.forEach(id => markers.set(id, false));
+                topicMarkers.current = markers;
+                const nextItems = applyTopicMarkers(reconciled, markers);
                 replaceItems(nextItems);
                 lastListLoadAtRef.current = Date.now();
                 replaceRecommendationItems(
@@ -325,6 +350,10 @@ const HarborTopicList = ({
                 setLoadMoreError(null);
                 clearRateLimit();
                 onCapabilities?.(result.capabilities);
+                if (currentBadge && (refresh || currentBadge.pending || errorScope === 'initial')) {
+                    scrollToNewTopics.current = currentBadge.pending;
+                    currentBadge.onLatestLoaded(nextItems);
+                }
                 if (isVisibleRef.current) {
                     logHarborOperation('topic_list_load', 'success', { stage: errorScope });
                 }
@@ -416,10 +445,10 @@ const HarborTopicList = ({
             setNextPage(cachedResult.nextPage);
             setIsLoading(false);
             onCapabilities?.(cachedResult.capabilities);
-            if (
+            if (!forumBadgeRef.current?.pending && (
                 !freshResult ||
                 (supportsRecommendations && !cachedRecommendationResult)
-            ) {
+            )) {
                 loadFirstPage({
                     refresh: !freshResult,
                     showIndicator: false,
@@ -431,7 +460,9 @@ const HarborTopicList = ({
             setHasMore(false);
             setNextPage(null);
             setIsLoading(true);
-            loadFirstPage();
+            if (!forumBadgeRef.current?.pending) {
+                loadFirstPage();
+            }
         }
 
         return () => {
@@ -451,7 +482,14 @@ const HarborTopicList = ({
     ]);
 
     useEffect(() => {
-        return subscribeHarborTopicUpdates((topicId, patch) => {
+        topicMarkers.current.clear();
+        return subscribeHarborTopicUpdates((topicId, patch, generation) => {
+            if (generation != null && generation !== sessionGeneration) {
+                return;
+            }
+            if (patch.isNew === false) {
+                topicMarkers.current.delete(topicId);
+            }
             const { reloadLists, removeFromLists, ...itemPatch } = patch;
             const stopWatching = sourceRef.current.filter === 'watching' &&
                 itemPatch.notificationLevel != null &&
@@ -479,12 +517,12 @@ const HarborTopicList = ({
                     : updatedRecommendations.filter(isHarborRecommendationCandidate),
             );
             // 發帖／刪帖等需重排時刷新當前列表；指定保留列表的頁面則等待手動刷新或超時
-            if (reloadLists && isVisible && !preserveItemsUntilRefresh) {
+            if (reloadLists && isVisibleRef.current && !preserveItemsUntilRefresh) {
                 loadFirstPage({ refresh: true, showIndicator: false });
             }
         });
     }, [
-        isVisible,
+        sessionGeneration,
         loadFirstPage,
         preserveItemsUntilRefresh,
         replaceItems,
@@ -492,7 +530,9 @@ const HarborTopicList = ({
     ]);
 
     useEffect(() => {
-        if (
+        if (pendingBadge) {
+            loadFirstPage({ refresh: true, showIndicator: false, forBadge: true });
+        } else if (
             isVisible &&
             isSessionReady &&
             (!preserveItemsUntilRefresh ||
@@ -513,8 +553,16 @@ const HarborTopicList = ({
         isSessionReady,
         isVisible,
         loadFirstPage,
+        pendingBadge,
         preserveItemsUntilRefresh,
     ]);
+
+    useEffect(() => {
+        if (scrollToNewTopics.current) {
+            scrollToNewTopics.current = false;
+            listRef.current?.scrollToOffset({offset: 0, animated: false});
+        }
+    }, [items]);
 
     useEffect(() => {
         if (!rateLimit?.until || !isVisible) {
@@ -612,7 +660,10 @@ const HarborTopicList = ({
                 const seenIds = new Set(itemsRef.current.map(item => item.id));
                 const nextItems = [
                     ...itemsRef.current,
-                    ...result.items.filter(item => !seenIds.has(item.id)),
+                    ...applyTopicMarkers(
+                        result.items.filter(item => !seenIds.has(item.id)),
+                        topicMarkers.current,
+                    ),
                 ];
                 replaceItems(nextItems);
                 setHasMore(result.hasMore);
@@ -788,6 +839,7 @@ const HarborTopicList = ({
                     watchingSwipe={watchingSwipe}
                     manualUnread={manualUnread?.has(item.id)}
                     userId={userId}
+                    sessionGeneration={sessionGeneration}
                     login={login}
                     prefetch={isSessionReady ? harborTopicPrefetch : undefined}
                     onPress={handleTopicPress}
@@ -804,6 +856,7 @@ const HarborTopicList = ({
             login,
             manualUnread,
             userId,
+            sessionGeneration,
             watchingSwipe,
             isSessionReady,
             isTopicPressAllowed,
@@ -1042,6 +1095,7 @@ const HarborTopicList = ({
 
     const list = (
         <TideAnimatedFlashList
+            ref={listRef}
             data={displayItems}
             {...topicViewability}
             scrollEnabled={scrollEnabled}

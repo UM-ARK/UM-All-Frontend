@@ -120,6 +120,7 @@ const useHarborTopicReading = ({
     loadTopic,
     posts,
     requestedPostNumber,
+    sessionGeneration,
     sessionStatusRef,
     setIsLoadingNext,
     setTopic,
@@ -128,6 +129,8 @@ const useHarborTopicReading = ({
     topicId,
 }) => {
     const pendingScrollRef = useRef(null);
+    const readingSession = useRef(sessionGeneration);
+    readingSession.current = sessionGeneration;
     const latestVisiblePostRef = useRef(0);
     const maxVisiblePostRef = useRef(0);
     const viewablePostsRef = useRef([]);
@@ -151,6 +154,9 @@ const useHarborTopicReading = ({
     }, [listRef]);
 
     const disposeTopicReading = useCallback(() => {
+        if (readingSession.current !== sessionGeneration) {
+            return;
+        }
         const latestTopic = latestTopicRef.current;
         const highest = Number(
             latestTopic?.highest_post_number ||
@@ -168,13 +174,18 @@ const useHarborTopicReading = ({
                 latestVisiblePostRef.current,
                 maxVisiblePostRef.current,
             );
-        if (lastPostNumber > 0 && latestTopic && Number(latestTopic.id) === Number(topicId)) {
-            recordCampusRead('harbor', topicId, lastPostNumber);
+        if (lastPostNumber <= 0 || !latestTopic || Number(latestTopic.id) !== Number(topicId)) {
+            return;
         }
-        if (
-            lastPostNumber > 0 &&
-            sessionStatusRef.current === 'signedIn'
-        ) {
+        recordCampusRead('harbor', topicId, lastPostNumber);
+        const createdAt = latestTopic.created_at;
+        if (sessionStatusRef.current === 'signedOut' || sessionStatusRef.current === 'expired') {
+            publishHarborTopicUpdate(topicId, {
+                isNew: false,
+                ...(createdAt ? {createdAt} : {}),
+            }, sessionGeneration);
+        }
+        if (sessionStatusRef.current === 'signedIn') {
             const now = Date.now();
             saveHarborTopicTimings(topicId, {
                 postNumber: lastPostNumber,
@@ -203,6 +214,7 @@ const useHarborTopicReading = ({
                     ? {}
                     : {highestPostNumber: readState.highestPostNumber}),
                 lastReadPostNumber: readState.lastReadPostNumber,
+                ...(createdAt ? {createdAt} : {}),
                 isNew: readState.isNew,
                 ...(readState.unreadCount == null
                     ? {}
@@ -214,7 +226,7 @@ const useHarborTopicReading = ({
                     ? {newContentType: null}
                     : {}),
                 // 保留樂觀已讀狀態，讓最新與未讀分頁立即同步
-            });
+            }, sessionGeneration);
             if (latestTopic) {
                 latestTopicRef.current = {
                     ...latestTopic,
@@ -226,7 +238,7 @@ const useHarborTopicReading = ({
                 };
             }
         }
-    }, [latestTopicRef, sessionStatusRef, topicId]);
+    }, [latestTopicRef, sessionGeneration, sessionStatusRef, topicId]);
 
     useFocusEffect(
         useCallback(() => {

@@ -27,6 +27,7 @@ import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentC
 import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import { HarborForumBadgeContext } from '../../../contexts/HarborForumBadgeContext';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import {
@@ -115,6 +116,7 @@ const HarborStickyToolbar = ({
 
 const HarborFeedPane = ({
     view,
+    forumBadge,
     navigation,
     onCapabilities,
     isTopicPressAllowed,
@@ -144,6 +146,7 @@ const HarborFeedPane = ({
         <View style={styles.feedPage}>
             <HarborTopicList
                 source={source}
+                forumBadge={forumBadge}
                 navigation={navigation}
                 preserveItemsUntilRefresh
                 onCapabilities={onCapabilities}
@@ -183,6 +186,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         refreshChatUnreadCount,
     } = useHarborSession();
     const isFocused = useIsFocused();
+    const forumBadge = useContext(HarborForumBadgeContext);
     const pagerRef = useRef(null);
     const blurTarget = useRef(null);
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
@@ -315,6 +319,20 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         }
         scrollY.setValue(Math.max(0, offset));
     }, [scrollY]);
+
+    const showNewTopics = isFocused && !searching && forumBadge?.pending;
+    useEffect(() => {
+        if (!showNewTopics || currentViewRef.current === 'latest') {
+            return;
+        }
+        const index = enabledViews.indexOf('latest');
+        if (index >= 0) {
+            currentViewRef.current = 'latest';
+            syncSearchScroll('latest');
+            setCurrentIndex(index);
+            pagerRef.current?.setPageWithoutAnimation(index);
+        }
+    }, [enabledViews, forumBadge?.press, showNewTopics, syncSearchScroll]);
 
     const handleCapabilities = useCallback(
         nextCapabilities => {
@@ -578,6 +596,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                             {mountedViews[view] ? (
                                 <HarborFeedPane
                                     view={view}
+                                    forumBadge={view === 'latest' ? forumBadge : null}
                                     navigation={navigation}
                                     onCapabilities={handleCapabilities}
                                     isTopicPressAllowed={isTopicPressAllowed}
