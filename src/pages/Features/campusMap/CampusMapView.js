@@ -9,11 +9,12 @@ import Text from '../../../components/AppText';
 import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
-import {ARK_HARBOR} from '../../../utils/pathMap';
 import {campusMapHtml, campusMapPalette} from './campusMapHtml';
 import {getPlaceName} from './places';
 
-const source = {html: campusMapHtml(ARK_HARBOR), baseUrl: `${ARK_HARBOR}/`};
+// 只給內嵌文件及 Blob Worker 一個獨立來源，不會向此網址發請求。
+const mapOrigin = 'https://campus-map.invalid';
+const source = {html: campusMapHtml(), baseUrl: `${mapOrigin}/`};
 const credits = [
     ['OpenFreeMap', 'https://openfreemap.org/'],
     ['© OpenMapTiles', 'https://openmaptiles.org/'],
@@ -22,7 +23,7 @@ const credits = [
 
 // 所有外鏈由原生署名按鈕開啟，WebView 只載入這個內嵌文件。
 const allowDocument = ({url}) =>
-    url === 'about:blank' || url === source.baseUrl || url === ARK_HARBOR;
+    url === 'about:blank' || url === source.baseUrl || url === mapOrigin;
 
 export default function CampusMapView({
     places, results, selected, location, route, focus, isEnglish,

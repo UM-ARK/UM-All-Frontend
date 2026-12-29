@@ -1,6 +1,7 @@
+import maplibre from '../../../static/campusMap/maplibre.json';
 import {localMapScript} from './localMapScript';
 
-// 地圖沿用 Harbor 的同源 MapLibre 資源。把主題與資料分開傳送，切換深淺色時保留視野。
+// 把主題與資料分開傳送，切換深淺色時保留視野。
 export function campusMapPalette(theme) {
     return {
         land: theme.bg_color,
@@ -23,15 +24,15 @@ export function campusMapPalette(theme) {
     };
 }
 
-export function campusMapHtml(origin) {
-    const assets = `${origin}/ark-maps/5.6.2/`;
+export function campusMapHtml() {
     return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' ${assets}; style-src 'unsafe-inline' ${assets}; worker-src ${assets} blob:; child-src ${assets} blob:; connect-src https://tiles.openfreemap.org blob:; img-src data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; child-src blob:; connect-src https://tiles.openfreemap.org blob:; img-src data: blob:">
+<style>${maplibre.css}</style>
 <style>
 html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;-webkit-user-select:none}
 #local{position:absolute;inset:0;width:100%;height:100%;touch-action:none;z-index:2}
@@ -53,6 +54,8 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
 <body>
 <div id="map"></div>
 <canvas id="local"></canvas>
+<script>${maplibre.script}
+</script>
 <script>
 (function(){
     const post = (type, id) => window.ReactNativeWebView.postMessage(JSON.stringify({type, id}));
@@ -81,29 +84,13 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         }
         post("offline",reason);
     }
-    function asset(tag,url) {
-        return new Promise((resolve,reject)=>{
-            const node = document.createElement(tag);
-            node.onload = resolve;
-            node.onerror = reject;
-            if (tag === "script") node.src = url;
-            else {node.rel="stylesheet";node.href=url;}
-            document.head.appendChild(node);
-        });
-    }
     async function loadOnline() {
         stage = "library";
         timer = setTimeout(()=>fallback(resourceError || stage+"-timeout"),15000);
         try {
-            await Promise.all([
-                asset("link","${assets}maplibre-gl.css"),
-                asset("script","${assets}maplibre-gl-csp.js")
-            ]);
-            if (stage === "offline") return;
             lib = window.maplibregl;
             if (!lib) return fallback("library");
             if (typeof lib.supported === "function" && !lib.supported()) return fallback("webgl");
-            lib.setWorkerUrl("${assets}maplibre-gl-csp-worker.js");
             stage = "tile-metadata";
             const response = await fetch("https://tiles.openfreemap.org/planet");
             if (!response.ok) throw new Error();
@@ -115,7 +102,7 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         } catch { fallback(stage); }
     }
     const empty = () => ({type:"FeatureCollection",features:[]});
-    const local = () => ({type:"geojson",data:empty()});
+    const geojsonSource = () => ({type:"geojson",data:empty()});
     const pair = p => [p.lng,p.lat];
     const points = list => ({
         type:"FeatureCollection",
@@ -248,7 +235,7 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
             attributionControl:false,renderWorldCopies:false,
             style:{version:8,glyphs:"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
                 sources:{planet,
-                    campus:local(),results:local(),walk:local()},layers:layers(colors)}
+                    campus:geojsonSource(),results:geojsonSource(),walk:geojsonSource()},layers:layers(colors)}
         });
         map.touchZoomRotate.disableRotation();
         map.keyboard?.disableRotation();

@@ -23,7 +23,7 @@
 
 ## 校園地圖
 
-[校園地點和步行路網](./src/static/campusMap/README.md)由 ARK ALL 整理，資料 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。這兩份衍生資料庫按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。地圖由 [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) 繪製，底圖使用 [OpenFreeMap](https://openfreemap.org/) 與 [OpenMapTiles](https://openmaptiles.org/)。
+[校園地點、步行路網及本機底圖](./src/static/campusMap/README.md)由 ARK ALL 整理，資料 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。這些衍生資料庫按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。App 隨附 [MapLibre GL JS 5.6.2](https://github.com/maplibre/maplibre-gl-js/tree/v5.6.2) 的程式、Worker 和樣式，版權及 [BSD-3-Clause 等授權原文](./src/static/campusMap/MapLibre-LICENSE.txt)隨附於 App。線上底圖使用 [OpenFreeMap](https://openfreemap.org/) 與 [OpenMapTiles](https://openmaptiles.org/)。
 
 ## 直接依賴
 

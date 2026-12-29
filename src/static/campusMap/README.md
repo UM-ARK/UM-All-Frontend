@@ -1,6 +1,6 @@
 # 校園地圖資料
 
-本目錄的地點及步行路網由 ARK 從 [OpenStreetMap](https://www.openstreetmap.org/copyright) 擷取及整理。兩份資料庫均按 [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，使用時請保留 © OpenStreetMap contributors 署名及授權連結。
+本目錄的地點、步行路網及本機底圖由 ARK 從 [OpenStreetMap](https://www.openstreetmap.org/copyright) 擷取及整理。三份資料庫均按 [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，使用時請保留 © OpenStreetMap contributors 署名及授權連結。
 
 - `places.json` 收錄地點、樓號、分類、位置說明、常規營業時間及澳大相關網站。分店以各自的 OSM 物件區分。建築物以外框中心或獨立標記定位，E21A 和 E21B 以所屬學院的位置作參考，無法指示課室或室內路線。營業時間未涵蓋所有假期及臨時安排。
 - `walking.json` 保存路點、可步行路段、梯級及已連接路網的樓宇入口。缺少入口資料的樓宇只能指示附近路段。
@@ -17,4 +17,14 @@
 python3 scripts/campusMap/places.py
 python3 scripts/campusMap/walking.py
 python3 scripts/campusMap/basemap.py
+```
+
+## 地圖引擎
+
+`maplibre.json` 隨 App 打包，含 MapLibre GL JS 標準版及 CSS。標準版在 WebView 內建立 Blob Worker。引擎啟動不需要 Harbor，線上圖磚及字形仍從 OpenFreeMap 取得。
+
+更新時，從 [npm 的 maplibre-gl 發行包](https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-5.6.2.tgz) 取得指定版本的壓縮檔，在專案根目錄執行以下指令，並同步更新第三方授權清單。
+
+```sh
+python3 scripts/campusMap/maplibre.py /path/to/maplibre-gl-5.6.2.tgz
 ```

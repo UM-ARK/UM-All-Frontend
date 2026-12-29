@@ -107,6 +107,11 @@ add('asset', 'OpenStreetMap', '', 'ODbL-1.0', [
     '© OpenStreetMap contributors\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\n\nCampus places and walking network adapted by ARK ALL under the Open Database License.\nhttps://github.com/UM-ARK/UM-All-Frontend/tree/HEAD/src/static/campusMap',
 ]);
 
+const mapAssets = path.join(root, 'src/static/campusMap');
+add('asset', 'MapLibre GL JS', require(path.join(mapAssets, 'maplibre.json')).version, 'BSD-3-Clause', [
+    read(path.join(mapAssets, 'MapLibre-LICENSE.txt')),
+]);
+
 const groups = ['asset', 'direct', 'indirect'];
 entries.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group)
     || a.name.localeCompare(b.name, 'en') || a.version.localeCompare(b.version, 'en'));
