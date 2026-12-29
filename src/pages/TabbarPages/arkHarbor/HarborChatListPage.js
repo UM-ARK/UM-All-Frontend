@@ -151,7 +151,7 @@ const HarborChatListPage = ({navigation}) => {
     const [isSettingsVisible, setIsSettingsVisible] = useState(false);
     const hasFocusedRef = useRef(false);
     const showState = !!accessReason || !chatChannels.length;
-    const transparentHeader = showState || isLiquidGlassSupported;
+    const transparentHeader = isLiquidGlassSupported;
 
     const findSomeone = useCallback(() => {
         if (startReason === 'privacy') {
@@ -292,10 +292,11 @@ const HarborChatListPage = ({navigation}) => {
                         onAction={showSettings ? findSomeone : refreshAccess}
                         title={t('暫時無法開始私聊')}
                     />
-                ) : isLoading ? (
+                ) : isLoading && !error ? (
                     <HarborChatState loading />
                 ) : error ? (
                     <HarborChatState
+                        busy={isLoading || isRefreshing}
                         actionLabel={t('重試')}
                         description={error}
                         icon="cloud-slash"

@@ -19,9 +19,8 @@ import {
     fetchHarborBadgesQuery,
     readHarborBadgesQuery,
 } from '../../../../utils/harbor/harborPageQueries';
-import {HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
+import {HarborFullState, HarborInlineRetry} from '../../arkHarbor/components/HarborListStates';
 import HarborBadgeIcon from '../components/HarborBadgeIcon';
-import {HarborBubbleListState, HarborListBackground} from '../../arkHarbor/components/HarborBubbleList';
 
 const LIST_TOP_PADDING = verticalScale(8);
 const ListSeparator = () => <View style={styles.separator} />;
@@ -62,13 +61,13 @@ const HarborBadgesPage = ({navigation}) => {
             } else if (!hasInitialBadgesRef.current) {
                 setIsLoading(true);
             }
-            setLoadError(false);
 
             try {
                 const nextBadges = await fetchHarborBadgesQuery(username, {
                     force: refresh,
                 });
                 if (!controller.signal.aborted) {
+                    setLoadError(false);
                     setBadges(nextBadges);
                     return true;
                 }
@@ -102,6 +101,7 @@ const HarborBadgesPage = ({navigation}) => {
             hasNextSessionBadges || Boolean(nextCachedBadges);
         hasInitialBadgesRef.current = hasInitialBadges;
         setBadges(initialBadges);
+        setLoadError(false);
         setIsLoading(!hasInitialBadges);
         loadBadges();
         return () => controllerRef.current?.abort();
@@ -138,7 +138,7 @@ const HarborBadgesPage = ({navigation}) => {
             .flatMap(year => badgesByYear.get(year));
     }, [badges, dateLocale, t]);
 
-    if (isLoading) {
+    if (isLoading && !loadError) {
         return (
             <View style={[styles.loading, {backgroundColor: theme.bg_color}]}>
                 <ActivityIndicator size="large" color={theme.themeColor} />
@@ -148,7 +148,6 @@ const HarborBadgesPage = ({navigation}) => {
 
     return (
         <View style={[styles.container, {backgroundColor: theme.bg_color}]}>
-            {!badges.length ? <HarborListBackground headerHeight={headerHeight} /> : null}
             <TideFlashList
                 data={badgeRows}
                 keyExtractor={item => item.id}
@@ -240,7 +239,9 @@ const HarborBadgesPage = ({navigation}) => {
                     ) : null
                 }
                 ListEmptyComponent={
-                    <HarborBubbleListState
+                    <HarborFullState
+                        fillList
+                        busy={isLoading || isRefreshing}
                         icon={
                             loadError
                                 ? 'cloud-slash'
@@ -262,7 +263,7 @@ const HarborBadgesPage = ({navigation}) => {
                         }
                         actionLabel={loadError ? t('重試') : undefined}
                         onAction={
-                            loadError ? () => loadBadges() : undefined
+                            loadError ? () => loadBadges({refresh: true}) : undefined
                         }
                     />
                 }

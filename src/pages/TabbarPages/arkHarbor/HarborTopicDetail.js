@@ -311,7 +311,7 @@ const HarborTopicDetail = ({
         }
     }, [harborUser?.id, loadedTopicId, sessionStatus, t, topicId]));
 
-    const showingPreview = isLoading && !topic && !openingWiki;
+    const showingPreview = isLoading && !errorMessage && !topic && !openingWiki;
     const reducedMotion = useAppReducedMotion();
     const [awaitingFirstPost, setAwaitingFirstPost] = useState(showingPreview && !reducedMotion);
     const displayPosts = useMemo(() => showingPreview && previewPost ? [previewPost] : listData,
@@ -1462,7 +1462,7 @@ const HarborTopicDetail = ({
         backgroundColor: useBubbles ? theme.harborWallpaper.right : white,
     }];
 
-    if (isLoading && !topic && openingWiki) {
+    if (isLoading && !errorMessage && !topic && openingWiki) {
         return (
             <HarborTopicDetailSkeleton
                 topInset={topInset}
@@ -1474,16 +1474,18 @@ const HarborTopicDetail = ({
 
     if (!topic && !showingPreview) {
         return (
-            <View style={[styles.page, { backgroundColor: theme.harborWallpaper.right }]}>
-                <HarborBubbleBackground />
+            <View style={[styles.page, { backgroundColor: openingWiki ? white : theme.harborWallpaper.right }]}>
+                {!openingWiki ? <HarborBubbleBackground /> : null}
                 <ScrollView contentContainerStyle={[styles.centeredPage, { paddingTop: topInset }]}
                     contentInsetAdjustmentBehavior="never">
                     <HarborFullState
+                        bubble={!openingWiki}
+                        busy={isLoading}
                         icon="warning-circle"
                         title={t('暫時無法顯示帖子')}
                         description={errorMessage || t('請稍後再試')}
                         actionLabel={t('重新載入')}
-                        onAction={() => loadTopic()}
+                        onAction={() => loadTopic({ retry: true })}
                         secondaryLabel={Number.isInteger(topicId) && topicId > 0 ? t('在 Harbor 開啟') : undefined}
                         onSecondaryAction={openOriginalTopic}
                     />

@@ -810,6 +810,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             <>
                 {settingsModal}
                 <HarborChatState
+                    channel
                     actionLabel={t('返回私聊列表')}
                     description={getHarborChatNotice(t, accessReason) || error}
                     icon="lock"
@@ -820,10 +821,10 @@ const HarborChatChannelPage = ({navigation, route}) => {
         );
     }
 
-    if (isLoading && messages.length === 0) {
+    if (isLoading && !error && messages.length === 0) {
         return (
             <>
-                <HarborChatState loading />
+                <HarborChatState channel loading />
                 {settingsModal}
             </>
         );
@@ -901,6 +902,8 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         <View style={[StyleSheet.absoluteFill, {top: headerHeight, bottom: composerHeight}]}>
                             <HarborChatState
                                 embedded
+                                channel
+                                busy={isLoading}
                                 actionLabel={t('重試')}
                                 description={error}
                                 icon="cloud-slash"

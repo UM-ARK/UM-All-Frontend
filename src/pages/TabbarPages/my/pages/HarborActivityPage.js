@@ -116,7 +116,6 @@ const HarborActivityPage = ({
                     setIsLoading(true);
                 }
             }
-            setLoadError(false);
 
             try {
                 const result = await fetchHarborActivityQuery(
@@ -128,6 +127,7 @@ const HarborActivityPage = ({
                 if (controller.signal.aborted) {
                     return;
                 }
+                setLoadError(false);
                 setItems(kind === 'bookmarks'
                     ? result.items.filter(item => !removedBookmarks.current.has(item.id))
                     : result.items);
@@ -171,6 +171,7 @@ const HarborActivityPage = ({
                 : cachedResult?.nextOffset || 0,
         );
         setIsLoading(!cachedResult);
+        setLoadError(false);
         loadFirstPage();
         return () => {
             requestGenerationRef.current += 1;
@@ -393,7 +394,7 @@ const HarborActivityPage = ({
                 showBubbles && {paddingTop: headerHeight},
                 {backgroundColor},
             ]}>
-            {!embedded && (showBubbles || !items.length) ? <HarborListBackground headerHeight={headerHeight} /> : null}
+            {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
             <TideFlashList
                 data={items}
                 extraData={showBubbles ? items : undefined}
@@ -437,6 +438,8 @@ const HarborActivityPage = ({
                 }
                 ListEmptyComponent={
                     <HarborBubbleListState
+                        bubble={showBubbles}
+                        busy={isRefreshing}
                         compact={embedded}
                         icon={loadError ? 'cloud-slash' : emptyIcon}
                         title={
@@ -462,7 +465,7 @@ const HarborActivityPage = ({
                                 )
                         }
                         actionLabel={loadError ? t('重試') : undefined}
-                        onAction={loadError ? () => loadFirstPage() : undefined}
+                        onAction={loadError ? () => loadFirstPage({refresh: true}) : undefined}
                     />
                 }
                 ListFooterComponent={

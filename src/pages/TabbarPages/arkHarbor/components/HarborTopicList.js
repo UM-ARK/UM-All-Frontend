@@ -55,7 +55,6 @@ import {
     HarborInlineRetry,
     HarborTopicSkeleton,
 } from './HarborListStates';
-import HarborBubbleBackground from '../topicDetail/HarborBubbleBackground';
 import HarborTopicMenu from './HarborTopicMenu';
 import {
     HarborTopicSeparator,
@@ -276,10 +275,12 @@ const HarborTopicList = ({
                 setIsRefreshing(true);
             }
             if (itemsRef.current.length === 0) {
-                setIsLoading(true);
+                // 空列表下拉時保留原畫面，重試則只讓按鈕顯示進度。
+                if (!refresh || firstPageErrorRef.current) {setIsLoading(true);}
+            } else {
+                setFirstPageError(null);
             }
             firstPageErrorRef.current = null;
-            setFirstPageError(null);
 
             try {
                 if (badge?.pending) {
@@ -330,6 +331,7 @@ const HarborTopicList = ({
                 currentBadge?.readTopicIds?.forEach(id => markers.set(id, false));
                 topicMarkers.current = markers;
                 const nextItems = applyTopicMarkers(reconciled, markers);
+                setFirstPageError(null);
                 replaceItems(nextItems);
                 lastListLoadAtRef.current = Date.now();
                 replaceRecommendationItems(
@@ -1046,6 +1048,7 @@ const HarborTopicList = ({
                         : t('重新載入')
             }
             actionDisabled={firstPageRateLimited && cooldownActive}
+            busy={isLoading || isRefreshing}
             onAction={
                 needsLogin
                     ? () =>
@@ -1067,9 +1070,9 @@ const HarborTopicList = ({
         />
     );
 
-    if (isLoading && items.length === 0) {
+    if (isLoading && !firstPageError && items.length === 0) {
         return (
-            <Skeleton fullPage>
+            <Skeleton fullPage style={{ backgroundColor: theme.harbor_bg_color }}>
                 <AnimatedFlashList
                     data={SKELETON_ITEMS}
                     numColumns={isTwoColumn ? 2 : 1}
@@ -1093,7 +1096,7 @@ const HarborTopicList = ({
         );
     }
 
-    const list = (
+    return (
         <TideAnimatedFlashList
             ref={listRef}
             data={displayItems}
@@ -1133,13 +1136,6 @@ const HarborTopicList = ({
             onEndReachedThreshold={0.35}
             drawDistance={700}
         />
-    );
-
-    return (
-        <>
-            {!displayItems.length ? <HarborBubbleBackground /> : null}
-            {list}
-        </>
     );
 };
 

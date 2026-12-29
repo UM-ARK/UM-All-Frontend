@@ -332,6 +332,7 @@ const useHarborTopicData = ({
             refresh = false,
             force = refresh,
             preserveReading = false,
+            retry = false,
         } = {}) => {
             const requestGeneration = ++requestGenerationRef.current;
             const requestSessionStatus = sessionStatusRef.current;
@@ -366,7 +367,7 @@ const useHarborTopicData = ({
             } else if (!staleTopic) {
                 setIsLoading(true);
             }
-            setErrorMessage('');
+            if (!retry || staleTopic) {setErrorMessage('');}
 
             if (!Number.isInteger(topicId) || topicId <= 0) {
                 setErrorMessage(t('帖子地址無效'));
@@ -418,6 +419,7 @@ const useHarborTopicData = ({
                     return;
                 }
                 logHarborOperation('topic_load', 'success', {stage});
+                setErrorMessage('');
                 setTopicSessionStatus(requestSessionStatus);
 
                 if (refresh) {

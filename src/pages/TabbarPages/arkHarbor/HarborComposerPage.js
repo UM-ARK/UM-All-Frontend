@@ -40,7 +40,6 @@ import {
     MARKDOWN_BASIC_SYNTAX_URL,
 } from '../../../utils/pathMap';
 import {HarborFullState} from './components/HarborListStates';
-import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 import HarborComposerForm from './composer/HarborComposerForm';
 import HarborProEditorForm from './composer/HarborProEditorForm';
 import HarborReplyComposerForm, {
@@ -746,7 +745,7 @@ const HarborComposerPage = ({route, navigation}) => {
             actionLabel: t('登入 Harbor'),
             onAction: handleLogin,
         };
-    } else if (isLoading || isDraftLoading) {
+    } else if (!loadError && (isLoading || isDraftLoading)) {
         state = {
             description: isEdit ? t('正在載入貼文…') : t('正在準備編輯器…'),
             loading: true,
@@ -757,7 +756,8 @@ const HarborComposerPage = ({route, navigation}) => {
             title: t('編輯器載入失敗'),
             description: loadError,
             actionLabel: t('重試'),
-            onAction: () => loadComposerData(),
+            onAction: () => loadComposerData({retry: true}),
+            busy: isLoading,
             actionDisabled: isRetryBlocked,
         };
     }
@@ -771,9 +771,11 @@ const HarborComposerPage = ({route, navigation}) => {
                 />
             );
         }
+        const preparingProEditor = useProEditor || (isEdit && (
+            route.params?.isEncyclopediaFirstPost || route.params?.isWikiPost
+        ));
         return (
-            <View style={{flex: 1, backgroundColor: theme.harborWallpaper.right}}>
-                <HarborBubbleBackground />
+            <View style={{flex: 1, backgroundColor: preparingProEditor ? theme.white : theme.bg_color}}>
                 <ScrollView
                     contentContainerStyle={[
                         styles.centeredState,

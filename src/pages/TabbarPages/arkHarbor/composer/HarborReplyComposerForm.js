@@ -41,7 +41,7 @@ export const HarborReplyComposerState = ({onClose, ...state}) => {
                     {bottom: Math.max(insets.bottom, verticalScale(16))},
                 ]}
                 contentInsetAdjustmentBehavior="never">
-                <HarborFullState compact {...state} />
+                <HarborFullState bubble compact {...state} />
             </ScrollView>
         </View>
     );

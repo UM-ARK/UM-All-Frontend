@@ -134,6 +134,7 @@ export const HarborBubbleListState = ({ icon, ...props }) => {
     return (
         <HarborFullState
             fillList
+            bubble
             {...props}
             icon={cleared ? undefined : icon}
             illustration={cleared ? (
