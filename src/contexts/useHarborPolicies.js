@@ -2,6 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Alert, AppState} from 'react-native';
 import {randomUUID} from 'expo-crypto';
 import {useTranslation} from 'react-i18next';
+import Toast from 'react-native-simple-toast';
 
 import {fetchPolicies, submitPolicy} from '../utils/harbor/harborPolicies';
 import {ARK_HARBOR_LOCAL, HARBOR_POLICIES_URI} from '../utils/pathMap';
@@ -9,6 +10,7 @@ import {getLocalStorage, setLocalStorageSilently} from '../utils/storageKits';
 import {trigger} from '../utils/trigger';
 
 const EMPTY = {documents: [], pendingIds: [], records: []};
+const RETRY_DELAYS = [5000, 15000, 60000];
 const NOTICE_KEY = ARK_HARBOR_LOCAL ? 'policy_notice_local' : 'policy_notice';
 const REVIEW_KEY = (ARK_HARBOR_LOCAL ? 'policy_review_local' : 'policy_review') +
     (HARBOR_POLICIES_URI ? '_account' : '_public');
@@ -25,6 +27,17 @@ function matchingChoices(snapshot, choices) {
             choice.version === doc.version && choice.action === doc.action));
 }
 
+function loadFailureMessage(error, t) {
+    const status = error.response?.status;
+    if (status === 401 || status === 403) return t('未能核實 Harbor 登入身份，請重新登入。');
+    if (error.response?.data?.error === 'harbor_unavailable') return t('harbor:Harbor 服務暫時無法使用，請稍後再試。');
+    if (status >= 500) return t('協議服務暫時無法使用，請稍後再試。');
+    if (status === 408 || ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) {
+        return t('未能連接協議服務，請檢查網絡後再試。');
+    }
+    return t('未能載入協議，請稍後再試。');
+}
+
 // 憑證只在會話提供者內使用。切換身份或語言時，取消舊請求並丟棄舊畫面。
 export default function useHarborPolicies(status, generation, credentialsRef, generationRef, loginChoicesRef) {
     const {i18n, t} = useTranslation('common');
@@ -38,6 +51,8 @@ export default function useHarborPolicies(status, generation, credentialsRef, ge
     const eventIds = useRef(new Map());
     const snapshot = current.snapshot;
     const blocked = enabled && signedIn && (!snapshot || snapshot.pendingIds.length > 0);
+    const reviewLabel = snapshot?.pendingIds.length ? t('查看協議更新') :
+        current.failed ? t('重新檢查協議') : t('協議及確認紀錄');
 
     const canSkipLoginReview = useCallback(async () => {
         const versions = await getLocalStorage(REVIEW_KEY);
@@ -78,11 +93,15 @@ export default function useHarborPolicies(status, generation, credentialsRef, ge
         const credentials = signedIn ? credentialsRef.current : null;
         if (signedIn && !credentials) return;
         const valid = () => !controller.signal.aborted && generationRef.current === generation;
-        setState(previous => ({
-            ...(previous.scope === scope ? previous : {}),
-            scope, loading: true, busy: false, failed: false,
-            visible: manual || (previous.scope === scope && previous.visible),
-        }));
+        setState(previous => {
+            const last = previous.scope === scope ? previous : {};
+            // 靜默重試時保留手動入口，避免「我的」反覆切換至載入畫面。
+            if (!manual && !afterSubmit && last.failed && !last.visible) return previous;
+            return {
+                ...last, scope, loading: true, busy: false, failed: false, failureMessage: null,
+                visible: manual || !!last.visible,
+            };
+        });
         let savingLoginChoices = false;
         try {
             let next = await fetchPolicies(credentials, language, controller.signal);
@@ -111,29 +130,31 @@ export default function useHarborPolicies(status, generation, credentialsRef, ge
                 const versions = reviewVersions(next.documents);
                 if (versions) void setLocalStorageSilently(REVIEW_KEY, versions);
             }
-            // 一般通知只在此裝置提醒，不能作為接受紀錄，也不影響登入。
+            // 一般通知只在設定頁標示，只有新出現的待確認文件會自動打開。
             const notice = next.documents.filter(doc => doc.action === 'notice').map(doc => doc.id).sort().join(',');
             const showNotice = signedIn && !!notice && notice !== await getLocalStorage(NOTICE_KEY);
             if (!valid()) return;
             setState(previous => ({
-                scope, snapshot: next, notice,
-                visible: afterSubmit ? !!next.pendingIds.length :
-                    previous.visible || showNotice || (!!next.pendingIds.length &&
-                        next.pendingIds.some(id => !previous.snapshot?.pendingIds.includes(id))),
+                scope, snapshot: next, notice: showNotice ? notice : '',
+                visible: !controller.dismissed && (afterSubmit ? !!next.pendingIds.length :
+                    previous.visible || (signedIn && next.pendingIds.some(id => !previous.snapshot?.pendingIds.includes(id)))),
             }));
         } catch (error) {
             if (!valid()) return;
             // 未能核實本次登入的待確認版本時，重試只重新查詢，不在背景補交。
             if (loginChoicesRef.current?.generation === generation) loginChoicesRef.current = null;
             // 舊後端沒有這組路由時沿用原有登入，不將斷線或已知待確認當作已完成。
-            const unsupported = !savingLoginChoices && !afterSubmit && error.response?.status === 404;
+            const status = error.response?.status;
+            const unsupported = !savingLoginChoices && !afterSubmit && status === 404;
+            const retryable = !status || status === 408 || status >= 500;
+            const failureMessage = loadFailureMessage(error, t);
             setState(previous => ({
-                ...previous, loading: false, failed: true,
-                visible: previous.visible || (signedIn && !unsupported && !previous.snapshot),
+                ...previous, loading: false, failed: true, failureMessage,
+                retryCount: retryable ? (previous.retryCount ?? 0) + 1 : 0,
                 snapshot: previous.snapshot ?? (unsupported ? EMPTY : null),
             }));
-            if (manual || afterSubmit || savingLoginChoices) {
-                Alert.alert(t('未能載入協議，請稍後再試。'));
+            if (!controller.dismissed && (manual || afterSubmit || savingLoginChoices)) {
+                Toast.show(failureMessage);
             }
         } finally {
             if (request.current === controller) request.current = null;
@@ -160,6 +181,16 @@ export default function useHarborPolicies(status, generation, credentialsRef, ge
             request.current = null;
         };
     }, [enabled, generation, loginChoicesRef, refresh, signedIn]);
+
+    // 只在前台、尚未取得本人紀錄時有限次重試。回到前台及手動開啟仍可立即查詢。
+    useEffect(() => {
+        const delay = RETRY_DELAYS[current.retryCount - 1];
+        if (!signedIn || snapshot || current.visible || !current.failed || !delay) return;
+        const timer = setTimeout(() => {
+            if (AppState.currentState === 'active' && !request.current) void refresh();
+        }, delay);
+        return () => clearTimeout(timer);
+    }, [current.failed, current.retryCount, current.visible, refresh, signedIn, snapshot]);
 
     const submit = useCallback(async (choices, logout) => {
         const credentials = credentialsRef.current;
@@ -204,10 +235,11 @@ export default function useHarborPolicies(status, generation, credentialsRef, ge
 
     const open = useCallback(() => refresh(true), [refresh]);
     const close = useCallback(() => {
+        if (request.current) request.current.dismissed = true;
         if (signedIn && current.notice) void setLocalStorageSilently(NOTICE_KEY, current.notice);
-        setState(previous => ({...previous, visible: false}));
+        setState(previous => ({...previous, visible: false, notice: ''}));
     }, [signedIn, current.notice]);
     return useMemo(() => ({
-        enabled, blocked, ...(state.scope === scope ? state : {}), open, close, submit, canSkipLoginReview,
-    }), [enabled, blocked, state, scope, open, close, submit, canSkipLoginReview]);
+        enabled, blocked, reviewLabel, ...(state.scope === scope ? state : {}), open, close, submit, canSkipLoginReview,
+    }), [enabled, blocked, reviewLabel, state, scope, open, close, submit, canSkipLoginReview]);
 }

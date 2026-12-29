@@ -426,7 +426,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         }
     }, [login, policies.blocked, policies.open, status, t]);
 
-    const sessionLabel = policies.blocked ? t('common:查看協議更新') :
+    const sessionLabel = policies.blocked ? policies.reviewLabel :
         status === 'restoring'
             ? t('正在同步…')
             : status === 'authorizing'

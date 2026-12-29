@@ -507,6 +507,7 @@ const SettingPage = ({ navigation }) => {
                 iconColor: green.foreground,
                 ...label('common:協議及確認紀錄',
                     '私隱 隱私 privacy', 'setting:User Agreement'),
+                subtitle: policies.notice ? t('common:條款與政策有更新') : undefined,
                 onPress: policies.open,
             },
         ]],

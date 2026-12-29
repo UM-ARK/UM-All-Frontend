@@ -184,7 +184,8 @@ const MyScreen = ({ navigation }) => {
         }
     };
 
-    const harborError = error ? (
+    const policyError = policies.blocked && !policies.snapshot && policies.failureMessage;
+    const harborError = policyError || error ? (
         <View
             style={[
                 styles.harborError,
@@ -198,14 +199,14 @@ const MyScreen = ({ navigation }) => {
                     styles.harborErrorText,
                     { color: theme.black.second },
                 ]}>
-                {error.code === 'HARBOR_SESSION_EXPIRED'
+                {policyError || (error.code === 'HARBOR_SESSION_EXPIRED'
                     ? t('Harbor 登入已失效，請重新登入。', {
                         ns: 'my',
                     })
                     : t(
                         '無法完成 Harbor 操作，請稍後再試。',
                         { ns: 'my' },
-                    )}
+                    ))}
             </Text>
         </View>
     ) : null;
@@ -289,7 +290,7 @@ const MyScreen = ({ navigation }) => {
                             }
                         />
                     ) : policies.blocked && !policies.loading ? (
-                        <SheetActionButton label={t('查看協議更新')} onPress={policies.open} />
+                        <SheetActionButton label={policies.reviewLabel} onPress={policies.open} />
                     ) : status === 'restoring' ? (
                         <HarborRestoringState />
                     ) : (
