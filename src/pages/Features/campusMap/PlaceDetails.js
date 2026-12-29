@@ -15,7 +15,7 @@ import {
 } from '../../../utils/pathMap';
 import Icon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {getHoursToday} from './hours';
-import {getPlaceName, PLACES} from './places';
+import {getPlaceName} from './places';
 import {formatDistance, placeInfo, PlaceRow} from './PlaceList';
 import PlaceService from './PlaceService';
 import OutletNotice from './OutletNotice';
@@ -45,7 +45,7 @@ function Link({label, icon, onPress, selected}) {
 }
 
 export default function PlaceDetails({
-    place, active, navigation, position, english, now, saved, canSave, onSave,
+    place, places, active, navigation, position, english, now, saved, canSave, onSave,
     onSelect, onClose, onWalk, onExternalNav, onChangeOrigin, onStop, onShowRoute,
     walking, origin, avoidSteps, toggleSteps, openWeb,
 }) {
@@ -55,13 +55,14 @@ export default function PlaceDetails({
     const title = getPlaceName(place, english);
     const description = placeInfo(place, english, t);
     const hours = getHoursToday(place.hours, now);
+    const isOutlet = place.category === 'food' || place.category === 'shop';
     const mapUrl = UM_MAP_DIRECTIONS + encodeURIComponent([place.lng, place.lat].join(','));
     const isPin = place.id === 'harbor-point';
     const nearby = useMemo(() => {
         if (!place.code) return [];
-        return PLACES.filter(item => item.id !== place.id && item.code === place.code &&
+        return places.filter(item => item.id !== place.id && item.code === place.code &&
             (place.isBuilding ? !item.isBuilding : item.isBuilding));
-    }, [place]);
+    }, [place, places]);
     const website = /^https:\/\/(?:[\w-]+\.)*um\.edu\.mo(?:\/|$)/i.test(place.website || '') ? place.website : '';
     const summary = origin
         ? t('由 {{start}} 出發', {start: origin === 'gps' ? t('我的位置') : getPlaceName(origin, english)})
@@ -114,8 +115,11 @@ export default function PlaceDetails({
                     {' · '}{t('只供參考')}
                 </Text>
             )}
+            {isOutlet && !hours && (
+                <Text style={[styles.note, {color: theme.black.second}]}>{t('營業時間未明')}</Text>
+            )}
             <PlaceService place={place} active={active} navigation={navigation} />
-            {(place.category === 'food' || place.category === 'shop') && (
+            {isOutlet && (
                 <OutletNotice place={place} active={active} navigation={navigation} />
             )}
             <View style={styles.links}>

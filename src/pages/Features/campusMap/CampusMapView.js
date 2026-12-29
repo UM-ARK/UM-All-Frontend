@@ -26,6 +26,7 @@ const allowDocument = ({url}) =>
     url === 'about:blank' || url === source.baseUrl || url === mapOrigin;
 
 export default function CampusMapView({
+    basemap,
     places, results, selected, location, route, focus, isEnglish, mapHeight, covered,
     onSelect, onDeselect, onPan, onError, onReady, onOpenLink, onRetry,
 }) {
@@ -116,14 +117,20 @@ export default function CampusMapView({
 
     // 分層更新。GPS 更新只移動藍點，鏡頭僅跟隨父層明確發出的 focus。
     useEffect(() => {
+        if (initialized) {
+            const {road, building, path} = basemap;
+            send('basemap', {road, building, path});
+        }
+    }, [initialized, send, basemap]);
+    useEffect(() => {
         if (initialized) { send('colors', campusMapPalette(theme)); }
     }, [initialized, send, theme]);
     useEffect(() => {
         if (ready) { send('buildings', buildings); }
     }, [ready, send, buildings]);
     useEffect(() => {
-        if (ready) { send('results', results.map(point)); }
-    }, [ready, send, results, point]);
+        if (ready) { send('results', results.filter(place => place.id !== selected?.id).map(point)); }
+    }, [ready, send, results, selected?.id, point]);
     useEffect(() => {
         if (ready) { send('selected', selected ? point(selected) : null); }
     }, [ready, send, selected, point]);

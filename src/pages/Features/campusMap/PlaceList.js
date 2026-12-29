@@ -76,6 +76,7 @@ export function PlaceRow({item, onSelect, position, now, english}) {
                             {t(hours.open ? '預計營業中' : '預計休息中')}{' · '}
                         </Text>
                     )}
+                    {!hours && (item.category === 'food' || item.category === 'shop') && t('營業時間未明') + ' · '}
                     {placeInfo(item, english, t)}
                 </Text>
             </View>

@@ -1,8 +1,8 @@
-import network from '../../../static/campusMap/walking.json';
+import bundledNetwork from '../../../static/campusMap/walking.json';
 
 const RAD = Math.PI / 180;
 const EARTH_RADIUS = 6371000;
-const [south, west, north, east] = network.bounds;
+const [south, west, north, east] = bundledNetwork.bounds;
 const METRES_LAT = EARTH_RADIUS * RAD;
 const METRES_LNG = METRES_LAT * Math.cos((south + north) * RAD / 2);
 const MAX_SNAP_METRES = 45;
@@ -31,10 +31,10 @@ function inBounds(point) {
 export const isOnCampus = inBounds;
 
 // 只按 OSM 節點連接，天橋與地面步道在畫面上重疊也不能直接轉彎。
-let graph;
-function getGraph() {
-    if (graph) {
-        return graph;
+const graphs = new WeakMap();
+function getGraph(network) {
+    if (graphs.has(network)) {
+        return graphs.get(network);
     }
     const neighbours = network.points.map(() => []);
     const segments = [];
@@ -56,12 +56,13 @@ function getGraph() {
     }
     network.paths.forEach(path => addPath(path, false));
     network.stairs.forEach(path => addPath(path, true));
-    graph = {neighbours, segments};
+    const graph = {neighbours, segments};
+    graphs.set(network, graph);
     return graph;
 }
 
-function snap(point, avoidSteps) {
-    const {neighbours, segments} = getGraph();
+function snap(point, avoidSteps, network) {
+    const {neighbours, segments} = getGraph(network);
     // 地點在樓內時，從所有可達入口中選步程最短的一個，不補畫穿牆的直線。
     const outdoor = ['bus', 'wifi', 'parking'].includes(point.category);
     const entrances = !outdoor && network.entrances[String(point.code || '').toUpperCase()];
@@ -133,9 +134,9 @@ export function getWalkingRoute(origin, destination, options = {}) {
     if (!inBounds(origin) || !inBounds(destination)) {
         return null;
     }
-    const {avoidSteps = false} = options;
-    const start = snap(origin, avoidSteps);
-    const end = snap(destination, avoidSteps);
+    const {avoidSteps = false, network = bundledNetwork} = options;
+    const start = snap(origin, avoidSteps, network);
+    const end = snap(destination, avoidSteps, network);
     if (!start || !end) {
         return null;
     }
@@ -144,7 +145,7 @@ export function getWalkingRoute(origin, destination, options = {}) {
         return routeResult([start.coordinate, end.coordinate], length);
     }
 
-    const {neighbours} = getGraph();
+    const {neighbours} = getGraph(network);
     const distances = new Float64Array(neighbours.length).fill(Infinity);
     const previous = new Int32Array(neighbours.length).fill(-1);
     const queue = [];

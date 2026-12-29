@@ -16,6 +16,9 @@ const CATEGORIES = {
     other: '其他設施 facilities',
 };
 
+export const isPlaceCategory = category => typeof category === 'string' &&
+    Object.prototype.hasOwnProperty.call(CATEGORIES, category);
+
 const BUILDING_ALIASES = {
     E2: '圖書館 圖書舘 伍宜孫 lib library',
     E3: '中央教學樓 central teaching building ctb',
@@ -39,7 +42,7 @@ function buildingOrder(place) {
     return position < 0 ? POPULAR.length : position;
 }
 
-export const PLACES = snapshot.places.map(place => ({
+const normalizePlaces = rows => rows.map(place => ({
     code: '',
     description: '',
     descriptionEn: '',
@@ -51,6 +54,46 @@ export const PLACES = snapshot.places.map(place => ({
     ...place,
     nameEn: place.nameEn || place.name,
 })).sort((a, b) => buildingOrder(a) - buildingOrder(b));
+
+export function createDirectory(data) {
+    const places = normalizePlaces(data.places);
+    const byId = new Map(places.map(place => [place.id, place]));
+    const aliases = new Map(Object.entries(data.idAliases || {}));
+    const resolveId = id => aliases.get(id) || id;
+    const hubs = [
+        byId.get('node/3396928056') || places.find(p => p.category === 'bus' && p.name.includes('澳門大學總站')),
+        byId.get('node/2561573384') || places.find(p => p.stopCode === 'N2') ||
+            places.find(p => p.isBuilding && p.code === 'N2'),
+        places.find(p => p.stopCode === 'PGH') || byId.get('node/11530209502'),
+        ...['E2', 'S8', 'E31'].map(code => places.find(p => p.isBuilding && p.code === code)),
+    ];
+    const directory = {
+        places, byId, resolveId, hubs,
+        buildings: new Set(places.filter(p => p.isBuilding && p.code).map(p => p.code)),
+        search: (query, category) => searchPlaces(query, category, directory),
+        origins: (ids, exclude, limit) => getSuggestedOrigins(ids, exclude, limit, directory),
+    };
+    return directory;
+}
+
+export const bundledDirectory = createDirectory(snapshot);
+export const PLACES = bundledDirectory.places;
+
+export function getSuggestedOrigins(favoriteIds = [], excludeId = null, limit = 5, directory = bundledDirectory) {
+    const origins = new Map();
+    const add = place => {
+        if (place && place.id !== excludeId) { origins.set(place.id, place); }
+    };
+    for (const id of favoriteIds) {
+        if (origins.size >= 2 || origins.size >= limit) { break; }
+        add(directory.byId.get(directory.resolveId(id)));
+    }
+    for (const place of directory.hubs) {
+        if (origins.size >= limit) { break; }
+        add(place);
+    }
+    return [...origins.values()];
+}
 
 export function getPlaceName(place, isEnglish = false) {
     if (!place) { return ''; }
@@ -95,21 +138,19 @@ function searchRow(place) {
     };
 }
 
-let searchIndex;
-
 // 課表的課室編號只定位到所屬樓宇，不推算課室或樓層座標。
-export function searchPlaces(query, category = null) {
+export function searchPlaces(query, category = null, directory = bundledDirectory) {
     const normalized = normalize(query);
     const key = compact(normalized);
     const matchesCategory = place => !category || category === 'all' ||
         place.category === category || (category === 'building' && place.isBuilding);
-    if (!key) { return PLACES.filter(matchesCategory); }
-    if (!searchIndex) { searchIndex = PLACES.map(searchRow); }
+    if (!key) { return directory.places.filter(matchesCategory); }
+    if (!directory.searchIndex) { directory.searchIndex = directory.places.map(searchRow); }
 
     const room = normalized.match(/^([ensw]\d{1,2}[ab]?)[\s/_.–—-]*(?:[a-z]?\d{3,4}[a-z]?)(?:室)?$/);
     const terms = normalized.split(/\s+/).map(compact).filter(Boolean);
     const results = [];
-    for (const {place, names, code, text} of searchIndex) {
+    for (const {place, names, code, text} of directory.searchIndex) {
         if (!matchesCategory(place)) { continue; }
         let score;
         if (room) {

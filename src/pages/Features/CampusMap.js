@@ -24,18 +24,17 @@ import PlaceList from './campusMap/PlaceList';
 import {getHoursToday} from './campusMap/hours';
 import {openExternalNavigation} from './campusMap/externalNavigation';
 import {openMapWeb, openOfficialMap, useMapHeader} from './campusMap/mapHeader';
-import {PLACES, searchPlaces} from './campusMap/places';
+import {useCampusMapData} from './campusMap/mapData';
 import useCampusLocation from './campusMap/useCampusLocation';
 import useMapFavorites from './campusMap/useMapFavorites';
 import {distanceMeters, getWalkingRoute} from './campusMap/walking';
 
-const BY_ID = new Map(PLACES.map(place => [place.id, place]));
 const EMPTY = [];
 const CAMPUS = {bounds: [[113.5398, 22.1206], [113.5476, 22.1364]]};
 const focusOn = place => ({lat: place.lat, lng: place.lng, zoom: 17.8});
 const boundsOf = places => ({bounds: places.map(place => [place.lng, place.lat])});
 
-function entryPlace(params, t) {
+function entryPlace(params, t, places) {
     const {point, stopCode, buildingCode} = params || {};
     if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
         point.lat >= 22.12 && point.lat <= 22.137 && point.lng >= 113.539 && point.lng <= 113.548) {
@@ -45,8 +44,8 @@ function entryPlace(params, t) {
             code: '', category: 'other', description: t('帖子標記'), hours: '',
         };
     }
-    if (stopCode) return PLACES.find(item => item.stopCode === stopCode);
-    if (buildingCode) return PLACES.find(item => item.isBuilding && item.code === buildingCode);
+    if (stopCode) return places.find(item => item.stopCode === stopCode);
+    if (buildingCode) return places.find(item => item.isBuilding && item.code === buildingCode);
     return null;
 }
 
@@ -66,10 +65,12 @@ export default function CampusMap({route, navigation}) {
     const focused = useIsFocused();
     const active = useForeground(focused) && focused;
     const {locate, position, busy} = useCampusLocation(active);
-    const {favorites, canSave, toggle} = useMapFavorites();
+    const {directory, basemap, walking: network, manifest} = useCampusMapData(active);
+    const {places, byId, resolveId, search} = directory;
+    const {favorites, canSave, toggle} = useMapFavorites(resolveId);
     useMapHeader(navigation);
 
-    const [selected, setSelected] = useState(() => entryPlace(route.params, t));
+    const [selected, setSelected] = useState(() => entryPlace(route.params, t, places));
     const [category, setCategory] = useState(route.params?.category || null);
     const [query, setQuery] = useState('');
     const [openOnly, setOpenOnly] = useState(false);
@@ -83,6 +84,25 @@ export default function CampusMap({route, navigation}) {
     const [status, setStatus] = useState('loading');
     const [attempt, setAttempt] = useState(0);
     const [now, setNow] = useState(() => new Date());
+    // 只在切換目錄時重新對應地點。GPS 和帖子標記並非目錄中的地點。
+    const [previousDirectory, setPreviousDirectory] = useState(directory);
+    if (directory !== previousDirectory) {
+        setPreviousDirectory(directory);
+        const resolve = place => !place || place === 'gps' || place.id === 'harbor-point'
+            ? place : byId.get(resolveId(place.id)) || null;
+        const destination = selected === undefined ? entryPlace(route.params, t, places) : resolve(selected);
+        const from = resolve(origin);
+        setSelected(destination);
+        setOrigin(destination && from?.id !== destination.id ? from : null);
+        if (selected && !destination) {
+            setPicking(false);
+            setWaitingForStart(false);
+            setFocus(CAMPUS);
+        } else if (destination && (destination.lat !== selected?.lat || destination.lng !== selected?.lng)) {
+            if (!selected) setLevel(1);
+            setFocus(focusOn(destination));
+        }
+    }
     const detail = !!selected && !picking;
     const bottom = keyboard ? 0 : Math.max(insets.bottom, 10);
     const stops = useMemo(() => getPanelStops(bodyHeight, bottom, detail), [bodyHeight, bottom, detail]);
@@ -101,11 +121,11 @@ export default function CampusMap({route, navigation}) {
     }, [active]);
 
     const matches = useMemo(() => {
-        let list = searchPlaces(query, category === 'saved' ? null : category);
+        let list = search(query, category === 'saved' ? null : category);
         if (category === 'saved') list = list.filter(place => favorites.includes(place.id));
         if (openOnly) list = list.filter(place => getHoursToday(place.hours, now)?.open);
         return list;
-    }, [category, favorites, now, openOnly, query]);
+    }, [category, favorites, now, openOnly, query, search]);
     const results = useMemo(() => {
         if (!position || query.trim()) return matches;
         return matches.map(place => ({place, distance: distanceMeters(position, place)}))
@@ -117,20 +137,23 @@ export default function CampusMap({route, navigation}) {
     const start = origin === 'gps' ? position : origin;
     const walking = useMemo(() => (
         !picking && start && selected && !(start.accuracy > 80)
-            ? getWalkingRoute(start, selected, {avoidSteps}) : null
-    ), [avoidSteps, picking, start, selected]);
+            ? getWalkingRoute(start, selected, {avoidSteps, network}) : null
+    ), [avoidSteps, network, picking, start, selected]);
     const lastRoute = useRef(null);
     useEffect(() => {
         if (!walking) {
             lastRoute.current = null;
             return;
         }
-        const key = [selected.id, origin.id || origin, avoidSteps].join(':');
+        const key = [
+            selected.id, selected.lat, selected.lng, origin.id || origin, origin.lat, origin.lng,
+            avoidSteps, manifest.files.walking.version,
+        ].join(':');
         if (key !== lastRoute.current) {
             setFocus({bounds: walking.coordinates});
             lastRoute.current = key;
         }
-    }, [avoidSteps, origin, selected, walking]);
+    }, [avoidSteps, manifest.files.walking.version, origin, selected, walking]);
     useEffect(() => {
         if (following && position) setFocus(focusOn(position));
     }, [following, position]);
@@ -240,8 +263,8 @@ export default function CampusMap({route, navigation}) {
         setOpenOnly(false);
         setCategory(key);
         setLevel(key || picking ? 1 : 0);
-        const list = key === 'saved' ? favorites.map(id => BY_ID.get(id)).filter(Boolean)
-            : key ? searchPlaces('', key) : EMPTY;
+        const list = key === 'saved' ? favorites.map(id => byId.get(id)).filter(Boolean)
+            : key ? search('', key) : EMPTY;
         setFocus(list.length === 1 ? focusOn(list[0]) : list.length ? boundsOf(list) : CAMPUS);
     };
     const retry = () => {
@@ -267,11 +290,11 @@ export default function CampusMap({route, navigation}) {
                             </View>
                         </View>
                     ) : (
-                        <CampusMapView key={attempt} places={PLACES} results={pins}
+                        <CampusMapView key={attempt} places={places} results={pins} basemap={basemap}
                             mapHeight={mapHeight} covered={covered}
                             selected={selected || null} location={position} route={walking}
                             focus={focus} isEnglish={english} onPan={stopFollowing}
-                            onSelect={id => select(BY_ID.get(id))}
+                            onSelect={id => select(byId.get(id))}
                             onDeselect={dismiss} onReady={ready} onError={failed} onOpenLink={openMapWeb}
                             onRetry={retry} />
                     )}
@@ -279,7 +302,7 @@ export default function CampusMap({route, navigation}) {
                         <ActivityIndicator color={theme.themeColor} pointerEvents="none" style={StyleSheet.absoluteFill} />
                     )}
                     {status === 'ready' && !selected && !query && !category && (wide || level === 0) && (
-                        <NextClass now={now} position={position} onPress={(building, hasWalk) => {
+                        <NextClass places={places} network={network} now={now} position={position} onPress={(building, hasWalk) => {
                             select(building);
                             setAvoidSteps(false);
                             if (hasWalk) setOrigin('gps');
@@ -307,7 +330,7 @@ export default function CampusMap({route, navigation}) {
                 <MapPanel wide={wide} stops={stops} bottom={bottom} onDragging={setDragging}
                     level={level} onLevel={setLevel}>
                     {detail ? (
-                        <PlaceDetails key={selected.id} place={selected} active={active} navigation={navigation}
+                        <PlaceDetails key={selected.id} place={selected} places={places} active={active} navigation={navigation}
                             position={position} english={english} now={now} saved={favorites.includes(selected.id)}
                             canSave={canSave} onSave={() => toggle(selected.id)} onSelect={select}
                             onClose={dismiss} onWalk={() => position ? chooseOrigin('gps') : startPicking()}

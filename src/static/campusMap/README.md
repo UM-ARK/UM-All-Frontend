@@ -7,16 +7,17 @@
 
 - `basemap.json` 與步行路網共用上游資料，保存樓宇、車路及步道的輪廓，只供繪圖。步行路線仍以已篩選的路網計算。
 
-各檔案的 `asOf` 均是上游資料時間。地點、路網和本機底圖隨應用程式發佈，手機毋須直接請求 Overpass。先顯示本機底圖，線上圖磚載入後再切換。校巴及車位資訊另行載入。
+各檔案的 `asOf` 均是上游資料時間。App 內置三份資料和 `manifest.json` 供首次離線使用。進入校園地圖時，每隔至少 24 小時向 `/api/v2/campus-map/manifest.json` 檢查一次，按版本下載有變動的檔案，整組成功儲存後才切換。手機毋須直接請求 Overpass。先顯示本機底圖，線上圖磚載入後再切換。校巴及車位資訊另行載入。
 
 ## 更新資料
 
-在專案根目錄使用 Python 3 標準庫執行以下指令，每個腳本會向 Overpass API 查詢一次，亦可在指令末尾附上該腳本所用查詢的本機 JSON 檔案，離線重新產生對應資料。
+日常由 UM-All-Backend 的 `sync_campus_map` 生成線上資料，地點每日更新，底圖及路網每月一起更新。若需要更新 App 內置資料，在專案根目錄以 Python 3 執行以下指令。首三個腳本可在指令末尾附上本機 Overpass JSON，底圖及路網可共用同一份原始檔。更新任何一份內置檔案後，最後須執行 `manifest.py` 重新生成版本清單。地點 ID 對照須與後端同步。
 
 ```sh
 python3 scripts/campusMap/places.py
 python3 scripts/campusMap/walking.py
 python3 scripts/campusMap/basemap.py
+python3 scripts/campusMap/manifest.py
 ```
 
 ## 地圖引擎

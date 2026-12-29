@@ -55,6 +55,7 @@ export const LOCAL_CLUB_ARCHIVE_URL = localEventsBase && localEventsBase + '/fee
 export const LOCAL_AGENDA_URL = localEventsBase && localEventsBase + '/um-events/agenda/';
 // Scheduling API 專用 base（不可拼接以 /api/ 結尾的 BASE_URI）
 export const SCHEDULING_BASE_URI = API_HOST + '/api/v2';
+export const CAMPUS_MAP_BASE = SCHEDULING_BASE_URI + '/campus-map/';
 export const UM_EVENTS_API_BASE = SCHEDULING_BASE_URI + '/um-events';
 export const HARBOR_PUSH_URL = SCHEDULING_BASE_URI + '/push/harbor';
 

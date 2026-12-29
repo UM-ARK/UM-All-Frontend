@@ -21,7 +21,7 @@ import { WHAT_2_REG } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
-import { getClassroomBuildings } from '../../../../../../utils/campusMapLink';
+import { getClassroomBuildings, useCampusBuildings } from '../../../../../../utils/campusMapLink';
 import { getOfferingHistoryAction } from '../../../utils/courseInfoMenu';
 import { getCourseSectionDisplayTitle } from '../utils/courseTitle';
 import { getSectionClassFor } from '../utils/classFor';
@@ -96,6 +96,7 @@ const LocalCourseOfferingMenuCard = ({
         transform: [{ scale: cardScale.value }],
     }));
 
+    const campusBuildings = useCampusBuildings();
     const courseRow = slots?.[0];
     if (!courseRow) {
         return null;
@@ -117,7 +118,7 @@ const LocalCourseOfferingMenuCard = ({
         : (classFor.tentative ? '可能符合你的專業' : '符合你的專業');
     const searchId = `${keyPrefix}-search-teacher`;
     const mapId = `${keyPrefix}-campus-map`;
-    const buildings = getClassroomBuildings(slots);
+    const buildings = getClassroomBuildings(slots, campusBuildings);
     const mapActions = buildings.map(code => ({ id: `${mapId}-${code}`, title: code }));
     const reviewId = `${keyPrefix}-what2reg`;
     const reviewTitle = t('選咩課', { ns: 'catalog' });

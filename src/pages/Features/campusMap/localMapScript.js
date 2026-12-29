@@ -1,21 +1,22 @@
 import base from '../../../static/campusMap/basemap.json';
 
-// 首幀只需 Canvas 2D 和隨 App 提供的座標。圖層不含任何外部文字或腳本。
+// 投影範圍固定，離線圖層由原生端傳入，只包含座標。
 export const localMapScript = `
 function createLocalMap(canvas, post) {
-    const base = ${JSON.stringify(base)};
     const ctx = canvas.getContext('2d');
-    const [,west,north] = base.bounds;
+    const [,west,north] = ${JSON.stringify(base.bounds)};
     const ratio = Math.cos(north * Math.PI / 180);
     const project = ([lng, lat]) => [(lng-west)*100000*ratio,(north-lat)*100000];
     const xy = p => project([p.lng,p.lat]);
     const paths = {};
-    for (const key of ['path','road','building']) {
-        const path = paths[key] = new Path2D();
-        for (const line of base[key]) {
-            path.moveTo(line[0]*ratio,line[1]);
-            for (let i=2;i<line.length;i+=2) path.lineTo(line[i]*ratio,line[i+1]);
-            if (key === 'building') path.closePath();
+    function loadBase(layers) {
+        for (const key of ['road','building','path']) {
+            const path = paths[key] = new Path2D();
+            for (const line of layers[key]) {
+                path.moveTo(line[0]*ratio,line[1]);
+                for (let i=2;i<line.length;i+=2) path.lineTo(line[i]*ratio,line[i+1]);
+                if (key === 'building') path.closePath();
+            }
         }
     }
     let w=0, h=0, x=0, y=0, scale=1, frame=0, touch, lastTap=0;
@@ -45,7 +46,7 @@ function createLocalMap(canvas, post) {
     function draw() {
         frame=0;
         const c=data.colors;
-        if (!c || !w || !h) return;
+        if (!c || !paths.road || !w || !h) return;
         ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
         ctx.fillStyle=c.land;
         ctx.fillRect(0,0,w,h);
@@ -185,7 +186,14 @@ function createLocalMap(canvas, post) {
         touch=null;
     });
     return {
-        update(key,value) {data[key]=value;if (key==='focus') focus();redraw();},
+        update(key,value) {
+            if (key==='basemap') loadBase(value);
+            data[key]=value;
+            if (key==='focus') {
+                focus(value.animate);
+            }
+            redraw();
+        },
         camera() {
             if (data.focus) return data.focus.target;
             return {lng:west+x/(100000*ratio),lat:north-y/100000,zoom:Math.log2(scale/zoomScale(0)),manual:true};

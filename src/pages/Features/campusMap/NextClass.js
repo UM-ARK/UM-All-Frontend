@@ -10,14 +10,13 @@ import ScalePressable from '../../../components/ScalePressable';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import {getCourseProgrammeLevel, getCourseWeekPlanStorageKey} from '../../../utils/courseProgramme';
 import {getLocalStorage} from '../../../utils/storageKits';
-import {PLACES} from './places';
 import {getWalkingRoute} from './walking';
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const clock = minutes => [Math.floor(minutes / 60), minutes % 60]
     .map(value => String(value).padStart(2, '0')).join(':');
 
-function nextClass(plan, now) {
+function nextClass(plan, now, places) {
     const time = new Date(now.getTime() + 8 * 3600000);
     const today = plan?.[DAYS[time.getUTCDay()]];
     if (!Array.isArray(today)) return null;
@@ -33,11 +32,11 @@ function nextClass(plan, now) {
     if (!next || upcoming.some(slot => slot.start === next.start && slot.room !== next.room)) return null;
     const code = next.room.match(/^([ENSW]\d+[A-Z]?)(?:[-\s]|$)/)?.[1];
     if (!code) return null;
-    const buildings = PLACES.filter(place => place.isBuilding && place.code === code);
+    const buildings = places.filter(place => place.isBuilding && place.code === code);
     return buildings.length === 1 ? {...next, minute, building: buildings[0]} : null;
 }
 
-export default function NextClass({now, position, onPress}) {
+export default function NextClass({places, network, now, position, onPress}) {
     const {t} = useTranslation('features');
     const {theme} = useTheme();
     const [plan, setPlan] = useState(null);
@@ -48,9 +47,9 @@ export default function NextClass({now, position, onPress}) {
             .then(value => { if (active) setPlan(value); });
         return () => { active = false; };
     }, []));
-    const next = useMemo(() => nextClass(plan, now), [now, plan]);
+    const next = useMemo(() => nextClass(plan, now, places), [now, plan, places]);
     const walk = useMemo(() => next && position && !(position.accuracy > 80)
-        ? getWalkingRoute(position, next.building) : null, [next, position]);
+        ? getWalkingRoute(position, next.building, {network}) : null, [next, position, network]);
     if (!next) return null;
     const leave = walk && next.start - walk.minutes;
     return (

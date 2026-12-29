@@ -2181,6 +2181,7 @@
         "只看預計營業中": "Likely open only",
         "預計營業中": "Likely open",
         "預計休息中": "Likely closed",
+        "營業時間未明": "Hours unknown",
         "沒有已知在營業的地點": "No places are known to be open",
         "只供參考": "Hours may vary",
         "{{count}} 米": "{{count}} m",

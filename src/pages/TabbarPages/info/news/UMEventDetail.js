@@ -39,7 +39,7 @@ import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useAppShare } from '../../../../contexts/AppShareContext';
 import { ARK_UM_EVENT_SHARE_URL } from '../../../../utils/pathMap';
-import { getVenueBuilding } from '../../../../utils/campusMapLink';
+import { getVenueBuilding, useCampusBuildings } from '../../../../utils/campusMapLink';
 import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
 import {
     DetailHeroSection,
@@ -569,6 +569,7 @@ const UMEventDetail = ({ navigation, route }) => {
 };
 
 const UMEventContent = ({ navigation, route }) => {
+    const campusBuildings = useCampusBuildings();
     const { theme } = useTheme();
     const { openShare } = useAppShare();
     const { i18n, t } = useTranslation('harbor');
@@ -880,7 +881,7 @@ const UMEventContent = ({ navigation, route }) => {
                             }>
                             {details.map((item, index) => (
                                 <InfoRow
-                                    buildingCode={item.key === 'venue' ? getVenueBuilding(item.value) : null}
+                                    buildingCode={item.key === 'venue' ? getVenueBuilding(item.value, campusBuildings) : null}
                                     expanded={item.expanded}
                                     hyperlink={item.hyperlink}
                                     icon={item.icon}

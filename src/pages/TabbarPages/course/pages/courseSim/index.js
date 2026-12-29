@@ -49,7 +49,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
-import { getClassroomBuildings } from '../../../../../utils/campusMapLink';
+import { getClassroomBuildings, useCampusBuildings } from '../../../../../utils/campusMapLink';
 import {
     getLocalStorage,
     setLocalStorage,
@@ -297,6 +297,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const [timetableDetail, setTimetableDetail] = useState(null);
     const detailSlot = timetableDetail?.scope === timetableScope ? timetableDetail?.slot : null;
+    const campusBuildings = useCampusBuildings();
     const [hasOpenCourseSearch, setHasOpenCourseSearch] = useState(
         !!initialCheckCode,
     );
@@ -707,7 +708,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const renderTimetableActions = afterClose => {
         const code = detailSlot['Course Code'];
         const section = detailSlot.Section;
-        const buildings = getClassroomBuildings([detailSlot]);
+        const buildings = getClassroomBuildings([detailSlot], campusBuildings);
         return (
             <View style={{ marginTop: scale(10), gap: scale(6) }}>
                 <Text style={{ ...uiStyle.defaultText, textAlign: 'center', fontSize: scale(12), color: black.second }}>
