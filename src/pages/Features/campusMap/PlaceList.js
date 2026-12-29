@@ -15,7 +15,6 @@ import TextInput from '../../../components/AppTextInput';
 import ScalePressable from '../../../components/ScalePressable';
 import searchFieldStyles from '../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
-import {withHexAlpha} from '../../../components/TopScrollEdgeBackdrop';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import Icon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {getHoursToday} from './hours';
@@ -119,7 +118,7 @@ function LocationButton({offCampus, busy, onPress, inline}) {
 
 function ChipEdgeFades() {
     const {theme} = useTheme();
-    const colors = [theme.white, withHexAlpha(theme.white, 0)];
+    const colors = [theme.white, theme.whiteTransparent];
     return (
         <>
             <LinearGradient pointerEvents="none" style={[styles.fade, styles.fadeLeft]}

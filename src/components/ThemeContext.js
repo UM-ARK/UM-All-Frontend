@@ -125,7 +125,14 @@ const getColorDiy = (isLight) => {
 
         // 當想用純白，或其他顏色背景，白色文字時用white的色值
         white: whiteColor,
+        whiteTransparent: rgba(whiteColor, 0),
         trueWhite,
+
+        // 由原色推導透明度，兼容三位及六位色碼。
+        backButtonBg: rgba(blackMain, 0.08),
+        immersiveBackButtonBorder: rgba(trueWhite, 0.45),
+        immersiveBackButtonBg: rgba(trueBlack, 0.66),
+        websiteBadgeBg: rgba(blackMain, 0.55),
 
         // 半透明玻璃擬態效果顏色（基於 trueWhite 生成不同透明度）
         glass: rgba(trueWhite, isLight ? 0.4 : 0.15),

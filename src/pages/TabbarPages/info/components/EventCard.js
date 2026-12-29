@@ -285,7 +285,7 @@ const EventCard = ({ data, cardWidth, inFeed = false, allowCoverTransition = fal
                     {!inFeed && type === 'WEBSITE' && (
                         <View style={[
                             staticStyles.websiteBadge,
-                            { backgroundColor: `${black.main}8C` },
+                            { backgroundColor: theme.websiteBadgeBg },
                         ]}>
                             <PhosphorFeatureIcon
                                 weight="regular"

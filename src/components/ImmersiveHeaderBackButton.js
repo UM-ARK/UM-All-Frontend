@@ -28,7 +28,7 @@ export default function ImmersiveHeaderBackButton({ navigation }) {
             <View
                 style={[
                     styles.circle,
-                    { borderColor: `${theme.trueWhite}73` },
+                    { borderColor: theme.immersiveBackButtonBorder },
                 ]}>
                 {Platform.OS === 'ios' ? (
                     <BlurView
@@ -41,7 +41,7 @@ export default function ImmersiveHeaderBackButton({ navigation }) {
                     pointerEvents="none"
                     style={[
                         StyleSheet.absoluteFill,
-                        { backgroundColor: `${theme.trueBlack}A8` },
+                        { backgroundColor: theme.immersiveBackButtonBg },
                     ]}
                 />
                 <PhosphorFeatureIcon
