@@ -111,6 +111,7 @@ const EventAgendaRow = ({
     dateTo = '',
     longRunning = false,
     ongoing = false,
+    ended = false,
     dimmed = false,
     compact = false,
     language = 'tc',
@@ -144,21 +145,22 @@ const EventAgendaRow = ({
         () => ({ color: themeColor, fontWeight: '700' }),
         [themeColor],
     );
+    const hasHours = Boolean(timeStart && timeEnd && (timeStart !== '00:00' || timeEnd !== '00:00'));
+    const useDateColumn = ongoing || (longRunning && (ended || !hasHours));
     const meta = useMemo(() => {
         const range = formatAgendaDateRange(dateFrom, dateTo, language);
         const venue = readEventDetailText(event?.details, language, 'venues');
         const organiser = readEventDetailText(event?.details, language, 'organizedBys');
-        const hours = longRunning && timeStart && timeEnd && (timeStart !== '00:00' || timeEnd !== '00:00')
-            ? `${timeStart}–${timeEnd}` : '';
+        const hours = useDateColumn && hasHours ? `${timeStart}–${timeEnd}` : '';
         return [range, hours, venue, organiser].filter(Boolean).join(' · ');
-    }, [dateFrom, dateTo, event?.details, language, longRunning, timeStart, timeEnd]);
-    const primary = longRunning ? (dimmed ? t('已結束') : ongoing ? t('至') : t('開始')) : timeStart;
-    const secondary = longRunning ? formatAgendaDate(ongoing || dimmed ? dateTo : dateFrom, language) : timeEnd;
+    }, [dateFrom, dateTo, event?.details, hasHours, language, timeStart, timeEnd, useDateColumn]);
+    const primary = useDateColumn ? (ended ? t('已結束') : t('至')) : timeStart;
+    const secondary = useDateColumn ? formatAgendaDate(dateTo, language) : timeEnd;
 
     const isRead = useCampusCardRead(arkEventId ? { _id: `um:${arkEventId}` } : null);
     const titleColor = dimmed || isRead ? black.third : black.second;
     const timeColor = dimmed ? black.third : accentForeground;
-    const endColor = longRunning ? timeColor : timeStart || dimmed ? black.third : accentForeground;
+    const endColor = useDateColumn ? timeColor : timeStart || dimmed ? black.third : accentForeground;
 
     const handlePress = useCallback(() => {
         onSearchResultPress?.(searchQuery);

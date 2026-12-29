@@ -186,9 +186,18 @@ export function buildCampusTimelineWithOngoing({
                     if (!eventsByTitle.has(title)) {eventsByTitle.set(title, new Map());}
                     eventsByTitle.get(title).set(row.event, entry);
                 });
-                // 收合的活動仍要參與同名宣傳去重。
+                // 收合的活動仍要參與同名宣傳去重，並於首次開展日保留在歷史時間軸。
                 if (row.ongoing && !trimmedQuery) {
                     ongoing.push({ key: entry.key, kind: 'ongoingEvent', item: row.event, agenda: row });
+                    if (row.dateFrom < todayDay) {
+                        const launchAgenda = { ...row, key: `${row.key}-start`, day: row.dateFrom, ongoing: false, dimmed: false };
+                        groupOf(row.dateFrom).events.push({
+                            ...entry,
+                            key: uniqueKey(`event:${launchAgenda.key}`),
+                            agenda: launchAgenda,
+                            date: row.dateFrom,
+                        });
+                    }
                 } else {
                     groupOf(row.day).events.push(entry);
                 }

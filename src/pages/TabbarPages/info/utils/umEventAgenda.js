@@ -159,14 +159,14 @@ export const buildEventAgenda = (events, now = Date.now()) => {
         const id = eventId(event);
         const base = {
             type: 'event', event, dateFrom, dateTo, timeStart: timeFrom, timeEnd: timeTo,
-            longRunning, ongoing: false, dimmed: false,
+            longRunning, ongoing: false, ended: false, dimmed: false,
         };
 
         if (dateTo < today || (longRunning && !nextEventDay(event, now))) {
-            past.push({ ...base, key: `${id}-past`, day: dateTo, dimmed: true });
+            past.push({ ...base, key: `${id}-past`, day: dateTo, ended: true, dimmed: true });
             return;
         }
-        if (longRunning && dateFrom <= today) {
+        if (longRunning && dateFrom < today) {
             ongoing.push({ ...base, key: `${id}-ongoing`, day: today, ongoing: true });
             return;
         }

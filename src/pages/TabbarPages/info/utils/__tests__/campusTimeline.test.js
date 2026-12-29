@@ -90,7 +90,7 @@ describe('buildCampusTimeline', () => {
         expect(pastGroup.items[0].agenda.dimmed).toBe(true);
     });
 
-    it('收起的展覽仍合併同名宣傳，保留區間外的新聞、已結束和未開始的活動', () => {
+    it('收起的展覽仍合併同名宣傳，並於首次開展日保留在歷史時間軸', () => {
         const show = umEvent('show', { dateFrom: '2026-11-01', dateTo: '2027-03-31' }, { zh_TW: '藝術聯展' });
         const past = umEvent('past', { dateFrom: '2026-11-01', dateTo: '2026-12-01' });
         const future = umEvent('future', { dateFrom: '2026-12-05', dateTo: '2027-04-01' });
@@ -101,8 +101,10 @@ describe('buildCampusTimeline', () => {
             bulletins: [bulletin(2, TODAY, '新聞快訊：藝術聯展')],
         });
         expect(ongoing.map(row => row.item)).toEqual([show]);
-        expect(groups.map(group => group.date)).toEqual(['2026-09-01', '2026-12-01', TODAY, '2026-12-05']);
-        expect(flatItems(groups).map(row => row.item)).toEqual([outside, past, future]);
+        expect(groups.map(group => group.date)).toEqual(['2026-09-01', '2026-11-01', '2026-12-01', TODAY, '2026-12-05']);
+        expect(flatItems(groups).map(row => row.item)).toEqual([outside, show, past, future]);
+        const launch = groups.find(group => group.date === '2026-11-01').items[0];
+        expect(launch.agenda).toMatchObject({ day: '2026-11-01', longRunning: true, ongoing: false, dimmed: false });
     });
 
     it.each(['all', 'event'])('%s 搜尋只在今天列出一次命中的長期活動', scope => {
@@ -119,16 +121,20 @@ describe('buildCampusTimeline', () => {
         expect(buildCampusTimeline({ ...options, query: '講座' })).toEqual([]);
     });
 
-    it('澳門踏入開始日才出現收合入口，無歷史資料時不提供較早跳轉', () => {
+    it('長期活動開始日留在今天列表，翌日才移入進行中收合入口並保留開展日記錄', () => {
         const events = [umEvent('long', { dateFrom: '2026-12-04', dateTo: '2027-03-31' })];
         const options = { pinned: [], expanded: false, bulletinsLoading: false };
         const before = buildCampusTimelineWithOngoing({ events, now: '2026-12-03T15:59:59Z' });
-        const after = buildCampusTimelineWithOngoing({ events, now: '2026-12-03T16:00:00Z' });
+        const onStart = buildCampusTimelineWithOngoing({ events, now: '2026-12-03T16:00:00Z' });
+        const dayTwo = buildCampusTimelineWithOngoing({ events, now: '2026-12-04T16:00:00Z' });
         const initial = buildCampusTimelineRows({ ...options, ...before, today: TODAY });
-        const next = buildCampusTimelineRows({ ...options, ...after, today: '2026-12-04' });
+        const launch = buildCampusTimelineRows({ ...options, ...onStart, today: '2026-12-04' });
+        const ongoingRows = buildCampusTimelineRows({ ...options, ...dayTwo, today: '2026-12-05' });
         expect(initial.map(row => row.kind)).toEqual(['focus', 'day', 'day', 'event']);
-        expect(next.map(row => row.kind)).toEqual(['focus', 'ongoingHeader', 'day']);
-        expect(next[2].previousIndex).toBe(-1);
+        expect(launch.map(row => row.kind)).toEqual(['focus', 'day', 'event']);
+        expect(launch[1].previousIndex).toBe(-1);
+        expect(ongoingRows.map(row => row.kind)).toEqual(['day', 'event', 'focus', 'ongoingHeader', 'day']);
+        expect(ongoingRows[4].previousIndex).toBe(0);
     });
 
     it.each([false, true])('展開狀態 %s 時封面、較早資訊和載入提示仍對齊', expanded => {
@@ -143,7 +149,7 @@ describe('buildCampusTimeline', () => {
             ...data, today: TODAY, pinned: [{ key: 'pin:1', kind: 'pin' }], expanded, bulletinsLoading: true,
         });
         expect(rows.map(row => row.kind)).toEqual([
-            'day', 'news', 'focus', 'pin', 'ongoingHeader', ...(expanded ? ['ongoingEvent'] : []),
+            'day', 'event', 'day', 'news', 'focus', 'pin', 'ongoingHeader', ...(expanded ? ['ongoingEvent'] : []),
             'day', 'event', 'bulletinsLoading',
         ]);
         const header = rows.find(row => row.date === TODAY);

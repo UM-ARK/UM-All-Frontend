@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Platform, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
@@ -16,7 +16,6 @@ import { PageLoadError } from '../../../components/PageState';
 import InlineRetry from '../../../components/InlineRetry';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
-import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import ScalePressable from '../../../components/ScalePressable';
 import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
@@ -55,9 +54,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
-    const bottom = useContext(BottomTabBarHeightContext) || 0;
     const insets = useSafeAreaInsets();
-    const indicatorBottom = isLiquidGlassSupported ? bottom || insets.bottom + 49 : 0;
+    const bottom = useContext(BottomTabBarHeightContext) ?? (Platform.OS === 'ios' ? insets.bottom + 49 : 0);
+    const indicatorBottom = Platform.OS === 'ios' ? bottom : 0;
     const { indicator, updateIndicator } = useAndroidScrollIndicator(topHeaderHeight);
     const reduced = useAppReducedMotion();
     const keyword = (inputQuery ?? '').trim();
@@ -313,17 +312,18 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             const preview = ongoing.slice(0, 2).map(entry => campusFavoriteTitle(entry, language)).filter(Boolean).join(' · ');
             return (
                 <ScalePressable accessibilityRole="button" accessibilityState={{ expanded: ongoingExpanded }}
-                    style={[styles.ongoing, { backgroundColor: theme.tonal.primary15 }]}
+                    style={styles.ongoing}
                     onPress={() => setOngoingExpanded(value => !value)}>
-                    <PhosphorFeatureIcon name="calendar" color={theme.accentForeground} size={scale(17)} />
+                    <PhosphorFeatureIcon name="calendar" color={theme.accentForeground} size={scale(15)} />
                     <Text style={[styles.ongoingTitle, { color: theme.black.main }]} numberOfLines={1}>
-                        {t('進行中長期活動')} {ongoing.length}
+                        {t('進行中長期活動')}
                     </Text>
-                    <Text style={[styles.aside, styles.preview, { color: theme.black.second }]} numberOfLines={1}>
+                    <Text style={[styles.aside, { color: theme.black.third }]}>{ongoing.length}</Text>
+                    <Text style={[styles.aside, styles.preview, { color: theme.black.third }]} numberOfLines={1}>
                         {ongoingExpanded ? '' : preview}
                     </Text>
                     <PhosphorFeatureIcon name={ongoingExpanded ? 'caret-up' : 'caret-down'} weight="regular"
-                        color={theme.black.second} size={scale(16)} />
+                        color={theme.black.third} size={scale(15)} />
                 </ScalePressable>
             );
         }
@@ -464,10 +464,10 @@ const styles = StyleSheet.create({
     pin: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: scale(16), gap: scale(8) },
     pinTitle: { ...uiStyle.defaultText, flex: 1, fontSize: scale(14), fontWeight: '600' },
     ongoing: {
-        flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: scale(7),
-        marginHorizontal: scale(16), marginVertical: scale(4), paddingHorizontal: scale(10), borderRadius: scale(12),
+        flexDirection: 'row', alignItems: 'center', minHeight: 44,
+        paddingHorizontal: scale(16), gap: scale(8),
     },
-    ongoingTitle: { ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '600', flexShrink: 1 },
+    ongoingTitle: { ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '600', flexShrink: 0 },
     preview: { flex: 1 },
     tool: { flexDirection: 'row', gap: scale(3), alignItems: 'center', minHeight: 44 },
     day: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(16), gap: scale(5), paddingTop: verticalScale(14), paddingBottom: verticalScale(2) },

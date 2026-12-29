@@ -164,20 +164,23 @@ describe('buildEventAgenda', () => {
         expect([row.timeStart, row.timeEnd]).toEqual([null, null]);
     });
 
-    it('長期活動由開始日歸入進行中，每項一列，先列快結束的活動', () => {
+    it('長期活動開始日留在今天，跨日後歸入進行中，每項一列並先列快結束的活動', () => {
         const items = buildEventAgenda([
-            event('long', {
+            event('todayStart', {
                 dateFrom: '2026-12-03T00:00:00+08:00',
                 dateTo: '2027-12-03T00:00:00+08:00',
             }),
             event('weekly', { dateFrom: '2026-12-01', dateTo: '2026-12-08', recurringDaysOfWeek: [1] }),
             event('older', { dateFrom: '2026-11-30', dateTo: '2026-12-08' }),
+            event('longer', { dateFrom: '2026-11-01', dateTo: '2027-03-31' }),
         ], NOW);
-        const rows = items.filter(item => item.type === 'event');
-        expect(headers(items)).toEqual(['ongoing']);
-        expect(items[0]).toEqual({ type: 'header', key: 'section-ongoing', kind: 'ongoing' });
-        expect(rows.map(row => row.event._id)).toEqual(['older', 'weekly', 'long']);
-        expect(rows.every(row => row.longRunning && row.ongoing && !row.dimmed)).toBe(true);
+        expect(headers(items)).toEqual(['today', 'ongoing']);
+        const todayRows = items.filter(item => item.type === 'event' && !item.ongoing);
+        const ongoingRows = items.filter(item => item.type === 'event' && item.ongoing);
+        expect(todayRows.map(row => row.event._id)).toEqual(['todayStart']);
+        expect(todayRows[0]).toMatchObject({ day: '2026-12-03', longRunning: true, ongoing: false, ended: false });
+        expect(ongoingRows.map(row => row.event._id)).toEqual(['older', 'weekly', 'longer']);
+        expect(ongoingRows.every(row => row.longRunning && row.ongoing && !row.ended && !row.dimmed)).toBe(true);
     });
 
     it('未開始的長期活動只在開始日出現，即使首場在另一個星期幾', () => {

@@ -252,6 +252,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                     dateTo={item.dateTo}
                     longRunning={item.longRunning}
                     ongoing={item.ongoing}
+                    ended={item.ended}
                     dimmed={item.dimmed}
                     language={currentLanguage}
                     searchQuery={searchQuery}
