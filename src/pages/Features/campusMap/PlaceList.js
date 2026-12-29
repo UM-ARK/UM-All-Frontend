@@ -15,6 +15,7 @@ import TextInput from '../../../components/AppTextInput';
 import ScalePressable from '../../../components/ScalePressable';
 import searchFieldStyles from '../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
+import {withHexAlpha} from '../../../components/TopScrollEdgeBackdrop';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import Icon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {getHoursToday} from './hours';
@@ -116,6 +117,19 @@ function LocationButton({offCampus, busy, onPress, inline}) {
     );
 }
 
+function ChipEdgeFades() {
+    const {theme} = useTheme();
+    const colors = [theme.white, withHexAlpha(theme.white, 0)];
+    return (
+        <>
+            <LinearGradient pointerEvents="none" style={[styles.fade, styles.fadeLeft]}
+                colors={colors} start={{x: 0, y: 0}} end={{x: 1, y: 0}} />
+            <LinearGradient pointerEvents="none" style={[styles.fade, styles.fadeRight]}
+                colors={colors} start={{x: 1, y: 0}} end={{x: 0, y: 0}} />
+        </>
+    );
+}
+
 export function OriginSuggestions({suggestedOrigins, english, onSelect, showGps, busy, offCampus}) {
     const {theme} = useTheme();
     const items = suggestedOrigins || [];
@@ -150,10 +164,7 @@ export function OriginSuggestions({suggestedOrigins, english, onSelect, showGps,
                         );
                     }}
                 />
-                <LinearGradient pointerEvents="none" style={[styles.fade, styles.fadeLeft]}
-                    colors={[theme.white, theme.white + '00']} start={{x: 0, y: 0}} end={{x: 1, y: 0}} />
-                <LinearGradient pointerEvents="none" style={[styles.fade, styles.fadeRight]}
-                    colors={[theme.white, theme.white + '00']} start={{x: 1, y: 0}} end={{x: 0, y: 0}} />
+                <ChipEdgeFades />
             </View>
         </View>
     );
@@ -229,10 +240,7 @@ export default function PlaceList({
                         );
                     })}
                 </ScrollView>
-                <LinearGradient pointerEvents="none" style={[styles.fade, {left: 0}]}
-                    colors={[theme.white, theme.white + '00']} start={{x: 0, y: 0}} end={{x: 1, y: 0}} />
-                <LinearGradient pointerEvents="none" style={[styles.fade, {right: 0}]}
-                    colors={[theme.white, theme.white + '00']} start={{x: 1, y: 0}} end={{x: 0, y: 0}} />
+                <ChipEdgeFades />
             </View>
             {visible && (
                 <LayoutAnimationConfig skipEntering skipExiting>
