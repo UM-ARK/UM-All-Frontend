@@ -26,7 +26,7 @@ const allowDocument = ({url}) =>
     url === 'about:blank' || url === source.baseUrl || url === mapOrigin;
 
 export default function CampusMapView({
-    places, results, selected, location, route, focus, isEnglish,
+    places, results, selected, location, route, focus, isEnglish, mapHeight, covered,
     onSelect, onDeselect, onPan, onError, onReady, onOpenLink, onRetry,
 }) {
     const {theme} = useTheme();
@@ -39,6 +39,7 @@ export default function CampusMapView({
     const [ready, setReady] = useState(false);
     const [mode, setMode] = useState('local');
     const lastFocus = useRef(null);
+    const manualCamera = useRef(false);
     errorCallback.current = onError;
 
     const reportError = useCallback(reason => {
@@ -90,6 +91,7 @@ export default function CampusMapView({
                 setMode('online');
                 break;
             case 'pan':
+                manualCamera.current = true;
                 onPan?.();
                 break;
             case 'select':
@@ -135,15 +137,20 @@ export default function CampusMapView({
         if (ready) { send('walk', route?.coordinates ?? null); }
     }, [ready, send, route?.coordinates]);
     useEffect(() => {
-        if (!ready || !focus || focus === lastFocus.current) { return; }
+        // 搜尋鍵盤或全高列表遮住地圖時，保留原本的鏡頭。
+        if (!ready || !focus || covered == null) { return; }
+        const reposition = focus !== lastFocus.current;
+        if (!reposition && manualCamera.current) { return; }
+        manualCamera.current = false;
         lastFocus.current = focus;
-        send('focus', {target: focus, animate: !reducedMotion});
-    }, [ready, send, focus, reducedMotion]);
+        send('focus', {target: focus, covered, animate: !reducedMotion});
+    }, [ready, send, focus, covered, reducedMotion]);
 
     return (
         <View style={styles.container}>
             <WebView
                 ref={webView}
+                containerStyle={[styles.surface, {height: mapHeight}]}
                 source={source}
                 originWhitelist={['*']}
                 onShouldStartLoadWithRequest={allowDocument}
@@ -192,6 +199,13 @@ export default function CampusMapView({
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    surface: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        flex: 0,
     },
     credits: {
         position: 'absolute',

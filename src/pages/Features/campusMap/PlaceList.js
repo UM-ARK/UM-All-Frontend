@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {FlashList} from '@shopify/flash-list';
+import {LinearGradient} from 'expo-linear-gradient';
 import {MagnifyingGlass} from 'phosphor-react-native/src/icons/MagnifyingGlass';
 import {Storefront} from 'phosphor-react-native/src/icons/Storefront';
 import {WifiHigh} from 'phosphor-react-native/src/icons/WifiHigh';
@@ -15,6 +16,7 @@ import searchFieldStyles from '../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
 import Icon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {getHoursToday} from './hours';
+import {PANEL_INSET} from './MapPanel';
 import {getPlaceName} from './places';
 import {distanceMeters} from './walking';
 
@@ -162,6 +164,10 @@ export default function PlaceList({
                         );
                     })}
                 </ScrollView>
+                <LinearGradient pointerEvents="none" style={[styles.fade, {left: 0}]}
+                    colors={[theme.white, theme.white + '00']} start={{x: 0, y: 0}} end={{x: 1, y: 0}} />
+                <LinearGradient pointerEvents="none" style={[styles.fade, {right: 0}]}
+                    colors={[theme.white, theme.white + '00']} start={{x: 1, y: 0}} end={{x: 0, y: 0}} />
             </View>
             {visible && (
                 <FlashList
@@ -189,8 +195,9 @@ export default function PlaceList({
 const styles = StyleSheet.create({
     flex: {flex: 1, minWidth: 0},
     searchRow: {flexDirection: 'row', alignItems: 'center', gap: scale(10)},
-    filters: {height: 54},
-    chips: {alignItems: 'center', gap: scale(7)},
+    filters: {height: 54, marginHorizontal: -PANEL_INSET},
+    chips: {alignItems: 'center', gap: scale(7), paddingHorizontal: PANEL_INSET},
+    fade: {position: 'absolute', top: 0, bottom: 0, width: PANEL_INSET},
     chip: {flexDirection: 'row', alignItems: 'center', minHeight: 36, paddingHorizontal: scale(11), gap: scale(5), borderRadius: 18},
     label: {...uiStyle.defaultText, fontSize: scale(12), fontWeight: '600'},
     row: {flexDirection: 'row', alignItems: 'center', gap: scale(9), paddingVertical: scale(10)},

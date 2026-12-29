@@ -154,17 +154,19 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
     let target = {bounds:campus};
     function move(next, animate) {
         target = next;
-        const w = canvas.clientWidth, h = canvas.clientHeight;
+        const w = canvas.clientWidth;
+        const inset = next?.manual ? 0 : Math.min(state.focus?.covered || 0, canvas.clientHeight * .9);
+        const h = canvas.clientHeight - inset;
         if (!next || !w || !h) { return; }
         const duration = animate ? 340 : 0;
         if (next.bounds && next.bounds.length) {
             const bounds = new lib.LngLatBounds();
             next.bounds.forEach(p => bounds.extend(p));
             const pad = Math.min(36,Math.floor(Math.min(w,h)*.16));
-            map.fitBounds(bounds,{padding:{left:pad,right:pad,bottom:pad,top:Math.min(pad*2,72)},
+            map.fitBounds(bounds,{padding:{left:pad,right:pad,bottom:pad+inset,top:Math.min(pad*2,72)},
                 maxZoom:18,linear:true,duration});
         } else if (Number.isFinite(next.lng) && Number.isFinite(next.lat)) {
-            map.easeTo({center:pair(next),zoom:next.zoom ?? map.getZoom(),duration});
+            map.easeTo({center:pair(next),zoom:next.zoom ?? map.getZoom(),offset:[0,-inset/2],duration});
         }
     }
     function selectAt({point}) {

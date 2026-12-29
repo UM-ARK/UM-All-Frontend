@@ -10,18 +10,23 @@ import {useTheme} from '../../../components/ThemeContext';
 import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import {trigger} from '../../../utils/trigger';
 
-const dragFeedback = () => trigger('dragStart');
+export const PANEL_INSET = scale(14);
 
-export default function MapPanel({wide, height, bottom, level, onLevel, detail, children}) {
+export function getPanelStops(height, bottom, detail) {
+    const full = Math.max(0, height - Math.min(height * 0.12, 94));
+    const small = Math.min(full, bottom + (detail ? 164 : 126));
+    const middle = Math.max(small, Math.min(full, detail ? bottom + 293 : height * 0.51));
+    return [small, middle, full];
+}
+
+export default function MapPanel({wide, stops, bottom, level, onLevel, onDragging, children}) {
     const {theme} = useTheme();
     const {t} = useTranslation('features');
     const reduced = useAppReducedMotion();
-    const stops = useMemo(() => {
-        const full = Math.max(0, height - Math.min(height * 0.12, 94));
-        const small = Math.min(full, bottom + (detail ? 164 : 126));
-        const middle = Math.max(small, Math.min(full, detail ? bottom + 293 : height * 0.51));
-        return [small, middle, full];
-    }, [height, bottom, detail]);
+    const beginDrag = useCallback(() => {
+        trigger('dragStart');
+        onDragging(true);
+    }, [onDragging]);
     const size = useSharedValue(stops[level]);
     const start = useSharedValue(0);
     const snap = useCallback(index => {
@@ -43,7 +48,7 @@ export default function MapPanel({wide, height, bottom, level, onLevel, detail, 
         .failOffsetX([-20, 20])
         .onStart(() => {
             start.value = size.value;
-            runOnJS(dragFeedback)();
+            runOnJS(beginDrag)();
         })
         .onUpdate(event => {
             size.value = Math.max(stops[0], Math.min(stops[2], start.value - event.translationY));
@@ -56,7 +61,8 @@ export default function MapPanel({wide, height, bottom, level, onLevel, detail, 
         })
         .onFinalize((_event, success) => {
             if (!success) size.value = stops[level];
-        }), [change, level, size, start, stops]);
+            runOnJS(onDragging)(false);
+        }), [beginDrag, change, level, onDragging, size, start, stops]);
     const animatedStyle = useAnimatedStyle(() => ({height: size.value}));
     return (
         <Animated.View style={[
@@ -85,7 +91,7 @@ export default function MapPanel({wide, height, bottom, level, onLevel, detail, 
 }
 
 const styles = StyleSheet.create({
-    panel: {overflow: 'hidden', paddingHorizontal: scale(14)},
+    panel: {overflow: 'hidden', paddingHorizontal: PANEL_INSET},
     sheet: {borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: '100%'},
     sidebar: {width: 360, paddingTop: scale(12)},
     grip: {height: 24, alignItems: 'center', justifyContent: 'center'},

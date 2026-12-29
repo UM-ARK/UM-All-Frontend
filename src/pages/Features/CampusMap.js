@@ -17,7 +17,7 @@ import {isLiquidGlassSupported} from '../../utils/glassEffect';
 import {useForeground} from '../../utils/useForeground';
 import {useWindowSizeClass} from '../../utils/windowSizeClass';
 import CampusMapView from './campusMap/CampusMapView';
-import MapPanel from './campusMap/MapPanel';
+import MapPanel, {getPanelStops} from './campusMap/MapPanel';
 import NextClass from './campusMap/NextClass';
 import PlaceDetails from './campusMap/PlaceDetails';
 import PlaceList from './campusMap/PlaceList';
@@ -60,6 +60,8 @@ export default function CampusMap({route, navigation}) {
     const top = isLiquidGlassSupported ? headerHeight : 0;
     const keyboard = useKeyboardState(state => state.isVisible);
     const [bodyHeight, setBodyHeight] = useState(height - headerHeight);
+    const [frameHeight, setFrameHeight] = useState(height - headerHeight + top);
+    const [dragging, setDragging] = useState(false);
     const focused = useIsFocused();
     const active = useForeground(focused) && focused;
     const {locate, position, busy} = useCampusLocation(active);
@@ -81,6 +83,11 @@ export default function CampusMap({route, navigation}) {
     const [attempt, setAttempt] = useState(0);
     const [now, setNow] = useState(() => new Date());
     const detail = !!selected && !picking;
+    const bottom = keyboard ? 0 : Math.max(insets.bottom, 10);
+    const stops = useMemo(() => getPanelStops(bodyHeight, bottom, detail), [bodyHeight, bottom, detail]);
+    // 面板拖動只改變地圖的可見範圍。WebView 保持整頁高度，停靠後才調整取景。
+    const mapHeight = Math.max(1, frameHeight - top - (wide ? insets.bottom : 0));
+    const covered = wide ? 0 : keyboard || level === 2 ? null : stops[level];
     const ready = useCallback(() => setStatus('ready'), []);
     const failed = useCallback(() => setStatus('failed'), []);
     const stopFollowing = useCallback(() => setFollowing(false), []);
@@ -236,9 +243,10 @@ export default function CampusMap({route, navigation}) {
 
     return (
         <KeyboardAvoidingView automaticOffset behavior="padding"
+            onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}
             style={[styles.flex, {backgroundColor: theme.bg_color, paddingTop: top}]}>
             <View onLayout={event => setBodyHeight(event.nativeEvent.layout.height)}
-                style={[styles.flex, {marginLeft: insets.left, marginRight: insets.right}, wide && styles.wide]}>
+                style={[styles.body, {marginLeft: insets.left, marginRight: insets.right}, wide && styles.wide]}>
                 <View style={[styles.map, wide && {marginBottom: insets.bottom}]}>
                     {status === 'failed' ? (
                         <View style={styles.fallback}>
@@ -252,6 +260,7 @@ export default function CampusMap({route, navigation}) {
                         </View>
                     ) : (
                         <CampusMapView key={attempt} places={PLACES} results={pins}
+                            mapHeight={mapHeight} covered={covered}
                             selected={selected || null} location={position} route={walking}
                             focus={focus} isEnglish={english} onPan={stopFollowing}
                             onSelect={id => select(BY_ID.get(id))}
@@ -287,8 +296,8 @@ export default function CampusMap({route, navigation}) {
                         </View>
                     )}
                 </View>
-                <MapPanel wide={wide} height={bodyHeight} bottom={keyboard ? 0 : Math.max(insets.bottom, 10)}
-                    detail={detail} level={level} onLevel={setLevel}>
+                <MapPanel wide={wide} stops={stops} bottom={bottom} onDragging={setDragging}
+                    level={level} onLevel={setLevel}>
                     {detail ? (
                         <PlaceDetails key={selected.id} place={selected} active={active} navigation={navigation}
                             position={position} english={english} now={now} saved={favorites.includes(selected.id)}
@@ -305,7 +314,7 @@ export default function CampusMap({route, navigation}) {
                         <PlaceList query={query} category={category} results={results}
                             onQuery={text => { setQuery(text); setLevel(2); }}
                             onCategory={filter} onFocus={() => setLevel(2)}
-                            onSelect={select} visible={wide || level > 0} position={position} now={now}
+                            onSelect={select} visible={wide || dragging || level > 0} position={position} now={now}
                             english={english} picking={picking} onCancel={cancelPick} locate={usePosition}
                             busy={busy} openOnly={openOnly} onOpenOnly={() => setOpenOnly(value => !value)} />
                     )}
@@ -317,8 +326,9 @@ export default function CampusMap({route, navigation}) {
 
 const styles = StyleSheet.create({
     flex: {flex: 1},
+    body: {flex: 1, overflow: 'hidden'},
     wide: {flexDirection: 'row-reverse'},
-    map: {flex: 1, overflow: 'hidden'},
+    map: {flex: 1},
     controls: {position: 'absolute', bottom: 14, right: 14, borderRadius: 18},
     control: {width: 46, height: 46, justifyContent: 'center', alignItems: 'center'},
     fallback: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: scale(8)},

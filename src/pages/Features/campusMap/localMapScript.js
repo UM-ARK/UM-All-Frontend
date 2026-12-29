@@ -27,18 +27,20 @@ function createLocalMap(canvas, post) {
     function focus() {
         const p = data.focus?.target;
         if (!p || !w || !h) return;
+        const inset = Math.min(data.focus.covered || 0,h*.9);
         if (!p.bounds) {
             [x,y]=xy(p);
             scale=limit(zoomScale(p.zoom || 17));
+            y+=inset/(2*scale);
             return;
         }
         const corners = p.bounds.map(project);
         if (!corners.length) return;
         const xs=corners.map(a=>a[0]), ys=corners.map(a=>a[1]);
         const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys);
-        scale=limit(Math.min(zoomScale(18),w*.83/Math.max(1,right-left),h*.81/Math.max(1,bottom-top)));
+        scale=limit(Math.min(zoomScale(18),w*.83/Math.max(1,right-left),(h-inset)*.81/Math.max(1,bottom-top)));
         x=(left+right)/2;
-        y=(top+bottom)/2;
+        y=(top+bottom)/2+inset/(2*scale);
     }
     function draw() {
         frame=0;
@@ -186,7 +188,7 @@ function createLocalMap(canvas, post) {
         update(key,value) {data[key]=value;if (key==='focus') focus();redraw();},
         camera() {
             if (data.focus) return data.focus.target;
-            return {lng:west+x/(100000*ratio),lat:north-y/100000,zoom:Math.log2(scale/zoomScale(0))};
+            return {lng:west+x/(100000*ratio),lat:north-y/100000,zoom:Math.log2(scale/zoomScale(0)),manual:true};
         },
         dispose() {
             observer?.disconnect();
