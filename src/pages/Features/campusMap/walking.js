@@ -28,6 +28,8 @@ function inBounds(point) {
         point.lng >= west && point.lng <= east;
 }
 
+export const isOnCampus = inBounds;
+
 // 只按 OSM 節點連接，天橋與地面步道在畫面上重疊也不能直接轉彎。
 let graph;
 function getGraph() {

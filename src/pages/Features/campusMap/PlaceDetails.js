@@ -46,7 +46,7 @@ function Link({label, icon, onPress, selected}) {
 
 export default function PlaceDetails({
     place, active, navigation, position, english, now, saved, canSave, onSave,
-    onSelect, onClose, onWalk, onChangeOrigin, onStop, onShowRoute,
+    onSelect, onClose, onWalk, onExternalNav, onChangeOrigin, onStop, onShowRoute,
     walking, origin, avoidSteps, toggleSteps, openWeb,
 }) {
     const {theme} = useTheme();
@@ -91,6 +91,7 @@ export default function PlaceDetails({
                         </Text>
                     )}
                     <View style={styles.links}>
+                <Link icon="compass" label={t('外部地圖導航')} onPress={onExternalNav} />
                         <Link label={t('更改起點')} icon="map-pin" onPress={onChangeOrigin} />
                         <Link label={t('避開已標記樓梯')} icon={avoidSteps ? 'check-circle' : 'path'}
                             selected={avoidSteps} onPress={toggleSteps} />
@@ -118,6 +119,7 @@ export default function PlaceDetails({
                 <OutletNotice place={place} active={active} navigation={navigation} />
             )}
             <View style={styles.links}>
+                <Link icon="compass" label={t('外部地圖導航')} onPress={onExternalNav} />
                 {!isPin && (
                     <Link icon="book-open" label={t('搜尋相關百科')} onPress={() =>
                         navigation.push('HarborSearch', {query: place.isBuilding ? place.code || place.name : place.name, resultTab: 'wiki'})

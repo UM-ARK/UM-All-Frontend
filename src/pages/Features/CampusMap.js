@@ -22,6 +22,7 @@ import NextClass from './campusMap/NextClass';
 import PlaceDetails from './campusMap/PlaceDetails';
 import PlaceList from './campusMap/PlaceList';
 import {getHoursToday} from './campusMap/hours';
+import {openExternalNavigation} from './campusMap/externalNavigation';
 import {openMapWeb, openOfficialMap, useMapHeader} from './campusMap/mapHeader';
 import {PLACES, searchPlaces} from './campusMap/places';
 import useCampusLocation from './campusMap/useCampusLocation';
@@ -203,6 +204,13 @@ export default function CampusMap({route, navigation}) {
         return () => subscription.remove();
     }, [back, focused]);
 
+    const navigateExternal = useCallback(() => {
+        if (!selected) return;
+        openExternalNavigation({
+            origin, destination: selected, walking,
+            english, t,
+        });
+    }, [english, origin, selected, t, walking]);
     const startPicking = () => {
         resetFilters();
         setFollowing(false);
@@ -303,7 +311,7 @@ export default function CampusMap({route, navigation}) {
                             position={position} english={english} now={now} saved={favorites.includes(selected.id)}
                             canSave={canSave} onSave={() => toggle(selected.id)} onSelect={select}
                             onClose={dismiss} onWalk={() => position ? chooseOrigin('gps') : startPicking()}
-                            onChangeOrigin={startPicking} onStop={back} onShowRoute={() => {
+                            onExternalNav={navigateExternal} onChangeOrigin={startPicking} onStop={back} onShowRoute={() => {
                                 setFollowing(false);
                                 setFocus({bounds: walking.coordinates});
                                 setLevel(1);
