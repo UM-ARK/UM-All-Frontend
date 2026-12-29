@@ -1,6 +1,8 @@
 import maplibre from '../../../static/campusMap/maplibre.json';
 import {localMapScript} from './localMapScript';
 
+export const CAMPUS_BOUNDS = [[113.5398, 22.1206], [113.5476, 22.1364]];
+
 // 把主題與資料分開傳送，切換深淺色時保留視野。
 export function campusMapPalette(theme) {
     return {
@@ -11,13 +13,12 @@ export function campusMapPalette(theme) {
         outline: theme.themeColorLight,
         road: theme.isLight ? theme.trueWhite : theme.themeColorUltraLight,
         edge: theme.homeCoast.wetSand,
-        footway: theme.sand,
         label: theme.accentForeground,
         halo: theme.white,
         ink: theme.black.second,
         paper: theme.trueWhite,
-        blue: theme.sheetAction,
-        route: theme.isLight ? theme.sheetAction : theme.accentForeground,
+        blue: theme.themeColor,
+        route: theme.isLight ? theme.themeColor : theme.accentForeground,
         pin: theme.featureIconTones.pink.foreground,
         food: theme.featureIconTones.orange.foreground,
         travel: theme.featureIconTones.green.foreground,
@@ -36,8 +37,15 @@ export function campusMapHtml() {
 <style>
 html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;-webkit-user-select:none}
 #local{position:absolute;inset:0;width:100%;height:100%;touch-action:none;z-index:2}
-.destination,.position{pointer-events:none}
-.destination{display:flex;flex-direction:column;align-items:center;padding-bottom:4px;gap:5px}
+.pin-anchor,.destination,.position{pointer-events:none}
+@keyframes pin-enter{
+    from{opacity:0;transform:var(--pin-start,translateY(6px) scale(.92))}
+    to{opacity:1;transform:var(--pin-end,translateY(0) scale(1))}
+}
+#map[data-reduced]{--pin-start:none;--pin-end:none}
+@media (prefers-reduced-motion:reduce){#map{--pin-start:none;--pin-end:none}}
+.destination{display:flex;flex-direction:column;align-items:center;padding-bottom:4px;gap:5px;
+  transform-origin:bottom center;animation:pin-enter 180ms cubic-bezier(.23,1,.32,1)}
 .destination span{max-width:55vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   border-radius:10px;padding:4px 8px;background:var(--halo);color:var(--ink);font:600 13px system-ui}
 .destination::after{content:"";width:12px;height:12px;box-sizing:content-box;background:var(--paper);
@@ -60,7 +68,15 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
 (function(){
     const post = (type, id) => window.ReactNativeWebView.postMessage(JSON.stringify({type, id}));
     const canvas = document.getElementById("map");
-    const campus = [[113.5398,22.1203],[113.5478,22.1363]];
+    const campus = ${JSON.stringify(CAMPUS_BOUNDS)};
+    let overview;
+    function reportOverview(distance,zoomDelta) {
+        // 容許輕微的手勢偏移及投影誤差，只在按鈕需要顯隱時通知原生端。
+        const current = distance < 8 && Math.abs(zoomDelta) < .04;
+        if (current === overview) return;
+        overview = current;
+        post("overview",current);
+    }
     ${localMapScript}
     let lib, planet, timer, local, online = false;
     let stage = "local", resourceError;
@@ -123,7 +139,8 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         });
         const line = (id, color, size) => ({
             id,source:"walk",type:"line",layout:{"line-cap":"round","line-join":"round"},
-            paint:{"line-color":color,"line-width":size}
+            paint:{"line-color":color,"line-width":size,"line-opacity":walkVisible ? 1 : 0,
+                "line-opacity-transition":{duration:200,delay:0}}
         });
         return [
             {id:"land",type:"background",paint:{"background-color":c.land}},
@@ -134,8 +151,6 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
             layer("water","water","fill",{"fill-color":c.water}),
             layer("edge","transportation","line",{"line-color":c.edge,"line-width":width(1.5,24)},["!in",...paths]),
             layer("road","transportation","line",{"line-color":c.road,"line-width":width(.8,21)},["!in",...paths]),
-            layer("path","transportation","line",{"line-color":c.footway,"line-width":width(.6,3),
-                "line-dasharray":[2,1],"line-opacity":.72},["in",...paths]),
             layer("building","building","fill",{"fill-color":c.building,"fill-outline-color":c.outline}),
             line("walk-edge",c.halo,8),
             line("walk-line",c.route,5),
@@ -150,8 +165,20 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         ];
     }
 
-    let map, buildings = [], destination, position, accuracy = 0;
+    let map, buildings = [], destination, position, accuracy = 0, walkVisible = false;
     let target = {bounds:campus};
+    function fitOptions() {
+        const inset = Math.min(state.focus?.covered || 0, canvas.clientHeight * .9);
+        const pad = Math.min(36,Math.floor(Math.min(canvas.clientWidth,canvas.clientHeight-inset)*.16));
+        return {padding:{left:pad,right:pad,bottom:pad+inset,top:Math.min(pad*2,72)},maxZoom:18};
+    }
+    function updateOverview() {
+        if (!online || !map || !canvas.clientWidth || !canvas.clientHeight) return;
+        const view = map.cameraForBounds(campus,fitOptions());
+        if (!view) return;
+        const distance = map.project(view.center).dist(map.project(map.getCenter()));
+        reportOverview(distance,map.getZoom()-view.zoom);
+    }
     function move(next, animate) {
         target = next;
         const w = canvas.clientWidth;
@@ -162,9 +189,7 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         if (next.bounds && next.bounds.length) {
             const bounds = new lib.LngLatBounds();
             next.bounds.forEach(p => bounds.extend(p));
-            const pad = Math.min(36,Math.floor(Math.min(w,h)*.16));
-            map.fitBounds(bounds,{padding:{left:pad,right:pad,bottom:pad+inset,top:Math.min(pad*2,72)},
-                maxZoom:18,linear:true,duration});
+            map.fitBounds(bounds,{...fitOptions(),linear:true,duration});
         } else if (Number.isFinite(next.lng) && Number.isFinite(next.lat)) {
             map.easeTo({center:pair(next),zoom:next.zoom ?? map.getZoom(),offset:[0,-inset/2],duration});
         }
@@ -215,14 +240,40 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         scaleAccuracy();
     }
     function pin(p) {
+        if (p && destination && destination.getElement().dataset.id === p.id) {
+            destination.getElement().querySelector("span").textContent = p.label;
+            destination.setLngLat(pair(p));
+            return;
+        }
         if (destination) { destination.remove(); destination = null; }
         if (!p) { return; }
+        // MapLibre 需要用外層的 transform 定位，入場動效只套在內層。
+        const anchor = document.createElement("div");
+        anchor.className = "pin-anchor";
+        anchor.dataset.id = p.id;
         const el = document.createElement("div");
         el.className = "destination";
         const name = document.createElement("span");
         name.textContent = p.label;
         el.append(name);
-        destination = new lib.Marker({element:el,anchor:"bottom"}).setLngLat(pair(p)).addTo(map);
+        anchor.append(el);
+        destination = new lib.Marker({element:anchor,anchor:"bottom"}).setLngLat(pair(p)).addTo(map);
+    }
+    function showWalk(value) {
+        const visible = Boolean(value && value.length > 1);
+        const source = map.getSource("walk");
+        if (visible) {
+            source.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:value}});
+        }
+        if (walkVisible === visible) return;
+        walkVisible = visible;
+        for (const id of ["walk-edge","walk-line"]) {
+            map.setPaintProperty(id,"line-opacity",visible ? 1 : 0);
+        }
+        // 等淡出完成才清走座標。期間若已重新選路，保留新路線。
+        if (!visible) map.once("idle",()=>{
+            if (map && !walkVisible) source.setData(empty());
+        });
     }
     function configure(colors) {
         Object.entries(colors).forEach(([key,value]) => canvas.style.setProperty("--"+key,value));
@@ -250,7 +301,7 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         // 個別圖磚失敗可重試，待畫面確實有底圖才收起本機圖層。
         function reveal() {
             if (!map || !loaded || online) return;
-            if (!map.queryRenderedFeatures({layers:["building","road","path","water"]}).length) return;
+            if (!map.queryRenderedFeatures({layers:["building","road","water"]}).length) return;
             try {
                 clearTimeout(timer);
                 const camera = local.camera();
@@ -259,6 +310,7 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
                 }
                 move(camera,false);
                 online = true;
+                updateOverview();
                 stage = "online";
                 map.off("idle",reveal);
                 local.dispose();
@@ -276,6 +328,7 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
         });
         map.on("click",selectAt);
         map.on("zoom",scaleAccuracy);
+        map.on("moveend",updateOverview);
         map.on("movestart",e => {
             if (e.originalEvent) { target = null; post("pan"); }
         });
@@ -283,6 +336,7 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
             if (!map) return;
             map.resize();
             if (online && target) { move(target,false); }
+            updateOverview();
         };
         const observer=window.ResizeObserver && new ResizeObserver(resize);
         if (observer) observer.observe(canvas);
@@ -301,13 +355,20 @@ html,body,#map{width:100%;height:100%;margin:0;overflow:hidden;user-select:none;
             if (key === "results") { map.getSource("results").setData(points(value)); }
             if (key === "selected") { pin(value); }
             if (key === "location") { locate(value); }
-            if (key === "walk") {
-                map.getSource("walk").setData(value && value.length > 1
-                    ? {type:"Feature",properties:{},geometry:{type:"LineString",coordinates:value}} : empty());
-            }
+            if (key === "walk") { showWalk(value); }
             if (key === "focus") { move(value.target,value.animate); }
     }
     window.arkCampus = (key,value) => {
+        if (key === "reducedMotion") {
+            canvas.toggleAttribute("data-reduced",value);
+            return;
+        }
+        if (key === "covered") {
+            if (state.focus) state.focus.covered = value;
+            if (online) updateOverview();
+            else local.update(key,value);
+            return;
+        }
         state[key] = value;
         if (online) {
             try { apply(key,value); }

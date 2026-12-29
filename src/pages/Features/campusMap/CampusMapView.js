@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
+import {KeyboardStickyView} from 'react-native-keyboard-controller';
 import {scale} from 'react-native-size-matters';
 import {WebView} from 'react-native-webview';
 
@@ -27,8 +28,8 @@ const allowDocument = ({url}) =>
 
 export default function CampusMapView({
     basemap,
-    places, results, selected, location, route, focus, isEnglish, mapHeight, covered,
-    onSelect, onDeselect, onPan, onError, onReady, onOpenLink, onRetry,
+    places, results, selected, location, route, focus, isEnglish, mapHeight, covered, keyboardDock,
+    onSelect, onDeselect, onPan, onOverviewChange, onError, onReady, onOpenLink, onRetry, onModeChange,
 }) {
     const {theme} = useTheme();
     const {t} = useTranslation('features');
@@ -84,16 +85,21 @@ export default function CampusMapView({
                 break;
             case 'offline':
                 setMode('offline');
+                onModeChange?.('offline');
                 if (__DEV__ && typeof message.id === 'string' && /^[a-z-]{1,32}$/.test(message.id)) {
                     console.warn('[CampusMap] Using local map', message.id);
                 }
                 break;
             case 'online':
                 setMode('online');
+                onModeChange?.('online');
                 break;
             case 'pan':
                 manualCamera.current = true;
                 onPan?.();
+                break;
+            case 'overview':
+                if (typeof message.id === 'boolean') onOverviewChange(message.id);
                 break;
             case 'select':
                 if (places.some(place => place.id === message.id)) {
@@ -104,7 +110,7 @@ export default function CampusMapView({
                 onDeselect?.();
                 break;
         }
-    }, [onDeselect, onPan, onReady, onSelect, places, reportError]);
+    }, [onDeselect, onModeChange, onOverviewChange, onPan, onReady, onSelect, places, reportError]);
 
     const point = useCallback(place => ({
         id: place.id, code: place.code, category: place.category,
@@ -122,6 +128,9 @@ export default function CampusMapView({
             send('basemap', {road, building, path});
         }
     }, [initialized, send, basemap]);
+    useEffect(() => {
+        if (initialized) { send('reducedMotion', reducedMotion); }
+    }, [initialized, send, reducedMotion]);
     useEffect(() => {
         if (initialized) { send('colors', campusMapPalette(theme)); }
     }, [initialized, send, theme]);
@@ -147,7 +156,11 @@ export default function CampusMapView({
         // 搜尋鍵盤或全高列表遮住地圖時，保留原本的鏡頭。
         if (!ready || !focus || covered == null) { return; }
         const reposition = focus !== lastFocus.current;
-        if (!reposition && manualCamera.current) { return; }
+        if (!reposition && manualCamera.current) {
+            // 手動取景時只更新可見範圍，保留使用者的鏡頭。
+            send('covered', covered);
+            return;
+        }
         manualCamera.current = false;
         lastFocus.current = focus;
         send('focus', {target: focus, covered, animate: !reducedMotion});
@@ -176,7 +189,7 @@ export default function CampusMapView({
                 overScrollMode="never"
                 style={{backgroundColor: theme.bg_color}}
             />
-            <View style={[styles.credits, {backgroundColor: theme.white}]}>
+            <KeyboardStickyView {...keyboardDock} style={[styles.credits, {backgroundColor: theme.white}]}>
                 {mode === 'offline' && (
                     <ScalePressable accessibilityRole="button" accessibilityLabel={t('重新載入地圖')}
                         style={styles.link} onPress={onRetry}>
@@ -198,7 +211,7 @@ export default function CampusMapView({
                         </Text>
                     </ScalePressable>
                 ))}
-            </View>
+            </KeyboardStickyView>
         </View>
     );
 }

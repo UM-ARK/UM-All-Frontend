@@ -30,6 +30,15 @@ function inBounds(point) {
 
 export const isOnCampus = inBounds;
 
+export function distanceToCampus(point) {
+    if (!isCoordinate(point)) { return Infinity; }
+    if (isOnCampus(point)) { return 0; }
+    return distanceMeters(point, {
+        lat: Math.max(south, Math.min(north, point.lat)),
+        lng: Math.max(west, Math.min(east, point.lng)),
+    });
+}
+
 // 只按 OSM 節點連接，天橋與地面步道在畫面上重疊也不能直接轉彎。
 const graphs = new WeakMap();
 function getGraph(network) {

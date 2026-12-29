@@ -54,8 +54,12 @@ export default function useCampusLocation(active) {
         const Location = locationModule.current;
         let cancelled = false;
         let subscription;
+        let hasFix = false;
+        let lastTimestamp = 0;
+        let lookupsSettled = false;
+        let watchFailed = false;
         const fail = () => {
-            if (cancelled) return;
+            if (cancelled || hasFix) return;
             cancelled = true;
             clearTimeout(timeout);
             setEnabled(false);
@@ -63,19 +67,50 @@ export default function useCampusLocation(active) {
             Alert.alert(t('未能取得位置'), t('請檢查定位設定，或到空曠地方再試。你也可以手動選擇起點。'));
         };
         const timeout = setTimeout(fail, 20000);
-        Location.watchPositionAsync({
-            accuracy: Location.Accuracy.High,
-            distanceInterval: 5,
-            timeInterval: 4000,
-        }, ({coords, timestamp}) => {
-            if (cancelled || Date.now() - timestamp > 60000) return;
-            clearTimeout(timeout);
+        const publish = location => {
+            if (cancelled || !location?.coords) return;
+            const {coords, timestamp} = location;
             const {latitude: lat, longitude: lng, accuracy, heading} = coords;
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            if (hasFix && timestamp && lastTimestamp && timestamp < lastTimestamp) return;
+            hasFix = true;
+            lastTimestamp = timestamp || Date.now();
+            clearTimeout(timeout);
             setPosition({lat, lng, accuracy, heading: heading >= 0 ? heading : null});
-        }, fail).then(watch => {
-            if (cancelled) watch.remove();
-            else subscription = watch;
-        }).catch(fail);
+        };
+        // 靜止時未必有新定位，先顯示可用的位置，再由較新的結果更新。
+        const lookup = async request => {
+            try {
+                publish(await request());
+            } catch {
+                // 其餘來源仍可提供位置。
+            }
+        };
+        Promise.all([
+            lookup(() => Location.getLastKnownPositionAsync?.({maxAge: 300000})),
+            lookup(() => Location.getCurrentPositionAsync?.({accuracy: Location.Accuracy.Balanced})),
+        ]).then(() => {
+            lookupsSettled = true;
+            if (watchFailed) fail();
+        });
+        const onWatchError = () => {
+            watchFailed = true;
+            if (lookupsSettled) fail();
+        };
+        const startWatch = async () => {
+            try {
+                const watch = await Location.watchPositionAsync({
+                    accuracy: Location.Accuracy.High,
+                    distanceInterval: 5,
+                    timeInterval: 4000,
+                }, publish, onWatchError);
+                if (cancelled) watch.remove();
+                else subscription = watch;
+            } catch {
+                onWatchError();
+            }
+        };
+        startWatch();
         return () => {
             cancelled = true;
             clearTimeout(timeout);

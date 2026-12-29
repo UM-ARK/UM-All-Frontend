@@ -3,9 +3,10 @@ import {ActivityIndicator, Alert, BackHandler, Keyboard, StyleSheet, View} from 
 import {useHeaderHeight} from '@react-navigation/elements';
 import {useIsFocused} from '@react-navigation/native';
 import {Crosshair} from 'phosphor-react-native/src/icons/Crosshair';
-import {MapTrifold} from 'phosphor-react-native/src/icons/MapTrifold';
+import {CornersOut} from 'phosphor-react-native/src/icons/CornersOut';
 import {useTranslation} from 'react-i18next';
-import {KeyboardAvoidingView, useKeyboardState} from 'react-native-keyboard-controller';
+import {KeyboardStickyView, useKeyboardState} from 'react-native-keyboard-controller';
+import Animated, {Easing, FadeIn, FadeOut, Keyframe, LinearTransition, ReduceMotion} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {scale} from 'react-native-size-matters';
 
@@ -13,26 +14,89 @@ import Text from '../../components/AppText';
 import ScalePressable from '../../components/ScalePressable';
 import SheetActionButton from '../../components/SheetActionButton';
 import {uiStyle, useTheme} from '../../components/ThemeContext';
+import {useAppReducedMotion} from '../../contexts/ReducedMotionContext';
 import {isLiquidGlassSupported} from '../../utils/glassEffect';
+import {UM_MAP_DIRECTIONS} from '../../utils/pathMap';
 import {useForeground} from '../../utils/useForeground';
 import {useWindowSizeClass} from '../../utils/windowSizeClass';
 import CampusMapView from './campusMap/CampusMapView';
-import MapPanel, {getPanelStops} from './campusMap/MapPanel';
+import {CAMPUS_BOUNDS} from './campusMap/campusMapHtml';
+import MapPanel, {getPanelStops, PANEL_INSET} from './campusMap/MapPanel';
 import NextClass from './campusMap/NextClass';
 import PlaceDetails from './campusMap/PlaceDetails';
-import PlaceList from './campusMap/PlaceList';
+import PlaceList, {formatDistance} from './campusMap/PlaceList';
+import RoutePlanner from './campusMap/RoutePlanner';
 import {getHoursToday} from './campusMap/hours';
-import {openExternalNavigation} from './campusMap/externalNavigation';
 import {openMapWeb, openOfficialMap, useMapHeader} from './campusMap/mapHeader';
 import {useCampusMapData} from './campusMap/mapData';
+import {openExternalNavigation} from './campusMap/externalNavigation';
 import useCampusLocation from './campusMap/useCampusLocation';
 import useMapFavorites from './campusMap/useMapFavorites';
-import {distanceMeters, getWalkingRoute} from './campusMap/walking';
+import {distanceMeters, getWalkingRoute, isOnCampus, distanceToCampus} from './campusMap/walking';
 
 const EMPTY = [];
-const CAMPUS = {bounds: [[113.5398, 22.1206], [113.5476, 22.1364]]};
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const PANEL_DEPTH = {browse: 0, detail: 1, route: 2, 'pick-origin': 3, 'pick-destination': 3};
+const panelEnterForward = new Keyframe({
+    0: {opacity: 0, transform: [{translateY: 8}]},
+    100: {opacity: 1, transform: [{translateY: 0}], easing: EASE_OUT},
+}).duration(190);
+const panelEnterBack = new Keyframe({
+    0: {opacity: 0, transform: [{translateY: -8}]},
+    100: {opacity: 1, transform: [{translateY: 0}], easing: EASE_OUT},
+}).duration(190);
+const panelExitUp = new Keyframe({
+    0: {opacity: 1, transform: [{translateY: 0}]},
+    100: {opacity: 0, transform: [{translateY: -4}], easing: EASE_OUT},
+}).duration(110);
+const panelExitDown = new Keyframe({
+    0: {opacity: 1, transform: [{translateY: 0}]},
+    100: {opacity: 0, transform: [{translateY: 4}], easing: EASE_OUT},
+}).duration(110);
+const panelEnterReduced = FadeIn.duration(140).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const bannerEnter = new Keyframe({
+    0: {opacity: 0, transform: [{translateY: -8}, {scale: 0.96}]},
+    100: {opacity: 1, transform: [{translateY: 0}, {scale: 1}], easing: EASE_OUT},
+}).duration(190);
+const bannerExit = new Keyframe({
+    0: {opacity: 1, transform: [{translateY: 0}, {scale: 1}]},
+    100: {opacity: 0, transform: [{translateY: -6}, {scale: 0.97}], easing: EASE_OUT},
+}).duration(130);
+const controlEnter = new Keyframe({
+    0: {opacity: 0, transform: [{scale: 0.92}]},
+    100: {opacity: 1, transform: [{scale: 1}], easing: EASE_OUT},
+}).duration(170);
+const controlExit = new Keyframe({
+    0: {opacity: 1, transform: [{scale: 1}]},
+    100: {opacity: 0, transform: [{scale: 0.92}], easing: EASE_OUT},
+}).duration(120);
+const controlsLayout = LinearTransition.duration(200).easing(EASE_OUT);
+const fadeEnterReduced = FadeIn.duration(130).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const fadeExitReduced = FadeOut.duration(110).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+// 手動拖動後，重複顯示全校也要向地圖發出新的取景指令。
+const campusFocus = () => ({bounds: CAMPUS_BOUNDS, overview: true});
 const focusOn = place => ({lat: place.lat, lng: place.lng, zoom: 17.8});
+const focusPosition = pos => isOnCampus(pos) ? focusOn(pos) : {lat: pos.lat, lng: pos.lng, zoom: 16};
 const boundsOf = places => ({bounds: places.map(place => [place.lng, place.lat])});
+
+function PanelStage({viewKey, reduced, children}) {
+    const previous = useRef(viewKey);
+    const goingBack = PANEL_DEPTH[viewKey] < PANEL_DEPTH[previous.current];
+    const entering = viewKey === previous.current ? undefined
+        : reduced ? panelEnterReduced : goingBack ? panelEnterBack : panelEnterForward;
+    useEffect(() => {
+        previous.current = viewKey;
+    }, [viewKey]);
+    // 離場動畫在舊視圖掛載時註冊，選點頁只會退回路線頁。
+    const exiting = reduced ? fadeExitReduced : viewKey.startsWith('pick-') ? panelExitDown : panelExitUp;
+    return (
+        <View style={styles.panelStage} collapsable={false}>
+            <Animated.View key={viewKey} entering={entering} exiting={exiting} style={styles.panelView}>
+                {children}
+            </Animated.View>
+        </View>
+    );
+}
 
 function entryPlace(params, t, places) {
     const {point, stopCode, buildingCode} = params || {};
@@ -51,6 +115,7 @@ function entryPlace(params, t, places) {
 
 export default function CampusMap({route, navigation}) {
     const {theme} = useTheme();
+    const reduced = useAppReducedMotion();
     const {t, i18n} = useTranslation('features');
     const english = i18n.resolvedLanguage === 'en';
     const insets = useSafeAreaInsets();
@@ -58,15 +123,15 @@ export default function CampusMap({route, navigation}) {
     const wide = isExpanded || (!isCompact && width > height);
     const headerHeight = useHeaderHeight();
     const top = isLiquidGlassSupported ? headerHeight : 0;
-    const keyboard = useKeyboardState(state => state.isVisible);
-    const [bodyHeight, setBodyHeight] = useState(height - headerHeight);
+    const keyboardHeight = useKeyboardState(state => state.isVisible ? state.height : 0);
+    const keyboard = keyboardHeight > 0;
     const [frameHeight, setFrameHeight] = useState(height - headerHeight + top);
     const [dragging, setDragging] = useState(false);
     const focused = useIsFocused();
     const active = useForeground(focused) && focused;
     const {locate, position, busy} = useCampusLocation(active);
     const {directory, basemap, walking: network, manifest} = useCampusMapData(active);
-    const {places, byId, resolveId, search} = directory;
+    const {places, byId, resolveId, search, origins} = directory;
     const {favorites, canSave, toggle} = useMapFavorites(resolveId);
     useMapHeader(navigation);
 
@@ -75,12 +140,15 @@ export default function CampusMap({route, navigation}) {
     const [query, setQuery] = useState('');
     const [openOnly, setOpenOnly] = useState(false);
     const [level, setLevel] = useState(selected || category ? 1 : 0);
-    const [picking, setPicking] = useState(false);
+    const [routeMode, setRouteMode] = useState(false);
+    const [pickingField, setPickingField] = useState(null);
     const [origin, setOrigin] = useState(null);
-    const [avoidSteps, setAvoidSteps] = useState(false);
     const [following, setFollowing] = useState(false);
-    const [waitingForStart, setWaitingForStart] = useState(false);
-    const [focus, setFocus] = useState(() => selected ? focusOn(selected) : CAMPUS);
+    const [waitingForLocate, setWaitingForLocate] = useState(null);
+    const [mapMode, setMapMode] = useState('local');
+    const [offlineLocateHint, setOfflineLocateHint] = useState(false);
+    const [focus, setFocus] = useState(() => selected ? focusOn(selected) : campusFocus());
+    const [atCampusView, setAtCampusView] = useState(true);
     const [status, setStatus] = useState('loading');
     const [attempt, setAttempt] = useState(0);
     const [now, setNow] = useState(() => new Date());
@@ -95,23 +163,37 @@ export default function CampusMap({route, navigation}) {
         setSelected(destination);
         setOrigin(destination && from?.id !== destination.id ? from : null);
         if (selected && !destination) {
-            setPicking(false);
-            setWaitingForStart(false);
-            setFocus(CAMPUS);
+            setRouteMode(false);
+            setPickingField(null);
+            setWaitingForLocate(null);
+            setFocus(campusFocus());
         } else if (destination && (destination.lat !== selected?.lat || destination.lng !== selected?.lng)) {
             if (!selected) setLevel(1);
             setFocus(focusOn(destination));
         }
     }
-    const detail = !!selected && !picking;
-    const bottom = keyboard ? 0 : Math.max(insets.bottom, 10);
-    const stops = useMemo(() => getPanelStops(bodyHeight, bottom, detail), [bodyHeight, bottom, detail]);
+    const onCampus = Boolean(position && isOnCampus(position));
+    const offCampus = Boolean(position && !onCampus);
+    const campusDistance = offCampus ? distanceToCampus(position) : 0;
+    const inCampusPosition = onCampus ? position : null;
+    const suggestedOrigins = useMemo(() => origins(favorites, selected?.id, 5), [origins, favorites, selected?.id]);
+    const showCampusBanner = status === 'ready' && offCampus && (!atCampusView || offlineLocateHint) && (wide || level < 2);
+    const panelMode = pickingField || !selected ? 'list' : routeMode ? 'route' : 'detail';
+    const panelViewKey = pickingField ? `pick-${pickingField}` : panelMode === 'list' ? 'browse' : panelMode;
+    const bottom = keyboard && level === 2 ? 0 : Math.max(insets.bottom, 10);
     // 面板拖動只改變地圖的可見範圍。WebView 保持整頁高度，停靠後才調整取景。
     const mapHeight = Math.max(1, frameHeight - top - (wide ? insets.bottom : 0));
+    // 搜尋結果由列表自行避開鍵盤，寬屏只需讓地圖按鈕和署名跟隨鍵盤。
+    const keyboardDock = {enabled: wide && !reduced, offset: {opened: insets.bottom}};
+    const mapBottom = reduced ? Math.max(insets.bottom, keyboardHeight) : insets.bottom;
+    const stops = useMemo(() => getPanelStops(mapHeight, bottom, panelMode), [mapHeight, bottom, panelMode]);
     const covered = wide ? 0 : keyboard || level === 2 ? null : stops[level];
     const ready = useCallback(() => setStatus('ready'), []);
     const failed = useCallback(() => setStatus('failed'), []);
-    const stopFollowing = useCallback(() => setFollowing(false), []);
+    const stopFollowing = useCallback(() => {
+        setFollowing(false);
+        setWaitingForLocate(value => value === 'map' ? null : value);
+    }, []);
 
     useEffect(() => {
         if (!active) return;
@@ -127,100 +209,162 @@ export default function CampusMap({route, navigation}) {
         return list;
     }, [category, favorites, now, openOnly, query, search]);
     const results = useMemo(() => {
-        if (!position || query.trim()) return matches;
-        return matches.map(place => ({place, distance: distanceMeters(position, place)}))
+        if (!inCampusPosition || query.trim()) return matches;
+        return matches.map(place => ({place, distance: distanceMeters(inCampusPosition, place)}))
             .sort((a, b) => a.distance - b.distance).map(item => item.place);
-    }, [matches, position, query]);
+    }, [matches, inCampusPosition, query]);
     const pins = query.trim() || category ? matches : EMPTY;
 
     // 起點可來自校內地點或 GPS。粗略定位時不把錯誤範圍當作入口。
-    const start = origin === 'gps' ? position : origin;
+    const start = origin === 'gps' ? inCampusPosition : origin;
     const walking = useMemo(() => (
-        !picking && start && selected && !(start.accuracy > 80)
-            ? getWalkingRoute(start, selected, {avoidSteps, network}) : null
-    ), [avoidSteps, network, picking, start, selected]);
-    const lastRoute = useRef(null);
+        routeMode && !pickingField && start && selected && !(start.accuracy > 80)
+            ? getWalkingRoute(start, selected, {network}) : null
+    ), [network, pickingField, routeMode, start, selected]);
+    // 同一次提交交給地圖新的停靠高度與取景。選點期間清空記錄，GPS 更新則保留手動視角。
+    const routeKey = walking ? [
+        selected.id, selected.lat, selected.lng, origin.id || origin, origin.lat, origin.lng,
+        manifest.files.walking.version,
+    ].join(':') : null;
+    const [lastRoute, setLastRoute] = useState(null);
+    if (routeKey !== lastRoute) {
+        setLastRoute(routeKey);
+        if (walking) setFocus({bounds: walking.coordinates});
+    }
+    const returnToCampus = useCallback(() => {
+        stopFollowing();
+        setOfflineLocateHint(false);
+        setFocus(campusFocus());
+    }, [stopFollowing]);
+    const showOfflineHint = useCallback(() => {
+        stopFollowing();
+        setOfflineLocateHint(true);
+        setFocus(campusFocus());
+    }, [stopFollowing]);
     useEffect(() => {
-        if (!walking) {
-            lastRoute.current = null;
-            return;
-        }
-        const key = [
-            selected.id, selected.lat, selected.lng, origin.id || origin, origin.lat, origin.lng,
-            avoidSteps, manifest.files.walking.version,
-        ].join(':');
-        if (key !== lastRoute.current) {
-            setFocus({bounds: walking.coordinates});
-            lastRoute.current = key;
-        }
-    }, [avoidSteps, manifest.files.walking.version, origin, selected, walking]);
-    useEffect(() => {
-        if (following && position) setFocus(focusOn(position));
-    }, [following, position]);
+        if (onCampus || mapMode === 'online') setOfflineLocateHint(false);
+        if (!following || !position) return;
+        if (onCampus || mapMode === 'online') setFocus(focusPosition(position));
+        else showOfflineHint();
+    }, [following, mapMode, onCampus, position, showOfflineHint]);
 
     const resetFilters = useCallback(() => {
         setQuery('');
         setCategory(null);
         setOpenOnly(false);
     }, []);
+    const finishPick = useCallback(destination => {
+        Keyboard.dismiss();
+        setFollowing(false);
+        setWaitingForLocate(null);
+        setPickingField(null);
+        setLevel(1);
+        resetFilters();
+        if (destination) setFocus(focusOn(destination));
+    }, [resetFilters]);
     const chooseOrigin = useCallback(place => {
-        if (place === selected) {
+        let nextOrigin;
+        if (place === 'gps') {
+            if (!position) {
+                setFollowing(false);
+                setWaitingForLocate('route');
+                locate();
+                return;
+            }
+            nextOrigin = onCampus ? 'gps' : null;
+        } else {
+            if (place.id === selected?.id) {
+                Alert.alert(t('請選擇不同的起點和終點'));
+                return;
+            }
+            nextOrigin = place;
+        }
+        setOrigin(nextOrigin);
+        setRouteMode(true);
+        finishPick(selected);
+    }, [finishPick, locate, onCampus, position, selected, t]);
+    useEffect(() => {
+        if (!waitingForLocate) return;
+        if (position) {
+            if (waitingForLocate === 'route') chooseOrigin('gps');
+            else setWaitingForLocate(null);
+        } else if (active && !busy) {
+            setWaitingForLocate(null);
+            if (waitingForLocate === 'map') setFollowing(false);
+        }
+    }, [active, busy, chooseOrigin, position, waitingForLocate]);
+    const chooseDestination = place => {
+        if (origin && origin !== 'gps' && place.id === origin.id) {
             Alert.alert(t('請選擇不同的起點和終點'));
             return;
         }
-        Keyboard.dismiss();
-        setFollowing(false);
-        setPicking(false);
-        setOrigin(place);
-        setLevel(1);
-        resetFilters();
-        setFocus(focusOn(selected));
-    }, [resetFilters, selected, t]);
-    useEffect(() => {
-        if (!waitingForStart) return;
-        if (picking && position) chooseOrigin('gps');
-        if (!picking || position || (active && !busy)) setWaitingForStart(false);
-    }, [active, busy, chooseOrigin, picking, position, waitingForStart]);
+        setSelected(place);
+        finishPick(place);
+    };
+    const swapRoute = () => {
+        if (!origin || origin === 'gps' || !selected) return;
+        setOrigin(selected);
+        setSelected(origin);
+        finishPick(origin);
+    };
     const select = place => {
         if (!place) return;
-        if (picking) {
+        if (pickingField === 'origin') {
             chooseOrigin(place);
             return;
         }
+        if (pickingField === 'destination') {
+            chooseDestination(place);
+            return;
+        }
         Keyboard.dismiss();
         setFollowing(false);
+        setWaitingForLocate(null);
         setSelected(place);
-        setOrigin(null);
+        if (!routeMode || place.id === origin?.id) setOrigin(null);
         setLevel(1);
         setFocus(focusOn(place));
     };
-    const cancelPick = useCallback(() => {
+    const startWalking = () => {
         Keyboard.dismiss();
-        setPicking(false);
-        resetFilters();
+        stopFollowing();
+        setRouteMode(true);
+        setPickingField(null);
+        setOrigin(onCampus && !(position.accuracy > 80) ? 'gps' : null);
         setLevel(1);
-        setFocus(focusOn(selected));
-    }, [resetFilters, selected]);
-    const dismiss = useCallback(() => {
+    };
+    const cancelPick = useCallback(() => {
+        finishPick(selected);
+    }, [finishPick, selected]);
+    const closeRoute = useCallback(() => {
         Keyboard.dismiss();
-        if (picking) {
+        setWaitingForLocate(null);
+        setPickingField(null);
+        setRouteMode(false);
+        setOrigin(null);
+        setFollowing(false);
+        setLevel(1);
+        if (selected) setFocus(focusOn(selected));
+    }, [selected]);
+    const dismiss = useCallback(() => {
+        if (pickingField) {
             cancelPick();
             return;
         }
+        Keyboard.dismiss();
+        setWaitingForLocate(value => value === 'route' ? null : value);
+        setRouteMode(false);
         setSelected(null);
         setOrigin(null);
         setLevel(selected && (category || query) ? 1 : 0);
-    }, [cancelPick, category, picking, query, selected]);
+    }, [cancelPick, category, pickingField, query, selected]);
     const back = useCallback(() => {
-        if (picking) cancelPick();
-        else if (origin) {
-            setFollowing(false);
-            setOrigin(null);
-            setFocus(focusOn(selected));
-        } else if (selected || level) dismiss();
+        if (pickingField) cancelPick();
+        else if (routeMode) closeRoute();
+        else if (selected || level) dismiss();
         else return false;
         return true;
-    }, [cancelPick, dismiss, level, origin, picking, selected]);
+    }, [cancelPick, closeRoute, dismiss, level, pickingField, routeMode, selected]);
     useEffect(() => {
         if (!focused) return;
         const subscription = BackHandler.addEventListener('hardwareBackPress', back);
@@ -230,55 +374,58 @@ export default function CampusMap({route, navigation}) {
     const navigateExternal = useCallback(() => {
         if (!selected) return;
         openExternalNavigation({
-            origin, destination: selected, walking,
+            origin: routeMode ? origin : null, destination: selected, walking,
             english, t,
         });
-    }, [english, origin, selected, t, walking]);
-    const startPicking = () => {
+    }, [english, origin, routeMode, selected, t, walking]);
+    const startPicking = field => {
         resetFilters();
-        setFollowing(false);
-        setPicking(true);
-        setFocus(CAMPUS);
+        setWaitingForLocate(null);
+        setPickingField(field);
+        returnToCampus();
         setLevel(1);
     };
     const usePosition = () => {
         Keyboard.dismiss();
-        if (picking) {
-            if (position) chooseOrigin('gps');
-            else {
-                setWaitingForStart(true);
-                locate();
-            }
+        if (pickingField === 'origin') {
+            chooseOrigin('gps');
             return;
         }
+        if (offCampus && mapMode !== 'online') {
+            showOfflineHint();
+            return;
+        }
+        setOfflineLocateHint(false);
         setFollowing(true);
-        if (position) setFocus(focusOn(position));
-        else locate();
+        if (position) setFocus(focusPosition(position));
+        else {
+            setWaitingForLocate('map');
+            locate();
+        }
         setLevel(selected ? 1 : 0);
     };
     const filter = key => {
         Keyboard.dismiss();
-        setFollowing(false);
+        stopFollowing();
         setQuery('');
         setOpenOnly(false);
         setCategory(key);
-        setLevel(key || picking ? 1 : 0);
+        setLevel(key || pickingField ? 1 : 0);
         const list = key === 'saved' ? favorites.map(id => byId.get(id)).filter(Boolean)
             : key ? search('', key) : EMPTY;
-        setFocus(list.length === 1 ? focusOn(list[0]) : list.length ? boundsOf(list) : CAMPUS);
+        setFocus(list.length === 1 ? focusOn(list[0]) : list.length ? boundsOf(list) : campusFocus());
     };
     const retry = () => {
+        setMapMode('local');
         setStatus('loading');
         setAttempt(value => value + 1);
     };
 
     return (
-        <KeyboardAvoidingView automaticOffset behavior="padding"
-            onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}
+        <View onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}
             style={[styles.flex, {backgroundColor: theme.bg_color, paddingTop: top}]}>
-            <View onLayout={event => setBodyHeight(event.nativeEvent.layout.height)}
-                style={[styles.body, {marginLeft: insets.left, marginRight: insets.right}, wide && styles.wide]}>
-                <View style={[styles.map, wide && {marginBottom: insets.bottom}]}>
+            <View style={[styles.body, {marginLeft: insets.left, marginRight: insets.right}, wide && styles.wide]}>
+                <View style={[styles.map, wide && {marginBottom: mapBottom}]}>
                     {status === 'failed' ? (
                         <View style={styles.fallback}>
                             <Text style={[styles.fallbackText, {color: theme.black.second}]}>
@@ -291,9 +438,10 @@ export default function CampusMap({route, navigation}) {
                         </View>
                     ) : (
                         <CampusMapView key={attempt} places={places} results={pins} basemap={basemap}
-                            mapHeight={mapHeight} covered={covered}
+                            mapHeight={mapHeight} covered={covered} keyboardDock={keyboardDock}
                             selected={selected || null} location={position} route={walking}
                             focus={focus} isEnglish={english} onPan={stopFollowing}
+                            onOverviewChange={setAtCampusView} onModeChange={setMapMode}
                             onSelect={id => select(byId.get(id))}
                             onDeselect={dismiss} onReady={ready} onError={failed} onOpenLink={openMapWeb}
                             onRetry={retry} />
@@ -301,65 +449,120 @@ export default function CampusMap({route, navigation}) {
                     {status === 'loading' && (
                         <ActivityIndicator color={theme.themeColor} pointerEvents="none" style={StyleSheet.absoluteFill} />
                     )}
-                    {status === 'ready' && !selected && !query && !category && (wide || level === 0) && (
-                        <NextClass places={places} network={network} now={now} position={position} onPress={(building, hasWalk) => {
-                            select(building);
-                            setAvoidSteps(false);
-                            if (hasWalk) setOrigin('gps');
-                        }} />
+                    {showCampusBanner && (
+                        <Animated.View
+                            entering={reduced ? fadeEnterReduced : bannerEnter}
+                            exiting={reduced ? fadeExitReduced : bannerExit}
+                            style={[styles.banner, theme.viewShadow, {backgroundColor: theme.white}]}>
+                            <Text style={[styles.bannerText, {color: theme.black.main}]}>
+                                {offlineLocateHint
+                                    ? t('目前位於校外（約 {{distance}}），離線地圖僅顯示校園範圍', {distance: formatDistance(campusDistance, t)})
+                                    : t('目前位於校外 · 距澳大約 {{distance}}', {distance: formatDistance(campusDistance, t)})}
+                            </Text>
+                            <ScalePressable accessibilityRole="button" style={styles.bannerAction}
+                                onPress={offlineLocateHint ? () => setOfflineLocateHint(false) : returnToCampus}>
+                                <Text style={[styles.bannerLabel, {color: theme.accentForeground}]}>
+                                    {offlineLocateHint ? t('知道了') : t('返回校園')}
+                                </Text>
+                            </ScalePressable>
+                        </Animated.View>
+                    )}
+                    {status === 'ready' && !showCampusBanner && !selected && !query && !category && (wide || level === 0) && (
+                        <Animated.View
+                            pointerEvents="box-none"
+                            style={StyleSheet.absoluteFill}
+                            entering={reduced ? fadeEnterReduced : bannerEnter}
+                            exiting={reduced ? fadeExitReduced : bannerExit}>
+                            <NextClass places={places} network={network} now={now} position={inCampusPosition} onPress={(building, hasWalk) => {
+                                select(building);
+                                if (hasWalk) {
+                                    setRouteMode(true);
+                                    setOrigin('gps');
+                                }
+                            }} />
+                        </Animated.View>
                     )}
                     {status !== 'failed' && (wide || (!keyboard && level < 2)) && (
-                        <View style={[styles.controls, theme.viewShadow, {backgroundColor: theme.white}]}>
-                            <ScalePressable accessibilityRole="button" accessibilityLabel={t('顯示全校')}
-                                style={styles.control} onPress={() => {
-                                    setFollowing(false);
-                                    setFocus(CAMPUS);
-                                    setLevel(0);
-                                }}>
-                                <MapTrifold weight="duotone" color={theme.black.main} size={scale(22)} />
-                            </ScalePressable>
+                        <KeyboardStickyView {...keyboardDock} layout={reduced ? undefined : controlsLayout}
+                            style={[styles.controls, theme.viewShadow, {backgroundColor: theme.white}]}>
+                            {!atCampusView && (
+                                <Animated.View
+                                    entering={reduced ? fadeEnterReduced : controlEnter}
+                                    exiting={reduced ? fadeExitReduced : controlExit}>
+                                    <ScalePressable accessibilityRole="button" accessibilityLabel={t('顯示全校')}
+                                        style={styles.control} onPress={() => {
+                                            returnToCampus();
+                                            setLevel(0);
+                                        }}>
+                                        <CornersOut color={theme.black.main} size={scale(22)} />
+                                    </ScalePressable>
+                                </Animated.View>
+                            )}
                             <ScalePressable accessibilityLabel={t('我的位置')} accessibilityRole="button"
                                 accessibilityState={{busy}} disabled={busy} style={styles.control} onPress={usePosition}>
                                 {busy ? <ActivityIndicator color={theme.themeColor} /> :
                                     <Crosshair color={position ? theme.accentForeground : theme.black.main}
                                         weight={following && position ? 'fill' : 'regular'} size={scale(23)} />}
                             </ScalePressable>
-                        </View>
+                        </KeyboardStickyView>
                     )}
                 </View>
                 <MapPanel wide={wide} stops={stops} bottom={bottom} onDragging={setDragging}
                     level={level} onLevel={setLevel}>
-                    {detail ? (
-                        <PlaceDetails key={selected.id} place={selected} places={places} active={active} navigation={navigation}
-                            position={position} english={english} now={now} saved={favorites.includes(selected.id)}
-                            canSave={canSave} onSave={() => toggle(selected.id)} onSelect={select}
-                            onClose={dismiss} onWalk={() => position ? chooseOrigin('gps') : startPicking()}
-                            onExternalNav={navigateExternal} onChangeOrigin={startPicking} onStop={back} onShowRoute={() => {
-                                setFollowing(false);
-                                setFocus({bounds: walking.coordinates});
-                                setLevel(1);
-                            }}
-                            walking={walking} origin={origin} avoidSteps={avoidSteps}
-                            toggleSteps={() => setAvoidSteps(value => !value)} openWeb={openMapWeb} />
-                    ) : (
-                        <PlaceList query={query} category={category} results={results}
-                            onQuery={text => { setQuery(text); setLevel(2); }}
-                            onCategory={filter} onFocus={() => setLevel(2)}
-                            onSelect={select} visible={wide || dragging || level > 0} position={position} now={now}
-                            english={english} picking={picking} onCancel={cancelPick} locate={usePosition}
-                            busy={busy} openOnly={openOnly} onOpenOnly={() => setOpenOnly(value => !value)} />
-                    )}
+                    <PanelStage viewKey={panelViewKey} reduced={reduced}>
+                        {panelMode === 'route' ? (
+                            <RoutePlanner origin={origin} destination={selected} position={position}
+                                onCampus={onCampus} offCampus={offCampus} campusDistance={campusDistance}
+                                busy={busy} english={english} walking={walking}
+                                suggestedOrigins={suggestedOrigins} onPickOrigin={() => startPicking('origin')}
+                                onPickDestination={() => startPicking('destination')} onSelectOrigin={chooseOrigin}
+                                onSwap={swapRoute}
+                                onShowRoute={() => {
+                                    if (!walking) return;
+                                    stopFollowing();
+                                    setFocus({bounds: walking.coordinates});
+                                    setLevel(1);
+                                }}
+                                onExternalNav={navigateExternal} onOpenOfficial={() => openMapWeb(
+                                    UM_MAP_DIRECTIONS + encodeURIComponent([selected.lng, selected.lat].join(',')),
+                                    'campus_map_official_place',
+                                )} onClose={closeRoute} />
+                        ) : panelMode === 'detail' ? (
+                            <PlaceDetails key={selected.id} place={selected} places={places} active={active} navigation={navigation}
+                                position={position} onCampus={onCampus} offCampus={offCampus}
+                                english={english} now={now} saved={favorites.includes(selected.id)}
+                                canSave={canSave} onSave={() => toggle(selected.id)} onSelect={select}
+                                onClose={dismiss} onWalk={startWalking} onExternalNav={navigateExternal} openWeb={openMapWeb} />
+                        ) : (
+                            <PlaceList wide={wide} query={query} category={category} results={results}
+                                onQuery={text => { setQuery(text); setLevel(2); }}
+                                onCategory={filter} onFocus={() => setLevel(2)}
+                                onSelect={select} visible={wide || dragging || level > 0} position={inCampusPosition} now={now}
+                                english={english} pickingField={pickingField} offCampus={offCampus}
+                                suggestedOrigins={suggestedOrigins} onCancel={cancelPick} locate={usePosition}
+                                busy={busy} openOnly={openOnly} onOpenOnly={() => setOpenOnly(value => !value)} />
+                        )}
+                    </PanelStage>
                 </MapPanel>
             </View>
-        </KeyboardAvoidingView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
     flex: {flex: 1},
     body: {flex: 1, overflow: 'hidden'},
+    panelStage: {position: 'relative', flex: 1, overflow: 'hidden', marginHorizontal: -PANEL_INSET},
+    panelView: {...StyleSheet.absoluteFill, paddingHorizontal: PANEL_INSET},
     wide: {flexDirection: 'row-reverse'},
     map: {flex: 1},
+    banner: {
+        position: 'absolute', left: 14, top: 12, maxWidth: '92%', flexDirection: 'row',
+        alignItems: 'center', gap: scale(8), borderRadius: scale(15), paddingLeft: scale(13),
+    },
+    bannerText: {...uiStyle.defaultText, flexShrink: 1, fontSize: scale(13), paddingVertical: scale(10)},
+    bannerAction: {minHeight: 44, justifyContent: 'center', paddingRight: scale(13), paddingLeft: scale(4)},
+    bannerLabel: {...uiStyle.defaultText, fontSize: scale(13), fontWeight: '600'},
     controls: {position: 'absolute', bottom: 14, right: 14, borderRadius: 18},
     control: {width: 46, height: 46, justifyContent: 'center', alignItems: 'center'},
     fallback: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: scale(8)},

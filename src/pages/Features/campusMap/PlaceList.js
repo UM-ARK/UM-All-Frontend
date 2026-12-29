@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React, {useEffect, useMemo, useRef} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {FlashList} from '@shopify/flash-list';
 import {LinearGradient} from 'expo-linear-gradient';
@@ -7,6 +7,7 @@ import {Storefront} from 'phosphor-react-native/src/icons/Storefront';
 import {WifiHigh} from 'phosphor-react-native/src/icons/WifiHigh';
 import {useTranslation} from 'react-i18next';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
+import Animated, {Easing, FadeIn, FadeOut, LayoutAnimationConfig, LinearTransition} from 'react-native-reanimated';
 import {scale} from 'react-native-size-matters';
 
 import Text from '../../../components/AppText';
@@ -14,11 +15,17 @@ import TextInput from '../../../components/AppTextInput';
 import ScalePressable from '../../../components/ScalePressable';
 import searchFieldStyles from '../../../components/searchFieldStyles';
 import {uiStyle, useTheme} from '../../../components/ThemeContext';
+import {useAppReducedMotion} from '../../../contexts/ReducedMotionContext';
 import Icon from '../../TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import {getHoursToday} from './hours';
 import {PANEL_INSET} from './MapPanel';
 import {getPlaceName} from './places';
 import {distanceMeters} from './walking';
+
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const resizeList = LinearTransition.duration(180).easing(EASE_OUT);
+const showFilters = FadeIn.duration(160);
+const hideFilters = FadeOut.duration(120);
 
 const categories = {
     food: ['餐廳', 'utensils', 'orange'],
@@ -90,16 +97,89 @@ export function PlaceRow({item, onSelect, position, now, english}) {
     );
 }
 
+function LocationButton({offCampus, busy, onPress, inline}) {
+    const {theme} = useTheme();
+    const {t} = useTranslation('features');
+    const color = offCampus ? theme.black.third : theme.accentForeground;
+    const label = t(offCampus ? '我的位置（目前在校外）' : busy ? '定位中…' : '我的位置');
+    return (
+        <ScalePressable accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{busy: !offCampus && busy, disabled: offCampus || busy}}
+            disabled={offCampus || busy} onPress={onPress} hitSlop={{top: 6, bottom: 6}}
+            style={[inline ? [styles.chip, styles.suggestion] : styles.action,
+                {backgroundColor: offCampus ? theme.pressOverlay : theme.tonal.primary15}]}>
+            <Icon name="compass" size={scale(inline ? 17 : 16)} color={color} />
+            <Text numberOfLines={inline ? 1 : undefined} style={[styles.label, styles.actionText, {color}]}>
+                {label}
+            </Text>
+        </ScalePressable>
+    );
+}
+
+export function OriginSuggestions({suggestedOrigins, english, onSelect, showGps, busy, offCampus}) {
+    const {theme} = useTheme();
+    const items = suggestedOrigins || [];
+    if (!showGps && !items.length) return null;
+
+    return (
+        <View style={styles.suggestions}>
+            <View style={styles.suggestionTrack}>
+                <FlashList
+                    horizontal
+                    renderScrollComponent={ScrollView}
+                    keyboardShouldPersistTaps="handled"
+                    showsHorizontalScrollIndicator={false}
+                    maintainVisibleContentPosition={{disabled: true}}
+                    contentContainerStyle={styles.suggestionChips}
+                    data={showGps ? ['gps', ...items] : items}
+                    keyExtractor={item => item === 'gps' ? item : item.id}
+                    renderItem={({item}) => {
+                        if (item === 'gps') {
+                            return <LocationButton inline {...{offCampus, busy}} onPress={() => onSelect(item)} />;
+                        }
+                        const label = getPlaceName(item, english);
+                        return (
+                            <ScalePressable accessibilityRole="button" accessibilityLabel={label}
+                                onPress={() => onSelect(item)}
+                                style={[styles.chip, styles.suggestion, {backgroundColor: theme.pressOverlay}]}>
+                                <PlaceIcon category={item.category} small />
+                                <Text numberOfLines={1} style={[styles.label, styles.actionText, {color: theme.black.main}]}>
+                                    {label}
+                                </Text>
+                            </ScalePressable>
+                        );
+                    }}
+                />
+                <LinearGradient pointerEvents="none" style={[styles.fade, styles.fadeLeft]}
+                    colors={[theme.white, theme.white + '00']} start={{x: 0, y: 0}} end={{x: 1, y: 0}} />
+                <LinearGradient pointerEvents="none" style={[styles.fade, styles.fadeRight]}
+                    colors={[theme.white, theme.white + '00']} start={{x: 1, y: 0}} end={{x: 0, y: 0}} />
+            </View>
+        </View>
+    );
+}
+
 export default function PlaceList({
-    query, category, onQuery, onCategory, results, onSelect, onFocus, visible,
-    position, now, english, picking, onCancel, locate, busy, openOnly, onOpenOnly,
+    wide, query, category, onQuery, onCategory, results, onSelect, onFocus, visible,
+    position, now, english, pickingField, offCampus, suggestedOrigins, onCancel, locate, busy, openOnly, onOpenOnly,
 }) {
     const {theme} = useTheme();
     const {t} = useTranslation('features');
+    const reduced = useAppReducedMotion();
+    const listRef = useRef(null);
+    const picking = Boolean(pickingField);
+    const pickingOrigin = pickingField === 'origin';
+    const showOrigins = pickingOrigin && !query && !category;
+    const hasHours = category === 'food' || category === 'shop';
+    const toggleColor = openOnly ? theme.successForeground : theme.black.second;
     const chips = useMemo(() => [
         'saved', 'food', 'shop', 'building', 'bus', 'print', 'parking',
         'college', 'sport', 'office', 'wifi', 'dorm', 'other',
     ], []);
+    useEffect(() => {
+        listRef.current?.scrollToOffset({offset: 0, animated: false});
+    }, [category, query, openOnly, pickingField]);
+
     return (
         <>
             <View style={styles.searchRow}>
@@ -107,7 +187,8 @@ export default function PlaceList({
                     <MagnifyingGlass size={18} color={theme.black.second} />
                     <TextInput
                         style={[searchFieldStyles.text, searchFieldStyles.input, {color: theme.black.main}]}
-                        placeholder={t(picking ? '搜尋步行起點' : '搜尋樓號、課室或地點')}
+                        placeholder={t(pickingOrigin ? '搜尋校內起點' :
+                            pickingField === 'destination' ? '搜尋目的地' : '搜尋樓號、課室或地點')}
                         placeholderTextColor={theme.black.third}
                         autoCorrect={false}
                         returnKeyType="search"
@@ -134,29 +215,12 @@ export default function PlaceList({
             <View style={styles.filters}>
                 <ScrollView horizontal keyboardShouldPersistTaps="handled"
                     showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                    {picking && (
-                        <ScalePressable accessibilityRole="button" disabled={busy} onPress={locate}
-                            style={[styles.chip, {backgroundColor: theme.tonal.primary15}]}>
-                            <Icon name="compass" size={18} color={theme.accentForeground} />
-                            <Text style={[styles.label, {color: theme.accentForeground}]}>
-                                {t(busy ? '定位中…' : '我的位置')}
-                            </Text>
-                        </ScalePressable>
-                    )}
-                    {(category === 'food' || category === 'shop') && (
-                        <ScalePressable accessibilityRole="checkbox" accessibilityState={{checked: openOnly}}
-                            onPress={onOpenOnly}
-                            style={[styles.chip, {backgroundColor: openOnly ? theme.tonal.success30 : theme.tonal.success15}]}>
-                            <Icon name={openOnly ? 'check-circle' : 'clock'} size={18} color={theme.successForeground} />
-                            <Text style={[styles.label, {color: theme.successForeground}]}>{t('預計營業中')}</Text>
-                        </ScalePressable>
-                    )}
                     {chips.map(key => {
                         const selected = category === key;
                         return (
-                            <ScalePressable key={key} accessibilityRole="button"
+                            <ScalePressable key={key} accessibilityRole="button" hitSlop={{top: 4, bottom: 4}}
                                 accessibilityState={{selected}} onPress={() => onCategory(selected ? null : key)}
-                                style={[styles.chip, {backgroundColor: selected ? theme.tonal.primary30 : theme.pressOverlay}]}>
+                                style={[styles.chip, !wide && styles.sheetChip, {backgroundColor: selected ? theme.tonal.primary30 : theme.pressOverlay}]}>
                                 <PlaceIcon category={key} small selected={selected} />
                                 <Text style={[styles.label, {color: selected ? theme.accentForeground : theme.black.main}]}>
                                     {t(categories[key][0])}
@@ -171,23 +235,56 @@ export default function PlaceList({
                     colors={[theme.white, theme.white + '00']} start={{x: 1, y: 0}} end={{x: 0, y: 0}} />
             </View>
             {visible && (
-                <FlashList
-                    key={JSON.stringify([category, query, openOnly])}
-                    data={results}
-                    keyExtractor={item => item.id}
-                    renderScrollComponent={KeyboardAwareScrollView}
-                    keyboardShouldPersistTaps="handled"
-                    keyboardDismissMode="on-drag"
-                    maintainVisibleContentPosition={{disabled: true}}
-                    extraData={{position, now, english}}
-                    renderItem={({item}) => <PlaceRow {...{item, onSelect, position, now, english}} />}
-                    ListEmptyComponent={
-                        <Text style={[styles.empty, {color: theme.black.second}]}>
-                            {t(category === 'saved' && !query ? '還沒有收藏地點' :
-                                openOnly ? '沒有已知在營業的地點' : '找不到地點，試試樓號或其他名稱')}
-                        </Text>
-                    }
-                />
+                <LayoutAnimationConfig skipEntering skipExiting>
+                    {(hasHours || (pickingOrigin && !showOrigins)) && (
+                        <Animated.View style={styles.subFilters}
+                            entering={reduced ? undefined : showFilters} exiting={reduced ? undefined : hideFilters}>
+                            {hasHours && (
+                                <Text style={[styles.count, {color: theme.black.second}]}>
+                                    {t('共 {{count}} 個地點', {count: results.length})}
+                                </Text>
+                            )}
+                            {pickingOrigin && (
+                                <LocationButton {...{offCampus, busy}} onPress={locate} />
+                            )}
+                            {hasHours && (
+                                <ScalePressable accessibilityRole="checkbox" accessibilityState={{checked: openOnly}}
+                                    onPress={onOpenOnly} hitSlop={{top: 6, bottom: 6}}
+                                    style={[styles.action, {backgroundColor: openOnly ? theme.tonal.success30 : theme.pressOverlay}]}>
+                                    <Icon name={openOnly ? 'check-circle' : 'clock'} size={16}
+                                        weight={openOnly ? 'fill' : 'duotone'} color={toggleColor} />
+                                    <Text style={[styles.label, styles.actionText, {color: toggleColor}]}>
+                                        {t('營業中')}
+                                    </Text>
+                                </ScalePressable>
+                            )}
+                        </Animated.View>
+                    )}
+                    {showOrigins && (
+                        <Animated.View entering={reduced ? undefined : showFilters} exiting={reduced ? undefined : hideFilters}>
+                            <OriginSuggestions showGps {...{suggestedOrigins, english, onSelect, offCampus, busy}} />
+                        </Animated.View>
+                    )}
+                    <Animated.View style={styles.flex} layout={reduced ? undefined : resizeList}>
+                        <FlashList
+                            ref={listRef}
+                            data={results}
+                            keyExtractor={item => item.id}
+                            renderScrollComponent={KeyboardAwareScrollView}
+                            keyboardShouldPersistTaps="handled"
+                            keyboardDismissMode="on-drag"
+                            maintainVisibleContentPosition={{disabled: true}}
+                            extraData={{position, now, english}}
+                            renderItem={({item}) => <PlaceRow {...{item, onSelect, position, now, english}} />}
+                            ListEmptyComponent={
+                                <Text style={[styles.empty, {color: theme.black.second}]}>
+                                    {t(category === 'saved' && !query ? '還沒有收藏地點' :
+                                        openOnly ? '沒有已知在營業的地點' : '找不到地點，試試樓號或其他名稱')}
+                                </Text>
+                            }
+                        />
+                    </Animated.View>
+                </LayoutAnimationConfig>
             )}
         </>
     );
@@ -199,8 +296,20 @@ const styles = StyleSheet.create({
     filters: {height: 54, marginHorizontal: -PANEL_INSET},
     chips: {alignItems: 'center', gap: scale(7), paddingHorizontal: PANEL_INSET},
     fade: {position: 'absolute', top: 0, bottom: 0, width: PANEL_INSET},
+    fadeLeft: {left: 0},
+    fadeRight: {right: 0},
     chip: {flexDirection: 'row', alignItems: 'center', minHeight: 36, paddingHorizontal: scale(11), gap: scale(5), borderRadius: 18},
+    // 底部面板預留半個「樓宇」按鈕，提示分類列可橫滑。
+    sheetChip: {paddingHorizontal: scale(16)},
     label: {...uiStyle.defaultText, fontSize: scale(12), fontWeight: '600'},
+    subFilters: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: scale(6), rowGap: 12, paddingVertical: 6},
+    count: {...uiStyle.defaultText, fontSize: scale(12), fontVariant: ['tabular-nums'], marginRight: 'auto'},
+    action: {flexDirection: 'row', alignItems: 'center', maxWidth: '100%', minHeight: 32, paddingHorizontal: scale(10), gap: scale(5), borderRadius: 16},
+    actionText: {flexShrink: 1},
+    suggestions: {paddingVertical: scale(5)},
+    suggestionTrack: {height: 40, marginHorizontal: -PANEL_INSET},
+    suggestionChips: {paddingHorizontal: PANEL_INSET, alignItems: 'center'},
+    suggestion: {maxWidth: scale(220), marginRight: scale(7)},
     row: {flexDirection: 'row', alignItems: 'center', gap: scale(9), paddingVertical: scale(10)},
     symbol: {width: scale(38), height: scale(38), alignItems: 'center', justifyContent: 'center', borderRadius: scale(12)},
     name: {...uiStyle.defaultText, fontSize: scale(14), fontWeight: '600'},

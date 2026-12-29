@@ -1,6 +1,5 @@
 import React, {useCallback, useLayoutEffect} from 'react';
-import {Alert, StyleSheet, View} from 'react-native';
-import {Globe} from 'phosphor-react-native/src/icons/Globe';
+import {Alert, StyleSheet} from 'react-native';
 import {Info} from 'phosphor-react-native/src/icons/Info';
 import {useTranslation} from 'react-i18next';
 import {scale} from 'react-native-size-matters';
@@ -38,25 +37,15 @@ export function useMapHeader(navigation) {
     useLayoutEffect(() => {
         navigation.setOptions({
             headerRight: isLiquidGlassSupported ? undefined : () => (
-                <View style={styles.row}>
-                    <ScalePressable accessibilityRole="button" accessibilityLabel={t('澳大官方地圖')}
-                        onPress={openOfficialMap} style={styles.button}>
-                        <Globe color={color} size={scale(21)} />
-                    </ScalePressable>
-                    <ScalePressable accessibilityRole="button" accessibilityLabel={t('關於校園地圖')}
-                        onPress={about} style={styles.button}>
-                        <Info color={color} size={scale(21)} />
-                    </ScalePressable>
-                </View>
+                <ScalePressable accessibilityRole="button" accessibilityLabel={t('關於校園地圖')}
+                    onPress={about} style={styles.button}>
+                    <Info color={color} size={scale(21)} />
+                </ScalePressable>
             ),
             unstable_headerRightItems: !isLiquidGlassSupported ? undefined : () => [
                 {
                     type: 'button', label: t('關於校園地圖'), accessibilityLabel: t('關於校園地圖'),
                     icon: {type: 'sfSymbol', name: 'info.circle'}, tintColor: color, onPress: about,
-                },
-                {
-                    type: 'button', label: t('澳大官方地圖'), accessibilityLabel: t('澳大官方地圖'),
-                    icon: {type: 'sfSymbol', name: 'globe'}, tintColor: color, onPress: openOfficialMap,
                 },
             ],
         });
@@ -64,6 +53,5 @@ export function useMapHeader(navigation) {
 }
 
 const styles = StyleSheet.create({
-    row: {flexDirection: 'row', alignItems: 'center'},
     button: {width: scale(36), height: scale(38), alignItems: 'center', justifyContent: 'center'},
 });

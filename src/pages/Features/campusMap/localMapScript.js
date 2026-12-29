@@ -25,28 +25,50 @@ function createLocalMap(canvas, post) {
     const zoomScale = z => 512*Math.pow(2,z)/(36000000*ratio);
     const screen = ([a,b]) => [(a-x)*scale+w/2,(b-y)*scale+h/2];
     const limit = value => Math.max(.045,Math.min(zoomScale(20),value));
-    function focus() {
+    let campusView, transition;
+    function fit(bounds,inset) {
+        const corners = bounds.map(project);
+        const xs=corners.map(a=>a[0]), ys=corners.map(a=>a[1]);
+        const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys);
+        const zoom=limit(Math.min(zoomScale(18),w*.83/Math.max(1,right-left),(h-inset)*.81/Math.max(1,bottom-top)));
+        return {x:(left+right)/2,y:(top+bottom)/2+inset/(2*zoom),scale:zoom};
+    }
+    function focus(animate=false) {
+        transition=null;
+        if (!w || !h) return;
+        const inset = Math.min(data.covered || 0,h*.9);
+        campusView=fit(campus,inset);
         const p = data.focus?.target;
-        if (!p || !w || !h) return;
-        const inset = Math.min(data.focus.covered || 0,h*.9);
+        if (!p) return;
         if (!p.bounds) {
             [x,y]=xy(p);
             scale=limit(zoomScale(p.zoom || 17));
             y+=inset/(2*scale);
             return;
         }
-        const corners = p.bounds.map(project);
-        if (!corners.length) return;
-        const xs=corners.map(a=>a[0]), ys=corners.map(a=>a[1]);
-        const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys);
-        scale=limit(Math.min(zoomScale(18),w*.83/Math.max(1,right-left),(h-inset)*.81/Math.max(1,bottom-top)));
-        x=(left+right)/2;
-        y=(top+bottom)/2+inset/(2*scale);
+        if (!p.bounds.length) return;
+        if (p.overview && animate) {
+            transition={x,y,scale,start:performance.now()};
+            return;
+        }
+        ({x,y,scale}=p.overview ? campusView : fit(p.bounds,inset));
     }
-    function draw() {
+    function draw(now) {
         frame=0;
         const c=data.colors;
         if (!c || !paths.road || !w || !h) return;
+        if (transition) {
+            const t=Math.max(0,Math.min(1,(now-transition.start)/340));
+            const remaining=(1-t)**3;
+            x=campusView.x+(transition.x-campusView.x)*remaining;
+            y=campusView.y+(transition.y-campusView.y)*remaining;
+            scale=campusView.scale*(transition.scale/campusView.scale)**remaining;
+            if (t<1) redraw();
+            else transition=null;
+        }
+        if (!transition) {
+            reportOverview(Math.hypot(x-campusView.x,y-campusView.y)*scale,Math.log2(scale/campusView.scale));
+        }
         ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
         ctx.fillStyle=c.land;
         ctx.fillRect(0,0,w,h);
@@ -60,15 +82,13 @@ function createLocalMap(canvas, post) {
             ctx.strokeStyle=color;
             ctx.stroke(path);
         }
+        if (scale>.35) stroke(paths.path,c.road,Math.max(1,scale*1.5));
         const roadWidth=Math.max(2,scale*6);
         stroke(paths.road,c.edge,roadWidth+1.3);
         stroke(paths.road,c.road,roadWidth);
         ctx.fillStyle=c.building;
         ctx.fill(paths.building);
         stroke(paths.building,c.outline,.8);
-        ctx.globalAlpha=.68;
-        stroke(paths.path,c.footway,Math.max(.65,scale*1.15));
-        ctx.globalAlpha=1;
         if (data.walk?.length) {
             const route=new Path2D();
             data.walk.forEach((point,i)=>{
@@ -154,6 +174,7 @@ function createLocalMap(canvas, post) {
             d:Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY),x,y,scale};
     }
     function move(a,b,zoom) {
+        transition=null;
         scale=limit(zoom);
         x=touch.x+(touch.a-w/2)/touch.scale-(a-w/2)/scale;
         y=touch.y+(touch.b-h/2)/touch.scale-(b-h/2)/scale;
@@ -190,8 +211,10 @@ function createLocalMap(canvas, post) {
             if (key==='basemap') loadBase(value);
             data[key]=value;
             if (key==='focus') {
+                data.covered=value.covered;
                 focus(value.animate);
             }
+            if (key==='covered') campusView=fit(campus,Math.min(value,h*.9));
             redraw();
         },
         camera() {
