@@ -12,9 +12,11 @@ import {
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import SearchHighlightText from './SearchHighlightText';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { moderateScale, scale } from 'react-native-size-matters';
 
 const TIME_COLUMN_WIDTH = scale(48);
@@ -96,11 +98,14 @@ const EventAgendaRow = ({
     language = 'tc',
     searchQuery = '',
     onSearchResultPress,
+    onShowMenu,
+    saved = false,
     arkEventId = null,
     discussion = null,
 }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
+    const { t } = useTranslation('common');
     const { black, themeColor, accentForeground, imagePlaceholder, bg_color } = theme;
     const [imageError, setImageError] = useState(false);
 
@@ -153,8 +158,10 @@ const EventAgendaRow = ({
             index={index}
             active={active}
             accessibilityRole="button"
-            accessibilityLabel={[timeStart, timeEnd, title, meta].filter(Boolean).join(' ')}
+            accessibilityLabel={[timeStart, timeEnd, title, meta, saved && t('已收藏')].filter(Boolean).join(' ')}
+            accessibilityHint={onShowMenu ? t('長按顯示更多操作') : undefined}
             style={[agendaRowStyles.row, compact && styles.compactRow]}
+            onLongPress={onShowMenu ? () => onShowMenu({ kind: 'event', item: event, arkEventId }) : undefined}
             onPress={handlePress}>
             <View style={agendaRowStyles.timeColumn}>
                 {timeEnd && !timeStart ? (
@@ -210,6 +217,9 @@ const EventAgendaRow = ({
                     </Text>
                 )}
             </View>
+            {saved && (
+                <PhosphorFeatureIcon name="bookmark" weight="fill" color={accentForeground} size={moderateScale(15)} />
+            )}
             {thumbnailUri ? (
                 <View style={[agendaRowStyles.thumbnail, compact && styles.compactThumbnail, { backgroundColor: bg_color }]}>
                     <Image

@@ -29,6 +29,7 @@ import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
 import PageState from '../../../../components/PageState';
 import ARKImageView from '../../../../components/ARKImageView';
 import HyperlinkText from '../../../../components/HyperlinkText';
+import ScalePressable from '../../../../components/ScalePressable';
 import NativeHeaderSegmentControl from '../../../../components/NativeHeaderSegmentControl';
 import {
     uiStyle,
@@ -38,14 +39,17 @@ import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { useAppShare } from '../../../../contexts/AppShareContext';
 import { ARK_UM_EVENT_SHARE_URL } from '../../../../utils/pathMap';
+import { getVenueBuilding } from '../../../../utils/campusMapLink';
 import { extractArkEventId, fetchUmEventMeta } from '../../../../utils/umEventDiscussion';
 import {
     DetailHeroSection,
     useEventHeroLayout,
     useImmersiveHeroChrome,
 } from '../components/DetailHeroLayout';
+import useCampusFavoriteHeader from '../components/useCampusFavoriteHeader';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import { getUmOriginalUrl } from '../utils/umOriginalUrl';
+import { syncCampusFavorites } from '../utils/campusFavorites';
 import UMEventDiscussionSection, {
     UMEventDiscussionBar,
     useUmEventDiscussion,
@@ -298,6 +302,17 @@ const createStyles = theme => {
         rowValueExpanded: {
             lineHeight: moderateScale(22),
         },
+        mapLink: {
+            alignSelf: 'flex-start',
+            paddingTop: verticalScale(7),
+            paddingBottom: verticalScale(3),
+        },
+        mapLinkText: {
+            ...uiStyle.defaultText,
+            color: themeColor,
+            fontSize: moderateScale(14),
+            fontWeight: '600',
+        },
         separator: {
             height: StyleSheet.hairlineWidth,
             marginLeft: scale(28),
@@ -415,6 +430,7 @@ const SectionCard = React.memo(
 
 const InfoRow = React.memo(
     ({
+        buildingCode,
         expanded,
         hyperlink,
         icon,
@@ -425,6 +441,7 @@ const InfoRow = React.memo(
         value,
     }) => {
         const { theme } = useTheme();
+        const { t } = useTranslation('features');
         const styles = useMemo(() => createStyles(theme), [theme]);
         const normalizedTags = useMemo(() => {
             if (!tags) {
@@ -481,6 +498,17 @@ const InfoRow = React.memo(
                                 {valueContent}
                             </HyperlinkText>
                         ) : valueContent}
+                        {buildingCode ? (
+                            <ScalePressable
+                                accessibilityRole="button"
+                                hitSlop={scale(5)}
+                                onPress={() => navigation.navigate('CampusMap', { buildingCode })}
+                                style={styles.mapLink}>
+                                <Text style={styles.mapLinkText}>
+                                    {t('校園地圖')} · {buildingCode}
+                                </Text>
+                            </ScalePressable>
+                        ) : null}
                     </View>
                 </View>
                 {!isLast ? <View style={styles.separator} /> : null}
@@ -550,7 +578,20 @@ const UMEventContent = ({ navigation, route }) => {
     const scrollViewRef = useRef(null);
     const reducedMotion = useAppReducedMotion();
     const scrollY = useSharedValue(0);
-    const eventData = route.params.data;
+    // 收藏先展示本機內容，再沿用討論區的詳情請求取得改期或取消資訊。
+    const [favoriteMeta, setFavoriteMeta] = useState();
+    const eventData = favoriteMeta?.event || route.params.data;
+    const updateFavorite = useCallback(meta => {
+        if (!meta?.event?.common || !Array.isArray(meta.event.details)) {
+            setFavoriteMeta(null);
+            return;
+        }
+        setFavoriteMeta(meta);
+        syncCampusFavorites({ events: [meta.event], meta: { [meta.event.itemId]: meta } });
+    }, []);
+    const favoriteMessage = favoriteMeta === null ? t('未能更新活動，現顯示本機副本', { ns: 'common' })
+        : favoriteMeta?.status === 'cancelled' ? t('活動已取消', { ns: 'common' })
+            : favoriteMeta?.status === 'missing' ? t('校方目前未有列出此活動', { ns: 'common' }) : '';
     const initialArkEventId = useMemo(
         () => extractArkEventId(eventData, route.params),
         [eventData, route.params],
@@ -566,6 +607,7 @@ const UMEventContent = ({ navigation, route }) => {
         eventData,
         initialArkEventId,
         initialDiscussion: route.params?.discussion || null,
+        onEventLoaded: route.params.fromCampusFavorites ? updateFavorite : undefined,
     });
 
     useEffect(() => {
@@ -726,9 +768,11 @@ const UMEventContent = ({ navigation, route }) => {
             originalUrl: getUmOriginalUrl(eventData, locale),
         });
     }, [arkEventId, eventData, eventTopicTitle, locale, openShare, parsedData]);
+    const headerActions = useCampusFavoriteHeader('event', eventData, arkEventId);
     const { topFadeHeight } = useImmersiveHeroChrome({
         canShare: Boolean(arkEventId && eventTopicTitle),
         clearPosterTop: eventLayout.clearPosterTop,
+        headerActions,
         heroHeight: eventLayout.heroHeight,
         navigation,
         onShare: shareEvent,
@@ -808,6 +852,11 @@ const UMEventContent = ({ navigation, route }) => {
                             <Text selectable style={styles.title}>
                                 {parsedData[`title_${locale}`]}
                             </Text>
+                            {favoriteMessage ? (
+                                <Text style={[uiStyle.defaultText, { color: theme.unreadForeground, fontSize: scale(14), marginTop: scale(8) }]}>
+                                    {favoriteMessage}
+                                </Text>
+                            ) : null}
                         </SurfaceCard>
                     </Animated.View>
 
@@ -831,6 +880,7 @@ const UMEventContent = ({ navigation, route }) => {
                             }>
                             {details.map((item, index) => (
                                 <InfoRow
+                                    buildingCode={item.key === 'venue' ? getVenueBuilding(item.value) : null}
                                     expanded={item.expanded}
                                     hyperlink={item.hyperlink}
                                     icon={item.icon}

@@ -32,7 +32,7 @@ import SegmentedTabControl, {
 } from '../../../components/SegmentedTabControl';
 import { useTheme } from '../../../components/ThemeContext';
 import { logScreenViewToFirebase, logToFirebase } from '../../../utils/firebaseAnalytics';
-import { CAMPUS_DIGEST_EVENT_NAME, hasPendingDigest, isCampusDigestEnabled } from '../../../utils/campusDigest';
+import { CAMPUS_DIGEST_EVENT_NAME, takePendingDigestNavigation, isCampusDigestEnabled } from '../../../utils/campusDigest';
 import { useForeground } from '../../../utils/useForeground';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { INFO_SUBTAB_SCREEN_NAMES } from '../../../utils/navigationAnalytics';
@@ -136,6 +136,10 @@ export default function NewsScreen() {
         }
     }, [activeTabKey, isFocused]);
     const searchingCampus = campusSearching || !!searchQueries.campus;
+    const showCampusFavorites = activeTabKey === 'campus' && !searchingCampus;
+    const openCampusFavorites = useCallback(() => {
+        navigation.navigate('CampusFavorites');
+    }, [navigation]);
 
     const headerTransparent = useNativeLiquidGlassHeader || activeTabKey === 'home';
 
@@ -289,20 +293,32 @@ export default function NewsScreen() {
         if (!foreground || !isCampusDigestEnabled()) {
             return undefined;
         }
-        if (hasPendingDigest()) {
+        const openDigest = () => {
+            if (!takePendingDigestNavigation()) {return;}
             onSegmentPress(1);
-        }
-        const subscription = DeviceEventEmitter.addListener(
-            CAMPUS_DIGEST_EVENT_NAME,
-            () => {
-                onSegmentPress(1);
-                setDigestVersion(version => version + 1);
-            },
-        );
+            setDigestVersion(version => version + 1);
+        };
+        openDigest();
+        const subscription = DeviceEventEmitter.addListener(CAMPUS_DIGEST_EVENT_NAME, openDigest);
         return () => {
             subscription.remove();
         };
     }, [foreground, onSegmentPress]);
+
+    // 搜尋時只收起書籤，保留原生搜尋列的設定和焦點。
+    useLayoutEffect(() => {
+        if (!useNativeHeader) {return;}
+        navigation.setOptions({
+            unstable_headerLeftItems: showCampusFavorites ? () => [{
+                type: 'button',
+                label: t('校園收藏'),
+                accessibilityLabel: t('校園收藏'),
+                icon: { type: 'sfSymbol', name: 'bookmark' },
+                tintColor: theme.black.main,
+                onPress: openCampusFavorites,
+            }] : undefined,
+        });
+    }, [navigation, openCampusFavorites, showCampusFavorites, t, theme.black.main, useNativeHeader]);
 
     useLayoutEffect(() => {
         if (!useNativeHeader) {
@@ -423,11 +439,24 @@ export default function NewsScreen() {
                             </View>
                         ) : (
                             <View style={styles.androidSegmentRow}>
-                                <View
-                                    style={styles.segmentSpacer}
-                                    accessibilityElementsHidden
-                                    importantForAccessibility="no-hide-descendants"
-                                />
+                                <View style={[styles.segmentSpacer, showCampusFavorites && styles.favoritesSide]}>
+                                    {showCampusFavorites && (
+                                        <ScalePressable
+                                            onPress={openCampusFavorites}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={t('校園收藏')}
+                                            style={styles.searchButton}>
+                                            <View style={[styles.searchCircle, { backgroundColor: theme.white }, theme.viewShadow]}>
+                                                <PhosphorFeatureIcon
+                                                    weight="regular"
+                                                    name="bookmark"
+                                                    size={scale(20)}
+                                                    color={theme.black.main}
+                                                />
+                                            </View>
+                                        </ScalePressable>
+                                    )}
+                                </View>
                                 <View style={styles.androidSegmentWrap}>
                                     <SegmentedTabControl
                                         options={segmentOptions}
@@ -558,6 +587,9 @@ const styles = StyleSheet.create({
     },
     segmentSpacer: {
         flex: 1,
+    },
+    favoritesSide: {
+        minWidth: SEARCH_BUTTON_SIZE + scale(6),
     },
     customSearchSide: {
         flex: 1,

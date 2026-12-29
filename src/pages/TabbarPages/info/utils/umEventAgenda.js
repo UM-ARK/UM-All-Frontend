@@ -216,3 +216,27 @@ export const buildEventAgenda = (events, now = Date.now()) => {
     }
     return items;
 };
+
+// 收藏只列一次，從澳門今天起找最近一場，毋須展開整段日程。
+export function nextEventDay(event, now = Date.now()) {
+    const common = event?.common || {};
+    const start = readDay(common.dateFrom);
+    const end = readDay(common.dateTo) || start;
+    if (!start || end < start) {return '';}
+    const { today, clock } = macauStamp(now);
+    const finish = readEventClock(common.timeTo);
+    const weekdays = readRecurringWeekdays(common.recurringDaysOfWeek);
+    // 與活動庫一致，同日結束鐘點不遲於開始鐘點代表翌日結束。
+    const overnight = finish && finish <= (readEventClock(common.timeFrom) || '00:00');
+    if (start === end && overnight) {
+        if (weekdays.length && !weekdays.includes(moment(start, 'YYYY-MM-DD').isoWeekday())) {return '';}
+        return today <= start || (today === addDays(start, 1) && clock < finish) ? start : '';
+    }
+    let day = start > today ? start : today;
+    if (day === today && finish && clock >= finish && (!overnight || today === end)) {day = addDays(day, 1);}
+    if (day > end) {return '';}
+    if (!weekdays.length) {return day;}
+    const weekday = moment(day, 'YYYY-MM-DD').isoWeekday();
+    const next = addDays(day, Math.min(...weekdays.map(value => (value - weekday + 7) % 7)));
+    return next <= end ? next : '';
+}
