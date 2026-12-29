@@ -87,12 +87,10 @@ function enqueue(change) {
         await ready();
         let next;
         const persist = async (key, entry) => {
-            const result = entry
-                ? await setLocalStorageSilently(prefix + key, entry)
-                : await removeLocalStorageItems([prefix + key]);
+            const result = await setLocalStorageSilently(prefix + key, entry);
             if (result !== 'ok') {throw new Error('未能儲存校園收藏');}
             if (!next) {next = new Map(records);}
-            if (entry) {next.set(key, entry);} else {next.delete(key);}
+            next.set(key, entry);
         };
         try {
             await change(persist);
@@ -181,15 +179,25 @@ export async function getCampusFavorite(kind, item) {
     return records.get(campusFavoriteKey(kind, item)) || null;
 }
 
+// 單項及多選共用一次批量移除，成功後才通知各頁更新。
+export function removeCampusFavorites(keys) {
+    return enqueue(async () => {
+        const selected = [...new Set(keys)].filter(key => records.has(key));
+        if (!selected.length) {return;}
+        const result = await removeLocalStorageItems(selected.map(key => prefix + key));
+        if (result !== 'ok') {throw new Error('未能移除校園收藏');}
+        const next = new Map(records);
+        selected.forEach(key => next.delete(key));
+        publish(next);
+    });
+}
+
 export async function setCampusFavorite({ kind, item, arkEventId }, action) {
     const key = campusFavoriteKey(kind, item);
     if (!key) {throw new Error('缺少校園資訊編號');}
+    if (action === 'remove') {return removeCampusFavorites([key]);}
     return enqueue(async persist => {
         const current = records.get(key);
-        if (action === 'remove') {
-            if (current) {await persist(key, null);}
-            return;
-        }
         if (action === 'unpin') {
             if (current?.pinnedAt) {await persist(key, { ...current, pinnedAt: null });}
             return;
