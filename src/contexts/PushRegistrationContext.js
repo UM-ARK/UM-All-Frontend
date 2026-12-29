@@ -189,6 +189,7 @@ export const PushRegistrationProvider = ({children}) => {
     const restoredUserRef = useRef(null);
     const autoEnableAccountRef = useRef(null);
     const handledResponseIdsRef = useRef(new Set());
+    const pendingResponseRef = useRef(null);
     const reconcileRef = useRef(null);
     const registrationInFlightRef = useRef(null);
     const localeSyncRef = useRef(null);
@@ -1026,6 +1027,7 @@ export const PushRegistrationProvider = ({children}) => {
             return;
         }
         handledResponseIdsRef.current.add(responseId);
+        pendingResponseRef.current = response;
         setPendingNotificationResponse(response);
         logPushEvent(
             'notification.response.received',
@@ -1154,9 +1156,15 @@ export const PushRegistrationProvider = ({children}) => {
         registration.status,
     ]);
 
-    const consumePendingNotificationResponse = useCallback(() => {
+    const consumePendingNotificationResponse = useCallback(response => {
+        // onReady 和 effect 可能在同一幀處理通知，舊回調亦不可清掉下一則。
+        if (!response || pendingResponseRef.current !== response) {
+            return false;
+        }
+        pendingResponseRef.current = null;
         setPendingNotificationResponse(null);
         Notifications.clearLastNotificationResponseAsync().catch(() => {});
+        return true;
     }, []);
 
     const harborDisplayStatus = useMemo(

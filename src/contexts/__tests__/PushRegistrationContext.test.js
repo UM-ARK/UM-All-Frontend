@@ -29,7 +29,8 @@ jest.mock('expo-application', () => ({nativeApplicationVersion: '27.1.7'}));
 jest.mock('expo-notifications', () => ({
     setNotificationHandler: jest.fn(),
     addNotificationReceivedListener: () => ({remove: jest.fn()}),
-    addNotificationResponseReceivedListener: () => ({remove: jest.fn()}),
+    addNotificationResponseReceivedListener: jest.fn(() => ({remove: jest.fn()})),
+    clearLastNotificationResponseAsync: jest.fn(async () => {}),
     addPushTokenListener: () => ({remove: jest.fn()}),
     getLastNotificationResponseAsync: async () => null,
     getPermissionsAsync: jest.fn(),
@@ -51,8 +52,11 @@ jest.mock('../../utils/scheduling/schedulingAuth', () => ({
 jest.mock('../../utils/campusSandboxNotification', () => ({useCampusSandboxNotification: () => {}}));
 jest.mock('../../utils/campusDigest', () => ({}));
 jest.mock('../../utils/pathMap', () => ({ARK_HARBOR_LOCAL: false}));
-jest.mock('../../utils/pushLogger', () => ({logPushError: jest.fn(), logPushEvent: jest.fn()}));
-jest.mock('../../utils/pushNavigation', () => ({getNotificationResponseId: () => null}));
+jest.mock('../../utils/pushLogger', () => ({
+    ...jest.requireActual('../../utils/pushLogger'),
+    logPushError: jest.fn(),
+    logPushEvent: jest.fn(),
+}));
 jest.mock('../../utils/pushApi', () => ({
     putCurrentPushEndpoint: jest.fn(),
     patchCurrentPushEndpointLocale: jest.fn(),
@@ -129,6 +133,27 @@ describe('PushRegistrationProvider 裝置登記與語言同步', () => {
         await act(async () => root.unmount());
         jest.useRealTimers();
         global.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+    });
+
+    it('同一幀只可處理通知一次，舊回調不能清掉新通知', async () => {
+        await render();
+        const [receive] = Notifications.addNotificationResponseReceivedListener.mock.calls.at(-1);
+        const first = {notification: {request: {identifier: 'first'}}};
+        const next = {notification: {request: {identifier: 'next'}}};
+        await act(async () => receive(first));
+        const {pendingNotificationResponse, consumePendingNotificationResponse} = push;
+        await act(async () => {
+            expect(consumePendingNotificationResponse(pendingNotificationResponse)).toBe(true);
+            expect(consumePendingNotificationResponse(pendingNotificationResponse)).toBe(false);
+            receive({...first});
+        });
+        expect(push.pendingNotificationResponse).toBeNull();
+        await act(async () => {
+            receive(next);
+            expect(consumePendingNotificationResponse(pendingNotificationResponse)).toBe(false);
+        });
+        expect(push.pendingNotificationResponse).toBe(next);
+        expect(Notifications.clearLastNotificationResponseAsync).toHaveBeenCalledTimes(1);
     });
 
     it('拒絕通知後多次返回前景及切換語言均不發請求，恢復權限只登記一次', async () => {

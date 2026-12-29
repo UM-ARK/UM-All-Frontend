@@ -1,6 +1,6 @@
 import { CommonActions, StackActions, StackRouter } from '@react-navigation/native';
 
-import { navigateToTabHome, navigateToTabScreen, TAB_HOME } from '../tabRoutes';
+import { navigateToPushTarget, navigateToTabHome, navigateToTabScreen, TAB_HOME } from '../tabRoutes';
 
 const stack = routeNames => {
     const router = StackRouter({ initialRouteName: routeNames[0] });
@@ -10,6 +10,7 @@ const stack = routeNames => {
         state = router.getStateForAction(state, action, options);
     };
     return {
+        dispatch,
         getState: () => state,
         navigate: (...args) => dispatch(CommonActions.navigate(...args)),
         push: name => dispatch(StackActions.push(name)),
@@ -17,6 +18,51 @@ const stack = routeNames => {
 };
 
 describe('手機分頁導航', () => {
+    const forumWithTopic = (active = true) => {
+        const forum = stack([TAB_HOME.ForumTabbar, 'HarborTopicDetail']);
+        forum.navigate('HarborTopicDetail', { topicId: '12', postNumber: 2 });
+        const tabs = {
+            index: active ? 0 : 1,
+            routes: [{ name: 'ForumTabbar', state: forum.getState() }, { name: 'MyTabbar' }],
+        };
+        const navigation = {
+            getRootState: () => ({ index: 0, routes: [{ name: 'Tabbar', state: tabs }] }),
+            dispatch: action => {
+                expect(action.target).toBe(forum.getState().key);
+                forum.dispatch(action);
+            },
+            navigate: jest.fn(),
+        };
+        return { forum, navigation };
+    };
+
+    it.each([true, false])('同帖通知更新樓層和已讀目標，返回一次即見列表（論壇當前顯示 %s）', active => {
+        const { forum, navigation } = forumWithTopic(active);
+        const [home, previous] = forum.getState().routes;
+        const params = {
+            topicId: 12, postNumber: 8,
+            harborPush: { topicId: 12, postNumber: 8, notificationType: 1, userId: 5, sessionGeneration: 3 },
+        };
+        navigateToPushTarget(navigation, 'HarborTopicDetail', params);
+        const current = forum.getState().routes[1];
+        expect(current.key).not.toBe(previous.key);
+        expect(current.params).toEqual(params);
+        if (!active) {
+            expect(navigation.navigate).toHaveBeenCalledWith('Tabbar', { screen: 'ForumTabbar' }, { pop: true });
+        }
+        forum.dispatch(StackActions.pop(1));
+        expect(forum.getState().routes).toEqual([home]);
+    });
+
+    it('另一帖的校園通知保留原帖，首次返回仍可繼續閱讀', () => {
+        const { forum, navigation } = forumWithTopic();
+        const previous = forum.getState().routes;
+        navigateToPushTarget(navigation, 'HarborTopicDetail', { topicId: 35 });
+        expect(forum.getState().routes[2].params).toEqual({ topicId: 35 });
+        forum.dispatch(StackActions.pop(1));
+        expect(forum.getState().routes).toEqual(previous);
+    });
+
     it('跨頁面切回選課時沿用原有 Tabbar 及 CourseHome', () => {
         const root = stack(['Tabbar', 'LocalCourseSheet']);
         const course = stack([TAB_HOME.CourseTab, 'HarborSearch']);
