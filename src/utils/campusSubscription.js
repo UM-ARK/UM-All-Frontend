@@ -6,6 +6,7 @@ import { getSchedulingDeviceId } from './scheduling/schedulingAuthStorage';
 import { getLocalStorage, setLocalStorageSilently } from './storageKits';
 import { requestSchedulingWithAuth } from './scheduling/schedulingApi';
 import { logToFirebase } from './firebaseAnalytics';
+import { noteReviewReading } from './storeReview';
 
 export const campusAvailable = Platform.OS !== 'web' &&
     process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1' &&
@@ -190,6 +191,7 @@ export function useCampusPresence(status, user) {
 
 export function recordCampusRead(kind, id, postNumber) {
     if (!id) {return;}
+    if (kind !== 'harbor') noteReviewReading(kind);
     const key = kind === 'ark' ? String(id) : `${kind}:${id}`;
     const isFirstRead = !reads.has(key);
     remember(key, postNumber);

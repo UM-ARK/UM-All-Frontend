@@ -5,6 +5,7 @@ import React, {
     useRef,
 } from 'react';
 import { Platform } from 'react-native';
+import { setReviewOverlay } from '../utils/storeReview';
 import { LegacyScrollView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, useScrollOffset, useSharedValue } from 'react-native-reanimated';
 
@@ -183,6 +184,7 @@ const ControlledActionSheet = forwardRef(
             mountedRef.current = true;
             return () => {
                 mountedRef.current = false;
+                setReviewOverlay(controllerRef, false);
                 if (reopenFrameRef.current != null) {
                     cancelAnimationFrame(reopenFrameRef.current);
                     reopenFrameRef.current = null;
@@ -215,6 +217,7 @@ const ControlledActionSheet = forwardRef(
                 ref={innerRef}
                 {...rest}
                 onBeforeShow={data => {
+                    setReviewOverlay(controllerRef, true);
                     controllerRef.current.handleBeforeShow();
                     onBeforeShowRef.current?.(data);
                 }}
@@ -223,6 +226,7 @@ const ControlledActionSheet = forwardRef(
                     onBeforeCloseRef.current?.(data);
                 }}
                 onClose={data => {
+                    setReviewOverlay(controllerRef, false);
                     controllerRef.current.handleClose(reopen => {
                         if (reopenFrameRef.current != null) {
                             cancelAnimationFrame(reopenFrameRef.current);

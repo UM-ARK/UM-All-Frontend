@@ -103,6 +103,10 @@ for (const [index, folder] of pending.entries()) {
     }
 }
 
+add('asset', 'OpenStreetMap', '', 'ODbL-1.0', [
+    '© OpenStreetMap contributors\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\n\nCampus places and walking network adapted by ARK ALL under the Open Database License.\nhttps://github.com/UM-ARK/UM-All-Frontend/tree/HEAD/src/static/campusMap',
+]);
+
 const groups = ['asset', 'direct', 'indirect'];
 entries.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group)
     || a.name.localeCompare(b.name, 'en') || a.version.localeCompare(b.version, 'en'));

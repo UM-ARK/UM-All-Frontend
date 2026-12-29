@@ -49,6 +49,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
+import { getClassroomBuildings } from '../../../../../utils/campusMapLink';
 import {
     getLocalStorage,
     setLocalStorage,
@@ -706,11 +707,26 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const renderTimetableActions = afterClose => {
         const code = detailSlot['Course Code'];
         const section = detailSlot.Section;
+        const buildings = getClassroomBuildings([detailSlot]);
         return (
             <View style={{ marginTop: scale(10), gap: scale(6) }}>
                 <Text style={{ ...uiStyle.defaultText, textAlign: 'center', fontSize: scale(12), color: black.second }}>
                     {`Section ${getTimetableSectionLabel(detailSlot)} · ${detailSlot.Day} ${detailSlot['Time From']} – ${detailSlot['Time To']}`}
                 </Text>
+                {buildings.length > 0 ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: scale(6) }}>
+                        {buildings.map(buildingCode => (
+                            <SheetActionButton
+                                key={buildingCode}
+                                compact
+                                variant="tonal"
+                                style={{ flexGrow: 1, flexBasis: scale(120) }}
+                                label={`${t('校園地圖', { ns: 'features' })} · ${buildingCode}`}
+                                onPress={() => afterClose(() => navigation.navigate('CampusMap', { buildingCode }))}
+                            />
+                        ))}
+                    </View>
+                ) : null}
                 <View style={{ flexDirection: 'row', gap: scale(6) }}>
                     <SheetActionButton
                         compact

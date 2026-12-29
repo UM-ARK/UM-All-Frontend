@@ -13,7 +13,7 @@ import {useTheme} from '../../components/ThemeContext';
 import {TideScrollView} from '../../components/TideRefresh';
 import ARKImageView from '../../components/ARKImageView';
 import ScalePressable from '../../components/ScalePressable';
-import {UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS_STATS, UM_MAP} from '../../utils/pathMap';
+import {UM_BUS_LOOP_ZH, UM_BUS_LOOP_EN, UM_BUS_LOOP_SERVICE, UM_BUS_STATS} from '../../utils/pathMap';
 import {busLiveRequest} from './serviceRequests';
 import {openLink} from '../../utils/browser';
 import {logToFirebase} from '../../utils/firebaseAnalytics';
@@ -134,7 +134,7 @@ const staticStyles = StyleSheet.create({
 });
 
 // 巴士報站頁 - 畫面佈局與渲染
-const BusScreen = ({navigation}) => {
+const BusScreen = ({navigation, route}) => {
     const {t, i18n} = useTranslation('features');
     const isFocused = useIsFocused();
     const headerHeight = useHeaderHeight();
@@ -187,7 +187,9 @@ const BusScreen = ({navigation}) => {
 
     const [snapshot, setSnapshot] = useState(null);
     const [statsDocument, setStatsDocument] = useState(null);
-    const [selectedStop, setSelectedStop] = useState(undefined);
+    const [selectedStop, setSelectedStop] = useState(() =>
+        BUS_STOPS.find(stop => stop.code === route?.params?.stopCode)?.code,
+    );
     const [selectedVehiclePlate, setSelectedVehiclePlate] = useState(null);
     const [panelExpanded, setPanelExpanded] = useState(false);
     const [statsVisible, setStatsVisible] = useState(false);
@@ -319,6 +321,15 @@ const BusScreen = ({navigation}) => {
     useEffect(() => {
         snapshotRef.current = snapshot;
     }, [snapshot]);
+
+    useEffect(() => {
+        const code = route?.params?.stopCode;
+        if (code && BUS_STOPS.some(stop => stop.code === code)) {
+            setSelectedStop(code);
+            setSelectedVehiclePlate(null);
+            navigation.setParams({stopCode: undefined});
+        }
+    }, [navigation, route?.params?.stopCode]);
 
     useLayoutEffect(() => {
         getLocalStorage(BUS_SELECTED_STOP_KEY).then(value => {
@@ -631,7 +642,7 @@ const BusScreen = ({navigation}) => {
                                 funcName: 'bus_campus_map',
                                 source: 'bus',
                             });
-                            openLink({URL: UM_MAP, mode: 'fullScreen'});
+                            navigation.navigate('CampusMap', {stopCode: selectedStop, category: 'bus'});
                         }}
                         onOpenStats={() => setStatsVisible(true)}
                         onRefresh={handlePanelRefresh}

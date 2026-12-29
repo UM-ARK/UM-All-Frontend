@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
     UM_MAP,
     UM_RBS,
@@ -66,7 +67,7 @@ export const getFunctionArr = (t) => [
                 iconTone: 'core',
                 fn_name: t('校園地圖', { ns: 'features' }),
                 needLogin: false,
-                go_where: 'Webview',
+                go_where: Platform.OS === 'web' ? 'Webview' : 'CampusMap',
                 webview_param: {
                     // import pathMap的鏈接進行跳轉
                     url: UM_MAP,

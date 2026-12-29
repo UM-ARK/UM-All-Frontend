@@ -67,6 +67,15 @@ const listeners = new Set();
 
 export const getFrequentFeaturesSnapshot = () => currentKeys;
 
+// 編輯期間會先更新畫面，只有最後一次寫入成功才算完成。
+export const didSaveFrequentChanges = async before => {
+    const after = currentKeys;
+    if (!before || !after || before === after) return false;
+    const saved = await pendingWrite;
+    return Boolean(saved) && after === currentKeys &&
+        (before.length !== after.length || before.some((key, index) => key !== after[index]));
+};
+
 export const subscribeFrequentFeatures = listener => {
     listeners.add(listener);
     return () => listeners.delete(listener);

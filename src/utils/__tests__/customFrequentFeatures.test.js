@@ -8,12 +8,15 @@ import { getLocalStorage, setLocalStorage } from '../storageKits';
 import {
     CUSTOM_FREQUENT_FEATURES_STORAGE_KEY,
     addCustomFrequentFeatureKey,
+    didSaveFrequentChanges,
     getCustomFrequentFeatureKeys,
+    getFrequentFeaturesSnapshot,
     removeCustomFrequentFeatureKey,
     reorderCustomFrequentFeatureKeys,
     resolveCustomFrequentFeatures,
     sanitizeCustomFrequentKeys,
     saveCustomFrequentFeatureKeys,
+    updateFrequentFeatures,
 } from '../customFrequentFeatures';
 
 describe('服務頁自訂常用服務', () => {
@@ -62,6 +65,22 @@ describe('服務頁自訂常用服務', () => {
             CUSTOM_FREQUENT_FEATURES_STORAGE_KEY,
             ['車位', '校園巴士'],
         );
+    });
+
+    it('完成編輯後只將確實寫入的變動視為評價邀請時機', async () => {
+        await updateFrequentFeatures(() => ['校曆']);
+        const before = getFrequentFeaturesSnapshot();
+        await expect(didSaveFrequentChanges(before)).resolves.toBe(false);
+        await updateFrequentFeatures(() => ['校曆']);
+        await expect(didSaveFrequentChanges(before)).resolves.toBe(false);
+        setLocalStorage.mockResolvedValueOnce(new Error('無法寫入'));
+        const failed = updateFrequentFeatures(() => ['圖書館']);
+        const result = didSaveFrequentChanges(before);
+        await expect(failed).rejects.toThrow('無法寫入');
+        await expect(result).resolves.toBe(false);
+        const write = updateFrequentFeatures(() => ['圖書館']);
+        await expect(didSaveFrequentChanges(before)).resolves.toBe(true);
+        await write;
     });
 
     it('新增、移除與拖拽排序皆維持不可變且去重', () => {

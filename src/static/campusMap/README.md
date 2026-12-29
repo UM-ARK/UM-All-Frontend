@@ -1,0 +1,20 @@
+# 校園地圖資料
+
+本目錄的地點及步行路網由 ARK 從 [OpenStreetMap](https://www.openstreetmap.org/copyright) 擷取及整理。兩份資料庫均按 [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，使用時請保留 © OpenStreetMap contributors 署名及授權連結。
+
+- `places.json` 收錄地點、樓號、分類、位置說明、常規營業時間及澳大相關網站。分店以各自的 OSM 物件區分。建築物以外框中心或獨立標記定位，E21A 和 E21B 以所屬學院的位置作參考，無法指示課室或室內路線。營業時間未涵蓋所有假期及臨時安排。
+- `walking.json` 保存路點、可步行路段、梯級及已連接路網的樓宇入口。缺少入口資料的樓宇只能指示附近路段。
+
+- `basemap.json` 與步行路網共用上游資料，保存樓宇、車路及步道的輪廓，只供繪圖。步行路線仍以已篩選的路網計算。
+
+各檔案的 `asOf` 均是上游資料時間。地點、路網和本機底圖隨應用程式發佈，手機毋須直接請求 Overpass。先顯示本機底圖，線上圖磚載入後再切換。校巴及車位資訊另行載入。
+
+## 更新資料
+
+在專案根目錄使用 Python 3 標準庫執行以下指令，每個腳本會向 Overpass API 查詢一次，亦可在指令末尾附上該腳本所用查詢的本機 JSON 檔案，離線重新產生對應資料。
+
+```sh
+python3 scripts/campusMap/places.py
+python3 scripts/campusMap/walking.py
+python3 scripts/campusMap/basemap.py
+```

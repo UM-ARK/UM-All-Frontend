@@ -33,6 +33,7 @@ import { logPushEvent } from './utils/pushLogger';
 import { getCampusPushNavigationTarget, getHarborPushNavigationTarget } from './utils/pushNavigation';
 import { isCampusDigestEnabled, setPendingCampusDigest } from './utils/campusDigest';
 import { useWindowSizeClass } from './utils/windowSizeClass';
+import { setReviewOverlay, startStoreReview } from './utils/storeReview';
 
 const Stack = createNativeStackNavigator();
 
@@ -56,8 +57,11 @@ const Nav = () => {
     const reducedMotion = useAppReducedMotion();
     const { t } = useTranslation(['common', 'features', 'event', 'home', 'my']);
     const {
+        authorizationPhase,
         consumeLoginIntent,
+        loginReview,
         pendingLoginIntent,
+        policies,
         refreshChatUnreadCount,
         refreshInboxUnreadCount,
         refreshReviewCount,
@@ -72,6 +76,13 @@ const Nav = () => {
         pendingNotificationResponse,
     } = usePushRegistration();
     const navigationRef = useNavigationContainerRef();
+    useEffect(() => startStoreReview(navigationRef), [navigationRef]);
+    const blocksReview = Boolean(authorizationPhase || loginReview || policies?.visible || pendingNotificationResponse);
+    useEffect(() => {
+        if (!blocksReview) return;
+        setReviewOverlay(navigationRef, true);
+        return () => setReviewOverlay(navigationRef, false);
+    }, [blocksReview, navigationRef]);
     const screenTrackerRef = useRef(null);
     if (!screenTrackerRef.current) {
         screenTrackerRef.current = createNavigationScreenTracker();

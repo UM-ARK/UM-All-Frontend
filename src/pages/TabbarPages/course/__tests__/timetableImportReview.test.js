@@ -174,10 +174,20 @@ test('重新導入阻止無效課表，確認前預告移除項目，寫入失�
     expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+test('完整匯入才通知上層在收起面板後安排評價邀請', async () => {
+    const onSaved = jest.fn();
+    await act(async () => root.render(<TimetableReimport onClose={onClose} onSaved={onSaved} initialText={input} />));
+    mockPlan.importFromISW.mockResolvedValueOnce('saved');
+    await act(async () => submit().onPress());
+    expect(onSaved).toHaveBeenCalledTimes(1);
+});
+
 test.each(['partial', 'wrongPeriod', 'unmatched', 'unavailable'])('匯入結果為 %s 時只顯示提示，不震動', async status => {
-    await act(async () => root.render(<TimetableReimport onClose={onClose} initialText={input} />));
+    const onSaved = jest.fn();
+    await act(async () => root.render(<TimetableReimport onClose={onClose} onSaved={onSaved} initialText={input} />));
     mockPlan.importFromISW.mockResolvedValueOnce(status);
     await act(async () => submit().onPress());
     expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
     expect(trigger).not.toHaveBeenCalled();
 });

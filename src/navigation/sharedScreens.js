@@ -124,6 +124,11 @@ export const renderTabStackScreens = (Stack, { theme, t }) => (
                 component={Bus}
                 options={{ headerTitle: t('校園巴士') }}
             />
+            <Stack.Screen
+                name="CampusMap"
+                getComponent={() => require('../pages/Features/CampusMap').default}
+                options={{ headerTitle: t('校園地圖', { ns: 'features' }) }}
+            />
             {renderHarborTopicScreens(Stack)}
             <Stack.Screen
                 name="HarborCategoryList"

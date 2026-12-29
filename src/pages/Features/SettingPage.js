@@ -27,6 +27,7 @@ import { logToFirebase } from '../../utils/firebaseAnalytics';
 import { MenuView } from '@expo/ui/community/menu';
 import {
     USUAL_Q,
+    APPSTORE_URL,
     BASE_HOST,
     MAIL,
     GITHUB_PAGE,
@@ -455,6 +456,16 @@ const SettingPage = ({ navigation }) => {
                 iconColor: pink.foreground,
                 ...label('common:支持我們'),
                 onPress: () => openSupportUs('setting'),
+            },
+            Platform.OS === 'ios' && {
+                id: 'storeReview',
+                icon: 'star',
+                iconColor: orange.foreground,
+                ...label('setting:為 ARK ALL 評分', 'App Store 評價 評論 review'),
+                onPress: () => openSettingLink('settings_store_review', {
+                    URL: `${APPSTORE_URL}?action=write-review`,
+                    mode: 'external',
+                }),
             },
             {
                 id: 'faq',

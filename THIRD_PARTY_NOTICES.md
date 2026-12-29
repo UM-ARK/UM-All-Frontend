@@ -21,6 +21,10 @@
 
 同一套件中的程式碼、圖案及字體可能採用不同授權。例如，Font Awesome Free 的程式碼採 MIT，字體採 OFL 1.1，圖示採 CC BY 4.0。使用品牌圖案時，還須另行考慮商標權。
 
+## 校園地圖
+
+[校園地點和步行路網](./src/static/campusMap/README.md)由 ARK ALL 整理，資料 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。這兩份衍生資料庫按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。地圖由 [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) 繪製，底圖使用 [OpenFreeMap](https://openfreemap.org/) 與 [OpenMapTiles](https://openmaptiles.org/)。
+
 ## 直接依賴
 
 點選套件名稱可前往 npm 專案頁。授權欄只列簡稱，使用時請以實際安裝版本的授權原文為準。
@@ -72,6 +76,7 @@
 | [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) | MIT |
 | [expo-keep-awake](https://www.npmjs.com/package/expo-keep-awake) | MIT |
 | [expo-linear-gradient](https://www.npmjs.com/package/expo-linear-gradient) | MIT |
+| [expo-location](https://www.npmjs.com/package/expo-location) | MIT |
 | [expo-media-library](https://www.npmjs.com/package/expo-media-library) | MIT |
 | [expo-notifications](https://www.npmjs.com/package/expo-notifications) | MIT |
 | [expo-quick-actions](https://www.npmjs.com/package/expo-quick-actions) | MIT |

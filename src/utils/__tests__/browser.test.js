@@ -27,6 +27,15 @@ jest.mock('../../components/ThemeContext', () => ({
 // 選咩課連結統一補上的來源標記
 const UMEH_UTM = 'utm_source=umall&utm_medium=app&utm_campaign=inapp_browser';
 
+test('手動評分交給系統前往 App Store 撰寫評論，不開內置瀏覽器', async () => {
+    const URL = 'https://apps.apple.com/app/id1636670554?action=write-review';
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await openLink({ URL, mode: 'external' });
+    expect(open).toHaveBeenCalledWith(URL);
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+    open.mockRestore();
+});
+
 describe('選咩課連結內頁瀏覽與 UTM', () => {
     const url = `${WHAT_2_REG}/course/CISG1001`;
 

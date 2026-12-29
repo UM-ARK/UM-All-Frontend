@@ -1102,6 +1102,7 @@ const HarborPostCard = memo(
                                     </Text>
                                 ) : <HarborPostContent
                                     wikiRegistry={wikiRegistry}
+                                    showCampusLinks={!preview}
                                     cooked={post.cooked}
                                     highlightText={highlightText}
                                     onHighlightLayout={onHighlightLayout}

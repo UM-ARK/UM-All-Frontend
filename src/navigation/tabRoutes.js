@@ -10,6 +10,7 @@ export const TAB_HOME = {
 // 只供外部入口選擇分頁。App 內點擊詳情時留在來源分頁，返回原列表。
 const entryTabs = {
     Bus: 'FeaturesTabbar',
+    CampusMap: 'FeaturesTabbar',
     TeamScheduleDetail: 'MyTabbar',
     HarborTopicDetail: 'ForumTabbar',
     HarborComposer: 'ForumTabbar',

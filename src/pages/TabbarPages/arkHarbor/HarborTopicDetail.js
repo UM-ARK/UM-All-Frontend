@@ -7,6 +7,7 @@ import React, {
     useState,
 } from 'react';
 import { isClubEventId } from '../../../utils/eventDiscussionId';
+import { noteReviewReading } from '../../../utils/storeReview';
 import {
     ActivityIndicator,
     Alert,
@@ -296,6 +297,11 @@ const HarborTopicDetail = ({
     const fromUmEvent = route.params?.fromUmEvent === true;
     const loadedTopicId = Number(topic?.id);
     const push = route.params?.harborPush;
+    useEffect(() => {
+        if (!push && !isLoading && !errorMessage && loadedTopicId === topicId) {
+            noteReviewReading('harbor');
+        }
+    }, [errorMessage, isLoading, loadedTopicId, push, topicId]);
     useHarborPushRead(push, push?.topicId === topicId && loadedTopicId === topicId && !isLoading && !errorMessage);
     useFocusEffect(useCallback(() => {
         if (sessionStatus === 'signedIn' && harborUser?.id && loadedTopicId === topicId) {

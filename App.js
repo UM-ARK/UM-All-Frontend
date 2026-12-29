@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Dimensions, Alert, Appearance, Platform, StyleSheet, View } from 'react-native';
+import { Dimensions, Alert, Appearance, Platform, StyleSheet } from 'react-native';
 
 // 本地引用
 import Nav from './src/Nav';
@@ -7,6 +7,7 @@ import { uiStyle } from './src/components/ThemeContext';
 import { refreshActiveCourseCatalogs } from './src/utils/checkCoursesKits';
 import { getLocalStorage } from './src/utils/storageKits';
 import { preloadFrequentFeatures } from './src/utils/customFrequentFeatures';
+import { StoreReviewRoot } from './src/utils/storeReview';
 import { ThemeProvider, themes } from './src/components/ThemeContext';
 import { getPreciseDeviceName } from './src/utils/iosModel';
 
@@ -200,7 +201,7 @@ const App = () => {
                             <AppShareProvider>
                                 <SchedulingSessionProvider>
                                     <PushRegistrationProvider>
-                                        <View style={styles.appContainer}>
+                                        <StoreReviewRoot style={styles.appContainer}>
                                             <ReducedMotionProvider>
                                                 <AppUpdateProvider>
                                                     <SupportUsProvider>
@@ -210,7 +211,7 @@ const App = () => {
                                                 </AppUpdateProvider>
                                                 <HarborAuthorizationLoadingOverlay />
                                             </ReducedMotionProvider>
-                                        </View>
+                                        </StoreReviewRoot>
                                     </PushRegistrationProvider>
                                 </SchedulingSessionProvider>
                             </AppShareProvider>

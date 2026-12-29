@@ -41,6 +41,7 @@ import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import { maybeRequestReview } from '../../../../utils/storeReview';
 import { useCoursePlan } from '../context/CoursePlanContext';
 import { getSlotKey } from '../hooks/useConflict';
 import { buildImportText } from '../utils/parseImportData';
@@ -883,6 +884,7 @@ const TimetableShareSheet = forwardRef(({ catalogMetadata }, ref) => {
                     course_count: planList.length,
                 });
                 Toast.show(t('課表圖片已儲存', { ns: 'timetable' }));
+                maybeRequestReview('image');
             } catch (error) {
                 Alert.alert(
                     t('儲存圖片失敗', { ns: 'timetable' }),
