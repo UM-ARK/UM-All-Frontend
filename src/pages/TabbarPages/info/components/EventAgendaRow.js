@@ -6,6 +6,7 @@ import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import {
+    formatAgendaDate,
     formatAgendaDateRange,
     readEventDetailText,
 } from '../utils/umEventAgenda';
@@ -69,9 +70,24 @@ const styles = StyleSheet.create({
     timePlaceholder: {
         opacity: 0,
     },
+    longDate: {
+        fontSize: scale(11),
+    },
+    fullDate: {
+        fontSize: scale(10),
+    },
+    title: {
+        ...uiStyle.defaultText,
+        fontSize: moderateScale(15),
+        lineHeight: moderateScale(21),
+        fontWeight: '600',
+    },
     image: {
         width: '100%',
         height: '100%',
+    },
+    imageError: {
+        opacity: 0.3,
     },
     compactRow: {
         paddingVertical: scale(8),
@@ -93,6 +109,8 @@ const EventAgendaRow = ({
     timeEnd = null,
     dateFrom = '',
     dateTo = '',
+    longRunning = false,
+    ongoing = false,
     dimmed = false,
     compact = false,
     language = 'tc',
@@ -130,13 +148,17 @@ const EventAgendaRow = ({
         const range = formatAgendaDateRange(dateFrom, dateTo, language);
         const venue = readEventDetailText(event?.details, language, 'venues');
         const organiser = readEventDetailText(event?.details, language, 'organizedBys');
-        return [range, venue, organiser].filter(Boolean).join(' · ');
-    }, [dateFrom, dateTo, event?.details, language]);
+        const hours = longRunning && timeStart && timeEnd && (timeStart !== '00:00' || timeEnd !== '00:00')
+            ? `${timeStart}–${timeEnd}` : '';
+        return [range, hours, venue, organiser].filter(Boolean).join(' · ');
+    }, [dateFrom, dateTo, event?.details, language, longRunning, timeStart, timeEnd]);
+    const primary = longRunning ? (dimmed ? t('已結束') : ongoing ? t('至') : t('開始')) : timeStart;
+    const secondary = longRunning ? formatAgendaDate(ongoing || dimmed ? dateTo : dateFrom, language) : timeEnd;
 
     const isRead = useCampusCardRead(arkEventId ? { _id: `um:${arkEventId}` } : null);
     const titleColor = dimmed || isRead ? black.third : black.second;
     const timeColor = dimmed ? black.third : accentForeground;
-    const endColor = timeStart || dimmed ? black.third : accentForeground;
+    const endColor = longRunning ? timeColor : timeStart || dimmed ? black.third : accentForeground;
 
     const handlePress = useCallback(() => {
         onSearchResultPress?.(searchQuery);
@@ -158,20 +180,23 @@ const EventAgendaRow = ({
             index={index}
             active={active}
             accessibilityRole="button"
-            accessibilityLabel={[timeStart, timeEnd, title, meta, saved && t('已收藏')].filter(Boolean).join(' ')}
+            accessibilityLabel={[primary, secondary, title, meta, saved && t('已收藏')].filter(Boolean).join(' ')}
             accessibilityHint={onShowMenu ? t('長按顯示更多操作') : undefined}
             style={[agendaRowStyles.row, compact && styles.compactRow]}
             onLongPress={onShowMenu ? () => onShowMenu({ kind: 'event', item: event, arkEventId }) : undefined}
             onPress={handlePress}>
             <View style={agendaRowStyles.timeColumn}>
-                {timeEnd && !timeStart ? (
-                    <Text style={[styles.timeStart, styles.timePlaceholder]}>{timeEnd}</Text>
+                {primary || secondary ? (
+                    <Text numberOfLines={1} adjustsFontSizeToFit
+                        style={[styles.timeStart, { color: timeColor }, !primary && styles.timePlaceholder]}>
+                        {primary || secondary}
+                    </Text>
                 ) : null}
-                {timeStart ? (
-                    <Text style={[styles.timeStart, { color: timeColor }]}>{timeStart}</Text>
-                ) : null}
-                {timeEnd ? (
-                    <Text style={[styles.timeEnd, { color: endColor }]}>{timeEnd}</Text>
+                {secondary ? (
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={[
+                        styles.timeEnd, { color: endColor }, longRunning && styles.longDate,
+                        longRunning && language !== 'en' && secondary.length === 6 && styles.fullDate,
+                    ]}>{secondary}</Text>
                 ) : null}
             </View>
             <View style={[agendaRowStyles.textColumn, compact && styles.compactTextColumn]}>
@@ -181,13 +206,7 @@ const EventAgendaRow = ({
                         query={searchQuery}
                         highlightStyle={highlightStyle}
                         numberOfLines={2}
-                        style={{
-                            ...uiStyle.defaultText,
-                            color: titleColor,
-                            fontSize: moderateScale(15),
-                            lineHeight: moderateScale(21),
-                            fontWeight: '600',
-                        }}
+                        style={[styles.title, { color: titleColor }]}
                     />
                 )}
                 {alternateTitle.length > 0 && (
@@ -206,7 +225,7 @@ const EventAgendaRow = ({
                 )}
                 {meta.length > 0 && (
                     <Text
-                        numberOfLines={1}
+                        numberOfLines={longRunning ? 2 : 1}
                         style={{
                             ...uiStyle.defaultText,
                             color: black.third,
@@ -224,7 +243,7 @@ const EventAgendaRow = ({
                 <View style={[agendaRowStyles.thumbnail, compact && styles.compactThumbnail, { backgroundColor: bg_color }]}>
                     <Image
                         source={{ uri: thumbnailUri }}
-                        style={[styles.image, imageError && { opacity: 0.3 }]}
+                        style={[styles.image, imageError && styles.imageError]}
                         contentFit="cover"
                         recyclingKey={thumbnailUri}
                         placeholder={imagePlaceholder}

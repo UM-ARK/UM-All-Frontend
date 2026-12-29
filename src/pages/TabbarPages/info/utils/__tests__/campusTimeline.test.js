@@ -1,4 +1,4 @@
-import { buildCampusTimeline, selectCampusHero } from '../campusTimeline';
+import { buildCampusTimeline, buildCampusTimelineRows, buildCampusTimelineWithOngoing, selectCampusHero } from '../campusTimeline';
 
 const TODAY = '2026-12-03';
 
@@ -88,6 +88,67 @@ describe('buildCampusTimeline', () => {
         const pastGroup = timeline.find(group => group.date === '2026-12-02');
         expect(pastGroup.items.map(item => item.item)).toEqual([past]);
         expect(pastGroup.items[0].agenda.dimmed).toBe(true);
+    });
+
+    it('收起的展覽仍合併同名宣傳，保留區間外的新聞、已結束和未開始的活動', () => {
+        const show = umEvent('show', { dateFrom: '2026-11-01', dateTo: '2027-03-31' }, { zh_TW: '藝術聯展' });
+        const past = umEvent('past', { dateFrom: '2026-11-01', dateTo: '2026-12-01' });
+        const future = umEvent('future', { dateFrom: '2026-12-05', dateTo: '2027-04-01' });
+        const outside = umNews('outside', '2026-09-01', { zh_TW: '藝術聯展' });
+        const { groups, ongoing } = buildCampusTimelineWithOngoing({
+            events: [show, show, past, future], today: TODAY,
+            news: [outside, umNews('promo', '2026-11-20', { zh_TW: '藝術聯展' })],
+            bulletins: [bulletin(2, TODAY, '新聞快訊：藝術聯展')],
+        });
+        expect(ongoing.map(row => row.item)).toEqual([show]);
+        expect(groups.map(group => group.date)).toEqual(['2026-09-01', '2026-12-01', TODAY, '2026-12-05']);
+        expect(flatItems(groups).map(row => row.item)).toEqual([outside, past, future]);
+    });
+
+    it.each(['all', 'event'])('%s 搜尋只在今天列出一次命中的長期活動', scope => {
+        const show = umEvent('show', { dateFrom: '2026-11-01', dateTo: '2027-03-31' }, { zh_TW: '藝術聯展' });
+        const options = {
+            events: [show], news: [umNews('promo', TODAY, { zh_TW: '藝術聯展' })],
+            today: TODAY, query: '藝術', scope,
+        };
+        const groups = buildCampusTimeline(options);
+        expect(groups.map(group => group.date)).toEqual([TODAY]);
+        expect(flatItems(groups).map(row => row.item)).toEqual([show]);
+        expect(groups[0].items[0].agenda.ongoing).toBe(true);
+        expect(buildCampusTimelineWithOngoing(options).ongoing).toEqual([]);
+        expect(buildCampusTimeline({ ...options, query: '講座' })).toEqual([]);
+    });
+
+    it('澳門踏入開始日才出現收合入口，無歷史資料時不提供較早跳轉', () => {
+        const events = [umEvent('long', { dateFrom: '2026-12-04', dateTo: '2027-03-31' })];
+        const options = { pinned: [], expanded: false, bulletinsLoading: false };
+        const before = buildCampusTimelineWithOngoing({ events, now: '2026-12-03T15:59:59Z' });
+        const after = buildCampusTimelineWithOngoing({ events, now: '2026-12-03T16:00:00Z' });
+        const initial = buildCampusTimelineRows({ ...options, ...before, today: TODAY });
+        const next = buildCampusTimelineRows({ ...options, ...after, today: '2026-12-04' });
+        expect(initial.map(row => row.kind)).toEqual(['focus', 'day', 'day', 'event']);
+        expect(next.map(row => row.kind)).toEqual(['focus', 'ongoingHeader', 'day']);
+        expect(next[2].previousIndex).toBe(-1);
+    });
+
+    it.each([false, true])('展開狀態 %s 時封面、較早資訊和載入提示仍對齊', expanded => {
+        const data = buildCampusTimelineWithOngoing({
+            today: TODAY, news: [umNews('older', '2026-12-02')],
+            events: [
+                umEvent('long', { dateFrom: '2026-11-01', dateTo: '2027-03-31' }),
+                umEvent('today', { dateFrom: TODAY }),
+            ],
+        });
+        const rows = buildCampusTimelineRows({
+            ...data, today: TODAY, pinned: [{ key: 'pin:1', kind: 'pin' }], expanded, bulletinsLoading: true,
+        });
+        expect(rows.map(row => row.kind)).toEqual([
+            'day', 'news', 'focus', 'pin', 'ongoingHeader', ...(expanded ? ['ongoingEvent'] : []),
+            'day', 'event', 'bulletinsLoading',
+        ]);
+        const header = rows.find(row => row.date === TODAY);
+        expect(rows[header.previousIndex].date).toBe('2026-12-02');
+        expect(new Set(rows.map(row => row.key)).size).toBe(rows.length);
     });
 
     it.each(['all', 'bulletin'])('%s 搜尋簡體「圣诞」可命中繁體公告並排除過期資料', scope => {

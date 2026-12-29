@@ -39,11 +39,11 @@ const readDay = value => {
     return isValidDay(day) ? day : null;
 };
 
-const resolveToday = today => {
+const resolveToday = (today, now) => {
     if (isValidDay(today)) {
         return today;
     }
-    return moment().utcOffset(8).format('YYYY-MM-DD');
+    return moment(now).utcOffset(8).format('YYYY-MM-DD');
 };
 
 const addDays = (day, amount) => (
@@ -117,11 +117,11 @@ const eventIdOf = (item, index) => {
 
 /**
  * 把澳大活動、新聞與電子公告合併成按日升序的時間軸。
- * 活動按 buildEventAgenda 展開的日程行分日（多日、重複星期、已結束沿用現有規則）；
+ * 瀏覽時另列進行中的長期活動，搜尋時將命中的活動放在今天。
  * 新聞按 common.publishDate、公告按 date 分日。同日先活動、再公告、後新聞。
  * scope 為單一分類時只保留該來源，不做跨來源去重。無搜尋時保留今天一組（即使無內容）。
  */
-export function buildCampusTimeline({
+export function buildCampusTimelineWithOngoing({
     events = [],
     news = [],
     bulletins = [],
@@ -130,13 +130,14 @@ export function buildCampusTimeline({
     today,
     now = Date.now(),
 } = {}) {
-    const todayDay = resolveToday(today);
+    const todayDay = resolveToday(today, now);
     const trimmedQuery = String(query ?? '').trim();
     const includeEvents = scope === 'all' || scope === 'event';
     const includeBulletins = scope === 'all' || scope === 'bulletin';
     const includeNews = scope === 'all' || scope === 'news';
 
     const groups = new Map();
+    const ongoing = [];
     const groupOf = date => {
         let group = groups.get(date);
         if (!group) {
@@ -185,7 +186,12 @@ export function buildCampusTimeline({
                     if (!eventsByTitle.has(title)) {eventsByTitle.set(title, new Map());}
                     eventsByTitle.get(title).set(row.event, entry);
                 });
-                groupOf(row.day).events.push(entry);
+                // 收合的活動仍要參與同名宣傳去重。
+                if (row.ongoing && !trimmedQuery) {
+                    ongoing.push({ key: entry.key, kind: 'ongoingEvent', item: row.event, agenda: row });
+                } else {
+                    groupOf(row.day).events.push(entry);
+                }
             });
     }
 
@@ -278,7 +284,7 @@ export function buildCampusTimeline({
         groupOf(todayDay);
     }
 
-    return [...groups.values()]
+    const dated = [...groups.values()]
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
         .map(group => ({
             date: group.date,
@@ -294,4 +300,34 @@ export function buildCampusTimeline({
                 return timelineItem;
             }),
         }));
+    return { groups: dated, ongoing };
+}
+
+export function buildCampusTimeline(options) {
+    return buildCampusTimelineWithOngoing(options).groups;
+}
+
+/** 封面和收合區插在今天之前，較早資訊的索引只指向上一個日期標題。 */
+export function buildCampusTimelineRows({ groups, today, pinned, ongoing, expanded, bulletinsLoading }) {
+    const rows = [];
+    let previousIndex = -1;
+    for (const { date, items } of groups) {
+        const header = { key: 'day:' + date, kind: 'day', date };
+        if (date === today) {
+            header.previousIndex = previousIndex;
+            rows.push({ key: 'focus', kind: 'focus' }, ...pinned);
+            if (ongoing.length) {
+                rows.push({ key: 'ongoingHeader', kind: 'ongoingHeader' });
+                if (expanded) {rows.push(...ongoing);}
+            }
+        }
+        previousIndex = rows.length;
+        rows.push(header, ...items);
+        if (date === today && bulletinsLoading) {
+            let position = previousIndex + 1;
+            while (rows[position]?.kind === 'event') {position += 1;}
+            rows.splice(position, 0, { key: 'bulletinsLoading', kind: 'bulletinsLoading' });
+        }
+    }
+    return rows;
 }

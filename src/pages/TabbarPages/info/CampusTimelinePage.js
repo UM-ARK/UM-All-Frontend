@@ -31,14 +31,14 @@ import EventAgendaRow, { agendaRowStyles } from './components/EventAgendaRow';
 import { NewsRowSeparator } from './components/NewsCard';
 import { campusFavoriteKey, syncCampusFavorites, useCampusFavorites } from './utils/campusFavorites';
 import { campusFavoriteTitle, useCampusFavoriteActions } from './utils/campusFavoriteActions';
-import { buildCampusTimeline, selectCampusHero } from './utils/campusTimeline';
-import { formatAgendaDate, formatAgendaWeekday, nextEventDay, readEventClock } from './utils/umEventAgenda';
+import { buildCampusTimeline, buildCampusTimelineRows, buildCampusTimelineWithOngoing, selectCampusHero } from './utils/campusTimeline';
+import { formatAgendaDate, formatAgendaWeekday, formatFavoriteEventSchedule, nextEventDay } from './utils/umEventAgenda';
 import { useBulletinAudience } from './utils/bulletinAudience';
 import { filterBulletinsByAudience } from './utils/umBulletins';
 import { useCampusSources } from './utils/useCampusSources';
 
 const historyKey = 'ARK_Campus_Search_History';
-const dayNow = () => moment().utcOffset(8).format('YYYY-MM-DD');
+const dayOf = now => moment(now).utcOffset(8).format('YYYY-MM-DD');
 const scopes = ['all', 'event', 'bulletin', 'news'];
 const header = date => ({ key: 'day:' + date, kind: 'day', date });
 const flatten = groups => groups.flatMap(group => [header(group.date), ...group.items]);
@@ -100,7 +100,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const timeline = useRef(null);
     const scrollY = useRef(new Animated.Value(0)).current;
     const results = useRef(null);
-    const [today, setToday] = useState(dayNow);
+    const [agendaDate, setAgendaDate] = useState(() => ({ today: dayOf(Date.now()) }));
+    const { today } = agendaDate;
+    const [ongoingExpanded, setOngoingExpanded] = useState(false);
     const [picked, setPicked] = useState(null);
     const [scope, setScope] = useState('all');
     const { events, news, newsSavedAt, bulletins: notices, meta, loading, bulletinsLoading, refreshing, refresh, errors } = useCampusSources(active);
@@ -126,20 +128,25 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     ];
 
     useEffect(() => {
-        if (!active) {return;}
-        setToday(dayNow());
-        const timer = setInterval(() => setToday(dayNow()), 60000);
-        return () => clearInterval(timer);
-    }, [active]);
-
-    useEffect(() => {
         if (!searching) {setScope('all');}
     }, [searching]);
 
     const hero = useMemo(() => selectCampusHero(news), [news]);
-    const groups = useMemo(() => buildCampusTimeline({ events, news, bulletins, today }),
-        [events, news, bulletins, today]);
-    const showFullError = errors.length > 0 && !hero && !pinned.length && !bulletinsLoading &&
+    const { groups, ongoing } = useMemo(() => buildCampusTimelineWithOngoing({ events, news, bulletins, ...agendaDate }),
+        [events, news, bulletins, agendaDate]);
+    useEffect(() => {
+        if (!active) {return;}
+        // 跨日或最後一場結束才重排行程，避免每分鐘重建整條時間軸。
+        const update = () => {
+            const at = Date.now();
+            const day = dayOf(at);
+            if (day !== today || ongoing.some(row => !nextEventDay(row.item, at))) {setAgendaDate({ today: day });}
+        };
+        update();
+        const timer = setInterval(update, 60000);
+        return () => clearInterval(timer);
+    }, [active, today, ongoing]);
+    const showFullError = errors.length > 0 && !hero && !pinned.length && !ongoing.length && !bulletinsLoading &&
         !groups.some(group => group.items.length);
     const renderFailure = (filter = 'all') => {
         const failed = errors.filter(key => filter === 'all' || key === filter);
@@ -159,24 +166,13 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             />
         );
     };
-    const rows = useMemo(() => {
-        const list = flatten(groups);
-        const index = list.findIndex(row => row.date === today);
-        const previous = groups[groups.findIndex(group => group.date === today) - 1];
-        const previousIndex = previous ? list.findIndex(row => row.date === previous.date) : -1;
-        list[index].previousIndex = previousIndex;
-        if (bulletinsLoading) {
-            let position = index + 1;
-            while (list[position]?.kind === 'event') {position += 1;}
-            list.splice(position, 0, { key: 'bulletinsLoading', kind: 'bulletinsLoading' });
-        }
-        list.splice(index, 0, { key: 'focus', kind: 'focus' }, ...pinned);
-        return list;
-    }, [groups, today, bulletinsLoading, pinned]);
+    const rows = useMemo(() => buildCampusTimelineRows({
+        groups, today, pinned, ongoing, expanded: ongoingExpanded, bulletinsLoading,
+    }), [groups, today, pinned, ongoing, ongoingExpanded, bulletinsLoading]);
     const focusIndex = useMemo(() => rows.findIndex(row => row.kind === 'focus'), [rows]);
     const matches = useMemo(() => {
         if (!searching || !searchQuery) {return [];}
-        const filtered = buildCampusTimeline({ events, news, bulletins, today, query: searchQuery, scope });
+        const filtered = buildCampusTimeline({ events, news, bulletins, ...agendaDate, query: searchQuery, scope });
         const dated = filtered.filter(group => group.items.length);
         if (scope === 'news' || scope === 'bulletin') {
             dated.reverse();
@@ -188,7 +184,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             });
         }
         return flatten(dated);
-    }, [searching, events, news, bulletins, today, searchQuery, scope]);
+    }, [searching, events, news, bulletins, today, agendaDate, searchQuery, scope]);
 
     useEffect(() => {
         onShowResultsReturn(false);
@@ -287,12 +283,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         const title = campusFavoriteTitle(record, language);
         let label = options[scopes.indexOf(record.kind)].label;
         if (record.kind === 'event') {
-            const day = nextEventDay(record.item);
-            if (day) {
-                const date = day === today ? t('今天') : day === moment(today).add(1, 'day').format('YYYY-MM-DD')
-                    ? t('明天') : formatAgendaDate(day, language);
-                label = [date, readEventClock(record.item.common?.timeFrom)].filter(Boolean).join(' ');
-            }
+            label = formatFavoriteEventSchedule(record.item, { today, language, t, compact: true }) || label;
         }
         return (
             <ScalePressable style={styles.pin} accessibilityRole="button"
@@ -318,6 +309,24 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             );
         }
         if (row.kind === 'pin') {return renderPin(row.record);}
+        if (row.kind === 'ongoingHeader') {
+            const preview = ongoing.slice(0, 2).map(entry => campusFavoriteTitle(entry, language)).filter(Boolean).join(' · ');
+            return (
+                <ScalePressable accessibilityRole="button" accessibilityState={{ expanded: ongoingExpanded }}
+                    style={[styles.ongoing, { backgroundColor: theme.tonal.primary15 }]}
+                    onPress={() => setOngoingExpanded(value => !value)}>
+                    <PhosphorFeatureIcon name="calendar" color={theme.accentForeground} size={scale(17)} />
+                    <Text style={[styles.ongoingTitle, { color: theme.black.main }]} numberOfLines={1}>
+                        {t('進行中長期活動')} {ongoing.length}
+                    </Text>
+                    <Text style={[styles.aside, styles.preview, { color: theme.black.second }]} numberOfLines={1}>
+                        {ongoingExpanded ? '' : preview}
+                    </Text>
+                    <PhosphorFeatureIcon name={ongoingExpanded ? 'caret-up' : 'caret-down'} weight="regular"
+                        color={theme.black.second} size={scale(16)} />
+                </ScalePressable>
+            );
+        }
         if (row.kind === 'day') {return renderDay(row, inSearch);}
         if (row.kind === 'bulletinsLoading') {
             return (
@@ -330,8 +339,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             );
         }
         const query = inSearch ? searchQuery : '';
-        const saved = savedKeys.has(campusFavoriteKey(row.kind, row.item));
-        if (row.kind === 'event') {
+        const kind = row.kind === 'ongoingEvent' ? 'event' : row.kind;
+        const saved = savedKeys.has(campusFavoriteKey(kind, row.item));
+        if (kind === 'event') {
             const entry = meta?.[String(row.item.itemId)];
             const { key, ...agenda } = row.agenda;
             return <EventAgendaRow key={key} {...agenda} compact language={language} searchQuery={query} active={track}
@@ -358,7 +368,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             {loading && !refreshing && !pinned.length ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : showFullError ? (
                 <TideScrollView
                     contentInsetAdjustmentBehavior="never"
-                    contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: topHeaderHeight, paddingBottom: indicatorBottom }}
+                    contentContainerStyle={[styles.errorContent, { paddingTop: topHeaderHeight, paddingBottom: indicatorBottom }]}
                     accessibilityElementsHidden={searching} importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     scrollsToTop={!searching} refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight}>
                     <PageLoadError
@@ -444,6 +454,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
 
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', alignSelf: 'center', maxWidth: WIDE_CONTENT_MAX_WIDTH },
+    errorContent: { flexGrow: 1, justifyContent: 'center' },
     history: { paddingHorizontal: scale(16), paddingTop: scale(12), gap: scale(12) },
     historyHeader: { flexDirection: 'row', alignItems: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: scale(8) },
@@ -452,6 +463,12 @@ const styles = StyleSheet.create({
     filters: { marginHorizontal: scale(16), marginVertical: scale(8) },
     pin: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: scale(16), gap: scale(8) },
     pinTitle: { ...uiStyle.defaultText, flex: 1, fontSize: scale(14), fontWeight: '600' },
+    ongoing: {
+        flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: scale(7),
+        marginHorizontal: scale(16), marginVertical: scale(4), paddingHorizontal: scale(10), borderRadius: scale(12),
+    },
+    ongoingTitle: { ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '600', flexShrink: 1 },
+    preview: { flex: 1 },
     tool: { flexDirection: 'row', gap: scale(3), alignItems: 'center', minHeight: 44 },
     day: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(16), gap: scale(5), paddingTop: verticalScale(14), paddingBottom: verticalScale(2) },
     today: { paddingTop: 0, paddingBottom: 0, paddingRight: scale(6) },

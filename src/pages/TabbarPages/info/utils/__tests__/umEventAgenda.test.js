@@ -1,7 +1,8 @@
 import {
     buildEventAgenda,
-    EVENT_AGENDA_LOOKAHEAD_DAYS,
     formatAgendaDateRange,
+    getEventSpanDays,
+    isLongRunningEvent,
     readEventClock,
     readEventDetailText,
     readRecurringWeekdays,
@@ -31,6 +32,21 @@ describe('readRecurringWeekdays', () => {
         expect(readRecurringWeekdays('1、5')).toEqual([1, 5]);
         expect(readRecurringWeekdays(7)).toEqual([7]);
         expect(readRecurringWeekdays('')).toEqual([]);
+    });
+});
+
+describe('getEventSpanDays', () => {
+    it.each([
+        ['2026-12-03', undefined, 1],
+        ['2026-12-28', '2027-01-03', 7],
+        ['2026-12-28T00:00:00+08:00', '2027-01-04T00:00:00+08:00', 8],
+        ['2028-02-23', '2028-03-01', 8],
+        ['2026-12-04', '2026-12-03', 0],
+        [undefined, '2026-12-03', 0],
+    ])('%s 至 %s 含首尾共 %i 日', (dateFrom, dateTo, expected) => {
+        const item = event('span', { dateFrom, dateTo });
+        expect(getEventSpanDays(item)).toBe(expected);
+        expect(isLongRunningEvent(item)).toBe(expected > 7);
     });
 });
 
@@ -93,22 +109,21 @@ describe('buildEventAgenda', () => {
         expect([first.timeStart, first.timeEnd, first.dimmed]).toEqual(['09:00', '18:00', true]);
     });
 
-    it('每週重複只出現在指定星期，並且每天都用同一對鐘點', () => {
+    it('七日活動只出現在指定星期，並且每天都用同一對鐘點', () => {
         const items = buildEventAgenda([
             event('seminar', {
-                dateFrom: '2026-12-01T00:00:00+08:00',
-                dateTo: '2026-12-31T00:00:00+08:00',
+                dateFrom: '2026-12-03T00:00:00+08:00',
+                dateTo: '2026-12-09T00:00:00+08:00',
                 timeFrom: '1970-01-01T16:00:00+08:00',
                 timeTo: '1970-01-01T17:30:00+08:00',
-                recurringDaysOfWeek: [1],
+                recurringDaysOfWeek: [1, 3, 5],
             }),
         ], NOW);
 
         expect(daysOf(items)).toEqual([
+            '2026-12-04',
             '2026-12-07',
-            '2026-12-14',
-            '2026-12-21',
-            '2026-12-28',
+            '2026-12-09',
         ]);
         expect(items.filter(item => item.type === 'event').every(
             row => row.timeStart === '16:00' && row.timeEnd === '17:30',
@@ -149,17 +164,40 @@ describe('buildEventAgenda', () => {
         expect([row.timeStart, row.timeEnd]).toEqual([null, null]);
     });
 
-    it('超長活動只展開有限天數', () => {
+    it('長期活動由開始日歸入進行中，每項一列，先列快結束的活動', () => {
         const items = buildEventAgenda([
             event('long', {
                 dateFrom: '2026-12-03T00:00:00+08:00',
                 dateTo: '2027-12-03T00:00:00+08:00',
             }),
+            event('weekly', { dateFrom: '2026-12-01', dateTo: '2026-12-08', recurringDaysOfWeek: [1] }),
+            event('older', { dateFrom: '2026-11-30', dateTo: '2026-12-08' }),
         ], NOW);
         const rows = items.filter(item => item.type === 'event');
-        expect(rows).toHaveLength(EVENT_AGENDA_LOOKAHEAD_DAYS);
-        expect(rows[0].day).toBe('2026-12-03');
-        expect(rows[rows.length - 1].dateTo).toBe('2027-12-03');
+        expect(headers(items)).toEqual(['ongoing']);
+        expect(items[0]).toEqual({ type: 'header', key: 'section-ongoing', kind: 'ongoing' });
+        expect(rows.map(row => row.event._id)).toEqual(['older', 'weekly', 'long']);
+        expect(rows.every(row => row.longRunning && row.ongoing && !row.dimmed)).toBe(true);
+    });
+
+    it('未開始的長期活動只在開始日出現，即使首場在另一個星期幾', () => {
+        const items = buildEventAgenda([
+            event('future', { dateFrom: '2026-12-04', dateTo: '2027-03-31', recurringDaysOfWeek: [1] }),
+        ], NOW);
+        expect(headers(items)).toEqual(['tomorrow']);
+        expect(daysOf(items)).toEqual(['2026-12-04']);
+        expect(items[1]).toMatchObject({ longRunning: true, ongoing: false, dimmed: false });
+    });
+
+    it('長期活動過了最後一場或結束日期都只在已結束列一次', () => {
+        const items = buildEventAgenda([
+            event('past', { dateFrom: '2026-11-01', dateTo: '2026-12-02' }),
+            event('ended', { dateFrom: '2026-11-01', dateTo: '2026-12-03', timeTo: '1970-01-01T19:09:00+08:00' }),
+            event('weekly', { dateFrom: '2026-11-01', dateTo: '2026-12-05', recurringDaysOfWeek: [1] }),
+        ], NOW);
+        expect(headers(items)).toEqual(['past']);
+        expect(daysOf(items)).toEqual(['2026-12-05', '2026-12-03', '2026-12-02']);
+        expect(items.slice(1).every(row => row.longRunning && !row.ongoing && row.dimmed)).toBe(true);
     });
 });
 

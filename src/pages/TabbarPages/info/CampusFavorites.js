@@ -22,7 +22,7 @@ import { WIDE_CONTENT_MAX_WIDTH } from '../../../utils/windowSizeClass';
 import PhosphorFeatureIcon from './home/search/components/PhosphorFeatureIcon';
 import { campusFavoriteTitle, useCampusFavoriteActions } from './utils/campusFavoriteActions';
 import { removeCampusFavorites, useCampusFavorites, useCampusNow } from './utils/campusFavorites';
-import { nextEventDay, readEventClock, readEventDetailText } from './utils/umEventAgenda';
+import { formatFavoriteEventSchedule, nextEventDay, readEventClock, readEventDetailText } from './utils/umEventAgenda';
 
 const scopes = ['all', 'event', 'bulletin', 'news'];
 const headings = { pinned: '已置頂', upcoming: '即將舉行', other: '其他收藏', past: '已結束的活動' };
@@ -146,12 +146,13 @@ export default function CampusFavorites({ navigation }) {
     };
     const renderItem = ({ item: row }) => {
         if (row.section) {return renderHeading(row);}
-        const { record, date, time } = row;
+        const { record, date } = row;
         const { kind, item } = record;
         const title = campusFavoriteTitle(record, language);
         const detail = kind === 'event' ? readEventDetailText(item.details, language, 'venues')
             : kind === 'bulletin' ? item.department : '';
-        const meta = [options[scopes.indexOf(kind)].label, [date, time].filter(Boolean).join(' '), detail].filter(Boolean).join(' · ');
+        const schedule = kind === 'event' ? formatFavoriteEventSchedule(item, { now, language, t }) : date;
+        const meta = [options[scopes.indexOf(kind)].label, schedule, detail].filter(Boolean).join(' · ');
         const checked = selection?.has(row.key);
         return (
             <View style={styles.row}>
@@ -180,7 +181,7 @@ export default function CampusFavorites({ navigation }) {
         );
     };
     return (
-        <View style={[styles.page, { backgroundColor: theme.bg_color, paddingTop: isLiquidGlassSupported ? headerHeight : 0 }]}>
+        <View style={[styles.page, { backgroundColor: theme.bg_color }, isLiquidGlassSupported && { paddingTop: headerHeight }]}>
             <View style={styles.filters}>
                 <SegmentedTabControl small fullWidth options={options} selectedIndex={scopes.indexOf(scope)}
                     onChange={index => {

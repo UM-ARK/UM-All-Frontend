@@ -1,4 +1,5 @@
-import { nextEventDay } from '../umEventAgenda';
+import { formatFavoriteEventSchedule, nextEventDay } from '../umEventAgenda';
+import en from '../../../../../i18n/en-us.json';
 
 const mockStorage = new Map();
 let mockSandbox;
@@ -158,6 +159,38 @@ it('存入或移除失敗不改畫面狀態，之後仍能重試', async () => {
     expect(await store.getCampusFavorite('event', lecture)).toMatchObject({ pinnedAt: beforeEnd });
     await store.setCampusFavorite(event, 'remove');
     expect(await store.getCampusFavorite('event', lecture)).toBeNull();
+});
+
+describe('formatFavoriteEventSchedule', () => {
+    const schedule = (common, compact, language = 'tc') => formatFavoriteEventSchedule({ common }, {
+        now: beforeEnd, compact, language,
+        t: (key, options) => (language === 'en' ? en.common[key] : key).replace('{{date}}', options?.date),
+    });
+    const exhibition = { dateFrom: '2026-11-19', dateTo: '2027-03-31', timeFrom: '1970-01-01T08:00:00+08:00' };
+
+    it('進行中只顯示結束日，置頂省略狀態，收藏仍沿用 itemId', () => {
+        expect(schedule(exhibition, true)).toBe('至 3月31日');
+        expect(schedule(exhibition, false)).toBe('進行中 · 至 3月31日');
+        expect(schedule(exhibition, true, 'en')).toBe('Until Mar 31');
+        expect(schedule(exhibition, false, 'en')).toBe('Ongoing · Until Mar 31');
+        expect(reload().campusFavoriteKey('event', { ...lecture, common: exhibition })).toBe('event:9');
+    });
+
+    it.each([true, false])('精簡模式 %s，未開始用開始日，已結束保留原日期', compact => {
+        const future = { ...exhibition, dateFrom: '2026-12-10', recurringDaysOfWeek: [1] };
+        expect(schedule(future, compact)).toBe('12月10日 開始');
+        expect(schedule(future, compact, 'en')).toBe('Starts Dec 10');
+        expect(schedule({ ...exhibition, dateTo: '2026-12-06' }, compact)).toBe('2026-12-06');
+    });
+
+    it('短期活動保留最近一場的日期和鐘點', () => {
+        const today = { ...lecture.common, timeFrom: '1970-01-01T14:30:00+08:00' };
+        const weekly = { ...today, dateTo: '2026-12-13', recurringDaysOfWeek: [2] };
+        expect(schedule(today, true)).toBe('今天 14:30');
+        expect(schedule(weekly, true)).toBe('明天 14:30');
+        expect(schedule(weekly, false)).toBe('2026-12-08 14:30');
+        expect(schedule({ ...today, dateFrom: '2027-01-05' }, true)).toBe('1月5日 14:30');
+    });
 });
 
 it('按澳門時間處理全日與跨午夜活動', () => {
