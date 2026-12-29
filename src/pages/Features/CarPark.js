@@ -265,7 +265,7 @@ const CarPark = () => {
         );
     };
 
-    if (isLoading) {
+    if (isLoading || (loadFailed && isRefreshing)) {
         return <CarParkSkeleton styles={styles} />;
     }
 

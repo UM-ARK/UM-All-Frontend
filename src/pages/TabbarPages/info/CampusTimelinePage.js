@@ -365,7 +365,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     return (
         <View style={styles.page}>
             <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY} zIndex={0}>
-            {loading && !refreshing && !pinned.length ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : showFullError ? (
+            {loading && !pinned.length ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : showFullError ? (
                 <TideScrollView
                     contentInsetAdjustmentBehavior="never"
                     contentContainerStyle={[styles.errorContent, { paddingTop: topHeaderHeight, paddingBottom: indicatorBottom }]}

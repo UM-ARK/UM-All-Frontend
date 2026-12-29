@@ -435,7 +435,7 @@ const HarborDirectoryPane = ({
         [handlePress, handleToggleCategory, isCategory, isPressAllowed],
     );
 
-    if (isLoading && !loadError && items.length === 0) {
+    if (items.length === 0 && (isLoading || (isRefreshing && loadError))) {
         return (
             <Skeleton fullPage style={{ backgroundColor: theme.bg_color }}>
                 <FlashList
@@ -481,7 +481,6 @@ const HarborDirectoryPane = ({
                             fillList
                             icon="warning-circle"
                             title={t('探索內容載入失敗')}
-                            busy={isLoading || isRefreshing}
                             description={t('請檢查網絡後再試。')}
                             actionLabel={t('重新載入')}
                             onAction={() => loadDirectory()}

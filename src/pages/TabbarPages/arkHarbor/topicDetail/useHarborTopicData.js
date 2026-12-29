@@ -332,7 +332,6 @@ const useHarborTopicData = ({
             refresh = false,
             force = refresh,
             preserveReading = false,
-            retry = false,
         } = {}) => {
             const requestGeneration = ++requestGenerationRef.current;
             const requestSessionStatus = sessionStatusRef.current;
@@ -342,6 +341,7 @@ const useHarborTopicData = ({
                 ? readHarborQueryCache(topicCacheKey, {
                     namespace: TOPIC_CACHE_NAMESPACE,
                     maxAgeMs: HARBOR_TOPIC_FRESH_MS,
+                    staleMs: TOPIC_CACHE_STALE_MS,
                 })
                 : null;
             if (freshTopic) {
@@ -367,7 +367,7 @@ const useHarborTopicData = ({
             } else if (!staleTopic) {
                 setIsLoading(true);
             }
-            if (!retry || staleTopic) {setErrorMessage('');}
+            setErrorMessage('');
 
             if (!Number.isInteger(topicId) || topicId <= 0) {
                 setErrorMessage(t('帖子地址無效'));
@@ -506,6 +506,7 @@ const useHarborTopicData = ({
         setUnreadAfterPostNumber(-1);
         setTopicState(null);
         setIsLoading(true);
+        setErrorMessage('');
         onResetReading();
         if (isTopicSessionReady) {
             loadTopic({force: true});

@@ -138,7 +138,7 @@ const HarborBadgesPage = ({navigation}) => {
             .flatMap(year => badgesByYear.get(year));
     }, [badges, dateLocale, t]);
 
-    if (isLoading && !loadError) {
+    if (isLoading || (isRefreshing && loadError && badges.length === 0)) {
         return (
             <View style={[styles.loading, {backgroundColor: theme.bg_color}]}>
                 <ActivityIndicator size="large" color={theme.themeColor} />
@@ -241,7 +241,6 @@ const HarborBadgesPage = ({navigation}) => {
                 ListEmptyComponent={
                     <HarborFullState
                         fillList
-                        busy={isLoading || isRefreshing}
                         icon={
                             loadError
                                 ? 'cloud-slash'

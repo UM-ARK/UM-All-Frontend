@@ -292,11 +292,10 @@ const HarborChatListPage = ({navigation}) => {
                         onAction={showSettings ? findSomeone : refreshAccess}
                         title={t('暫時無法開始私聊')}
                     />
-                ) : isLoading && !error ? (
+                ) : isLoading ? (
                     <HarborChatState loading />
                 ) : error ? (
                     <HarborChatState
-                        busy={isLoading || isRefreshing}
                         actionLabel={t('重試')}
                         description={error}
                         icon="cloud-slash"

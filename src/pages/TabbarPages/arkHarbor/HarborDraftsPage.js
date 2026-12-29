@@ -138,6 +138,7 @@ const HarborDraftsPage = ({
         const controller = new AbortController();
         controllerRef.current = controller;
         setIsRefreshing(refreshing);
+        setLoadError('');
 
         try {
             const localDrafts = await getLocalHarborDrafts(accountId);
@@ -345,7 +346,8 @@ const HarborDraftsPage = ({
 
     const checkingSession = sessionStatus === 'restoring' || sessionStatus === 'authorizing';
     // 從詳情頁返回時保留同一帳號的列表及捲動位置，等候最新草稿寫入。
-    const loadingDrafts = sessionStatus === 'signedIn' && !hasLoadedDrafts && !loadError;
+    const loadingDrafts = sessionStatus === 'signedIn' && !loadError &&
+        (!hasLoadedDrafts || (isRefreshing && drafts.length === 0));
     if (sessionStatus !== 'signedIn' || loadingDrafts) {
         return (
             <View style={[
@@ -434,7 +436,6 @@ const HarborDraftsPage = ({
                         icon="warning-circle"
                         title={loadError}
                         actionLabel={t('重試')}
-                        busy={isRefreshing}
                         onAction={() => loadDrafts({refreshing: true})}
                     />
                 ) : (

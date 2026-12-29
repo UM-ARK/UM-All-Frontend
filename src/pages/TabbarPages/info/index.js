@@ -110,7 +110,7 @@ export default function NewsScreen() {
     const [androidChromeHeight, setAndroidChromeHeight] = useState(
         insets.top + DEFAULT_ANDROID_SEGMENT_BAR_HEIGHT,
     );
-    // 延遲掛載未造訪分頁，避免進資訊頁就同時發起組織與 Open Data 請求
+    // 首次橫滑先顯示相鄰頁的載入畫面，選中分頁才取資料。
     const [mountedPages, setMountedPages] = useState({
         0: false,
         1: true,
@@ -272,6 +272,12 @@ export default function NewsScreen() {
             prev[index] ? prev : { ...prev, [index]: true }
         ));
     }, []);
+
+    const prepareSwipe = useCallback(event => {
+        if (event.nativeEvent.pageScrollState !== 'dragging' || pageIndexRef.current !== 1) {return;}
+        ensureMounted(0);
+        ensureMounted(2);
+    }, [ensureMounted]);
 
     const onSegmentPress = useCallback(index => {
         const nextKey = TAB_KEYS[index];
@@ -493,6 +499,7 @@ export default function NewsScreen() {
                 style={styles.pager}
                 initialPage={INITIAL_TAB_INDEX}
                 onPageScroll={onPageScroll}
+                onPageScrollStateChanged={prepareSwipe}
                 onPageSelected={onPageSelected}
                 overdrag
                 offscreenPageLimit={1}>

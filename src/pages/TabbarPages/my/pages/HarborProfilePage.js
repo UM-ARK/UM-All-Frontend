@@ -334,6 +334,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             setIsLoadingProfile(false);
         } else {
             setViewedUser(null);
+            setProfileError(false);
             setIsLoadingProfile(true);
         }
 
@@ -1084,7 +1085,6 @@ const HarborProfilePage = ({ navigation, route }) => {
                             <HarborFullState
                                 compact
                                 loading={!profileError}
-                                busy={isLoadingProfile}
                                 icon="cloud-slash"
                                 description={profileError
                                     ? t('無法取得這個 Harbor 個人資料，請稍後再試。')

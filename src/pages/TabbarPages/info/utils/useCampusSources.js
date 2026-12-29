@@ -56,7 +56,7 @@ export function useCampusSources(active) {
             if (!canApply()) {
                 return;
             }
-            hasVisibleDataRef.current.event = true;
+            hasVisibleDataRef.current.event = result.items.length > 0;
             setEvents(result.items);
             setMeta(result.meta || null);
             setSourceError('event', false);
@@ -81,7 +81,7 @@ export function useCampusSources(active) {
             if (!canApply()) {
                 return;
             }
-            hasVisibleDataRef.current.news = true;
+            hasVisibleDataRef.current.news = result.items.length > 0;
             setNews(result.items);
             setNewsSavedAt(Date.now());
             setSourceError('news', false);
@@ -109,7 +109,7 @@ export function useCampusSources(active) {
             if (!canApply()) {
                 return;
             }
-            hasVisibleDataRef.current.bulletin = true;
+            hasVisibleDataRef.current.bulletin = result.length > 0;
             setBulletins(result);
             setSourceError('bulletin', false);
             return true;
@@ -155,7 +155,7 @@ export function useCampusSources(active) {
                     return;
                 }
                 if (cached) {
-                    hasVisibleDataRef.current.event = true;
+                    hasVisibleDataRef.current.event = cached.items.length > 0;
                     setEvents(cached.items);
                     setMeta(cached.meta || null);
                     syncLoading();
@@ -180,7 +180,7 @@ export function useCampusSources(active) {
                     return;
                 }
                 if (cached) {
-                    hasVisibleDataRef.current.news = true;
+                    hasVisibleDataRef.current.news = cached.items.length > 0;
                     setNews(cached.items);
                     setNewsSavedAt(cached.cachedAt);
                     syncLoading();

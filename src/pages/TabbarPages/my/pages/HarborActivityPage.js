@@ -374,7 +374,7 @@ const HarborActivityPage = ({
         ],
     );
 
-    if (isLoading) {
+    if (isLoading || (isRefreshing && loadError && items.length === 0)) {
         return (
             <View style={[styles.loading, {backgroundColor}]}>
                 {showBubbles ? <HarborListBackground headerHeight={headerHeight} /> : null}
@@ -439,7 +439,6 @@ const HarborActivityPage = ({
                 ListEmptyComponent={
                     <HarborBubbleListState
                         bubble={showBubbles}
-                        busy={isRefreshing}
                         compact={embedded}
                         icon={loadError ? 'cloud-slash' : emptyIcon}
                         title={

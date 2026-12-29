@@ -116,6 +116,7 @@ const HarborStickyToolbar = ({
 
 const HarborFeedPane = ({
     view,
+    deferLoad,
     forumBadge,
     navigation,
     onCapabilities,
@@ -146,6 +147,7 @@ const HarborFeedPane = ({
         <View style={styles.feedPage}>
             <HarborTopicList
                 source={source}
+                deferLoad={deferLoad}
                 forumBadge={forumBadge}
                 navigation={navigation}
                 preserveItemsUntilRefresh
@@ -212,6 +214,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         latest: true,
         top: false,
     });
+    const [swipeStarted, setSwipeStarted] = useState(false);
 
     const loadCapabilities = useCallback(() => {
         capabilitiesControllerRef.current?.abort();
@@ -554,6 +557,8 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
 
     const handlePageScrollStateChanged = useCallback(event => {
         const pageScrollState = event.nativeEvent.pageScrollState;
+        // 首次橫滑先掛載骨架，放手選中後才請求該頁。
+        if (pageScrollState === 'dragging') {setSwipeStarted(true);}
         const guardDuration = pageScrollState === 'idle' ? 180 : 320;
         blockTopicPressUntilRef.current = Date.now() + guardDuration;
     }, []);
@@ -593,9 +598,10 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                             key={view}
                             style={styles.feedPage}
                             collapsable={false}>
-                            {mountedViews[view] ? (
+                            {mountedViews[view] || swipeStarted ? (
                                 <HarborFeedPane
                                     view={view}
+                                    deferLoad={!mountedViews[view]}
                                     forumBadge={view === 'latest' ? forumBadge : null}
                                     navigation={navigation}
                                     onCapabilities={handleCapabilities}

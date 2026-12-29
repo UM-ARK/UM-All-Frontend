@@ -185,7 +185,7 @@ const HarborPendingPostsPage = ({navigation}) => {
         [openPendingPost, t, theme],
     );
 
-    if (isLoading && (!loadError || pendingPosts.length > 0)) {
+    if (isLoading) {
         return (
             <View style={[pageStyle, styles.stateContainer]}>
                 <HarborFullState
@@ -199,7 +199,6 @@ const HarborPendingPostsPage = ({navigation}) => {
         return (
             <View style={[pageStyle, styles.stateContainer]}>
                 <HarborFullState
-                    busy={isLoading}
                     actionLabel={t('重試')}
                     description={loadError}
                     icon="warning-circle"

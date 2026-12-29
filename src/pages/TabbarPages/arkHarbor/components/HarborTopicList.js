@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     AppState,
@@ -115,6 +115,7 @@ const applyTopicMarkers = (items, markers) => markers.size
 
 const HarborTopicList = ({
     source,
+    deferLoad = false,
     forumBadge,
     navigation,
     ListHeaderComponent,
@@ -182,7 +183,7 @@ const HarborTopicList = ({
     const [rateLimit, setRateLimit] = useState(null);
     const [clock, setClock] = useState(() => Date.now());
     const sourceKey = getHarborTopicSourceKey(source);
-    const isSessionReady = status !== 'restoring' && status !== 'authorizing';
+    const isSessionReady = !deferLoad && status !== 'restoring' && status !== 'authorizing';
     const pendingBadge = isVisible && isSessionReady && forumBadge?.pending ? forumBadge : null;
     const { onTopicClick, ...topicViewability } = usePublicTopicStats('harbor_list', isActive && isSessionReady);
     const supportsRecommendations =
@@ -274,13 +275,12 @@ const HarborTopicList = ({
             if (showIndicator) {
                 setIsRefreshing(true);
             }
-            if (itemsRef.current.length === 0) {
-                // 空列表下拉時保留原畫面，重試則只讓按鈕顯示進度。
-                if (!refresh || firstPageErrorRef.current) {setIsLoading(true);}
-            } else {
-                setFirstPageError(null);
+            // 已確認為空的列表可原地下拉，初載和失敗後重試則顯示骨架。
+            if (itemsRef.current.length === 0 && (!showIndicator || firstPageErrorRef.current)) {
+                setIsLoading(true);
             }
             firstPageErrorRef.current = null;
+            setFirstPageError(null);
 
             try {
                 if (badge?.pending) {
@@ -410,7 +410,7 @@ const HarborTopicList = ({
         ],
     );
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!isSessionReady) {
             return undefined;
         }
@@ -418,6 +418,7 @@ const HarborTopicList = ({
         const freshResult = readHarborQueryCache(cacheKey, {
             namespace: TOPIC_LIST_CACHE_NAMESPACE,
             maxAgeMs: TOPIC_LIST_CACHE_FRESH_MS,
+            staleMs: TOPIC_LIST_CACHE_STALE_MS,
         });
         const cachedResult = freshResult || readHarborQueryCache(cacheKey, {
             namespace: TOPIC_LIST_CACHE_NAMESPACE,
@@ -531,7 +532,8 @@ const HarborTopicList = ({
         replaceRecommendationItems,
     ]);
 
-    useEffect(() => {
+    // 切回曾經載入失敗的分頁時，在畫面顯示前開始重試。
+    useLayoutEffect(() => {
         if (pendingBadge) {
             loadFirstPage({ refresh: true, showIndicator: false, forBadge: true });
         } else if (
@@ -1048,7 +1050,6 @@ const HarborTopicList = ({
                         : t('重新載入')
             }
             actionDisabled={firstPageRateLimited && cooldownActive}
-            busy={isLoading || isRefreshing}
             onAction={
                 needsLogin
                     ? () =>
@@ -1070,7 +1071,7 @@ const HarborTopicList = ({
         />
     );
 
-    if (isLoading && !firstPageError && items.length === 0) {
+    if ((!isSessionReady || isLoading) && items.length === 0) {
         return (
             <Skeleton fullPage style={{ backgroundColor: theme.harbor_bg_color }}>
                 <AnimatedFlashList

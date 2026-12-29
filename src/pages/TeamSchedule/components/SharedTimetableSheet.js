@@ -1,7 +1,7 @@
 /**
  * 本人共享與管理課表的明確確認 Sheet。
  */
-import React, {memo, useEffect, useMemo, useRef, useState} from 'react';
+import React, {memo, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, StyleSheet, View} from 'react-native';
 
 import {useTranslation} from 'react-i18next';
@@ -38,11 +38,11 @@ const SharedTimetableSheet = ({
     const sheetRef = useRef(null);
     const [sharingLevel, setSharingLevel] = useState('time_only');
     const [local, setLocal] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [loadError, setLoadError] = useState(null);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!visible) {
             return;
         }

@@ -283,9 +283,12 @@ function ClubPage({ active, topChromeHeight, searchQuery = '' }) {
         }
     }, [handleScrollStart, handleScrollEnd]);
 
+    const startedRef = useRef(false);
     useEffect(() => {
+        if (!active || startedRef.current) {return;}
+        startedRef.current = true;
         getData();
-    }, [getData]);
+    }, [active, getData]);
 
     const renderBottomInfo = useCallback(() => (
         <View style={{ marginBottom: overlayTabBarOffset(tabBarHeight) + scale(20) }}>

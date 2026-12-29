@@ -757,7 +757,6 @@ const HarborComposerPage = ({route, navigation}) => {
             description: loadError,
             actionLabel: t('重試'),
             onAction: () => loadComposerData({retry: true}),
-            busy: isLoading,
             actionDisabled: isRetryBlocked,
         };
     }

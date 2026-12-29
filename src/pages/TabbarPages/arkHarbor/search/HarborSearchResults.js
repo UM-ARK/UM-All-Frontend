@@ -365,7 +365,7 @@ const HarborSearchResults = ({
         if (resultCount > 0 || (showHistoryPreview && !hasSearched)) {
             return null;
         }
-        if (isLoading && !error) {
+        if (isLoading) {
             return (
                 <HarborFullState
                     loading
@@ -393,8 +393,7 @@ const HarborSearchResults = ({
                             : t('請檢查網絡後再試。')
                     }
                     actionLabel={t('重試')}
-                    busy={isLoading}
-                    onAction={() => runSearch({retry: true})}
+                    onAction={() => runSearch()}
                 />
             );
         }

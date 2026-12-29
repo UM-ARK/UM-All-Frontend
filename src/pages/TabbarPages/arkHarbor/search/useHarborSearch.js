@@ -273,7 +273,6 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
             // 防抖即時搜尋：不收鍵盤、不清空現有結果、不寫入歷史
             silent = false,
             skipHistory = false,
-            retry = false,
             source = silent ? 'live' : 'submit',
         } = {}) => {
             const normalizedQuery = (
@@ -354,7 +353,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                 }
                 setIsLoading(true);
                 setIsLoadingMore(false);
-                if (!retry) {setError(null);}
+                setError(null);
                 setLoadMoreError(null);
                 // 保留現有結果，待 cache 或網絡結果返回後一次替換
                 setHasMore(false);

@@ -6,6 +6,7 @@ import Text from '../../components/AppText';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../components/ThemeContext';
 import { TideScrollView } from '../../components/TideRefresh';
 import Skeleton, { SkeletonBone } from '../../components/Skeleton';
+import { PageLoadError } from '../../components/PageState';
 import { umOrgRequest } from './serviceRequests';
 import { openLink } from '../../utils/browser';
 
@@ -162,6 +163,7 @@ const UMOrg = ({ navigation }) => {
     const [orgData, setOrgData] = useState([]);
     const [displayOrgData, setDisplayOrgData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
 
@@ -170,11 +172,13 @@ const UMOrg = ({ navigation }) => {
 
     async function getUMOrg() {
         controllerRef.current?.abort();
+        if (!orgData.length) setLoading(true);
         const { controller, promise } = umOrgRequest.take();
         controllerRef.current = controller;
         try {
             const { rows, savedAt, stale } = await promise;
             if (controller.signal.aborted) return;
+            setLoadFailed(false);
             setOrgData(rows);
             setDisplayOrgData(rows);
             if (stale) {
@@ -186,6 +190,7 @@ const UMOrg = ({ navigation }) => {
             return !stale;
         } catch (error) {
             if (controller.signal.aborted) return;
+            setLoadFailed(true);
             Toast.show(t('未能載入部門名錄，請稍後再試', { ns: 'common' }));
             setLoading(false);
         }
@@ -270,8 +275,11 @@ const UMOrg = ({ navigation }) => {
                             searchBarRef.current?.clearText();
                             return getUMOrg().finally(() => setIsRefreshing(false));
                         }}>
-                        <Text style={{ ...uiStyle, color: black.main }}>No results found</Text>
-                        <Text style={{ ...uiStyle, color: black.main }}>Please try to refresh</Text>
+                        {loadFailed && !orgData.length ? (
+                            <PageLoadError title={t('未能載入部門名錄，請稍後再試', { ns: 'common' })} onAction={getUMOrg} />
+                        ) : (
+                            <Text style={{ ...uiStyle, color: black.main }}>{t('沒有相關結果', { ns: 'home' })}</Text>
+                        )}
                     </TideScrollView>
                 )}
             </View>)}

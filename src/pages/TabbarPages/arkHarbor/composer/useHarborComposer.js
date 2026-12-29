@@ -105,7 +105,7 @@ export function useHarborComposer({route, t, inline = false}) {
         loadControllerRef.current?.abort();
         const controller = new AbortController();
         loadControllerRef.current = controller;
-        if (!retry) {setLoadError('');}
+        setLoadError('');
         setPublishRestriction('');
         const stage = forceRefresh ? 'retry' : 'initial';
         if (

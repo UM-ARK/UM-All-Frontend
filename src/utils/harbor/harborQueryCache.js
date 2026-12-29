@@ -79,8 +79,12 @@ export function readHarborQueryCache(key, options = {}) {
         return undefined;
     }
     const maxAgeMs = options.maxAgeMs ?? Infinity;
-    if (Date.now() - entry.updatedAt > maxAgeMs) {
-        cache.delete(serializedKey);
+    const age = Date.now() - entry.updatedAt;
+    if (age > maxAgeMs) {
+        // 探查新鮮度時保留仍可先顯示、再背景更新的內容。
+        if (age > (options.staleMs ?? maxAgeMs)) {
+            cache.delete(serializedKey);
+        }
         return undefined;
     }
     touchEntry(cache, serializedKey, entry);
