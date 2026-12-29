@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Alert, Linking, Platform } from 'react-native';
 import {
     NavigationContainer,
-    StackActions,
     useNavigationContainerRef,
     DefaultTheme,
     DarkTheme,
@@ -17,7 +16,7 @@ import Tabbar from './Tabbar';
 import HomeCardDetail, { homeCardDetailOptions } from './pages/TabbarPages/info/home/HomeCardDetail';
 import { getNativeStackScreenOptions } from './navigation/nativeStackOptions';
 import { dismissModalsAndRun, navigateAfterDismissingModals } from './navigation/modalNavigation';
-import { getEntryTab, navigateToTabHome, navigateToTabScreen } from './navigation/tabRoutes';
+import { navigateToPushTarget, navigateToTabHome, navigateToTabScreen } from './navigation/tabRoutes';
 import { LocalCourseSheetScreen } from './pages/TabbarPages/course/pages/what2Reg/components/LocalCourseSheet';
 import { useTheme } from './components/ThemeContext';
 import { appShareScreenLayout } from './contexts/AppShareContext';
@@ -33,20 +32,14 @@ import { logPushEvent } from './utils/pushLogger';
 import { getCampusPushNavigationTarget, getHarborPushNavigationTarget } from './utils/pushNavigation';
 import { isCampusDigestEnabled, setPendingCampusDigest } from './utils/campusDigest';
 import { useWindowSizeClass } from './utils/windowSizeClass';
+import { setReviewOverlay, startStoreReview } from './utils/storeReview';
 
 const Stack = createNativeStackNavigator();
 
 function openPushTarget(navigation, target) {
     const { routeName, params } = target;
     dismissModalsAndRun(navigation, () => {
-        const tabs = navigation.getRootState().routes.find(route => route.name === 'Tabbar')?.state;
-        const activeTab = tabs?.routes[tabs.index];
-        if (params && activeTab?.name === getEntryTab(routeName) && navigation.getCurrentRoute()?.name === routeName) {
-            // 連續點開同類通知時，讓新詳情頁獨立載入，避免沿用上一則的狀態。
-            navigation.dispatch(StackActions.push(routeName, params));
-        } else {
-            navigateToTabScreen(navigation, routeName, params);
-        }
+        navigateToPushTarget(navigation, routeName, params);
     }, { targetRouteName: routeName, targetParams: params });
 }
 
@@ -56,8 +49,11 @@ const Nav = () => {
     const reducedMotion = useAppReducedMotion();
     const { t } = useTranslation(['common', 'features', 'event', 'home', 'my']);
     const {
+        authorizationPhase,
         consumeLoginIntent,
+        loginReview,
         pendingLoginIntent,
+        policies,
         refreshChatUnreadCount,
         refreshInboxUnreadCount,
         refreshReviewCount,
@@ -72,6 +68,13 @@ const Nav = () => {
         pendingNotificationResponse,
     } = usePushRegistration();
     const navigationRef = useNavigationContainerRef();
+    useEffect(() => startStoreReview(navigationRef), [navigationRef]);
+    const blocksReview = Boolean(authorizationPhase || loginReview || policies?.visible || pendingNotificationResponse);
+    useEffect(() => {
+        if (!blocksReview) return;
+        setReviewOverlay(navigationRef, true);
+        return () => setReviewOverlay(navigationRef, false);
+    }, [blocksReview, navigationRef]);
     const screenTrackerRef = useRef(null);
     if (!screenTrackerRef.current) {
         screenTrackerRef.current = createNavigationScreenTracker();
@@ -182,11 +185,30 @@ const Nav = () => {
 
         const data = pendingNotificationResponse.notification?.request?.content
             ?.data;
+        const notificationHarborUserId = Number(data?.harborUserId);
+        const currentHarborUserId = Number(harborUser?.id);
+        const hasNotificationHarborUserId =
+            Number.isSafeInteger(notificationHarborUserId) &&
+            notificationHarborUserId > 0;
+        const hasCurrentHarborUserId =
+            Number.isSafeInteger(currentHarborUserId) &&
+            currentHarborUserId > 0;
+
+        if (data?.source === 'harbor' && (
+            harborStatus === 'restoring' ||
+            harborStatus === 'authorizing' ||
+            (harborStatus === 'signedIn' && hasNotificationHarborUserId && !hasCurrentHarborUserId)
+        )) {
+            return;
+        }
+        if (!consumePendingNotificationResponse(pendingNotificationResponse)) {
+            return;
+        }
+
         if (data?.source === 'activity' && data.type === 'campus_event') {
             const target = getCampusPushNavigationTarget(
                 data, pendingNotificationResponse.notification.request.content.body,
             );
-            consumePendingNotificationResponse();
             logPushEvent('notification.response.handled', {
                 result: target?.kind || 'invalid_campus_event',
             });
@@ -209,7 +231,6 @@ const Nav = () => {
         ) {
             const keys = setPendingCampusDigest(data.keys, 'push');
             if (!keys) {
-                consumePendingNotificationResponse();
                 return;
             }
             logPushEvent('notification.response.handled', {
@@ -217,38 +238,12 @@ const Nav = () => {
             });
             requestAnimationFrame(() => {
                 dismissModalsAndRun(navigationRef, () => navigateToTabHome(navigationRef, 'NewsTabbar'));
-                consumePendingNotificationResponse();
             });
             return;
         }
 
         if (data?.source !== 'harbor') {
-            consumePendingNotificationResponse();
             logPushEvent('notification.response.handled', {result: 'unsupported_source'});
-            return;
-        }
-
-        if (
-            harborStatus === 'restoring' ||
-            harborStatus === 'authorizing'
-        ) {
-            return;
-        }
-
-        const notificationHarborUserId = Number(data?.harborUserId);
-        const currentHarborUserId = Number(harborUser?.id);
-        const hasNotificationHarborUserId =
-            Number.isSafeInteger(notificationHarborUserId) &&
-            notificationHarborUserId > 0;
-        const hasCurrentHarborUserId =
-            Number.isSafeInteger(currentHarborUserId) &&
-            currentHarborUserId > 0;
-
-        if (
-            harborStatus === 'signedIn' &&
-            hasNotificationHarborUserId &&
-            !hasCurrentHarborUserId
-        ) {
             return;
         }
 
@@ -272,7 +267,6 @@ const Nav = () => {
                         [{text: t('確定')}],
                     );
                 });
-                consumePendingNotificationResponse();
             });
             return;
         }
@@ -287,7 +281,6 @@ const Nav = () => {
                 params: undefined,
             };
         if (!target) {
-            consumePendingNotificationResponse();
             logPushEvent('notification.response.handled', {
                 result: 'unsupported_source',
             });
@@ -306,7 +299,6 @@ const Nav = () => {
         ]);
         requestAnimationFrame(() => {
             openPushTarget(navigationRef, target);
-            consumePendingNotificationResponse();
         });
     }, [
         consumePendingNotificationResponse,

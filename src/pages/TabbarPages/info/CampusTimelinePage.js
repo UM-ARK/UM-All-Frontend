@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useContext, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Platform, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FlashList } from '@shopify/flash-list';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
@@ -16,7 +16,6 @@ import { PageLoadError } from '../../../components/PageState';
 import InlineRetry from '../../../components/InlineRetry';
 import { ScrollEdgeContent } from '../../../components/TopScrollEdgeBackdrop';
 import { useAndroidScrollIndicator } from '../../../components/AndroidScrollIndicator';
-import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import ScalePressable from '../../../components/ScalePressable';
 import SegmentedTabControl from '../../../components/SegmentedTabControl';
 import { uiStyle, useTheme } from '../../../components/ThemeContext';
@@ -29,14 +28,16 @@ import CampusHero from './components/CampusHero';
 import CampusTimelineRow from './components/CampusTimelineRow';
 import EventAgendaRow, { agendaRowStyles } from './components/EventAgendaRow';
 import { NewsRowSeparator } from './components/NewsCard';
-import { buildCampusTimeline, selectCampusHero } from './utils/campusTimeline';
-import { formatAgendaDate, formatAgendaWeekday } from './utils/umEventAgenda';
+import { campusFavoriteKey, syncCampusFavorites, useCampusFavorites } from './utils/campusFavorites';
+import { campusFavoriteTitle, useCampusFavoriteActions } from './utils/campusFavoriteActions';
+import { buildCampusTimeline, buildCampusTimelineRows, buildCampusTimelineWithOngoing, selectCampusHero } from './utils/campusTimeline';
+import { formatAgendaDate, formatAgendaWeekday, formatFavoriteEventSchedule, nextEventDay } from './utils/umEventAgenda';
 import { useBulletinAudience } from './utils/bulletinAudience';
 import { filterBulletinsByAudience } from './utils/umBulletins';
 import { useCampusSources } from './utils/useCampusSources';
 
 const historyKey = 'ARK_Campus_Search_History';
-const dayNow = () => moment().utcOffset(8).format('YYYY-MM-DD');
+const dayOf = now => moment(now).utcOffset(8).format('YYYY-MM-DD');
 const scopes = ['all', 'event', 'bulletin', 'news'];
 const header = date => ({ key: 'day:' + date, kind: 'day', date });
 const flatten = groups => groups.flatMap(group => [header(group.date), ...group.items]);
@@ -53,9 +54,9 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;
     const { theme } = useTheme();
-    const bottom = useContext(BottomTabBarHeightContext) || 0;
     const insets = useSafeAreaInsets();
-    const indicatorBottom = isLiquidGlassSupported ? bottom || insets.bottom + 49 : 0;
+    const bottom = useContext(BottomTabBarHeightContext) ?? (Platform.OS === 'ios' ? insets.bottom + 49 : 0);
+    const indicatorBottom = Platform.OS === 'ios' ? bottom : 0;
     const { indicator, updateIndicator } = useAndroidScrollIndicator(topHeaderHeight);
     const reduced = useAppReducedMotion();
     const keyword = (inputQuery ?? '').trim();
@@ -98,10 +99,24 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     const timeline = useRef(null);
     const scrollY = useRef(new Animated.Value(0)).current;
     const results = useRef(null);
-    const [today, setToday] = useState(dayNow);
+    const [agendaDate, setAgendaDate] = useState(() => ({ today: dayOf(Date.now()) }));
+    const { today } = agendaDate;
+    const [ongoingExpanded, setOngoingExpanded] = useState(false);
     const [picked, setPicked] = useState(null);
     const [scope, setScope] = useState('all');
     const { events, news, newsSavedAt, bulletins: notices, meta, loading, bulletinsLoading, refreshing, refresh, errors } = useCampusSources(active);
+    const { favorites } = useCampusFavorites();
+    const { showMenu, openFavorite, menu } = useCampusFavoriteActions();
+    const savedKeys = useMemo(() => new Set(favorites.map(record => record.key)), [favorites]);
+    const pinned = useMemo(() => favorites
+        .filter(record => record.pinnedAt)
+        .sort((a, b) => b.pinnedAt - a.pinnedAt)
+        .map(record => ({ key: 'pin:' + record.key, kind: 'pin', record })), [favorites]);
+
+    useEffect(() => {
+        syncCampusFavorites({ events, news, bulletins: notices, meta });
+    }, [events, news, notices, meta]);
+
     const [audience] = useBulletinAudience();
     const bulletins = useMemo(() => filterBulletinsByAudience(notices, audience), [notices, audience]);
     const options = [
@@ -112,20 +127,25 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     ];
 
     useEffect(() => {
-        if (!active) {return;}
-        setToday(dayNow());
-        const timer = setInterval(() => setToday(dayNow()), 60000);
-        return () => clearInterval(timer);
-    }, [active]);
-
-    useEffect(() => {
         if (!searching) {setScope('all');}
     }, [searching]);
 
     const hero = useMemo(() => selectCampusHero(news), [news]);
-    const groups = useMemo(() => buildCampusTimeline({ events, news, bulletins, today }),
-        [events, news, bulletins, today]);
-    const showFullError = errors.length > 0 && !hero && !bulletinsLoading &&
+    const { groups, ongoing } = useMemo(() => buildCampusTimelineWithOngoing({ events, news, bulletins, ...agendaDate }),
+        [events, news, bulletins, agendaDate]);
+    useEffect(() => {
+        if (!active) {return;}
+        // 跨日或最後一場結束才重排行程，避免每分鐘重建整條時間軸。
+        const update = () => {
+            const at = Date.now();
+            const day = dayOf(at);
+            if (day !== today || ongoing.some(row => !nextEventDay(row.item, at))) {setAgendaDate({ today: day });}
+        };
+        update();
+        const timer = setInterval(update, 60000);
+        return () => clearInterval(timer);
+    }, [active, today, ongoing]);
+    const showFullError = errors.length > 0 && !hero && !pinned.length && !ongoing.length && !bulletinsLoading &&
         !groups.some(group => group.items.length);
     const renderFailure = (filter = 'all') => {
         const failed = errors.filter(key => filter === 'all' || key === filter);
@@ -145,24 +165,13 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             />
         );
     };
-    const rows = useMemo(() => {
-        const list = flatten(groups);
-        const index = list.findIndex(row => row.date === today);
-        const previous = groups[groups.findIndex(group => group.date === today) - 1];
-        const previousIndex = previous ? list.findIndex(row => row.date === previous.date) : -1;
-        list[index].previousIndex = previousIndex;
-        if (bulletinsLoading) {
-            let position = index + 1;
-            while (list[position]?.kind === 'event') {position += 1;}
-            list.splice(position, 0, { key: 'bulletinsLoading', kind: 'bulletinsLoading' });
-        }
-        list.splice(index, 0, { key: 'focus', kind: 'focus' });
-        return list;
-    }, [groups, today, bulletinsLoading]);
+    const rows = useMemo(() => buildCampusTimelineRows({
+        groups, today, pinned, ongoing, expanded: ongoingExpanded, bulletinsLoading,
+    }), [groups, today, pinned, ongoing, ongoingExpanded, bulletinsLoading]);
     const focusIndex = useMemo(() => rows.findIndex(row => row.kind === 'focus'), [rows]);
     const matches = useMemo(() => {
         if (!searching || !searchQuery) {return [];}
-        const filtered = buildCampusTimeline({ events, news, bulletins, today, query: searchQuery, scope });
+        const filtered = buildCampusTimeline({ events, news, bulletins, ...agendaDate, query: searchQuery, scope });
         const dated = filtered.filter(group => group.items.length);
         if (scope === 'news' || scope === 'bulletin') {
             dated.reverse();
@@ -174,7 +183,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             });
         }
         return flatten(dated);
-    }, [searching, events, news, bulletins, today, searchQuery, scope]);
+    }, [searching, events, news, bulletins, today, agendaDate, searchQuery, scope]);
 
     useEffect(() => {
         onShowResultsReturn(false);
@@ -269,14 +278,53 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
         );
     };
 
+    const renderPin = record => {
+        const title = campusFavoriteTitle(record, language);
+        let label = options[scopes.indexOf(record.kind)].label;
+        if (record.kind === 'event') {
+            label = formatFavoriteEventSchedule(record.item, { today, language, t, compact: true }) || label;
+        }
+        return (
+            <ScalePressable style={styles.pin} accessibilityRole="button"
+                accessibilityLabel={[t('已置頂'), title, label].join(' ')}
+                accessibilityHint={t('長按顯示更多操作')}
+                onPress={() => openFavorite(record)} onLongPress={() => showMenu(record)}>
+                <PhosphorFeatureIcon name="push-pin" weight="fill" color={theme.accentForeground} size={scale(15)} />
+                <Text style={[styles.pinTitle, { color: theme.black.main }]} numberOfLines={1}>{title}</Text>
+                <Text style={[styles.aside, { color: theme.black.second }]} numberOfLines={1}>{label}</Text>
+            </ScalePressable>
+        );
+    };
+
     const renderRow = (row, inSearch, target, index) => {
         const track = active && !picked && Boolean(searching) === inSearch && target === 'Cell';
         if (row.kind === 'focus') {
             return (
                 <View>
-                    {hero ? <CampusHero news={hero} active={track} /> : null}
+                    {hero ? <CampusHero news={hero} active={track} onShowMenu={showMenu}
+                        saved={savedKeys.has(campusFavoriteKey('news', hero))} /> : null}
                     {renderFailure()}
                 </View>
+            );
+        }
+        if (row.kind === 'pin') {return renderPin(row.record);}
+        if (row.kind === 'ongoingHeader') {
+            const preview = ongoing.slice(0, 2).map(entry => campusFavoriteTitle(entry, language)).filter(Boolean).join(' · ');
+            return (
+                <ScalePressable accessibilityRole="button" accessibilityState={{ expanded: ongoingExpanded }}
+                    style={styles.ongoing}
+                    onPress={() => setOngoingExpanded(value => !value)}>
+                    <PhosphorFeatureIcon name="calendar" color={theme.accentForeground} size={scale(15)} />
+                    <Text style={[styles.ongoingTitle, { color: theme.black.main }]} numberOfLines={1}>
+                        {t('進行中長期活動')}
+                    </Text>
+                    <Text style={[styles.aside, { color: theme.black.third }]}>{ongoing.length}</Text>
+                    <Text style={[styles.aside, styles.preview, { color: theme.black.third }]} numberOfLines={1}>
+                        {ongoingExpanded ? '' : preview}
+                    </Text>
+                    <PhosphorFeatureIcon name={ongoingExpanded ? 'caret-up' : 'caret-down'} weight="regular"
+                        color={theme.black.third} size={scale(15)} />
+                </ScalePressable>
             );
         }
         if (row.kind === 'day') {return renderDay(row, inSearch);}
@@ -291,16 +339,20 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
             );
         }
         const query = inSearch ? searchQuery : '';
-        if (row.kind === 'event') {
+        const kind = row.kind === 'ongoingEvent' ? 'event' : row.kind;
+        const saved = savedKeys.has(campusFavoriteKey(kind, row.item));
+        if (kind === 'event') {
             const entry = meta?.[String(row.item.itemId)];
             const { key, ...agenda } = row.agenda;
             return <EventAgendaRow key={key} {...agenda} compact language={language} searchQuery={query} active={track}
                 index={index}
+                saved={saved} onShowMenu={showMenu}
                 onSearchResultPress={inSearch ? saveQuery : undefined}
                 arkEventId={entry?.id} discussion={entry?.discussion} />;
         }
         return <CampusTimelineRow kind={row.kind} item={row.item} language={language} searchQuery={query} active={track}
             index={index}
+            saved={saved} onShowMenu={showMenu}
             onSearchResultPress={inSearch ? saveQuery : undefined} />;
     };
 
@@ -313,10 +365,10 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
     return (
         <View style={styles.page}>
             <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY} zIndex={0}>
-            {loading && !refreshing ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : showFullError ? (
+            {loading && !pinned.length ? <ActivityIndicator style={styles.page} color={theme.themeColor} /> : showFullError ? (
                 <TideScrollView
                     contentInsetAdjustmentBehavior="never"
-                    contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: topHeaderHeight, paddingBottom: indicatorBottom }}
+                    contentContainerStyle={[styles.errorContent, { paddingTop: topHeaderHeight, paddingBottom: indicatorBottom }]}
                     accessibilityElementsHidden={searching} importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
                     scrollsToTop={!searching} refreshing={refreshing} onRefresh={refresh} progressViewOffset={topHeaderHeight}>
                     <PageLoadError
@@ -386,6 +438,7 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
                     ) : null}
                 </InfoSearchOverlay>
             )}
+            {menu}
             <DateTimePickerModal isVisible={!!picked} mode="date" date={moment(picked || today).toDate()}
                 locale={language.startsWith('en') ? 'en' : 'zh-HK'}
                 confirmTextIOS={t('確定')} cancelTextIOS={t('取消')}
@@ -401,12 +454,21 @@ const CampusTimelinePage = forwardRef(function CampusTimelinePage({
 
 const styles = StyleSheet.create({
     page: { flex: 1, width: '100%', alignSelf: 'center', maxWidth: WIDE_CONTENT_MAX_WIDTH },
+    errorContent: { flexGrow: 1, justifyContent: 'center' },
     history: { paddingHorizontal: scale(16), paddingTop: scale(12), gap: scale(12) },
     historyHeader: { flexDirection: 'row', alignItems: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: scale(8) },
     chip: { maxWidth: '100%', paddingHorizontal: scale(12), paddingVertical: scale(9), borderRadius: scale(16) },
     chipText: { ...uiStyle.defaultText, fontSize: scale(14) },
     filters: { marginHorizontal: scale(16), marginVertical: scale(8) },
+    pin: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: scale(16), gap: scale(8) },
+    pinTitle: { ...uiStyle.defaultText, flex: 1, fontSize: scale(14), fontWeight: '600' },
+    ongoing: {
+        flexDirection: 'row', alignItems: 'center', minHeight: 44,
+        paddingHorizontal: scale(16), gap: scale(8),
+    },
+    ongoingTitle: { ...uiStyle.defaultText, fontSize: scale(14), fontWeight: '600', flexShrink: 0 },
+    preview: { flex: 1 },
     tool: { flexDirection: 'row', gap: scale(3), alignItems: 'center', minHeight: 44 },
     day: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(16), gap: scale(5), paddingTop: verticalScale(14), paddingBottom: verticalScale(2) },
     today: { paddingTop: 0, paddingBottom: 0, paddingRight: scale(6) },

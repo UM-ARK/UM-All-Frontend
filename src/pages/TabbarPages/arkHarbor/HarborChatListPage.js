@@ -151,7 +151,7 @@ const HarborChatListPage = ({navigation}) => {
     const [isSettingsVisible, setIsSettingsVisible] = useState(false);
     const hasFocusedRef = useRef(false);
     const showState = !!accessReason || !chatChannels.length;
-    const transparentHeader = showState || isLiquidGlassSupported;
+    const transparentHeader = isLiquidGlassSupported;
 
     const findSomeone = useCallback(() => {
         if (startReason === 'privacy') {

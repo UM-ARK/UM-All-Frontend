@@ -36,19 +36,6 @@ import {
 const TOOLTIP_DURATION = 3000;
 const LONG_PRESS_DELAY = 300;
 
-/** 由主題底色推導同色透明端點，避免 iOS LinearGradient 經由 transparent(黑) 產生灰條 */
-const toTransparentColor = color => {
-    const value = typeof color === 'string' ? color.trim() : '';
-    if (/^#[0-9a-f]{6}$/i.test(value)) {
-        return `${value}00`;
-    }
-    if (/^#[0-9a-f]{3}$/i.test(value)) {
-        const [, r, g, b] = value;
-        return `#${r}${r}${g}${g}${b}${b}00`;
-    }
-    return 'transparent';
-};
-
 const MODE_META = {
     markdown: {
         key: 'markdown',
@@ -116,8 +103,8 @@ const HarborProEditorToolbar = ({
     const touchStartRef = useRef(null);
     const longPressedRef = useRef(false);
     const rightFadeColors = useMemo(
-        () => [toTransparentColor(theme.white), theme.white],
-        [theme.white],
+        () => [theme.whiteTransparent, theme.white],
+        [theme.whiteTransparent, theme.white],
     );
 
     useEffect(() => () => {

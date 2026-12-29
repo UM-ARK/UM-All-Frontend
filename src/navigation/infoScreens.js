@@ -10,6 +10,7 @@ import BulletinDetail from '../pages/TabbarPages/info/news/BulletinDetail';
 import NewsDetail from '../pages/TabbarPages/info/news/NewsDetail';
 import UMEventDetail from '../pages/TabbarPages/info/news/UMEventDetail';
 import ArkEvents from '../pages/TabbarPages/info/ArkEvents';
+import CampusFavorites from '../pages/TabbarPages/info/CampusFavorites';
 
 const EventDetailScreen = withSharedImageBoundary(EventDetail);
 const UMEventDetailScreen = withSharedImageBoundary(UMEventDetail);
@@ -35,6 +36,7 @@ const getImmersiveHeroRouteOptions = (navigation, theme, coverTransitionTag) => 
 export const renderInfoScreens = (Stack, { theme, t }) => (
     <>
         <Stack.Screen name="ArkEvents" component={ArkEvents} options={{ headerTitle: t('ARK 活動') }} />
+        <Stack.Screen name="CampusFavorites" component={CampusFavorites} options={{ headerTitle: t('校園收藏', { ns: 'common' }) }} />
         <Stack.Screen
             name="ClubDetail"
             component={ClubDetail}

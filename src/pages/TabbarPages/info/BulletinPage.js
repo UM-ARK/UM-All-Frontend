@@ -71,7 +71,7 @@ function publishedLabel(date, t) {
 
 export function BulletinCard({ item, cardWidth, openDetail, onCardClick }) {
     const navigation = useNavigation();
-    const isRead = useCampusCardRead({ _id: `um_bulletin:${item.id}` });
+    const isRead = useCampusCardRead({ _id: `um_bulletin:${item.id}`, bulletin: item });
     const { theme } = useTheme();
     const { t, i18n } = useTranslation('common');
     const language = i18n.resolvedLanguage || i18n.language;

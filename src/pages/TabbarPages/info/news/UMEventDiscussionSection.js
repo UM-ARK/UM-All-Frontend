@@ -75,6 +75,7 @@ export function useUmEventDiscussion({
     eventData,
     initialArkEventId,
     initialDiscussion,
+    onEventLoaded,
 }) {
     const [arkEventId, setArkEventId] = useState(initialArkEventId);
     const [discussion, setDiscussion] = useState(initialDiscussion || null);
@@ -90,9 +91,11 @@ export function useUmEventDiscussion({
             arkEventId: initialArkEventId,
             itemId: eventData?.itemId,
         });
-        if (!meta || generation !== metaGeneration.current) {
+        if (generation !== metaGeneration.current) {
             return null;
         }
+        onEventLoaded?.(meta);
+        if (!meta) {return null;}
         if (isArkEventId(meta.id)) {
             setArkEventId(meta.id);
         }
@@ -101,7 +104,7 @@ export function useUmEventDiscussion({
             setDiscussion(next && Number(next.topic_id) !== unavailableTopic.current ? next : null);
         }
         return meta;
-    }, [eventData?.itemId, initialArkEventId]);
+    }, [eventData?.itemId, initialArkEventId, onEventLoaded]);
 
     // 從 Composer 返回時自動刷新，例如剛發完首則討論。
     useFocusEffect(useCallback(() => {

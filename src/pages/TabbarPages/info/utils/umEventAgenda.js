@@ -1,7 +1,6 @@
 import moment from 'moment-timezone';
 
-/** 從今天起，同一活動最多展開的天數。更遠的日子仍寫在日期區間裡。 */
-export const EVENT_AGENDA_LOOKAHEAD_DAYS = 120;
+export const LONG_RUNNING_EVENT_DAYS = 7;
 
 const MACAU_OFFSET = 8;
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -15,6 +14,20 @@ const readDay = value => {
     const match = value.match(/^(\d{4}-\d{2}-\d{2})/);
     return match ? match[1] : null;
 };
+
+/** 以日曆日計算，首尾兩日都計入。 */
+export const getEventSpanDays = event => {
+    const start = readDay(event?.common?.dateFrom);
+    const end = readDay(event?.common?.dateTo) || start;
+    if (!start || end < start) {return 0;}
+    const from = moment.utc(start, 'YYYY-MM-DD', true);
+    if (!from.isValid()) {return 0;}
+    if (start === end) {return 1;}
+    const to = moment.utc(end, 'YYYY-MM-DD', true);
+    return to.isValid() ? to.diff(from, 'days') + 1 : 0;
+};
+
+export const isLongRunningEvent = event => getEventSpanDays(event) > LONG_RUNNING_EVENT_DAYS;
 
 /** timeFrom／timeTo 的日期是佔位，只取字串裡的鐘點。 */
 export const readEventClock = value => {
@@ -123,67 +136,51 @@ const eventId = event => (
 
 /**
  * 把澳大活動排成行程列表。
- * 進行中的連續活動從 dateFrom 到 dateTo 每天一列；有星期設定時只在那些日子出現。
- * dateTo 早於今天的活動只留一列。
+ * 短期活動按日及指定星期展開。長期活動只在開始日、進行中或已結束其中一處出現。
  */
 export const buildEventAgenda = (events, now = Date.now()) => {
     const { today, clock } = macauStamp(now);
     const tomorrow = addDays(today, 1);
     const byDay = new Map();
+    const ongoing = [];
     const past = [];
 
     (events || []).forEach(event => {
         const common = event?.common || {};
         const dateFrom = readDay(common.dateFrom);
         const dateTo = readDay(common.dateTo) || dateFrom;
-        if (!dateFrom || dateTo < dateFrom) {
+        const span = getEventSpanDays(event);
+        if (!span) {
             return;
         }
+        const longRunning = span > LONG_RUNNING_EVENT_DAYS;
         const timeFrom = readEventClock(common.timeFrom);
         const timeTo = readEventClock(common.timeTo);
-        const weekdays = readRecurringWeekdays(common.recurringDaysOfWeek);
-        const recurring = weekdays.length > 0;
         const id = eventId(event);
+        const base = {
+            type: 'event', event, dateFrom, dateTo, timeStart: timeFrom, timeEnd: timeTo,
+            longRunning, ongoing: false, ended: false, dimmed: false,
+        };
 
-        if (dateTo < today) {
-            past.push({
-                type: 'event',
-                key: `${id}-past`,
-                event,
-                day: dateTo,
-                dateFrom,
-                dateTo,
-                timeStart: timeFrom,
-                timeEnd: timeTo,
-                dimmed: true,
-            });
+        if (dateTo < today || (longRunning && !nextEventDay(event, now))) {
+            past.push({ ...base, key: `${id}-past`, day: dateTo, ended: true, dimmed: true });
+            return;
+        }
+        if (longRunning && dateFrom < today) {
+            ongoing.push({ ...base, key: `${id}-ongoing`, day: today, ongoing: true });
             return;
         }
 
         const windowStart = dateFrom > today ? dateFrom : today;
-        const windowEnd = dateTo < addDays(windowStart, EVENT_AGENDA_LOOKAHEAD_DAYS - 1)
-            ? dateTo
-            : addDays(windowStart, EVENT_AGENDA_LOOKAHEAD_DAYS - 1);
-        eachDay(windowStart, windowEnd).forEach(day => {
-            if (recurring && !weekdays.includes(moment(day, 'YYYY-MM-DD').isoWeekday())) {
+        const days = longRunning ? [dateFrom] : eachDay(windowStart, dateTo);
+        const weekdays = longRunning ? [] : readRecurringWeekdays(common.recurringDaysOfWeek);
+        days.forEach(day => {
+            if (weekdays.length && !weekdays.includes(moment(day, 'YYYY-MM-DD').isoWeekday())) {
                 return;
             }
-            const timeStart = timeFrom;
-            const timeEnd = timeTo;
-            const dimmed = day === today && Boolean(timeEnd) && clock >= timeEnd;
-            const row = {
-                type: 'event',
-                key: `${id}-${day}`,
-                event,
-                day,
-                dateFrom,
-                dateTo,
-                timeStart,
-                timeEnd,
-                dimmed,
-            };
+            const dimmed = day === today && Boolean(timeTo) && clock >= timeTo;
             const bucket = byDay.get(day) || [];
-            bucket.push(row);
+            bucket.push({ ...base, key: `${id}-${day}`, day, dimmed });
             byDay.set(day, bucket);
         });
     });
@@ -209,6 +206,11 @@ export const buildEventAgenda = (events, now = Date.now()) => {
         items.push(...rows);
     });
 
+    if (ongoing.length) {
+        ongoing.sort((a, b) => a.dateTo.localeCompare(b.dateTo)
+            || a.dateFrom.localeCompare(b.dateFrom) || a.key.localeCompare(b.key));
+        items.push({ type: 'header', key: 'section-ongoing', kind: 'ongoing' }, ...ongoing);
+    }
     past.sort((a, b) => (a.dateTo < b.dateTo ? 1 : a.dateTo > b.dateTo ? -1 : 0));
     if (past.length > 0) {
         items.push({ type: 'header', key: 'section-past', kind: 'past' });
@@ -216,3 +218,48 @@ export const buildEventAgenda = (events, now = Date.now()) => {
     }
     return items;
 };
+
+// 收藏只列一次，從澳門今天起找最近一場，毋須展開整段日程。
+export function nextEventDay(event, now = Date.now()) {
+    const common = event?.common || {};
+    const start = readDay(common.dateFrom);
+    const end = readDay(common.dateTo) || start;
+    if (!start || end < start) {return '';}
+    const { today, clock } = macauStamp(now);
+    const finish = readEventClock(common.timeTo);
+    const weekdays = readRecurringWeekdays(common.recurringDaysOfWeek);
+    // 與活動庫一致，同日結束鐘點不遲於開始鐘點代表翌日結束。
+    const overnight = finish && finish <= (readEventClock(common.timeFrom) || '00:00');
+    if (start === end && overnight) {
+        if (weekdays.length && !weekdays.includes(moment(start, 'YYYY-MM-DD').isoWeekday())) {return '';}
+        return today <= start || (today === addDays(start, 1) && clock < finish) ? start : '';
+    }
+    let day = start > today ? start : today;
+    if (day === today && finish && clock >= finish && (!overnight || today === end)) {day = addDays(day, 1);}
+    if (day > end) {return '';}
+    if (!weekdays.length) {return day;}
+    const weekday = moment(day, 'YYYY-MM-DD').isoWeekday();
+    const next = addDays(day, Math.min(...weekdays.map(value => (value - weekday + 7) % 7)));
+    return next <= end ? next : '';
+}
+
+export function formatFavoriteEventSchedule(event, {
+    now = Date.now(), today = macauStamp(now).today, language, t, compact = false,
+}) {
+    const day = nextEventDay(event, now);
+    const start = readDay(event?.common?.dateFrom);
+    const end = readDay(event?.common?.dateTo) || start;
+    if (!day) {return end || '';}
+    if (isLongRunningEvent(event)) {
+        if (start > today) {
+            return t('{{date}} 開始', { date: formatAgendaDate(start, language) });
+        }
+        const until = t('至 {{date}}', { date: formatAgendaDate(end, language) });
+        return compact ? until : `${t('進行中')} · ${until}`;
+    }
+    let date = day;
+    if (compact) {
+        date = day === today ? t('今天') : day === addDays(today, 1) ? t('明天') : formatAgendaDate(day, language);
+    }
+    return [date, readEventClock(event.common.timeFrom)].filter(Boolean).join(' ');
+}

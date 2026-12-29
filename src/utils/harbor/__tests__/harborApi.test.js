@@ -1599,7 +1599,7 @@ describe('Harbor API 資料正規化', () => {
 
         expect(snapshot).toEqual({
             latestAt: '2026-07-31T09:00:00.000Z',
-            topicCount: 0,
+            topicIds: [],
         });
         expect(getSpy).toHaveBeenCalledTimes(1);
         expect(getSpy).toHaveBeenCalledWith('/latest.json', {
@@ -1612,19 +1612,48 @@ describe('Harbor API 資料正規化', () => {
         getSpy.mockResolvedValueOnce({
             data: {
                 topic_list: {
-                    topics: [],
+                    topics: [{id: 5, created_at: '2026-07-31T09:00:00Z'}],
                     more_topics_url: null,
                 },
             },
         });
 
-        await fetchHarborForumBadgeSnapshot({publicOnly: true});
+        const snapshot = await fetchHarborForumBadgeSnapshot({
+            publicOnly: true,
+            since: '2026-07-31T08:00:00Z',
+        });
 
+        expect(snapshot.topicIds).toEqual([5]);
         expect(getSpy).toHaveBeenCalledWith('/latest.json', {
             params: {page: 0},
             signal: undefined,
             skipHarborCredentials: true,
         });
+    });
+
+    it('登入後只計有新帖標記且未看過的話題，已讀帖有新回覆也不計', async () => {
+        const created_at = '2026-07-31T09:00:00Z';
+        getSpy.mockResolvedValueOnce({
+            data: {
+                topic_list: {
+                    topics: [
+                        {id: 1, created_at, unseen: true},
+                        {id: 2, created_at, unseen: false, last_read_post_number: 1},
+                        {id: 3, created_at, last_read_post_number: 2, new_posts: 1},
+                        {id: 4, created_at, unseen: false, unread_posts: 2},
+                        {id: 5, created_at},
+                        {id: 6, created_at, new_posts: 1},
+                        {id: 7, created_at, unseen: true, last_read_post_number: 1},
+                    ],
+                    more_topics_url: null,
+                },
+            },
+        });
+
+        const snapshot = await fetchHarborForumBadgeSnapshot({
+            since: '2026-07-31T08:00:00Z',
+        });
+        expect(snapshot.topicIds).toEqual([1, 6]);
     });
 
     it('只按新建立話題去重，普通回覆不計入論壇角標', async () => {
@@ -1635,11 +1664,13 @@ describe('Harbor API 資料正規化', () => {
                         topics: [
                             {
                                 id: 1,
+                                unseen: true,
                                 created_at: '2026-07-31T07:00:00Z',
                                 last_posted_at: '2026-07-31T10:00:00Z',
                             },
                             {
                                 id: 2,
+                                unseen: true,
                                 created_at: '2026-07-31T09:00:00Z',
                                 last_posted_at: '2026-07-31T09:30:00Z',
                             },
@@ -1654,11 +1685,13 @@ describe('Harbor API 資料正規化', () => {
                         topics: [
                             {
                                 id: 2,
+                                unseen: true,
                                 created_at: '2026-07-31T09:00:00Z',
                                 last_posted_at: '2026-07-31T09:30:00Z',
                             },
                             {
                                 id: 3,
+                                unseen: true,
                                 created_at: '2026-07-31T08:30:00Z',
                                 last_posted_at: '2026-07-31T08:45:00Z',
                             },
@@ -1688,7 +1721,7 @@ describe('Harbor API 資料正規化', () => {
 
         expect(snapshot).toEqual({
             latestAt: '2026-07-31T10:00:00.000Z',
-            topicCount: 2,
+            topicIds: [2, 3],
         });
         expect(getSpy).toHaveBeenNthCalledWith(1, '/latest.json', {
             params: {page: 0},
@@ -1710,6 +1743,7 @@ describe('Harbor API 資料正規化', () => {
                 topic_list: {
                     topics: Array.from({length: 120}, (_, index) => ({
                         id: index + 1,
+                        unseen: true,
                         created_at: '2026-07-31T10:00:00Z',
                         last_posted_at: '2026-07-31T10:00:00Z',
                     })),
@@ -1724,7 +1758,7 @@ describe('Harbor API 資料正規化', () => {
             }),
         ).resolves.toEqual({
             latestAt: '2026-07-31T10:00:00.000Z',
-            topicCount: 100,
+            topicIds: Array.from({length: 100}, (_, index) => index + 1),
         });
     });
 
@@ -1752,7 +1786,7 @@ describe('Harbor API 資料正規化', () => {
             }),
         ).resolves.toEqual({
             latestAt: '2026-07-31T10:00:00.000Z',
-            topicCount: 0,
+            topicIds: [],
         });
         expect(getSpy).toHaveBeenCalledTimes(10);
     });

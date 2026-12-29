@@ -6,12 +6,13 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useTheme} from '../../../../components/ThemeContext';
 import {TideScrollView} from '../../../../components/TideRefresh';
-import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
+import {isLiquidGlassSupported} from '../../../../utils/glassEffect';
 import HarborBubbleBackground from '../topicDetail/HarborBubbleBackground';
 import {HarborFullState} from './HarborListStates';
 
 export default function HarborChatState({
     embedded = false,
+    channel = false,
     loading = false,
     icon,
     title,
@@ -30,9 +31,13 @@ export default function HarborChatState({
     return (
         <View style={[
             styles.page,
-            !embedded && {backgroundColor: wallpaper.topLeft, paddingTop: headerHeight, paddingBottom: bottom},
+            !embedded && {
+                backgroundColor: channel ? wallpaper.topLeft : theme.harbor_bg_color,
+                paddingTop: channel || isLiquidGlassSupported ? headerHeight : 0,
+                paddingBottom: bottom,
+            },
         ]}>
-            {!embedded ? <HarborBubbleBackground wallpaper={wallpaper} /> : null}
+            {channel && !embedded ? <HarborBubbleBackground wallpaper={wallpaper} /> : null}
             {loading ? (
                 <ActivityIndicator style={styles.page} color={accent} />
             ) : (
@@ -45,6 +50,7 @@ export default function HarborChatState({
                     showsVerticalScrollIndicator={false}>
                     <HarborFullState
                         chat
+                        bubble={channel}
                         icon={icon}
                         title={title}
                         description={description}

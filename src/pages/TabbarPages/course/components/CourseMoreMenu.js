@@ -7,7 +7,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import ActionSheet, { ScrollView } from '../../../../components/ControlledActionSheet';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -32,6 +32,7 @@ import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
+import { maybeRequestReview } from '../../../../utils/storeReview';
 import { COURSE_STUDY_PLAN_SEGMENT, COURSE_SEARCH_SEGMENT, COURSE_TIMETABLE_SEGMENT } from '../../../../utils/courseNavigation';
 import { getLocalStorage, setLocalStorageSilently } from '../../../../utils/storageKits';
 import { useCourseChrome } from '../context/CourseChromeContext';
@@ -541,6 +542,7 @@ const CourseMoreMenu = forwardRef(({
                     </TimetableDifferences>
                 ) : sheetPage === 'reimport' || sheetPage === 'import' ? (
                     <TimetableReimport
+                        onSaved={Platform.OS === 'ios' ? () => runAction(() => maybeRequestReview('import')) : undefined}
                         initialImport={sheetPage === 'import'}
                         initialText={importDraft}
                         useSIWeb={useSIWeb}

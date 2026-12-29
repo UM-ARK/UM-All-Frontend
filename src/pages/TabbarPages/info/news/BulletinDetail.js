@@ -23,7 +23,7 @@ import Text from '../../../../components/AppText';
 import PageState from '../../../../components/PageState';
 import AnimatedActionIcon from '../../../../components/AnimatedActionIcon';
 import ARKImageView from '../../../../components/ARKImageView';
-import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
+import useCampusFavoriteHeader from '../components/useCampusFavoriteHeader';
 import SegmentedTabControl from '../../../../components/SegmentedTabControl';
 import ScalePressable from '../../../../components/ScalePressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
@@ -38,7 +38,7 @@ import {
     useWindowSizeClass,
 } from '../../../../utils/windowSizeClass';
 import { bulletinTitle } from '../utils/bulletinDisplay';
-import { readCachedBulletins } from '../utils/umBulletins';
+import { loadBulletins, readCachedBulletins } from '../utils/umBulletins';
 import { pickDefaultDetailLanguageIndex } from '../utils/umDetailLanguage';
 import { useBulletinDetail } from '../utils/useBulletinDetail';
 import BulletinBody, {
@@ -79,23 +79,29 @@ const attachmentTitle = attachment => {
 
 const BulletinDetail = ({ route, navigation }) => {
     const sharedId = route.params?.bulletinId;
-    const id = Number(sharedId);
+    const initialBulletin = route.params?.bulletin;
+    const id = Number(sharedId ?? initialBulletin?.id);
     const [cachedBulletin, setCachedBulletin] = useState(null);
-    const fromLink = sharedId != null && Number.isSafeInteger(id) && id > 0;
+    const validId = Number.isSafeInteger(id) && id > 0;
+    const needsMetadata = validId && (sharedId != null || !initialBulletin?.date);
     useEffect(() => {
-        if (!fromLink) {return;}
+        if (!needsMetadata) {return;}
         let active = true;
-        // 標題及部門可從本機列表補回，正文毋須等列表載入。
+        // 分享連結及推送未必有雙語標題和日期，背景補回資料，正文毋須等候。
+        const findBulletin = items => items.find(item => item.id === id);
         readCachedBulletins().then(items => {
-            if (active) {setCachedBulletin(items.find(item => item.id === id));}
+            const cached = findBulletin(items);
+            return cached || !active ? cached : loadBulletins().then(findBulletin);
+        }).then(item => {
+            if (active) {setCachedBulletin(item);}
         }).catch(() => {});
         return () => { active = false; };
-    }, [fromLink, id]);
-    const bulletin = sharedId == null ? route.params?.bulletin || {} : fromLink ? {
-        ...(cachedBulletin?.id === id ? cachedBulletin : {}),
-        id,
-        url: `${BULLETIN_ORIGIN}notice/${id}/`,
-    } : {};
+    }, [id, needsMetadata]);
+    const bulletin = useMemo(() => {
+        if (needsMetadata && cachedBulletin?.id === id) {return cachedBulletin;}
+        if (sharedId == null) {return initialBulletin || {};}
+        return validId ? { id, url: `${BULLETIN_ORIGIN}notice/${id}/` } : {};
+    }, [cachedBulletin, id, initialBulletin, needsMetadata, sharedId, validId]);
     const bulletinUrl = typeof bulletin.url === 'string' ? bulletin.url.trim() : '';
     const baseUrl = resolveBulletinUrl(bulletinUrl, BULLETIN_ORIGIN) || BULLETIN_ORIGIN;
     const { data, loading, error, retry } = useBulletinDetail(bulletin);
@@ -247,16 +253,22 @@ const BulletinDetail = ({ route, navigation }) => {
         });
     }, [bulletin.department, bulletin.id, bulletinUrl, category, date, displayedSections, displayTitle, openShare, restricted]);
 
+    const favoriteBulletin = useMemo(() => (
+        bulletin.titleZh || bulletin.titleEn || !data?.title
+            ? bulletin
+            : { ...bulletin, titleZh: data.title }
+    ), [bulletin, data?.title]);
+    const headerActions = useCampusFavoriteHeader('bulletin', favoriteBulletin);
     useLayoutEffect(() => {
         navigation?.setOptions?.({
             headerTitle: t('公告'),
-            ...(bulletinUrl ? getDeepLinkShareHeaderOptions({
+            ...headerActions({
                 accessibilityLabel: t('分享'),
-                onPress: handleShare,
+                onPress: bulletinUrl ? handleShare : undefined,
                 themeColor: theme.black.main,
-            }) : { headerRight: undefined, unstable_headerRightItems: undefined }),
+            }),
         });
-    }, [bulletinUrl, handleShare, navigation, t, theme.black.main]);
+    }, [bulletinUrl, handleShare, headerActions, navigation, t, theme.black.main]);
 
     const handleRetry = useCallback(() => {
         retry();

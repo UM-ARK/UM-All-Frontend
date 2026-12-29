@@ -32,8 +32,10 @@ import { createTabNativeStack } from './navigation/createTabNativeStack';
 import { TAB_HOME } from './navigation/tabRoutes';
 import { useAppReducedMotion } from './contexts/ReducedMotionContext';
 import { useHarborSession } from './contexts/HarborSessionContext';
+import { HarborForumBadgeContext } from './contexts/HarborForumBadgeContext';
 import { useAppUpdate } from './contexts/AppUpdateContext';
 import { fetchHarborForumBadgeSnapshot } from './utils/harbor/harborApi';
+import { subscribeHarborTopicUpdates } from './utils/harbor/harborTopicUpdates';
 import {
     acknowledgeHarborForumBadgeState,
     calculateHarborMyTabBadgeTotal,
@@ -42,6 +44,7 @@ import {
     getHarborForumBadgeCount,
     HARBOR_FORUM_BADGE_GUEST_SCOPE,
     loadHarborForumBadgeState,
+    markHarborForumTopicRead,
     saveHarborForumBadgeState,
     updateHarborForumBadgeState,
 } from './utils/harbor/harborBadge';
@@ -442,6 +445,7 @@ const Tabbar = () => {
     const {
         status,
         user,
+        sessionGeneration,
         inboxUnreadCount,
         chatUnreadCount,
         reviewCount,
@@ -455,11 +459,7 @@ const Tabbar = () => {
     const forumBadgeRequestRef = useRef(0);
     const forumBadgeLastRefreshAtRef = useRef(0);
     const forumBadgeStateRef = useRef(forumBadgeState);
-    const forumBadgeStorageReadyRef = useRef(false);
-    const forumBadgeAcknowledgePendingRef = useRef(false);
-    const forumBadgeAcknowledgeScopeRef = useRef('');
-    const [forumBadgeStorageReady, setForumBadgeStorageReady] =
-        useState(false);
+    const [forumBadgePress, setForumBadgePress] = useState(0);
     const isSignedIn = status === 'signedIn' && !!user;
     const signedInUsername = isSignedIn ? user.username : '';
     const forumBadgeScope = signedInUsername ||
@@ -488,105 +488,82 @@ const Tabbar = () => {
         )
         : 0;
 
-    const refreshForumBadge = useCallback(
-        async ({ acknowledge = false } = {}) => {
-            if (!forumBadgeScope || !forumBadgeStorageReadyRef.current) {
-                if (acknowledge) {
-                    forumBadgeAcknowledgePendingRef.current = true;
-                    forumBadgeAcknowledgeScopeRef.current = forumBadgeScope;
-                }
-                return;
-            }
+    const applyForumBadge = useCallback(nextState => {
+        forumBadgeStateRef.current = nextState;
+        setForumBadgeState(nextState);
+    }, []);
 
-            const shouldAcknowledge =
-                acknowledge ||
-                (forumBadgeAcknowledgePendingRef.current &&
-                    forumBadgeAcknowledgeScopeRef.current ===
-                        forumBadgeScope);
+    const refreshForumBadge = useCallback(
+        async () => {
+            const currentState = forumBadgeStateRef.current;
             if (
-                !shouldAcknowledge &&
+                !forumBadgeScope || !currentState.loaded ||
+                currentState.username !== forumBadgeScope ||
                 Date.now() - forumBadgeLastRefreshAtRef.current <
                     FORUM_BADGE_STALE_MS
             ) {
                 return;
             }
-            const currentState = forumBadgeStateRef.current;
             const requestId = forumBadgeRequestRef.current + 1;
             forumBadgeRequestRef.current = requestId;
             try {
                 const snapshot = await fetchHarborForumBadgeSnapshot({
                     publicOnly: isGuestForumBadge,
-                    since: shouldAcknowledge
-                        ? undefined
-                        : currentState.acknowledgedAt,
+                    since: currentState.acknowledgedAt,
                 });
                 if (forumBadgeRequestRef.current === requestId) {
                     forumBadgeLastRefreshAtRef.current = Date.now();
-                    setForumBadgeState(previousState => {
-                        const nextState = updateHarborForumBadgeState(
-                            previousState,
-                            forumBadgeScope,
-                            snapshot,
-                            { acknowledge: shouldAcknowledge },
-                        );
-                        forumBadgeStateRef.current = nextState;
-                        return nextState;
-                    });
-                    forumBadgeAcknowledgePendingRef.current = false;
-                    forumBadgeAcknowledgeScopeRef.current = '';
+                    applyForumBadge(updateHarborForumBadgeState(
+                        forumBadgeStateRef.current,
+                        forumBadgeScope,
+                        snapshot,
+                    ));
                 }
             } catch {
                 // 角標失敗時保留上次數值，避免閃爍消失
             }
         },
-        [forumBadgeScope, isGuestForumBadge],
+        [applyForumBadge, forumBadgeScope, isGuestForumBadge],
     );
 
     useEffect(() => {
         let active = true;
         forumBadgeRequestRef.current += 1;
         forumBadgeLastRefreshAtRef.current = 0;
-        forumBadgeStorageReadyRef.current = false;
-        if (
-            forumBadgeAcknowledgeScopeRef.current !== forumBadgeScope
-        ) {
-            forumBadgeAcknowledgePendingRef.current = false;
-            forumBadgeAcknowledgeScopeRef.current = '';
-        }
-        setForumBadgeStorageReady(false);
+        applyForumBadge(createHarborForumBadgeState(forumBadgeScope));
 
         if (!forumBadgeScope) {
-            const nextState = createHarborForumBadgeState();
-            forumBadgeStateRef.current = nextState;
-            setForumBadgeState(nextState);
-            return () => {
-                active = false;
-            };
+            return undefined;
         }
 
+        const unsubscribe = subscribeHarborTopicUpdates((topicId, patch, generation) => {
+            if (generation !== sessionGeneration || patch.isNew !== false) {
+                return;
+            }
+            const state = forumBadgeStateRef.current;
+            if (Date.parse(patch.createdAt) <= Date.parse(state.acknowledgedAt)) {
+                return;
+            }
+            applyForumBadge(markHarborForumTopicRead(state, topicId));
+        });
         loadHarborForumBadgeState(forumBadgeScope).then(restoredState => {
             if (!active) {
                 return;
             }
-            const nextState =
-                forumBadgeAcknowledgePendingRef.current &&
-                forumBadgeAcknowledgeScopeRef.current === forumBadgeScope
-                ? acknowledgeHarborForumBadgeState(
-                      restoredState,
-                      forumBadgeScope,
-                  )
-                : restoredState;
-            forumBadgeStateRef.current = nextState;
-            setForumBadgeState(nextState);
-            forumBadgeStorageReadyRef.current = true;
-            setForumBadgeStorageReady(true);
+            applyForumBadge(forumBadgeStateRef.current.readTopicIds.reduceRight(
+                markHarborForumTopicRead,
+                restoredState,
+            ));
         });
 
         return () => {
             active = false;
+            unsubscribe();
         };
-    }, [forumBadgeScope]);
+    }, [applyForumBadge, forumBadgeScope, sessionGeneration]);
 
+    const forumBadgeStorageReady = forumBadgeState.loaded &&
+        forumBadgeState.username === forumBadgeScope;
     useEffect(() => {
         if (!forumBadgeStorageReady || !forumBadgeScope) {
             return undefined;
@@ -610,40 +587,41 @@ const Tabbar = () => {
     ]);
 
     useEffect(() => {
-        forumBadgeStateRef.current = forumBadgeState;
-        if (
-            forumBadgeStorageReady &&
-            forumBadgeState.username === forumBadgeScope
-        ) {
+        if (forumBadgeStorageReady && forumBadgeStateRef.current === forumBadgeState) {
             saveHarborForumBadgeState(forumBadgeState).catch(() => {});
         }
-    }, [
-        forumBadgeState,
-        forumBadgeStorageReady,
-        forumBadgeScope,
-    ]);
-
-    const acknowledgeForumBadge = useCallback(() => {
-        if (!forumBadgeScope) {
-            return;
-        }
-        forumBadgeRequestRef.current += 1;
-        forumBadgeAcknowledgePendingRef.current = true;
-        forumBadgeAcknowledgeScopeRef.current = forumBadgeScope;
-        setForumBadgeState(currentState => {
-            const nextState = acknowledgeHarborForumBadgeState(
-                currentState,
-                forumBadgeScope,
-            );
-            forumBadgeStateRef.current = nextState;
-            return nextState;
-        });
-    }, [forumBadgeScope]);
+    }, [forumBadgeState, forumBadgeStorageReady]);
 
     const forumNewTopicsSinceEntry = getHarborForumBadgeCount(
         forumBadgeState,
         forumBadgeScope,
     );
+    const forumBadge = useMemo(() => {
+        if (!forumBadgeStorageReady) {
+            return null;
+        }
+        return {
+            pending: forumNewTopicsSinceEntry > 0,
+            press: forumBadgePress,
+            guestTopicIds: isGuestForumBadge ? forumBadgeState.topicIds : null,
+            readTopicIds: forumBadgeState.readTopicIds,
+            onLatestLoaded: items => {
+                if (forumBadgeStateRef.current !== forumBadgeState) {
+                    return;
+                }
+                forumBadgeRequestRef.current += 1;
+                forumBadgeLastRefreshAtRef.current = Date.now();
+                applyForumBadge(acknowledgeHarborForumBadgeState(forumBadgeState, items));
+            },
+        };
+    }, [
+        applyForumBadge,
+        forumBadgePress,
+        forumBadgeState,
+        forumBadgeStorageReady,
+        forumNewTopicsSinceEntry,
+        isGuestForumBadge,
+    ]);
 
     const badges = useMemo(
         () => ({
@@ -666,10 +644,10 @@ const Tabbar = () => {
                 focus: refreshForumBadge,
             },
             ForumTabbar: {
-                tabPress: acknowledgeForumBadge,
-                focus: () => {
-                    acknowledgeForumBadge();
-                    refreshForumBadge({ acknowledge: true });
+                tabPress: () => {
+                    if (forumNewTopicsSinceEntry > 0) {
+                        setForumBadgePress(value => value + 1);
+                    }
                 },
             },
             CourseTab: {
@@ -692,7 +670,7 @@ const Tabbar = () => {
             },
         }),
         [
-            acknowledgeForumBadge,
+            forumNewTopicsSinceEntry,
             isSignedIn,
             refresh,
             refreshChatUnreadCount,
@@ -714,7 +692,11 @@ const Tabbar = () => {
         reducedMotion,
     );
 
-    return TabbarComponent;
+    return (
+        <HarborForumBadgeContext.Provider value={forumBadge}>
+            {TabbarComponent}
+        </HarborForumBadgeContext.Provider>
+    );
 };
 
 export default Tabbar;

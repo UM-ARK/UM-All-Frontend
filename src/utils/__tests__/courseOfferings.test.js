@@ -33,6 +33,7 @@ let axios;
 let storage;
 let getBundledCourseOfferings;
 let getCourseOfferingHistory;
+let getOfferingStatus;
 let loadCourseOfferings;
 let bundled;
 
@@ -46,13 +47,53 @@ beforeEach(() => {
     jest.resetModules();
     axios = require('axios');
     storage = require('../storageKits');
-    ({getBundledCourseOfferings, getCourseOfferingHistory, loadCourseOfferings} = require('../courseOfferings'));
+    ({getBundledCourseOfferings, getCourseOfferingHistory, getOfferingStatus, loadCourseOfferings} = require('../courseOfferings'));
     bundled = getBundledCourseOfferings();
     storage.getLocalStorage.mockResolvedValue(undefined);
     storage.setLocalStorageSilently.mockResolvedValue('ok');
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+test.each([
+    [[], PREVIOUS, 'first'],
+    [[], {year: 2018, sem: '1'}, 'unknown'],
+    [[], CURRENT, 'unknown'],
+    [[15], CURRENT, 'partial'],
+    [[15], PREVIOUS, 'recent'],
+    [[11], PREVIOUS, 'other'],
+    [[10, 12, 14], PREVIOUS, 'usual', '1'],
+    [[11, 13, 15], PREVIOUS, 'usual', '2'],
+    [[10, 11, 12, 13, 14, 15], PREVIOUS, 'every'],
+    [[3, 10, 15], PREVIOUS, 'other'],
+    [[4, 9], PREVIOUS, 'returning'],
+    [[2], PREVIOUS, 'returning'],
+])('以 %j 和學期 %j 判斷 %s', (offsets, period, kind, sem = undefined) => {
+    const index = {...bundled, courses: {...bundled.courses, UG: {TEST1000: offsets}}};
+    const history = getCourseOfferingHistory(index, 'undergraduate', 'TEST1000', period);
+    const status = getOfferingStatus(history, ' test1000 ', period);
+    expect(status.kind).toBe(kind);
+    expect(status.sem).toBe(sem);
+});
+
+test('新課號沿用實際開課次數最多的舊號，只有一次舊號紀錄也不當作新課', () => {
+    const index = {
+        ...bundled,
+        courses: {...bundled.courses, UG: {HSCI1003: [12, 13, 14], BMSC1003: [15], CISC1000: [15]}},
+        aliases: {HSCI1003: 'BMSC1003', CISC1000: 'CSCI1000'},
+    };
+    for (const [alias, code] of Object.entries(index.aliases)) {
+        const history = getCourseOfferingHistory(index, 'undergraduate', code, PREVIOUS);
+        expect(getOfferingStatus(history, code, PREVIOUS)).toEqual({kind: 'alias', alias});
+    }
+});
+
+test('手動刷新會在 24 小時內以現有版本再確認開課索引', async () => {
+    storage.getLocalStorage.mockResolvedValue({index: bundled, etag: '"cached"', lastCheckedAt: Date.now()});
+    axios.get.mockResolvedValue({status: 304});
+    expect(await loadCourseOfferings(PREVIOUS, undefined, true)).toBe(bundled);
+    expect(axios.get).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({headers: {'If-None-Match': '"cached"'}}));
+});
 
 test('本科沿新舊課號雙向查詢，按學期去重並保留當期實際課號', () => {
     const historicalPeriod = {year: 2025, sem: '2', isHistorical: true};

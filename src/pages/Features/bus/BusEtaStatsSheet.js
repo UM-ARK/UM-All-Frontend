@@ -35,7 +35,7 @@ const BusEtaStatsSheet = ({visible, onClose, selectedStop, selectedVehiclePlate,
     const [selectedDays, setSelectedDays] = useState(BUS_STATS_DEFAULT_DAYS);
     const [preferenceLoaded, setPreferenceLoaded] = useState(false);
     const [document, setDocument] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [usingStaleCache, setUsingStaleCache] = useState(false);
     const {
@@ -240,7 +240,7 @@ const BusEtaStatsSheet = ({visible, onClose, selectedStop, selectedVehiclePlate,
         }
     }, [preferenceLoaded, selectedDays]);
 
-    useEffect(() => {
+    React.useLayoutEffect(() => {
         if (!visible || !preferenceLoaded) {
             return undefined;
         }

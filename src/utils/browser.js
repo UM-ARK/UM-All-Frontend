@@ -40,6 +40,21 @@ export const openLink = async (input) => {
         url = withUmehUtm(url);
     }
 
+    // 由系統交給 App Store，避免在內置瀏覽器開啟撰寫評論頁。
+    if (mode === 'external' && url?.startsWith('https://apps.apple.com/')) {
+        try {
+            await Linking.openURL(url);
+        } catch {
+            Alert.alert('無法開啟連結', url);
+        }
+        return;
+    }
+
+    // 由系統分派至對應 App，讓呼叫端在未能跳轉時提供同一服務的網頁版。
+    if (mode === 'external') {
+        return Linking.openURL(url);
+    }
+
     // Wiki、選咩課連結預設全螢幕（呼叫端可顯式傳 mode 覆寫）
     if (!mode && typeof url === 'string' && (
         url.startsWith(ARK_WIKI) ||

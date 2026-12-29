@@ -3,7 +3,7 @@
     "name": "ARK ALL",
     "slug": "arkall",
     "scheme": "one.umall",
-    "version": "27.1.7",
+    "version": "27.1.8",
     "icon": "./src/static/img/logo.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -13,7 +13,7 @@
       "googleServicesFile": "./GoogleService-Info.plist",
       "bundleIdentifier": "one.umall",
       "appleTeamId": "UVSHNJYJWU",
-      "buildNumber": "27.1.7",
+      "buildNumber": "27.1.8",
       "associatedDomains": [
         "applinks:umall.one",
         "webcredentials:umall.one"
@@ -21,6 +21,10 @@
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
         "LSApplicationCategoryType": "public.app-category.utilities",
+        "LSApplicationQueriesSchemes": [
+          "comgooglemaps",
+          "iosamap"
+        ],
         "ITSAppUsesNonExemptEncryption": false,
         "FirebaseAutomaticScreenReportingEnabled": false
       }
@@ -29,7 +33,7 @@
       "userInterfaceStyle": "automatic",
       "googleServicesFile": "./google-services.json",
       "package": "one.umall",
-      "versionCode": 106,
+      "versionCode": 107,
       "adaptiveIcon": {
         "foregroundImage": "./src/static/img/ic_launcher_foreground.png",
         "backgroundImage": "./src/static/img/ic_launcher_background.png",
@@ -90,6 +94,14 @@
       ],
       "expo-web-browser",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "允許 ARK ALL 在查看校園地圖時顯示你的位置，並規劃步行路線。",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "允許 ARK ALL 使用相機以掃描二維碼。",
@@ -127,6 +139,12 @@
         {
           "android": {
             "kotlinVersion": "2.4.0",
+            "manifestQueries": {
+              "package": [
+                "com.google.android.apps.maps",
+                "com.autonavi.minimap"
+              ]
+            },
             "buildArchs": [
               "armeabi-v7a",
               "arm64-v8a"

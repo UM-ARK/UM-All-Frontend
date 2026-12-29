@@ -37,7 +37,6 @@ import {
     HarborInlineRetry,
 } from './components/HarborListStates';
 import HarborCategoryIcon from './components/HarborCategoryIcon';
-import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 
 const SKELETON_ITEMS = ['one', 'two', 'three', 'four'];
 
@@ -338,7 +337,6 @@ const HarborDirectoryPane = ({
             } else {
                 setIsLoading(true);
             }
-            setLoadError(null);
 
             try {
                 const result = isCategory
@@ -350,6 +348,7 @@ const HarborDirectoryPane = ({
                 ) {
                     return;
                 }
+                setLoadError(null);
                 setItems(
                     isCategory
                         ? result.items
@@ -436,7 +435,7 @@ const HarborDirectoryPane = ({
         [handlePress, handleToggleCategory, isCategory, isPressAllowed],
     );
 
-    if (isLoading && items.length === 0) {
+    if (items.length === 0 && (isLoading || (isRefreshing && loadError))) {
         return (
             <Skeleton fullPage style={{ backgroundColor: theme.bg_color }}>
                 <FlashList
@@ -456,7 +455,6 @@ const HarborDirectoryPane = ({
 
     return (
         <View style={[styles.page, { backgroundColor: theme.bg_color }]}>
-            {!visibleItems.length ? <HarborBubbleBackground /> : null}
             <TideFlashList
                 data={visibleItems}
                 keyExtractor={item =>

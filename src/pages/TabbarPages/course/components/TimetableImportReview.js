@@ -134,7 +134,7 @@ function WeekViewExample({ tint }) {
 
 const sectionLabel = item => `${item['Course Code']} (${item.Section})`;
 
-export function TimetableReimport({ onClose, onOpenISW, initialImport = false, initialText = '', useSIWeb = true, setUseSIWeb }) {
+export function TimetableReimport({ onClose, onSaved, onOpenISW, initialImport = false, initialText = '', useSIWeb = true, setUseSIWeb }) {
     const { t } = useTranslation('timetable');
     const { theme } = useTheme();
     const { height } = useWindowSizeClass();
@@ -194,11 +194,13 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
             return status;
         };
         let imported;
+        let fullySaved = false;
         try {
             imported = await importTimetable(text, setText, save, async () => {
                 if (!mounted.current) return;
                 trigger('success');
                 setSaveState('saved');
+                fullySaved = true;
                 // 保留原有預覽高度，讓成功提示在按鈕原位短暫停留。
                 await new Promise(resolve => setTimeout(resolve, 600));
             });
@@ -207,7 +209,8 @@ export function TimetableReimport({ onClose, onOpenISW, initialImport = false, i
         }
         // 儲存期間可滑走面板，舊請求完成時不能關閉其後開啟的選單。
         if (!mounted.current) return;
-        if (imported) onClose();
+        if (fullySaved && onSaved) onSaved();
+        else if (imported) onClose();
         else setSaveState('idle');
     };
     const openISW = () => onOpenISW(() => {

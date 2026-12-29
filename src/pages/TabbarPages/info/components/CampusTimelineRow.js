@@ -9,6 +9,7 @@ import { bulletinTitle, openBulletin } from '../utils/bulletinDisplay';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import { agendaRowStyles } from './EventAgendaRow';
 import SearchHighlightText from './SearchHighlightText';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -43,6 +44,8 @@ const CampusTimelineRow = ({
     active,
     searchQuery = '',
     onSearchResultPress,
+    onShowMenu,
+    saved = false,
     language = 'tc',
 }) => {
     const navigation = useContext(NavigationContext);
@@ -56,7 +59,7 @@ const CampusTimelineRow = ({
 
     const isRead = useCampusCardRead(
         isBulletin && item?.id != null
-            ? { _id: `um_bulletin:${item.id}` }
+            ? { _id: `um_bulletin:${item.id}`, bulletin: item }
             : isNews && item?._id
                 ? { _id: `news:${item._id}` }
                 : null,
@@ -159,8 +162,10 @@ const CampusTimelineRow = ({
             index={index}
             active={active}
             accessibilityRole={isBulletin ? 'link' : 'button'}
-            accessibilityLabel={[typeLabel, title, meta].filter(Boolean).join(' ')}
+            accessibilityLabel={[typeLabel, title, meta, saved && t('已收藏')].filter(Boolean).join(' ')}
+            accessibilityHint={t('長按顯示更多操作')}
             style={agendaRowStyles.row}
+            onLongPress={() => onShowMenu({ kind, item })}
             onPress={handlePress}>
             <View style={agendaRowStyles.timeColumn}>
                 <Text style={[styles.typeLabel, { color: isRead ? black.third : accentForeground }]}>
@@ -204,6 +209,9 @@ const CampusTimelineRow = ({
                     </Text>
                 ) : null}
             </View>
+            {saved && (
+                <PhosphorFeatureIcon name="bookmark" weight="fill" color={accentForeground} size={moderateScale(15)} />
+            )}
             {thumbnailUri ? (
                 <View style={[agendaRowStyles.thumbnail, { backgroundColor: bg_color }]}>
                     <Image

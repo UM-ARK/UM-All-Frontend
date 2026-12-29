@@ -55,6 +55,7 @@ export const LOCAL_CLUB_ARCHIVE_URL = localEventsBase && localEventsBase + '/fee
 export const LOCAL_AGENDA_URL = localEventsBase && localEventsBase + '/um-events/agenda/';
 // Scheduling API 專用 base（不可拼接以 /api/ 結尾的 BASE_URI）
 export const SCHEDULING_BASE_URI = API_HOST + '/api/v2';
+export const CAMPUS_MAP_BASE = SCHEDULING_BASE_URI + '/campus-map/';
 export const UM_EVENTS_API_BASE = SCHEDULING_BASE_URI + '/um-events';
 export const HARBOR_PUSH_URL = SCHEDULING_BASE_URI + '/push/harbor';
 
@@ -403,6 +404,7 @@ export const UM_CALENDAR =
     'https://reg.um.edu.mo/university-almanac/?lang=zh-hant';
 // 澳大 - 校園地圖
 export const UM_MAP = 'https://maps.um.edu.mo';
+export const UM_MAP_DIRECTIONS = 'https://map.um.edu.mo/directions?profile=pedestrian&wps=';
 // 澳大 - 課室佔用
 export const UM_CLASSROOM_MAP = 'https://isw.um.edu.mo/umclassroom';
 // 澳大 - 資源借用 Resource Booking System，例如E6房間

@@ -84,6 +84,7 @@ export const resolveDetailMediaUrl = url => {
 export const useImmersiveHeroChrome = ({
     canShare = false,
     clearPosterTop = false,
+    headerActions,
     heroHeight = DETAIL_HERO_HEIGHT,
     navigation,
     onShare,
@@ -114,24 +115,24 @@ export const useImmersiveHeroChrome = ({
     const applyChromeAppearance = useCallback(overHero => {
         overHeroRef.current = overHero;
 
+        const immersive = !overHero;
+        const tintColor = Platform.OS === 'web' || isLiquidGlassSupported || !immersive
+            ? theme.black.main
+            : theme.trueWhite;
+        const getActions = headerActions || getDeepLinkShareHeaderOptions;
+        const actions = headerActions || (canShare && onShare)
+            ? getActions({
+                accessibilityLabel: shareAccessibilityLabel,
+                onPress: canShare ? onShare : undefined,
+                themeColor: tintColor,
+            })
+            : null;
         if (Platform.OS === 'web') {
-            if (canShare && onShare) {
-                navigation.setOptions(
-                    getDeepLinkShareHeaderOptions({
-                        accessibilityLabel: shareAccessibilityLabel,
-                        onPress: onShare,
-                        themeColor: theme.black.main,
-                    }),
-                );
-            }
+            if (actions) {navigation.setOptions(actions);}
             return;
         }
 
-        const immersive = !overHero;
         const themeStatusBarStyle = theme.isLight ? 'dark' : 'light';
-        const tintColor = isLiquidGlassSupported || !immersive
-            ? theme.black.main
-            : theme.trueWhite;
 
         navigation.setOptions({
             statusBarStyle: isLiquidGlassSupported || !immersive
@@ -142,17 +143,12 @@ export const useImmersiveHeroChrome = ({
             ...(isLiquidGlassSupported
                 ? { scrollEdgeEffects: { top: clearPosterTop && immersive ? 'hidden' : 'soft' } }
                 : {}),
-            ...(canShare && onShare
-                ? getDeepLinkShareHeaderOptions({
-                    accessibilityLabel: shareAccessibilityLabel,
-                    onPress: onShare,
-                    themeColor: tintColor,
-                })
-                : {}),
+            ...actions,
         });
     }, [
         canShare,
         clearPosterTop,
+        headerActions,
         navigation,
         onShare,
         shareAccessibilityLabel,

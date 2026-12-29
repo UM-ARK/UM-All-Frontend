@@ -15,6 +15,7 @@ import {logToFirebase} from '../utils/firebaseAnalytics';
 import {useWindowSizeClass} from '../utils/windowSizeClass';
 import PhosphorFeatureIcon from '../pages/TabbarPages/info/home/search/components/PhosphorFeatureIcon';
 import Text from './AppText';
+import PageState, {PageLoadError} from './PageState';
 import ScalePressable from './ScalePressable';
 import SheetActionButton from './SheetActionButton';
 import {uiStyle, useTheme} from './ThemeContext';
@@ -43,7 +44,7 @@ function PolicyCheckbox({checked, label, disabled, onPress, children}) {
     );
 }
 
-function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, submit, logout, onContinue, publicOnly}) {
+function PolicyReader({snapshot, loading, failed, failureMessage, busy, blocked, close, retry, submit, logout, onContinue, publicOnly}) {
     const {t} = useTranslation('common');
     const {theme} = useTheme();
     const insets = useSafeAreaInsets();
@@ -235,6 +236,11 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
                             </Text>
                             <Text selectable style={[styles.body, {color: theme.black.main}]}>{doc.body}</Text>
                         </ScrollView>
+                    ) : !rows.length && loading ? (
+                        <PageState fullPage loading />
+                    ) : !rows.length && failed ? (
+                        <PageLoadError fullPage title={failureMessage}
+                            description={blocked ? t('暫時無法使用需要登入的 Harbor 功能。你仍可使用課表和校巴等功能。') : null} />
                     ) : (
                         <FlashList
                             data={rows}
@@ -252,9 +258,14 @@ function PolicyReader({snapshot, loading, failed, busy, blocked, close, retry, s
                             ) : null}
                         />
                     )}
-                    {(loading || retrieving) && <ActivityIndicator color={theme.themeColor} />}
+                    {((loading && rows.length > 0) || retrieving) && <ActivityIndicator color={theme.themeColor} />}
                     {failed && !loading ? (
-                        <SheetActionButton variant="tonal" label={t('重試')} onPress={retry} />
+                        <>
+                            {!!rows.length && !!failureMessage && (
+                                <Text style={[styles.note, {color: theme.black.second}]}>{failureMessage}</Text>
+                            )}
+                            <SheetActionButton variant="tonal" label={t('重試')} onPress={retry} />
+                        </>
                     ) : canSubmit ? (
                         <View style={styles.actions}>
                             <SheetActionButton

@@ -173,6 +173,10 @@ export function isCachedBusLiveUsable(snapshot, now = Date.now()) {
     return isBusLiveSnapshotFresh(snapshot, now);
 }
 
+export function isOutsideOperatingHours(snapshot) {
+    return snapshot?.etaUnavailableReason === 'outside_operating_hours';
+}
+
 export function getEtaDisplay(eta, observedAt, now = Date.now()) {
     if (!eta || !Number.isFinite(eta.p50Seconds) || !Number.isFinite(eta.p75Seconds)) {
         return {kind: 'unavailable'};

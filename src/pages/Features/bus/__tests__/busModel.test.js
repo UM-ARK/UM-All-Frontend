@@ -13,6 +13,7 @@ import {
     getVehicleTransitMotionPlan,
     isBusLiveSnapshotFresh,
     isCachedBusLiveUsable,
+    isOutsideOperatingHours,
     normalizeBusLive,
     sortVehiclesByDestinationEta,
 } from '../busModel';
@@ -33,6 +34,24 @@ describe('busModel', () => {
 
     test('rejects an unsupported response', () => {
         expect(() => normalizeBusLive({schemaVersion: 2, vehicles: []})).toThrow();
+    });
+
+    test('uses the ETA reason even during high-frequency monitoring outside service hours', () => {
+        const data = {
+            schemaVersion: 1,
+            observerMode: 'active',
+            serviceStatus: 'running',
+            officialNextDeparture: '下一班：07:30',
+            vehicles: [{vehiclePlateNumber: 'MW-81-74', positionCode: 'PGH', destinationEtas: {}}],
+        };
+        const live = normalizeBusLive({...data, etaUnavailableReason: 'outside_operating_hours'});
+        expect(isOutsideOperatingHours(live)).toBe(true);
+        expect(isOutsideOperatingHours(normalizeBusLive(live, 'cache'))).toBe(true);
+        expect(getOfficialNextDeparturePresentation(live.officialNextDeparture).time).toBe('07:30');
+        expect(getVehicleDestinationEta(live.vehicles[0], 'PGH')).toBeNull();
+        expect(isOutsideOperatingHours(normalizeBusLive(data))).toBe(false);
+        expect(isOutsideOperatingHours({...data, etaUnavailableReason: null})).toBe(false);
+        expect(isOutsideOperatingHours(createFallbackBusLive({}))).toBe(false);
     });
 
     test('accepts an empty vehicle list while service is running', () => {

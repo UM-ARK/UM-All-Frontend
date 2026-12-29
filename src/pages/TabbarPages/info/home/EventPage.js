@@ -23,7 +23,7 @@ import PageState, { PageLoadError } from '../../../../components/PageState';
 import { TideAnimatedFlashList } from '../../../../components/TideRefresh';
 import ScalePressable from '../../../../components/ScalePressable';
 import { useTheme, uiStyle } from '../../../../components/ThemeContext';
-import Skeleton, { SkeletonBone, SKELETON_DELAY } from '../../../../components/Skeleton';
+import Skeleton, { SkeletonBone } from '../../../../components/Skeleton';
 import {
     BASE_URI,
     BASE_HOST,
@@ -358,7 +358,7 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
     const [eventRawList, setEventRawList] = useState([]);
     const [firstPageFailed, setFirstPageFailed] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
-    const [showSkeleton, setShowSkeleton] = useState(false);
+    const [showSkeleton, setShowSkeleton] = useState(true);
     const [headerHeight, setHeaderHeight] = useState(0);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [loadMoreError, setLoadMoreError] = useState(false);
@@ -400,12 +400,10 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
         <View onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}>{children}</View>
     ), [children]);
 
-    // 快速回應直接顯示內容。已有卡片時刷新，保留原本的列表和位置。
-    const waitingForCards = active && isLoading && listData.length === 0;
+    // 等候帳號及顯示偏好時已顯示骨架，刷新有內容的列表則保留原位。
+    const waitingForCards = isLoading && listData.length === 0;
     useLayoutEffect(() => {
-        if (!waitingForCards) {return undefined;}
-        const timer = setTimeout(() => setShowSkeleton(true), SKELETON_DELAY);
-        return () => clearTimeout(timer);
+        if (waitingForCards) {setShowSkeleton(true);}
     }, [waitingForCards]);
 
     const hideSkeleton = useCallback(() => setShowSkeleton(false), []);
@@ -917,7 +915,6 @@ const EventPage = forwardRef(({ active, digestVersion, children, listRef, topPad
                 {/* 骨架不佔列表高度，等第一張實卡排好才淡出。 */}
                 {showSkeleton && (isLoading || listData.length > 0) ? (
                     <Skeleton
-                        delay={0}
                         style={[s.waterFlowContainer, { top: topPadding + FEED_GAP + headerHeight }]}>
                         {SKELETON_COLUMNS.slice(0, numColumns).map((column, index) => (
                             <View key={index} style={{ rowGap: FEED_GAP }}>

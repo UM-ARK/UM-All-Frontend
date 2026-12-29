@@ -1,8 +1,7 @@
 import { getLocalStorage, setLocalStorage } from '../storageKits';
 
 const HARBOR_FORUM_BADGE_STORAGE_KEY = 'ARK_Harbor_Forum_Badge_State';
-const HARBOR_FORUM_BADGE_STORAGE_VERSION = 2;
-const HARBOR_FORUM_BADGE_LEGACY_STORAGE_VERSION = 1;
+const HARBOR_FORUM_BADGE_STORAGE_VERSION = 3;
 const HARBOR_FORUM_BADGE_MAX_COUNT = 100;
 const HARBOR_FORUM_BADGE_MAX_ACCOUNTS = 3;
 
@@ -31,15 +30,14 @@ const getLatestTimestamp = (...values) => {
     }, '');
 };
 
-const normalizeBadgeCount = count =>
-    Math.min(
-        HARBOR_FORUM_BADGE_MAX_COUNT,
-        Math.max(0, Math.floor(Number(count) || 0)),
-    );
+const normalizeTopicIds = ids => Array.isArray(ids)
+    ? [...new Set(ids.filter(id => Number.isInteger(id) && id > 0))]
+        .slice(0, HARBOR_FORUM_BADGE_MAX_COUNT)
+    : [];
 
 const isSupportedStorageVersion = version =>
     version === HARBOR_FORUM_BADGE_STORAGE_VERSION ||
-    version === HARBOR_FORUM_BADGE_LEGACY_STORAGE_VERSION;
+    version === 1 || version === 2;
 
 export function formatHarborTabBadge(count) {
     const normalized = Math.max(0, Number(count) || 0);
@@ -71,10 +69,9 @@ export function createHarborForumBadgeState(username = '') {
     return {
         username,
         acknowledgedAt: '',
-        latestObservedAt: '',
-        badgeCount: 0,
+        topicIds: [],
+        readTopicIds: [],
         loaded: false,
-        acknowledgePending: false,
     };
 }
 
@@ -82,50 +79,45 @@ export function updateHarborForumBadgeState(
     currentState,
     username,
     snapshot,
-    { acknowledge = false } = {},
 ) {
     const isSameAccount = currentState.username === username;
     const baseState = isSameAccount
         ? currentState
         : createHarborForumBadgeState(username);
-    const latestObservedAt = getLatestTimestamp(
-        baseState.latestObservedAt,
-        snapshot?.latestAt,
-    );
-    const shouldAcknowledge =
-        acknowledge ||
-        baseState.acknowledgePending ||
-        !baseState.acknowledgedAt;
-
+    const read = new Set(baseState.readTopicIds);
     return {
-        username,
-        acknowledgedAt: shouldAcknowledge
-            ? getLatestTimestamp(baseState.acknowledgedAt, latestObservedAt)
-            : baseState.acknowledgedAt,
-        latestObservedAt,
-        badgeCount: shouldAcknowledge
-            ? 0
-            : normalizeBadgeCount(snapshot?.topicCount),
+        ...baseState,
+        acknowledgedAt: baseState.acknowledgedAt || normalizeTimestamp(snapshot?.latestAt),
+        topicIds: baseState.acknowledgedAt
+            ? normalizeTopicIds(snapshot?.topicIds).filter(id => !read.has(id))
+            : [],
         loaded: true,
-        acknowledgePending: false,
     };
 }
 
-export function acknowledgeHarborForumBadgeState(currentState, username) {
-    if (currentState.username !== username) {
-        return {
-            ...createHarborForumBadgeState(username),
-            acknowledgePending: true,
-        };
+// 從首頁或通知直達時，較早發出的角標請求仍可能帶回未讀狀態。
+export function markHarborForumTopicRead(state, topicId) {
+    if (state.readTopicIds.includes(topicId)) {
+        return state;
     }
     return {
-        ...currentState,
-        acknowledgedAt: getLatestTimestamp(
-            currentState.acknowledgedAt,
-            currentState.latestObservedAt,
-        ),
-        badgeCount: 0,
-        acknowledgePending: true,
+        ...state,
+        topicIds: state.topicIds.filter(id => id !== topicId),
+        readTopicIds: [topicId, ...state.readTopicIds].slice(0, HARBOR_FORUM_BADGE_MAX_COUNT),
+    };
+}
+
+export function acknowledgeHarborForumBadgeState(state, items) {
+    // 游標跟隨已載入的最新列表，避免另發請求把尚未顯示的新帖一併確認。
+    const acknowledgedAt = getLatestTimestamp(
+        state.acknowledgedAt,
+        ...items.map(item => item.lastPostedAt || item.createdAt),
+    );
+    return {
+        ...state,
+        acknowledgedAt,
+        topicIds: [],
+        readTopicIds: [],
     };
 }
 
@@ -133,7 +125,7 @@ export function getHarborForumBadgeCount(currentState, username) {
     if (currentState.username !== username || !currentState.loaded) {
         return 0;
     }
-    return normalizeBadgeCount(currentState.badgeCount);
+    return currentState.topicIds.length;
 }
 
 export async function loadHarborForumBadgeState(username) {
@@ -165,13 +157,9 @@ export async function loadHarborForumBadgeState(username) {
     return {
         username,
         acknowledgedAt: normalizeTimestamp(account.acknowledgedAt),
-        latestObservedAt: normalizeTimestamp(account.latestObservedAt),
-        badgeCount:
-            stored.version === HARBOR_FORUM_BADGE_STORAGE_VERSION
-                ? normalizeBadgeCount(account.badgeCount)
-                : 0,
+        topicIds: normalizeTopicIds(account.topicIds),
+        readTopicIds: normalizeTopicIds(account.readTopicIds),
         loaded: true,
-        acknowledgePending: false,
     };
 }
 
@@ -184,8 +172,10 @@ export function saveHarborForumBadgeState(state) {
     const account = {
         username: state.username,
         acknowledgedAt: normalizeTimestamp(state.acknowledgedAt),
-        latestObservedAt: normalizeTimestamp(state.latestObservedAt),
-        badgeCount: normalizeBadgeCount(state.badgeCount),
+        topicIds: state.topicIds,
+        ...(normalizedUsername === HARBOR_FORUM_BADGE_GUEST_SCOPE
+            ? {readTopicIds: state.readTopicIds}
+            : {}),
         updatedAt: new Date().toISOString(),
     };
 
@@ -201,12 +191,7 @@ export function saveHarborForumBadgeState(state) {
             const previousAccounts =
                 isSupportedStorageVersion(stored?.version) &&
                 Array.isArray(stored.accounts)
-                    ? stored.accounts.map(item =>
-                        stored.version ===
-                        HARBOR_FORUM_BADGE_LEGACY_STORAGE_VERSION
-                            ? { ...item, badgeCount: 0 }
-                            : item,
-                    )
+                    ? stored.accounts
                     : [];
             let accountCount = 0;
             const accounts = [

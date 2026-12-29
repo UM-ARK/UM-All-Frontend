@@ -21,6 +21,8 @@ import { WHAT_2_REG } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
+import { getClassroomBuildings, useCampusBuildings } from '../../../../../../utils/campusMapLink';
+import { getOfferingHistoryAction } from '../../../utils/courseInfoMenu';
 import { getCourseSectionDisplayTitle } from '../utils/courseTitle';
 import { getSectionClassFor } from '../utils/classFor';
 import { canSearchTeacher, getTeacherNames, openTeacherSearch } from '../utils/teacherSearch';
@@ -52,6 +54,7 @@ const LocalCourseOfferingMenuCard = ({
     isSelected = false,
     studyPlan,
     onMenuOpen,
+    onOpenOfferingHistory,
     paneWidth,
     stayInPlace = false,
     entrySource,
@@ -93,6 +96,7 @@ const LocalCourseOfferingMenuCard = ({
         transform: [{ scale: cardScale.value }],
     }));
 
+    const campusBuildings = useCampusBuildings();
     const courseRow = slots?.[0];
     if (!courseRow) {
         return null;
@@ -113,6 +117,9 @@ const LocalCourseOfferingMenuCard = ({
         ? (classFor.tentative ? '可能不適用於你的專業' : '不適用於你的專業')
         : (classFor.tentative ? '可能符合你的專業' : '符合你的專業');
     const searchId = `${keyPrefix}-search-teacher`;
+    const mapId = `${keyPrefix}-campus-map`;
+    const buildings = getClassroomBuildings(slots, campusBuildings);
+    const mapActions = buildings.map(code => ({ id: `${mapId}-${code}`, title: code }));
     const reviewId = `${keyPrefix}-what2reg`;
     const reviewTitle = t('選咩課', { ns: 'catalog' });
     const reviewActions = searchableTeachers.map((name, index) => ({
@@ -148,6 +155,7 @@ const LocalCourseOfferingMenuCard = ({
             imageColor: black.third,
             titleColor: black.third,
         },
+        ...(onOpenOfferingHistory ? [getOfferingHistoryAction(t, black.third)] : []),
         ...(teacherActions.length ? [{
             id: searchId,
             title: teacherActions.length === 1
@@ -157,6 +165,16 @@ const LocalCourseOfferingMenuCard = ({
             imageColor: black.third,
             titleColor: black.third,
             ...(teacherActions.length > 1 ? { subactions: teacherActions } : {}),
+        }] : []),
+        ...(buildings.length ? [{
+            id: buildings.length === 1 ? mapActions[0].id : mapId,
+            title: buildings.length === 1
+                ? `${t('校園地圖', { ns: 'features' })} · ${buildings[0]}`
+                : t('校園地圖', { ns: 'features' }),
+            image: Platform.select({ ios: 'map', android: 'ic_menu_mapmode' }),
+            imageColor: black.third,
+            titleColor: black.third,
+            ...(buildings.length > 1 ? { subactions: mapActions } : {}),
         }] : []),
         ...(referenceOnly ? [] : [{
             id: `${keyPrefix}-coursesim`,
@@ -262,7 +280,19 @@ const LocalCourseOfferingMenuCard = ({
     };
 
     const handleAction = actionId => {
+        if (actionId === 'offering-history') {
+            onOpenOfferingHistory?.();
+            return;
+        }
+        const buildingCode = buildings.find(code => actionId === `${mapId}-${code}`);
+        if (buildingCode) {
+            const openMap = () => navigation.navigate('CampusMap', { buildingCode });
+            if (afterClose) afterClose(openMap);
+            else openMap();
+            return;
+        }
         const navigates = actionId === `${keyPrefix}-harbor-discuss` ||
+            actionId === reviewId || reviewActions.some(action => action.id === actionId) ||
             actionId === `${keyPrefix}-coursesim` ||
             actionId === `${keyPrefix}-add-coursesim`;
         if (afterClose && navigates) afterClose(() => runAction(actionId));

@@ -1,3 +1,8 @@
+jest.mock('react-native-reanimated', () => ({
+    __esModule: true,
+    default: { createAnimatedComponent: Component => Component },
+}));
+
 jest.mock('react-native-actions-sheet', () => ({
     __esModule: true,
     default: () => null,

@@ -25,6 +25,7 @@ import {
     getOfficialNextDeparturePresentation,
     getPositionLabel,
     getVehicleDestinationEta,
+    isOutsideOperatingHours,
     sortVehiclesByDestinationEta,
 } from './busModel';
 
@@ -134,6 +135,8 @@ const BusArrivalPanel = ({
         floatingShadow,
     } = theme;
     const hasVehicles = (snapshot?.vehicles || []).length > 0;
+    const outsideHours = isOutsideOperatingHours(snapshot);
+    const outsideHoursMessage = outsideHours ? translate('非正常營運時段，暫不提供預計時間') : null;
     const [, tick] = useState(0);
     useEffect(() => {
         if (!active || !hasVehicles) {
@@ -407,6 +410,9 @@ const BusArrivalPanel = ({
     })();
 
     const renderVehicleEta = vehicle => {
+        if (outsideHours) {
+            return {primary: outsideHoursMessage, secondary: null, lowConfidence: false};
+        }
         const eta = getVehicleDestinationEta(vehicle, selectedStop);
         const display = getEtaDisplay(eta, snapshot?.observedAt, now);
         const value = etaText(display, translate);
@@ -655,7 +661,7 @@ const BusArrivalPanel = ({
                                 {headingVehicle
                                     ? getPositionLabel(headingVehicle.positionCode, translate)
                                     : snapshot
-                                        ? snapshot.serviceStatus === 'running'
+                                        ? snapshot.serviceStatus === 'running' && !outsideHours
                                             ? translate('服務時段內，暫未有巴士出現')
                                             : translate('暫時沒有巴士位置')
                                         : translate('正在載入巴士資料')}
@@ -789,7 +795,9 @@ const BusArrivalPanel = ({
                         importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
                         onLayout={event => setHintHeight(event.nativeEvent.layout.height)}
                         style={[expanded && styles.hiddenHint, animatedHintStyle]}>
-                        <Text style={styles.hint}>{translate('點選路線上的車站查看預計到站時間')}</Text>
+                        <Text style={styles.hint}>
+                            {outsideHoursMessage || translate('點選路線上的車站查看預計到站時間')}
+                        </Text>
                     </Animated.View>
                 ) : null}
 
@@ -869,9 +877,9 @@ const BusArrivalPanel = ({
                                                 {etaPresentation.secondary}
                                             </Text>
                                         ) : null}
-                                        {etaPresentation.lowConfidence
+                                        {!outsideHours && (etaPresentation.lowConfidence
                                         || vehicle.stateConfidence === 'low'
-                                        || vehicle.positionOverdue ? (
+                                        || vehicle.positionOverdue) ? (
                                             <Text style={styles.warning}>{translate('預測信心較低')}</Text>
                                         ) : null}
                                     </View>
@@ -882,7 +890,7 @@ const BusArrivalPanel = ({
                                 <Text style={styles.emptyText}>
                                     {snapshot?.serviceStatus === 'stopped'
                                         ? translate('目前沒有巴士服務')
-                                        : snapshot?.serviceStatus === 'running'
+                                        : snapshot?.serviceStatus === 'running' && !outsideHours
                                             ? translate('服務時段內，暫未有巴士出現')
                                             : translate('暫未偵測到行駛中的巴士')}
                                 </Text>

@@ -341,6 +341,7 @@ const useHarborTopicData = ({
                 ? readHarborQueryCache(topicCacheKey, {
                     namespace: TOPIC_CACHE_NAMESPACE,
                     maxAgeMs: HARBOR_TOPIC_FRESH_MS,
+                    staleMs: TOPIC_CACHE_STALE_MS,
                 })
                 : null;
             if (freshTopic) {
@@ -418,6 +419,7 @@ const useHarborTopicData = ({
                     return;
                 }
                 logHarborOperation('topic_load', 'success', {stage});
+                setErrorMessage('');
                 setTopicSessionStatus(requestSessionStatus);
 
                 if (refresh) {
@@ -504,6 +506,7 @@ const useHarborTopicData = ({
         setUnreadAfterPostNumber(-1);
         setTopicState(null);
         setIsLoading(true);
+        setErrorMessage('');
         onResetReading();
         if (isTopicSessionReady) {
             loadTopic({force: true});

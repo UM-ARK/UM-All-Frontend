@@ -294,13 +294,12 @@ const HarborChatChannelPage = ({navigation, route}) => {
     const initialCachedResult = initialCachedResultRef.current;
     const currentCacheKeyRef = useRef(initialCacheKey);
     const messagesRef = useRef(initialCachedResult?.items || []);
-    const hasCachedResultRef = useRef(Boolean(initialCachedResult));
     const [messages, setMessages] = useState(initialCachedResult?.items || []);
     const [draft, setDraft] = useState('');
     const [canLoadMorePast, setCanLoadMorePast] = useState(
         Boolean(initialCachedResult?.canLoadMorePast),
     );
-    const [isLoading, setIsLoading] = useState(!initialCachedResult);
+    const [isLoading, setIsLoading] = useState(!initialCachedResult?.items.length);
     const [isLoadingPast, setIsLoadingPast] = useState(false);
     const [isSending, setIsSending] = useState(false);
     const [error, setError] = useState(null);
@@ -507,11 +506,10 @@ const HarborChatChannelPage = ({navigation, route}) => {
         );
         const cachedResult = readHarborChatMessagesCache(cacheKey);
         currentCacheKeyRef.current = cacheKey;
-        hasCachedResultRef.current = Boolean(cachedResult);
         messagesRef.current = cachedResult?.items || [];
         setMessages(messagesRef.current);
         setCanLoadMorePast(Boolean(cachedResult?.canLoadMorePast));
-        setIsLoading(!cachedResult);
+        setIsLoading(messagesRef.current.length === 0);
         setError(null);
         setChannelBlocked(false);
         initialScrollRef.current = false;
@@ -544,7 +542,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                 return;
             }
             loadingRef.current = true;
-            if (!poll && !hasCachedResultRef.current) {
+            if (!poll && !messagesRef.current.length) {
                 setIsLoading(true);
             }
             try {
@@ -565,7 +563,6 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         result.items,
                     );
                     messagesRef.current = nextMessages;
-                    hasCachedResultRef.current = true;
                     writeHarborChatMessagesCache(cacheKey, {
                         canLoadMorePast: result.canLoadMorePast,
                         items: nextMessages,
@@ -810,6 +807,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
             <>
                 {settingsModal}
                 <HarborChatState
+                    channel
                     actionLabel={t('返回私聊列表')}
                     description={getHarborChatNotice(t, accessReason) || error}
                     icon="lock"
@@ -823,7 +821,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
     if (isLoading && messages.length === 0) {
         return (
             <>
-                <HarborChatState loading />
+                <HarborChatState channel loading />
                 {settingsModal}
             </>
         );
@@ -901,6 +899,7 @@ const HarborChatChannelPage = ({navigation, route}) => {
                         <View style={[StyleSheet.absoluteFill, {top: headerHeight, bottom: composerHeight}]}>
                             <HarborChatState
                                 embedded
+                                channel
                                 actionLabel={t('重試')}
                                 description={error}
                                 icon="cloud-slash"

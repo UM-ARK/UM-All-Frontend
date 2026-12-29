@@ -126,7 +126,7 @@ const Nav = () => {
                                 width: 36,
                                 height: 36,
                                 borderRadius: 18,
-                                backgroundColor: theme.black.main + '14',
+                                backgroundColor: theme.backButtonBg,
                                 alignItems: 'center',
                                 justifyContent: 'center',
                             }}>

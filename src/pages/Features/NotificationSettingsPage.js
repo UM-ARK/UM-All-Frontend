@@ -89,7 +89,7 @@ const NotificationSettingsPage = () => {
     let accountHint = t('未登入 Harbor 時，不會接收校園及論壇推送。');
     if (policies.blocked) {
         if (!policies.snapshot) {
-            accountHint = t('未能確認協議狀態，請重試。');
+            accountHint = policies.failureMessage || t('未能確認協議狀態，請重試。');
         } else {
             accountHint = policies.snapshot.pushPaused
                 ? t('協議待確認，校園及論壇推送已暫停。')
@@ -114,7 +114,7 @@ const NotificationSettingsPage = () => {
                         grouped
                         icon="user-circle"
                         iconColor={theme.themeColor}
-                        title={policies.blocked ? t('查看協議更新') : t('my:登入 Harbor')}
+                        title={policies.blocked ? policies.reviewLabel : t('my:登入 Harbor')}
                         subtitle={accountHint}
                         onPress={policies.blocked ? policies.open : handleLogin}
                     />

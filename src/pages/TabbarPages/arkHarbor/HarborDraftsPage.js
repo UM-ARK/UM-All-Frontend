@@ -36,7 +36,6 @@ import {
 import {trigger} from '../../../utils/trigger';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {HarborFullState, HarborInlineRetry} from './components/HarborListStates';
-import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 const DRAFT_ICONS = {
     edit: 'pencil-simple',
     newTopic: 'plus-square',
@@ -130,6 +129,7 @@ const HarborDraftsPage = ({
     const loadDrafts = useCallback(async ({refreshing = false} = {}) => {
         if (sessionStatus !== 'signedIn') {
             setDrafts([]);
+            setLoadError('');
             setLoadedAccountId(undefined);
             setIsRefreshing(false);
             return;
@@ -137,13 +137,14 @@ const HarborDraftsPage = ({
         controllerRef.current?.abort();
         const controller = new AbortController();
         controllerRef.current = controller;
-        setLoadError('');
         setIsRefreshing(refreshing);
+        setLoadError('');
 
         try {
             const localDrafts = await getLocalHarborDrafts(accountId);
             if (!controller.signal.aborted) {
                 logHarborOperation('draft_list_load', 'success', {stage: 'local_storage'});
+                setLoadError('');
                 setDrafts(
                     [...localDrafts].sort(
                         (first, second) =>
@@ -345,7 +346,8 @@ const HarborDraftsPage = ({
 
     const checkingSession = sessionStatus === 'restoring' || sessionStatus === 'authorizing';
     // 從詳情頁返回時保留同一帳號的列表及捲動位置，等候最新草稿寫入。
-    const loadingDrafts = sessionStatus === 'signedIn' && !hasLoadedDrafts && !loadError;
+    const loadingDrafts = sessionStatus === 'signedIn' && !loadError &&
+        (!hasLoadedDrafts || (isRefreshing && drafts.length === 0));
     if (sessionStatus !== 'signedIn' || loadingDrafts) {
         return (
             <View style={[
@@ -353,7 +355,6 @@ const HarborDraftsPage = ({
                 styles.centered,
                 embedded && {paddingTop: contentTopInset},
             ]}>
-                {!embedded ? <HarborBubbleBackground /> : null}
                 {checkingSession || loadingDrafts ? (
                     <HarborFullState
                         loading
@@ -396,7 +397,6 @@ const HarborDraftsPage = ({
 
     return (
         <View style={pageStyle}>
-            {!embedded && !drafts.length ? <HarborBubbleBackground /> : null}
             {loadError && hasLoadedDrafts && drafts.length > 0 ? (
                 <HarborInlineRetry
                     message={loadError}
@@ -436,7 +436,7 @@ const HarborDraftsPage = ({
                         icon="warning-circle"
                         title={loadError}
                         actionLabel={t('重試')}
-                        onAction={() => loadDrafts()}
+                        onAction={() => loadDrafts({refreshing: true})}
                     />
                 ) : (
                     <HarborFullState

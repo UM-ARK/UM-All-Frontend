@@ -106,7 +106,7 @@ export function reconcileHarborTopicListItems(fetchedItems, localItems) {
     });
 }
 
-export function publishHarborTopicUpdate(topicId, patch) {
+export function publishHarborTopicUpdate(topicId, patch, sessionGeneration) {
     const id = Number(topicId);
     if (!Number.isInteger(id) || id <= 0 || !patch) {
         return;
@@ -177,7 +177,13 @@ export function publishHarborTopicUpdate(topicId, patch) {
             },
         );
     }
-    topicUpdateListeners.forEach(listener => listener(id, listPatch));
+    topicUpdateListeners.forEach(listener => {
+        if (sessionGeneration == null) {
+            listener(id, listPatch);
+        } else {
+            listener(id, listPatch, sessionGeneration);
+        }
+    });
 }
 
 export function subscribeHarborTopicUpdates(listener) {

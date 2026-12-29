@@ -49,6 +49,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { overlayTabBarOffset } from '../../../../../utils/tabBarLayout';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
+import { getClassroomBuildings, useCampusBuildings } from '../../../../../utils/campusMapLink';
 import {
     getLocalStorage,
     setLocalStorage,
@@ -296,6 +297,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const [timetableDetail, setTimetableDetail] = useState(null);
     const detailSlot = timetableDetail?.scope === timetableScope ? timetableDetail?.slot : null;
+    const campusBuildings = useCampusBuildings();
     const [hasOpenCourseSearch, setHasOpenCourseSearch] = useState(
         !!initialCheckCode,
     );
@@ -349,6 +351,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const textSearchRef = useRef();
     const bottomSheetRef = useRef();
+    const pendingHistory = useRef(null);
     const sheetListScrollable = useBottomSheetScrollableCreator({
         focusHook: useFocusEffect,
     });
@@ -705,11 +708,26 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const renderTimetableActions = afterClose => {
         const code = detailSlot['Course Code'];
         const section = detailSlot.Section;
+        const buildings = getClassroomBuildings([detailSlot], campusBuildings);
         return (
             <View style={{ marginTop: scale(10), gap: scale(6) }}>
                 <Text style={{ ...uiStyle.defaultText, textAlign: 'center', fontSize: scale(12), color: black.second }}>
                     {`Section ${getTimetableSectionLabel(detailSlot)} · ${detailSlot.Day} ${detailSlot['Time From']} – ${detailSlot['Time To']}`}
                 </Text>
+                {buildings.length > 0 ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: scale(6) }}>
+                        {buildings.map(buildingCode => (
+                            <SheetActionButton
+                                key={buildingCode}
+                                compact
+                                variant="tonal"
+                                style={{ flexGrow: 1, flexBasis: scale(120) }}
+                                label={`${t('校園地圖', { ns: 'features' })} · ${buildingCode}`}
+                                onPress={() => afterClose(() => navigation.navigate('CampusMap', { buildingCode }))}
+                            />
+                        ))}
+                    </View>
+                ) : null}
                 <View style={{ flexDirection: 'row', gap: scale(6) }}>
                     <SheetActionButton
                         compact
@@ -1299,10 +1317,11 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const renderSectionMenu = (course, description, content) => (
         <CourseActionMenuCard
             accessibilityLabel={`${course['Course Code']} · ${description} · ${t('更多操作', { ns: 'timetable' })}`}
-            actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third })}
+            actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third, includeOfferingHistory: true })}
             onPressAction={event => {
-                handleCourseInfoMenuAction({
-                    actionId: event.nativeEvent.event,
+                const actionId = event.nativeEvent.event;
+                const open = () => handleCourseInfoMenuAction({
+                    actionId,
                     programmeLevel,
                     activeCoursePeriod,
                     sectionsByCourseCode,
@@ -1310,6 +1329,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     navigation,
                     inspector,
                 });
+                if (actionId === 'offering-history') {
+                    pendingHistory.current = open;
+                    closeCourseSearch();
+                } else {
+                    open();
+                }
             }}
             menuStyle={{ flex: 1 }}>
             {content}
@@ -1786,6 +1811,9 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     setSheetIndex(-1);
                     setReplacementCourseCode(null);
                     setReplacementTarget(null);
+                    const open = pendingHistory.current;
+                    pendingHistory.current = null;
+                    open?.();
                 }}>
                 <CourseSearchViewport>
                     {bottomSheetMode === 'replacement'

@@ -27,8 +27,7 @@ import { parseTimeToMinutes } from '../../hooks/useConflict';
 import StudyPlanCredits from './StudyPlanCredits';
 import StudyPlanImport from './StudyPlanImport';
 import StudyPlanTree from './StudyPlanTree';
-import useStudyPlanOfferings from './useStudyPlanOfferings';
-import { alignStudyPlanCredits } from './studyPlanCourseCodes';
+import { alignStudyPlanCredits, getStudyPlanHistoryPeriod } from './studyPlanCourseCodes';
 import { parseStudyPlan } from './parseStudyPlan';
 import { missingFaculty } from '../../utils/majorCode';
 import { getStudyPlanProgress } from './studyPlanProgress';
@@ -104,8 +103,8 @@ export default function StudyPlan() {
     const [loadAttempt, setLoadAttempt] = useState(0);
     const selectedCodes = useMemo(() => new Set(record?.selected), [record]);
     const coursePlan = useCoursePlan();
-    const { planCredits, isHistoricalPeriod, catalogReady, sectionsByCourseCode } = coursePlan;
-    const { offeringIndex, historyPeriod } = useStudyPlanOfferings(plan && coursePlan);
+    const { planCredits, isHistoricalPeriod, catalogReady, sectionsByCourseCode, offeringIndex } = coursePlan;
+    const historyPeriod = getStudyPlanHistoryPeriod(plan && coursePlan);
     const timetableReady = catalogReady && coursePlan.planReady && (!planLevel || planLevel === programmeLevel);
     const alignedCredits = useMemo(
         () => timetableReady

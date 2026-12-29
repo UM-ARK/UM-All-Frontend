@@ -24,7 +24,6 @@ import {useHarborSession} from '../../../contexts/HarborSessionContext';
 import {fetchHarborPendingPosts} from '../../../utils/harbor/harborApi';
 import PhosphorFeatureIcon from '../info/home/search/components/PhosphorFeatureIcon';
 import {HarborFullState, HarborInlineRetry} from './components/HarborListStates';
-import HarborBubbleBackground from './topicDetail/HarborBubbleBackground';
 const getPendingExcerpt = raw =>
     String(raw || '')
         .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
@@ -57,6 +56,7 @@ const HarborPendingPostsPage = ({navigation}) => {
     const loadPendingPosts = useCallback(async ({refreshing = false} = {}) => {
         if (!username) {
             setPendingPosts([]);
+            setLoadError('');
             setIsLoading(false);
             setIsRefreshing(false);
             return;
@@ -64,7 +64,6 @@ const HarborPendingPostsPage = ({navigation}) => {
         controllerRef.current?.abort();
         const controller = new AbortController();
         controllerRef.current = controller;
-        setLoadError('');
         if (refreshing) {
             setIsRefreshing(true);
         } else {
@@ -76,6 +75,7 @@ const HarborPendingPostsPage = ({navigation}) => {
                 signal: controller.signal,
             });
             if (!controller.signal.aborted) {
+                setLoadError('');
                 setPendingPosts(result);
                 return true;
             }
@@ -188,7 +188,6 @@ const HarborPendingPostsPage = ({navigation}) => {
     if (isLoading) {
         return (
             <View style={[pageStyle, styles.stateContainer]}>
-                <HarborBubbleBackground />
                 <HarborFullState
                     loading
                     description={t('正在載入待審內容…')}
@@ -199,7 +198,6 @@ const HarborPendingPostsPage = ({navigation}) => {
     if (loadError && pendingPosts.length === 0) {
         return (
             <View style={[pageStyle, styles.stateContainer]}>
-                <HarborBubbleBackground />
                 <HarborFullState
                     actionLabel={t('重試')}
                     description={loadError}
@@ -213,7 +211,6 @@ const HarborPendingPostsPage = ({navigation}) => {
 
     return (
         <View style={pageStyle}>
-            {!pendingPosts.length ? <HarborBubbleBackground /> : null}
             <TideFlashList
                 contentContainerStyle={styles.listContent}
                 contentInsetAdjustmentBehavior={

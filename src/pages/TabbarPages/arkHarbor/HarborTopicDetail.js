@@ -7,6 +7,7 @@ import React, {
     useState,
 } from 'react';
 import { isClubEventId } from '../../../utils/eventDiscussionId';
+import { noteReviewReading } from '../../../utils/storeReview';
 import {
     ActivityIndicator,
     Alert,
@@ -296,6 +297,11 @@ const HarborTopicDetail = ({
     const fromUmEvent = route.params?.fromUmEvent === true;
     const loadedTopicId = Number(topic?.id);
     const push = route.params?.harborPush;
+    useEffect(() => {
+        if (!push && !isLoading && !errorMessage && loadedTopicId === topicId) {
+            noteReviewReading('harbor');
+        }
+    }, [errorMessage, isLoading, loadedTopicId, push, topicId]);
     useHarborPushRead(push, push?.topicId === topicId && loadedTopicId === topicId && !isLoading && !errorMessage);
     useFocusEffect(useCallback(() => {
         if (sessionStatus === 'signedIn' && harborUser?.id && loadedTopicId === topicId) {
@@ -333,6 +339,7 @@ const HarborTopicDetail = ({
         loadTopic,
         posts,
         requestedPostNumber: sentReply?.number ?? requestedPostNumber,
+        sessionGeneration,
         sessionStatusRef,
         setIsLoadingNext,
         setTopic,
@@ -1467,11 +1474,12 @@ const HarborTopicDetail = ({
 
     if (!topic && !showingPreview) {
         return (
-            <View style={[styles.page, { backgroundColor: theme.harborWallpaper.right }]}>
-                <HarborBubbleBackground />
+            <View style={[styles.page, { backgroundColor: openingWiki ? white : theme.harborWallpaper.right }]}>
+                {!openingWiki ? <HarborBubbleBackground /> : null}
                 <ScrollView contentContainerStyle={[styles.centeredPage, { paddingTop: topInset }]}
                     contentInsetAdjustmentBehavior="never">
                     <HarborFullState
+                        bubble={!openingWiki}
                         icon="warning-circle"
                         title={t('暫時無法顯示帖子')}
                         description={errorMessage || t('請稍後再試')}
@@ -1587,8 +1595,8 @@ const HarborTopicDetail = ({
                 drawDistance={700}
                 ListFooterComponent={
                     <View>
-                        {showingPreview ? <SlowTopicIndicator color={themeColor} /> : null}
-                        {isLoadingNext ? (
+                        {showingPreview && previewPost?.cooked ? <SlowTopicIndicator color={themeColor} /> : null}
+                        {isLoadingNext || (showingPreview && !previewPost?.cooked) ? (
                             <ActivityIndicator
                                 size="small"
                                 color={themeColor}

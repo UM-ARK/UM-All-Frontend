@@ -1,0 +1,26 @@
+{
+    "revision": 1798532149000,
+    "files": {
+        "places": {
+            "version": "2e6cec787ead3fde5612221c6c1351ef5e6e2f7638b107cae95c53062b04e33e",
+            "schemaVersion": 1,
+            "url": "places-2e6cec787ead3fde5612221c6c1351ef5e6e2f7638b107cae95c53062b04e33e.json",
+            "source": "© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright",
+            "asOf": "2026-12-29T08:15:49Z"
+        },
+        "basemap": {
+            "version": "d45618574e488aff258b250043f416415f74c4e6687cf6833bb4f89b911b6c0a",
+            "schemaVersion": 1,
+            "url": "basemap-d45618574e488aff258b250043f416415f74c4e6687cf6833bb4f89b911b6c0a.json",
+            "source": "© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright",
+            "asOf": "2026-12-29T08:15:49Z"
+        },
+        "walking": {
+            "version": "3004f2a9503d07f0b7d185c2050a329d40f0e4e14bf7b5dd282bf0919046adb4",
+            "schemaVersion": 1,
+            "url": "walking-3004f2a9503d07f0b7d185c2050a329d40f0e4e14bf7b5dd282bf0919046adb4.json",
+            "source": "© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright",
+            "asOf": "2026-12-29T08:15:49Z"
+        }
+    }
+}

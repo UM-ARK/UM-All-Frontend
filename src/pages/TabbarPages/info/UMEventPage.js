@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
+import Toast from 'react-native-simple-toast';
 
 const EventRowSeparator = ({ leadingItem, trailingItem }) => (
     leadingItem?.type === 'event' && trailingItem?.type === 'event'
@@ -47,7 +48,9 @@ const DayHeader = memo(function DayHeader({ day, kind }) {
             ? t('明天')
             : kind === 'past'
                 ? t('已結束')
-                : formatAgendaDate(day, language);
+                : kind === 'ongoing'
+                    ? t('進行中長期活動')
+                    : formatAgendaDate(day, language);
     const aside = kind === 'today' || kind === 'tomorrow'
         ? `${formatAgendaDate(day, language)} ${formatAgendaWeekday(day, language)}`
         : kind === 'day'
@@ -74,6 +77,9 @@ const DayHeader = memo(function DayHeader({ day, kind }) {
 });
 
 const styles = StyleSheet.create({
+    page: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    content: { flex: 1, width: '100%', overflow: 'hidden' },
+    list: { flex: 1, width: '100%' },
     dayHeader: {
         flexDirection: 'row',
         alignItems: 'baseline',
@@ -171,7 +177,7 @@ const UMEventPage = forwardRef(function UMEventPage({
                 return;
             }
             if (refreshing || !hasVisibleDataRef.current) {
-                alert(t('未能更新活動，請稍後再試'));
+                Toast.show(t('未能更新活動，請稍後再試'));
             }
             return false;
         } finally {
@@ -244,6 +250,9 @@ const UMEventPage = forwardRef(function UMEventPage({
                     timeEnd={item.timeEnd}
                     dateFrom={item.dateFrom}
                     dateTo={item.dateTo}
+                    longRunning={item.longRunning}
+                    ongoing={item.ongoing}
+                    ended={item.ended}
                     dimmed={item.dimmed}
                     language={currentLanguage}
                     searchQuery={searchQuery}
@@ -258,11 +267,11 @@ const UMEventPage = forwardRef(function UMEventPage({
     // 渲染主要內容
     const renderPage = () => {
         return (
-            <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
+            <View style={styles.content}>
                 <ScrollEdgeContent headerHeight={topHeaderHeight} scrollY={scrollY}>
                 <TideAnimatedFlashList
                     ref={scrollViewRef}
-                    style={{ flex: 1, width: '100%' }}
+                    style={styles.list}
                     data={listItems}
                     maintainVisibleContentPosition={{ disabled: true }}
                     contentContainerStyle={{
@@ -301,17 +310,11 @@ const UMEventPage = forwardRef(function UMEventPage({
     const { bg_color } = theme;
 
     return (
-        <View
-            style={{
-                flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: bg_color,
-            }}>
+        <View style={[styles.page, { backgroundColor: bg_color }]}>
             {isLoading ? (
                 <NewsListSkeleton contentTopInset={topHeaderHeight} variant="agenda" />
             ) : (
-                data != undefined && renderPage()
+                data !== undefined && data !== null && renderPage()
             )}
         </View>
     );

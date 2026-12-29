@@ -29,7 +29,8 @@ import {
     PROGRAMME_LEVELS,
 } from '../../../../utils/courseProgramme';
 import { reconcileCurrentCoursePlan } from '../../../../utils/reconcileCurrentCoursePlan';
-import { pruneHistoricalCourseData } from '../../../../utils/checkCoursesKits';
+import { getRecentCoursePeriods, pruneHistoricalCourseData } from '../../../../utils/checkCoursesKits';
+import useCourseOfferings from '../hooks/useCourseOfferings';
 
 const CoursePlanContext = createContext(null);
 
@@ -83,7 +84,7 @@ export const CoursePlanProvider = ({ children }) => {
         historicalCatalogStatus,
         selectCoursePeriod,
         initCourseData,
-        refreshCourseData,
+        refreshCourseData: refreshCatalog,
     } = useCourseData();
 
     const [savedPlan, setSavedPlan] = useState(null);
@@ -113,6 +114,17 @@ export const CoursePlanProvider = ({ children }) => {
         [activeCatalog],
     );
     const catalogReady = localCatalogReady && courseTimeList.length > 0;
+    const offeringPeriod = useMemo(() => {
+        if (programmeLevel === PROGRAMME_LEVELS.undergraduate && courseMode === 'preEnroll') {
+            return getRecentCoursePeriods(preenrollCatalog)[0] ?? activeCoursePeriod;
+        }
+        return activeCoursePeriod;
+    }, [programmeLevel, courseMode, preenrollCatalog, activeCoursePeriod]);
+    const { offeringIndex, refreshOfferings } = useCourseOfferings(localCatalogReady ? offeringPeriod : null);
+    const refreshCourseData = useCallback(options => {
+        if (options?.force) refreshOfferings();
+        return refreshCatalog(options);
+    }, [refreshCatalog, refreshOfferings]);
 
     const adddropCourseList = useMemo(
         () => buildAdddropCourseList(
@@ -476,6 +488,7 @@ export const CoursePlanProvider = ({ children }) => {
         () => ({
             programmeLevel,
             catalogReady,
+            offeringIndex,
             planScope,
             planReady,
             storedPlanItems: planReady ? savedPlan.items : [],
@@ -524,6 +537,7 @@ export const CoursePlanProvider = ({ children }) => {
         [
             programmeLevel,
             catalogReady,
+            offeringIndex,
             planScope,
             planReady,
             savedPlan,

@@ -330,16 +330,19 @@ const HarborProfilePage = ({ navigation, route }) => {
         const cachedProfile = readHarborProfileQuery(requestedUsername);
         if (cachedProfile) {
             setViewedUser(cachedProfile);
+            setProfileError(false);
+            setIsLoadingProfile(false);
         } else {
             setViewedUser(null);
+            setProfileError(false);
             setIsLoadingProfile(true);
         }
-        setProfileError(false);
 
         fetchHarborProfileQuery(requestedUsername)
             .then(nextUser => {
                 if (isActive) {
                     logHarborOperation('profile_load', 'success');
+                    setProfileError(false);
                     setViewedUser(nextUser);
                 }
             })
@@ -685,7 +688,7 @@ const HarborProfilePage = ({ navigation, route }) => {
             headerStyle: {
                 backgroundColor: transparentHeader
                     ? 'transparent'
-                    : showProfile ? theme.serviceCoast.day.shallow : theme.bg_color,
+                    : isEditing ? theme.bg_color : theme.serviceCoast.day.shallow,
             },
             gestureEnabled: !isEditing,
             headerBackVisible: !isEditing,
@@ -1034,7 +1037,7 @@ const HarborProfilePage = ({ navigation, route }) => {
 
     return (
         <View style={[styles.container, { backgroundColor: theme.bg_color }]}>
-            {showProfile && transparentHeader ? (
+            {!isEditing && transparentHeader ? (
                 <View style={{
                     height: headerHeight,
                     paddingTop: topInset,
@@ -1058,26 +1061,38 @@ const HarborProfilePage = ({ navigation, route }) => {
                     stickyHeaderIndices: showProfile ? [1] : undefined,
                 })}
                 contentInset={
-                    !showProfile && isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    isEditing && isLiquidGlassSupported ? { top: headerHeight } : undefined
                 }
                 contentOffset={
-                    !showProfile && isLiquidGlassSupported
+                    isEditing && isLiquidGlassSupported
                         ? { x: 0, y: -headerHeight }
                         : undefined
                 }
                 contentInsetAdjustmentBehavior={
                     transparentHeader ? 'never' : 'automatic'
                 }
-                contentContainerStyle={[styles.content, showProfile && styles.previewContent]}
+                contentContainerStyle={[styles.content, !isEditing && styles.previewContent]}
                 directionalLockEnabled={!isEditing}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
                 scrollIndicatorInsets={
-                    !showProfile && isLiquidGlassSupported ? { top: headerHeight } : undefined
+                    isEditing && isLiquidGlassSupported ? { top: headerHeight } : undefined
                 }
                 showsVerticalScrollIndicator={false}>
-                {showProfile ? (
+                {!isEditing ? (
                     <HarborProfileHeader
+                        state={isLoadingProfile || profileError ? (
+                            <HarborFullState
+                                compact
+                                loading={!profileError}
+                                icon="cloud-slash"
+                                description={profileError
+                                    ? t('無法取得這個 Harbor 個人資料，請稍後再試。')
+                                    : t('正在載入個人資料…')}
+                                actionLabel={profileError ? t('重試') : undefined}
+                                onAction={retryProfile}
+                            />
+                        ) : null}
                         user={viewedUser}
                         username={username}
                         source={avatarSource}
@@ -1136,18 +1151,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                         />
                     </View>
                 ) : null}
-                {isLoadingProfile || profileError ? (
-                    <HarborFullState
-                        compact
-                        loading={isLoadingProfile}
-                        icon="cloud-slash"
-                        description={isLoadingProfile
-                            ? t('正在載入個人資料…')
-                            : t('無法取得這個 Harbor 個人資料，請稍後再試。')}
-                        actionLabel={isLoadingProfile ? undefined : t('重試')}
-                        onAction={retryProfile}
-                    />
-                ) : (
+                {isLoadingProfile || profileError ? null : (
                     <>
                         {!isEditing ? (
                             <>
@@ -1645,7 +1649,7 @@ const HarborProfilePage = ({ navigation, route }) => {
                 )}
 
                 <SheetActionButton
-                    style={showProfile && styles.webButton}
+                    style={!isEditing && styles.webButton}
                     variant="tonal"
                     accessibilityRole="link"
                     label={isEditing ? t('在 Harbor Web 編輯更多資料') : t('在 Harbor Web 查看個人資料')}

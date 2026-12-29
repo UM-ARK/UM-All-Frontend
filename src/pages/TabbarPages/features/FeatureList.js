@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
     UM_MAP,
     UM_RBS,
@@ -66,7 +67,7 @@ export const getFunctionArr = (t) => [
                 iconTone: 'core',
                 fn_name: t('校園地圖', { ns: 'features' }),
                 needLogin: false,
-                go_where: 'Webview',
+                go_where: Platform.OS === 'web' ? 'Webview' : 'CampusMap',
                 webview_param: {
                     // import pathMap的鏈接進行跳轉
                     url: UM_MAP,
@@ -271,26 +272,26 @@ export const getFunctionArr = (t) => [
             },
             {
                 phosphorIcon: 'app-window',
-                fn_name: 'ISW',
+                fn_name: 'SIWeb',
                 needLogin: false,
                 go_where: 'Linking',
                 webview_param: {
                     url: UM_ISW,
-                    title: 'UM ISW',
+                    title: 'UM SIWeb',
                 },
-                describe: t('舊版 ISW 只限連接澳大內網後登入。校外請用 New ISW。', { ns: 'features' }),
+                describe: t('SIWeb 只限澳大內網登入，校外請用 SIApp。', { ns: 'features' }),
                 key_name: 'ISW',
                 keywords: 'ISW, Student Information Web, Grades, Timetable, Payment, 學生系統, 成績, 課表, 繳費',
             },
             {
                 phosphorIcon: 'sparkles',
                 iconTone: 'live',
-                fn_name: 'New ISW',
+                fn_name: 'SIApp',
                 needLogin: false,
                 go_where: 'Linking',
                 webview_param: {
                     url: UM_ISW_NEW,
-                    title: 'UM ISW',
+                    title: 'UM SIApp',
                 },
                 describe: t('校內外均可登入，查看課表及修讀計劃。', { ns: 'features' }),
                 key_name: 'New ISW',

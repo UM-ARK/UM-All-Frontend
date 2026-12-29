@@ -85,7 +85,7 @@ const TopicActions = ({ topic, manualUnread, userId, finger, select, onAction })
     );
 };
 
-const HarborTopicMenu = ({ topic, manualUnread, userId, login, isPressAllowed, watchingSwipe, ...cardProps }) => {
+const HarborTopicMenu = ({ topic, manualUnread, userId, sessionGeneration, login, isPressAllowed, watchingSwipe, ...cardProps }) => {
     const { theme } = useTheme();
     const { t } = useTranslation('harbor');
     const { openShare } = useAppShare();
@@ -145,12 +145,13 @@ const HarborTopicMenu = ({ topic, manualUnread, userId, login, isPressAllowed, w
                     publishHarborTopicUpdate(topicId, {
                         lastReadPostNumber: postNumber,
                         highestPostNumber: postNumber,
+                        ...(topic.createdAt ? {createdAt: topic.createdAt} : {}),
                         isNew: false,
                         newContentType: null,
                         isUnread: false,
                         unreadCount: 0,
                         invalidateDetail: true,
-                    });
+                    }, sessionGeneration);
                 }
                 await setManualUnread(userId, topicId, false);
                 Toast.show(t('話題已標為已讀'));

@@ -27,6 +27,7 @@ import NativeHeaderSegmentControl from '../../../components/NativeHeaderSegmentC
 import { useTheme } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
+import { HarborForumBadgeContext } from '../../../contexts/HarborForumBadgeContext';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
 import { useWindowSizeClass } from '../../../utils/windowSizeClass';
 import {
@@ -115,6 +116,8 @@ const HarborStickyToolbar = ({
 
 const HarborFeedPane = ({
     view,
+    deferLoad,
+    forumBadge,
     navigation,
     onCapabilities,
     isTopicPressAllowed,
@@ -144,6 +147,8 @@ const HarborFeedPane = ({
         <View style={styles.feedPage}>
             <HarborTopicList
                 source={source}
+                deferLoad={deferLoad}
+                forumBadge={forumBadge}
                 navigation={navigation}
                 preserveItemsUntilRefresh
                 onCapabilities={onCapabilities}
@@ -183,6 +188,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         refreshChatUnreadCount,
     } = useHarborSession();
     const isFocused = useIsFocused();
+    const forumBadge = useContext(HarborForumBadgeContext);
     const pagerRef = useRef(null);
     const blurTarget = useRef(null);
     const pageScrollOffset = useRef(new Animated.Value(0)).current;
@@ -208,6 +214,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         latest: true,
         top: false,
     });
+    const [swipeStarted, setSwipeStarted] = useState(false);
 
     const loadCapabilities = useCallback(() => {
         capabilitiesControllerRef.current?.abort();
@@ -316,6 +323,20 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         scrollY.setValue(Math.max(0, offset));
     }, [scrollY]);
 
+    const showNewTopics = isFocused && !searching && forumBadge?.pending;
+    useEffect(() => {
+        if (!showNewTopics || currentViewRef.current === 'latest') {
+            return;
+        }
+        const index = enabledViews.indexOf('latest');
+        if (index >= 0) {
+            currentViewRef.current = 'latest';
+            syncSearchScroll('latest');
+            setCurrentIndex(index);
+            pagerRef.current?.setPageWithoutAnimation(index);
+        }
+    }, [enabledViews, forumBadge?.press, showNewTopics, syncSearchScroll]);
+
     const handleCapabilities = useCallback(
         nextCapabilities => {
             if (Array.isArray(nextCapabilities?.topicViews)) {
@@ -408,7 +429,7 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
         }
     }, [login, policies.blocked, policies.open, status, t]);
 
-    const sessionLabel = policies.blocked ? t('common:查看協議更新') :
+    const sessionLabel = policies.blocked ? policies.reviewLabel :
         status === 'restoring'
             ? t('正在同步…')
             : status === 'authorizing'
@@ -536,6 +557,8 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
 
     const handlePageScrollStateChanged = useCallback(event => {
         const pageScrollState = event.nativeEvent.pageScrollState;
+        // 首次橫滑先掛載骨架，放手選中後才請求該頁。
+        if (pageScrollState === 'dragging') {setSwipeStarted(true);}
         const guardDuration = pageScrollState === 'idle' ? 180 : 320;
         blockTopicPressUntilRef.current = Date.now() + guardDuration;
     }, []);
@@ -575,9 +598,11 @@ const ForumPage = ({ navigation: drawerNavigation }) => {
                             key={view}
                             style={styles.feedPage}
                             collapsable={false}>
-                            {mountedViews[view] ? (
+                            {mountedViews[view] || swipeStarted ? (
                                 <HarborFeedPane
                                     view={view}
+                                    deferLoad={!mountedViews[view]}
+                                    forumBadge={view === 'latest' ? forumBadge : null}
                                     navigation={navigation}
                                     onCapabilities={handleCapabilities}
                                     isTopicPressAllowed={isTopicPressAllowed}

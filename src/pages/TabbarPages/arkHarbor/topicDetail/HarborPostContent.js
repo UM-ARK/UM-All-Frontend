@@ -8,6 +8,7 @@ import React, {
 import {
     Image as NativeImage,
     Modal,
+    Platform,
     Pressable,
     StyleSheet,
     View,
@@ -23,6 +24,7 @@ import RenderHTML, {
     useIMGElementState,
     useRendererProps,
 } from '@native-html/render';
+import { NavigationContext } from '@react-navigation/native';
 import { Globe } from 'phosphor-react-native/src/icons/Globe';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,7 +48,7 @@ import { hasHarborInteractiveContent } from '../../../../utils/harbor/harborPost
 import { ARK_HARBOR, ARK_HARBOR_UPLOAD_URL } from '../../../../utils/pathMap';
 import PhosphorFeatureIcon from '../../info/home/search/components/PhosphorFeatureIcon';
 import { getBubbleHighlight } from './harborBubbleQuotes';
-import { addHarborLinkCards, harborLinkVisitors } from './harborLinkCards';
+import { getCampusLink, harborCampusLinkVisitors, harborLinkVisitors } from './harborLinkCards';
 import {
     getHarborImagePressAction,
     normalizeHtmlUrl,
@@ -84,6 +86,11 @@ const harborOneboxModel = HTMLElementModel.fromCustomModel({
 });
 
 const customHTMLElementModels = {
+    'harbor-campus-link': HTMLElementModel.fromCustomModel({
+        tagName: 'harbor-campus-link',
+        contentModel: HTMLContentModel.block,
+        isOpaque: true,
+    }),
     'harbor-emoji': harborEmojiModel,
     'harbor-grid-img': harborGridImgModel,
     'harbor-image-grid': harborImageGridModel,
@@ -486,8 +493,33 @@ const HarborAnchorRenderer = ({ InternalRenderer, ...props }) => {
     );
 };
 
+const HarborCampusLink = ({ tnode }) => {
+    const navigation = React.useContext(NavigationContext);
+    const { theme } = useTheme();
+    const { t } = useTranslation('features');
+    const point = getCampusLink(tnode.domNode);
+    if (!point || !navigation) {return null;}
+
+    const label = point.label || `${point.lat}, ${point.lng}`;
+    return (
+        <ScalePressable
+            accessibilityRole="button"
+            style={[styles.interactiveFallback, { backgroundColor: theme.tonal.primary15, marginTop: verticalScale(4) }]}
+            onPress={event => {
+                event?.stopPropagation?.();
+                navigation.navigate('CampusMap', { point });
+            }}>
+            <PhosphorFeatureIcon name="map-pin" size={scale(16)} color={theme.accentForeground} />
+            <Text style={[styles.interactiveFallbackText, { color: theme.accentForeground, flexShrink: 1 }]}>
+                {t('在校園地圖查看')} · {label}
+            </Text>
+        </ScalePressable>
+    );
+};
+
 const htmlRenderers = {
     a: HarborAnchorRenderer,
+    'harbor-campus-link': HarborCampusLink,
     'harbor-emoji': HarborEmojiRenderer,
     'harbor-image-grid': HarborImageGridRenderer,
     'harbor-onebox': HarborOneboxRenderer,
@@ -554,6 +586,7 @@ const HarborPostContent = memo(
     ({
         cooked,
         wikiRegistry,
+        showCampusLinks = false,
         highlightText,
         onHighlightLayout,
         contentWidth,
@@ -585,13 +618,15 @@ const HarborPostContent = memo(
                 preloadCourseLinkIndex();
             }
         }, [normalizedCooked]);
+        const visitors = Platform.OS !== 'web' && showCampusLinks && normalizedCooked.includes('data-ark-map')
+            ? harborCampusLinkVisitors : harborLinkVisitors;
         const highlight = useMemo(() => {
             if (wikiRegistry || !highlightText) {return null;}
             const result = getBubbleHighlight(normalizedCooked, highlightText);
             // 引用定位直接傳入 DOM，會略過 RenderHTML 的解析回調。
-            if (result) {addHarborLinkCards(result.dom);}
+            if (result) {visitors.onDocument(result.dom);}
             return result;
-        }, [highlightText, normalizedCooked, wikiRegistry]);
+        }, [highlightText, normalizedCooked, visitors, wikiRegistry]);
         const renderers = useMemo(() => {
             if (wikiRegistry) {
                 return wikiRenderers;
@@ -840,7 +875,7 @@ const HarborPostContent = memo(
                         renderers={renderers}
                         renderersProps={renderersProps}
                         customHTMLElementModels={customHTMLElementModels}
-                        domVisitors={harborLinkVisitors}
+                        domVisitors={visitors}
                         ignoredDomTags={['svg']}
                         defaultTextProps={{
                             selectable: !compact,

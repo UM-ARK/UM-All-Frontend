@@ -96,6 +96,7 @@ export function useHarborComposer({route, t, inline = false}) {
 
     const loadComposerData = useCallback(async ({
         forceRefresh = false,
+        retry = false,
     } = {}) => {
         if (sessionStatus !== 'signedIn') {
             return;
@@ -108,7 +109,7 @@ export function useHarborComposer({route, t, inline = false}) {
         setPublishRestriction('');
         const stage = forceRefresh ? 'retry' : 'initial';
         if (
-            forceRefresh ||
+            retry || forceRefresh ||
             isEdit ||
             (isNewTopic
                 ? !hasCachedNewTopicMetadata
@@ -128,6 +129,7 @@ export function useHarborComposer({route, t, inline = false}) {
                     return;
                 }
                 const categoryItems = categoryResult.items || [];
+                setLoadError('');
                 setCategories(categoryItems);
                 setTags(
                     (tagResult.items || []).filter(tag => !tag.pmOnly),
@@ -171,6 +173,7 @@ export function useHarborComposer({route, t, inline = false}) {
                 if (controller.signal.aborted) {
                     return;
                 }
+                setLoadError('');
                 setComposerSettings(settingsResult);
                 if (
                     topicResult?.closed ||
@@ -296,6 +299,7 @@ export function useHarborComposer({route, t, inline = false}) {
                     );
                     setSelectedTags(normalizedPostTags);
                 }
+                setLoadError('');
                 setEditMetadata(post);
                 logHarborOperation('composer_load', 'success', {mode, stage});
             }

@@ -28,6 +28,7 @@ import { useTheme, uiStyle } from '../../../components/ThemeContext';
 import { isLiquidGlassSupported } from '../../../utils/glassEffect';
 import { useHarborSession } from '../../../contexts/HarborSessionContext';
 import { logToFirebase } from '../../../utils/firebaseAnalytics';
+import { maybeRequestReview } from '../../../utils/storeReview';
 import { openLink } from '../../../utils/browser';
 import { trigger } from '../../../utils/trigger';
 import {
@@ -38,6 +39,7 @@ import { navigateToTabHome } from '../../../navigation/tabRoutes';
 import { canNavigateTo } from '../../../utils/routeAvailability';
 import {
     addCustomFrequentFeatureKey,
+    didSaveFrequentChanges,
     getFrequentFeaturesSnapshot,
     preloadFrequentFeatures,
     removeCustomFrequentFeatureKey,
@@ -1581,9 +1583,20 @@ export default function Index() {
             Math.abs(current - nextHeight) > 0.5 ? nextHeight : current,
         );
     }, []);
+    const beforeEditing = useRef(null);
     const handleToggleEditFrequent = useCallback(() => {
+        if (Platform.OS === 'ios') {
+            if (isEditingFrequent) {
+                didSaveFrequentChanges(beforeEditing.current).then(saved => {
+                    if (saved && !beforeEditing.current && navigation.isFocused()) maybeRequestReview('features');
+                });
+                beforeEditing.current = null;
+            } else {
+                beforeEditing.current = getFrequentFeaturesSnapshot();
+            }
+        }
         setIsEditingFrequent(current => !current);
-    }, []);
+    }, [isEditingFrequent, navigation]);
     const topChromeHeight = useNativeHeader
         ? nativeHeaderHeight || insets.top + SEGMENTED_TOP_TAB_BAR_HEIGHT
         : insets.top + topBarRowHeight;

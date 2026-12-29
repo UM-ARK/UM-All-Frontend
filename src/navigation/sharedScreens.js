@@ -40,7 +40,7 @@ import ContentPreferencesPage from '../pages/Features/ContentPreferencesPage';
 import UMOrg from '../pages/Features/UMOrg';
 import SettingPage from '../pages/Features/SettingPage';
 
-const ModalAndroidBackButton = ({ navigation, tintColor }) => (
+const ModalAndroidBackButton = ({ navigation, theme }) => (
     <ScalePressable
         accessibilityRole="button"
         onPress={() => {
@@ -48,9 +48,9 @@ const ModalAndroidBackButton = ({ navigation, tintColor }) => (
         }}
         style={[
             styles.androidBackButton,
-            { backgroundColor: `${tintColor}14` },
+            { backgroundColor: theme.backButtonBg },
         ]}>
-        <PhosphorFeatureIcon weight="regular" name="caret-left" size={22} color={tintColor} />
+        <PhosphorFeatureIcon weight="regular" name="caret-left" size={22} color={theme.black.main} />
     </ScalePressable>
 );
 
@@ -82,7 +82,7 @@ export const renderTabStackScreens = (Stack, { theme, t }) => (
                         ? () => (
                             <ModalAndroidBackButton
                                 navigation={navigation}
-                                tintColor={theme.black.main}
+                                theme={theme}
                             />
                         )
                         : Platform.isPad
@@ -123,6 +123,11 @@ export const renderTabStackScreens = (Stack, { theme, t }) => (
                 name="Bus"
                 component={Bus}
                 options={{ headerTitle: t('校園巴士') }}
+            />
+            <Stack.Screen
+                name="CampusMap"
+                getComponent={() => require('../pages/Features/CampusMap').default}
+                options={{ headerTitle: t('校園地圖', { ns: 'features' }) }}
             />
             {renderHarborTopicScreens(Stack)}
             <Stack.Screen

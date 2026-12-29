@@ -7,6 +7,7 @@ import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../contexts/ReducedMotionContext';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import useFeedImageRatio from './useFeedImageRatio';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
@@ -19,7 +20,7 @@ const HERO_BODY_HEIGHT = verticalScale(118);
 const HERO_FADE_HEIGHT = verticalScale(20);
 const needsFullImage = ratio => ratio > 0 && (ratio < 1.2 || ratio > 2.25);
 
-const CampusHero = ({ news, active }) => {
+const CampusHero = ({ news, active, saved, onShowMenu }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
     const { trueBlack, trueWhite, imagePlaceholder } = theme;
@@ -94,13 +95,18 @@ const CampusHero = ({ news, active }) => {
             fontSize: scale(15.5),
             lineHeight: scale(20),
         },
+        eyebrowRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: scale(5),
+            marginBottom: verticalScale(2),
+        },
         eyebrow: {
             ...uiStyle.defaultText,
             color: trueWhite,
             fontWeight: '600',
             fontSize: scale(11),
             lineHeight: scale(15),
-            marginBottom: verticalScale(2),
         },
     }), [trueBlack, trueWhite]);
 
@@ -119,7 +125,9 @@ const CampusHero = ({ news, active }) => {
                 active={active}
                 style={styles.container}
                 accessibilityRole="button"
-                accessibilityLabel={[t('澳大焦點'), title].filter(Boolean).join(' ')}
+                accessibilityLabel={[t('澳大焦點'), title, saved && t('已收藏')].filter(Boolean).join(' ')}
+                accessibilityHint={t('長按顯示更多操作')}
+                onLongPress={() => onShowMenu({ kind: 'news', item: news })}
                 onPress={() => {
                     navigation.navigate('NewsDetail', { data: news });
                 }}>
@@ -153,10 +161,13 @@ const CampusHero = ({ news, active }) => {
                     />
                 </View>
                 <View style={styles.overlay}>
-                    <Text style={styles.eyebrow}>
-                        {t('澳大焦點')}
-                        {dateLabel ? <Text style={{ fontWeight: '400', opacity: 0.85 }}>{` · ${dateLabel}`}</Text> : null}
-                    </Text>
+                    <View style={styles.eyebrowRow}>
+                        <Text style={styles.eyebrow}>
+                            {t('澳大焦點')}
+                            {dateLabel ? <Text style={{ fontWeight: '400', opacity: 0.85 }}>{` · ${dateLabel}`}</Text> : null}
+                        </Text>
+                        {saved && <PhosphorFeatureIcon name="bookmark" weight="fill" color={trueWhite} size={scale(13)} />}
+                    </View>
                     <View>
                         {title.length > 0 ? (
                             <Text

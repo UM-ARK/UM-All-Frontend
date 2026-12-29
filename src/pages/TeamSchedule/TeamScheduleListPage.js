@@ -96,7 +96,7 @@ const TeamScheduleListPage = ({ navigation }) => {
     );
 
     const showInitialLoading =
-        !isRefreshing && (status === 'loading' || status === 'idle') && events.length === 0;
+        (status === 'loading' || status === 'idle') && events.length === 0;
     const showFullError = status === 'error' && events.length === 0;
 
     const listTopPad = isLiquidGlassSupported
@@ -110,7 +110,7 @@ const TeamScheduleListPage = ({ navigation }) => {
     };
 
     // 初次載入也保留下拉刷新，避免 skeleton 期間無法重試
-    if (showInitialLoading || events.length === 0) {
+    if (events.length === 0) {
         return (
             <View
                 style={[styles.container, { backgroundColor: theme.bg_color }]}>

@@ -4,11 +4,13 @@ import { View, Dimensions, ScrollView, StyleSheet, Linking, Platform } from 'rea
 import Text from '../../../../components/AppText';
 import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
 import PageState from '../../../../components/PageState';
-import { getDeepLinkShareHeaderOptions } from '../../../../components/DeepLinkShareButton';
+import InlineRetry from '../../../../components/InlineRetry';
+import useCampusFavoriteHeader from '../components/useCampusFavoriteHeader';
 import { useAppShare } from '../../../../contexts/AppShareContext';
 import { useOpenAppLink } from '../../../../navigation/useOpenAppLink';
 import { ARK_UM_NEWS_SHARE_URL } from '../../../../utils/pathMap';
-import { loadSharedNews } from '../../../../utils/umPublicData';
+import { fetchUMPublicData, loadSharedNews } from '../../../../utils/umPublicData';
+import { syncCampusFavorites } from '../utils/campusFavorites';
 import { logToFirebase } from '../../../../utils/firebaseAnalytics';
 import { recordCampusRead } from '../../../../utils/campusSubscription';
 import { useTheme, themes, uiStyle, ThemeContext } from '../../../../components/ThemeContext';
@@ -136,19 +138,34 @@ const { width: PAGE_WIDTH } = Dimensions.get('window');
 
 const NewsDetail = ({ route, navigation }) => {
     const { t } = useTranslation();
-    const { newsId, data } = route.params || {};
+    const { data, fromCampusFavorites } = route.params || {};
+    const newsId = fromCampusFavorites ? data?._id : route.params?.newsId;
     const [loaded, setLoaded] = useState(null);
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         if (!newsId) {return;}
         let active = true;
-        const finish = article => {
-            if (active) {setLoaded({ newsId, article });}
+        const finish = (article, fallback) => {
+            if (active) {setLoaded({ newsId, article, fallback });}
         };
-        loadSharedNews(newsId).then(finish, () => finish(null));
+        if (fromCampusFavorites) {
+            // ARK 新聞只有列表接口。每次開啟都向後端確認最新一批，304 亦是有效回應。
+            fetchUMPublicData('news').then(({ items }) => {
+                const article = items.find(item => item._id === newsId);
+                if (article) {syncCampusFavorites({ news: [article] });}
+                finish(article || data, article ? null : 'missing');
+            }, () => finish(data, 'error'));
+        } else {
+            loadSharedNews(newsId).then(finish, () => finish(null));
+        }
         return () => { active = false; };
-    }, [newsId, attempt]);
+    }, [newsId, attempt, fromCampusFavorites, data]);
+
+    const retry = () => {
+        setLoaded(null);
+        setAttempt(value => value + 1);
+    };
 
     if (newsId && loaded?.newsId !== newsId) {
         return <PageState fullPage loading tone="orange" />;
@@ -162,17 +179,15 @@ const NewsDetail = ({ route, navigation }) => {
                 icon={CloudSlash}
                 title={t('新聞可能已下架，或網絡暫時無法連線。')}
                 actionLabel={t('重試')}
-                onAction={() => {
-                    setLoaded(null);
-                    setAttempt(value => value + 1);
-                }}
+                onAction={retry}
             />
         );
     }
-    return <NewsContent key={article._id} navigation={navigation} newsData={article} />;
+    return <NewsContent key={article._id} navigation={navigation} newsData={article}
+        fallback={fromCampusFavorites && loaded?.fallback} retry={retry} />;
 };
 
-const NewsContent = ({ newsData, navigation }) => {
+const NewsContent = ({ newsData, navigation, fallback, retry }) => {
     const { t, i18n } = useTranslation();
     const { openShare } = useAppShare();
     const openAppLink = useOpenAppLink(navigation);
@@ -374,21 +389,22 @@ const NewsContent = ({ newsData, navigation }) => {
 
     const shareLocale = LanguageMode[chooseMode].locale;
     const shareTitle = data[`title_${shareLocale}`] || t('澳大新聞');
+    const headerActions = useCampusFavoriteHeader('news', newsData);
     useLayoutEffect(() => {
         navigation.setOptions({
             headerTitle: t('澳大新聞'),
-            ...(/^[a-f\d]{24}$/i.test(newsData._id) ? getDeepLinkShareHeaderOptions({
+            ...headerActions({
                 accessibilityLabel: t('分享'),
-                onPress: () => openShare({
+                onPress: /^[a-f\d]{24}$/i.test(newsData._id) ? () => openShare({
                     title: shareTitle,
                     summary: data[`content_${shareLocale}`] || data.publishDate,
                     url: ARK_UM_NEWS_SHARE_URL(newsData._id),
                     originalUrl: getUmOriginalUrl(newsData, shareLocale),
-                }),
+                }) : undefined,
                 themeColor: black.main,
-            }) : {}),
+            }),
         });
-    }, [black.main, data, navigation, newsData, openShare, shareLocale, shareTitle, t]);
+    }, [black.main, data, headerActions, navigation, newsData, openShare, shareLocale, shareTitle, t]);
 
     // 判斷語言是否存在，更新 LanguageMode.available
     useEffect(() => {
@@ -533,6 +549,14 @@ const NewsContent = ({ newsData, navigation }) => {
                                 .format('YYYY/MM/DD')}
                         </Text>
                     </View>
+                    {fallback === 'error' ? (
+                        <InlineRetry style={{ marginTop: verticalScale(10) }} message={t('未能更新新聞，現顯示本機副本')}
+                            actionLabel={t('重試')} onRetry={retry} />
+                    ) : fallback === 'missing' ? (
+                        <Text style={[styles.date, { marginLeft: 0, marginTop: verticalScale(10) }]}>
+                            {t('這篇新聞已不在近期列表，現顯示本機副本')}
+                        </Text>
+                    ) : null}
                 </View>
 
                 {/* 正文 */}

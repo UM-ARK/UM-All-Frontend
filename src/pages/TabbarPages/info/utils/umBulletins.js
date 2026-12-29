@@ -122,6 +122,7 @@ const normalizeBulletin = raw => {
     }
     return {
         id,
+        ...(Array.isArray(raw.aliasIds) ? { aliasIds: raw.aliasIds.filter(value => Number.isSafeInteger(value) && value > 0) } : {}),
         audiences,
         titleZh: decodeHtmlEntities(toText(raw.chi_subject)),
         titleEn: decodeHtmlEntities(toText(raw.eng_subject)),

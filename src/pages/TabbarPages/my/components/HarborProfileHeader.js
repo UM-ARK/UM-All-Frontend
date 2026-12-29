@@ -223,10 +223,18 @@ function ChatAction({ busy, restricted, onPress }) {
 
 export default function HarborProfileHeader({
     user, username, source, miniFrame, isOwnProfile, scrollY, summaryVisible, badgesVisible,
-    onTopics, onBadges, onChat, openingChat, chatRestriction,
+    onTopics, onBadges, onChat, openingChat, chatRestriction, state,
 }) {
     const { theme } = useTheme();
     const { t } = useTranslation('my');
+    if (state) {
+        return (
+            <View style={[styles.hero, styles.stateHero, { backgroundColor: theme.white }]}>
+                <HarborCoast />
+                {state}
+            </View>
+        );
+    }
     const umer = user?.isUMer || user?.groups?.some(group =>
         String(group).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === 'umer',
     );
@@ -292,6 +300,7 @@ export default function HarborProfileHeader({
     );
 }
 
+const coastHeight = scale(132);
 const styles = StyleSheet.create({
     hero: {
         marginHorizontal: scale(-14),
@@ -300,7 +309,8 @@ const styles = StyleSheet.create({
         paddingBottom: scale(9),
         alignItems: 'center',
     },
-    coast: { position: 'absolute', top: 0, left: 0, right: 0, height: scale(132), overflow: 'hidden' },
+    stateHero: { paddingTop: coastHeight },
+    coast: { position: 'absolute', top: 0, left: 0, right: 0, height: coastHeight, overflow: 'hidden' },
     ship: { position: 'absolute', right: '10%', top: scale(43) },
     title: { flexDirection: 'row', alignItems: 'center', gap: scale(7), maxWidth: scale(180) },
     mini: { width: MINI_SIZE, height: MINI_SIZE, borderRadius: MINI_SIZE / 2 },

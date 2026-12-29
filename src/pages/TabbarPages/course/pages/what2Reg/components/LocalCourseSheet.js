@@ -96,17 +96,18 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
         sheet.current?.hide();
     }, [routed, onClose]);
 
-    const renderSheet = (content, sectionCount, sharePayload) => {
+    const renderSheet = (content, sectionCount, sharePayload, historyBack) => {
         // 其他入口沿用 LocalCourse 載入的目錄，不另行讀取或先彈半屏再跳高。
         if (sectionCount == null) {
             return <CourseSheetLoading onClose={onClose} />;
         }
         const compactSnap = (sectionCount === 2 ? 66 : 56) + (timetable ? 12 : 0);
-        const startExpanded = sectionCount >= 3 || sheetHeight * compactSnap / 100 < scale(320);
-        return renderPanel(content, compactSnap, startExpanded, sharePayload);
+        const startExpanded = sectionCount >= 3 || params.initialView === 'history' ||
+            sheetHeight * compactSnap / 100 < scale(320);
+        return renderPanel(content, compactSnap, startExpanded, sharePayload, historyBack);
     };
 
-    const renderPanel = (content, compactSnap, startExpanded, sharePayload) => (
+    const renderPanel = (content, compactSnap, startExpanded, sharePayload, historyBack) => (
         <ActionSheet
             ref={sheet}
             visible
@@ -154,13 +155,13 @@ export default function LocalCourseSheet({ params, navigation, onClose, isSplitP
                     paddingHorizontal: scale(12),
                     paddingVertical: scale(4),
                 }}>
-                    {sharePayload ? (
+                    {historyBack || (sharePayload ? (
                         <DeepLinkShareButton
                             accessibilityLabel={t('分享')}
                             themeColor={theme.themeColor}
                             onPress={() => afterClose(() => openShare(sharePayload))}
                         />
-                    ) : <View style={{ width: scale(36) }} />}
+                    ) : <View style={{ width: scale(36) }} />)}
                     <Text
                         style={{ ...uiStyle.defaultText, flex: 1, textAlign: 'center', color: theme.black.main, fontSize: scale(18), fontWeight: '700' }}
                         numberOfLines={1}>

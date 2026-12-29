@@ -6,6 +6,7 @@ import { getSchedulingDeviceId } from './scheduling/schedulingAuthStorage';
 import { getLocalStorage, setLocalStorageSilently } from './storageKits';
 import { requestSchedulingWithAuth } from './scheduling/schedulingApi';
 import { logToFirebase } from './firebaseAnalytics';
+import { noteReviewReading } from './storeReview';
 
 export const campusAvailable = Platform.OS !== 'web' &&
     process.env.EXPO_PUBLIC_CAMPUS_FEED_ENABLED === '1' &&
@@ -83,7 +84,10 @@ function saveReads() {
 export function isCampusCardRead(item) {
     const key = String(item?._id || '');
     const entry = reads.get(key);
-    if (!entry || entry.at <= Date.now() - retention) {return false;}
+    const cutoff = Date.now() - retention;
+    if (!entry || entry.at <= cutoff) {
+        return Boolean(item?.bulletin?.aliasIds?.some(id => reads.get(`um_bulletin:${id}`)?.at > cutoff));
+    }
     if (item.type !== 'HARBOR_TOPIC') {return true;}
     const floor = entry.floor;
     return !floor || floor >= Number(item.highest_post_number || Number(item.reply_count || 0) + 1);
@@ -190,6 +194,7 @@ export function useCampusPresence(status, user) {
 
 export function recordCampusRead(kind, id, postNumber) {
     if (!id) {return;}
+    if (kind !== 'harbor') noteReviewReading(kind);
     const key = kind === 'ark' ? String(id) : `${kind}:${id}`;
     const isFirstRead = !reads.has(key);
     remember(key, postNumber);

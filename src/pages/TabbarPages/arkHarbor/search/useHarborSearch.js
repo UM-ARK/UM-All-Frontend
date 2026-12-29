@@ -424,6 +424,7 @@ const useHarborSearch = ({initialQuery, onSearchStart}) => {
                         return false;
                     }
                     if (!append) {
+                        setError(null);
                         setCommittedQuery(userQuery);
                         const userCount = result.items.filter(item => item.kind === 'user').length;
                         const encyclopediaCategoryId = getHarborEncyclopediaCategoryId(categories);

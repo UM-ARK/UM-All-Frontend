@@ -6,15 +6,18 @@ import ContentListPressable from './ContentListPressable';
 import { uiStyle, useTheme } from '../../../../components/ThemeContext';
 import { useCampusCardRead } from '../../../../utils/campusSubscription';
 import {
+    formatAgendaDate,
     formatAgendaDateRange,
     readEventDetailText,
 } from '../utils/umEventAgenda';
 import { pickDisplayedTitles } from '../utils/umOpenDataSearch';
 import { navigateAfterDismissingModals } from '../../../../navigation/modalNavigation';
 import SearchHighlightText from './SearchHighlightText';
+import PhosphorFeatureIcon from '../home/search/components/PhosphorFeatureIcon';
 
 import { NavigationContext } from '@react-navigation/native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { moderateScale, scale } from 'react-native-size-matters';
 
 const TIME_COLUMN_WIDTH = scale(48);
@@ -67,9 +70,24 @@ const styles = StyleSheet.create({
     timePlaceholder: {
         opacity: 0,
     },
+    longDate: {
+        fontSize: scale(11),
+    },
+    fullDate: {
+        fontSize: scale(10),
+    },
+    title: {
+        ...uiStyle.defaultText,
+        fontSize: moderateScale(15),
+        lineHeight: moderateScale(21),
+        fontWeight: '600',
+    },
     image: {
         width: '100%',
         height: '100%',
+    },
+    imageError: {
+        opacity: 0.3,
     },
     compactRow: {
         paddingVertical: scale(8),
@@ -91,16 +109,22 @@ const EventAgendaRow = ({
     timeEnd = null,
     dateFrom = '',
     dateTo = '',
+    longRunning = false,
+    ongoing = false,
+    ended = false,
     dimmed = false,
     compact = false,
     language = 'tc',
     searchQuery = '',
     onSearchResultPress,
+    onShowMenu,
+    saved = false,
     arkEventId = null,
     discussion = null,
 }) => {
     const navigation = useContext(NavigationContext);
     const { theme } = useTheme();
+    const { t } = useTranslation('common');
     const { black, themeColor, accentForeground, imagePlaceholder, bg_color } = theme;
     const [imageError, setImageError] = useState(false);
 
@@ -121,17 +145,22 @@ const EventAgendaRow = ({
         () => ({ color: themeColor, fontWeight: '700' }),
         [themeColor],
     );
+    const hasHours = Boolean(timeStart && timeEnd && (timeStart !== '00:00' || timeEnd !== '00:00'));
+    const useDateColumn = ongoing || (longRunning && (ended || !hasHours));
     const meta = useMemo(() => {
         const range = formatAgendaDateRange(dateFrom, dateTo, language);
         const venue = readEventDetailText(event?.details, language, 'venues');
         const organiser = readEventDetailText(event?.details, language, 'organizedBys');
-        return [range, venue, organiser].filter(Boolean).join(' · ');
-    }, [dateFrom, dateTo, event?.details, language]);
+        const hours = useDateColumn && hasHours ? `${timeStart}–${timeEnd}` : '';
+        return [range, hours, venue, organiser].filter(Boolean).join(' · ');
+    }, [dateFrom, dateTo, event?.details, hasHours, language, timeStart, timeEnd, useDateColumn]);
+    const primary = useDateColumn ? (ended ? t('已結束') : t('至')) : timeStart;
+    const secondary = useDateColumn ? formatAgendaDate(dateTo, language) : timeEnd;
 
     const isRead = useCampusCardRead(arkEventId ? { _id: `um:${arkEventId}` } : null);
     const titleColor = dimmed || isRead ? black.third : black.second;
     const timeColor = dimmed ? black.third : accentForeground;
-    const endColor = timeStart || dimmed ? black.third : accentForeground;
+    const endColor = useDateColumn ? timeColor : timeStart || dimmed ? black.third : accentForeground;
 
     const handlePress = useCallback(() => {
         onSearchResultPress?.(searchQuery);
@@ -153,18 +182,23 @@ const EventAgendaRow = ({
             index={index}
             active={active}
             accessibilityRole="button"
-            accessibilityLabel={[timeStart, timeEnd, title, meta].filter(Boolean).join(' ')}
+            accessibilityLabel={[primary, secondary, title, meta, saved && t('已收藏')].filter(Boolean).join(' ')}
+            accessibilityHint={onShowMenu ? t('長按顯示更多操作') : undefined}
             style={[agendaRowStyles.row, compact && styles.compactRow]}
+            onLongPress={onShowMenu ? () => onShowMenu({ kind: 'event', item: event, arkEventId }) : undefined}
             onPress={handlePress}>
             <View style={agendaRowStyles.timeColumn}>
-                {timeEnd && !timeStart ? (
-                    <Text style={[styles.timeStart, styles.timePlaceholder]}>{timeEnd}</Text>
+                {primary || secondary ? (
+                    <Text numberOfLines={1} adjustsFontSizeToFit
+                        style={[styles.timeStart, { color: timeColor }, !primary && styles.timePlaceholder]}>
+                        {primary || secondary}
+                    </Text>
                 ) : null}
-                {timeStart ? (
-                    <Text style={[styles.timeStart, { color: timeColor }]}>{timeStart}</Text>
-                ) : null}
-                {timeEnd ? (
-                    <Text style={[styles.timeEnd, { color: endColor }]}>{timeEnd}</Text>
+                {secondary ? (
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={[
+                        styles.timeEnd, { color: endColor }, longRunning && styles.longDate,
+                        longRunning && language !== 'en' && secondary.length === 6 && styles.fullDate,
+                    ]}>{secondary}</Text>
                 ) : null}
             </View>
             <View style={[agendaRowStyles.textColumn, compact && styles.compactTextColumn]}>
@@ -174,13 +208,7 @@ const EventAgendaRow = ({
                         query={searchQuery}
                         highlightStyle={highlightStyle}
                         numberOfLines={2}
-                        style={{
-                            ...uiStyle.defaultText,
-                            color: titleColor,
-                            fontSize: moderateScale(15),
-                            lineHeight: moderateScale(21),
-                            fontWeight: '600',
-                        }}
+                        style={[styles.title, { color: titleColor }]}
                     />
                 )}
                 {alternateTitle.length > 0 && (
@@ -199,7 +227,7 @@ const EventAgendaRow = ({
                 )}
                 {meta.length > 0 && (
                     <Text
-                        numberOfLines={1}
+                        numberOfLines={longRunning ? 2 : 1}
                         style={{
                             ...uiStyle.defaultText,
                             color: black.third,
@@ -210,11 +238,14 @@ const EventAgendaRow = ({
                     </Text>
                 )}
             </View>
+            {saved && (
+                <PhosphorFeatureIcon name="bookmark" weight="fill" color={accentForeground} size={moderateScale(15)} />
+            )}
             {thumbnailUri ? (
                 <View style={[agendaRowStyles.thumbnail, compact && styles.compactThumbnail, { backgroundColor: bg_color }]}>
                     <Image
                         source={{ uri: thumbnailUri }}
-                        style={[styles.image, imageError && { opacity: 0.3 }]}
+                        style={[styles.image, imageError && styles.imageError]}
                         contentFit="cover"
                         recyclingKey={thumbnailUri}
                         placeholder={imagePlaceholder}

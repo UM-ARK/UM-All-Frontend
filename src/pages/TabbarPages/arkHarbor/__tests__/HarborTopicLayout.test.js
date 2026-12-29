@@ -4,6 +4,7 @@ import {StyleSheet, useWindowDimensions} from 'react-native';
 
 import HarborTopicList from '../components/HarborTopicList';
 import HarborSearchResults from '../search/HarborSearchResults';
+import {fetchHarborQueryCache, invalidateHarborQueryCache} from '../../../../utils/harbor/harborQueryCache';
 
 const {createRoot} = require(require.resolve('test-renderer', {
     paths: [dirname(require.resolve('jest-expo/package.json'))],
@@ -53,11 +54,13 @@ jest.mock('../../../../contexts/HarborSessionContext', () => ({
 jest.mock('../../../../utils/contentStats', () => ({usePublicTopicStats: () => ({onTopicClick: jest.fn()})}));
 jest.mock('../../../../utils/firebaseAnalytics', () => ({}));
 jest.mock('../../../../utils/pathMap', () => ({}));
-jest.mock('../../../../utils/harbor/harborAnalytics', () => ({}));
+jest.mock('../../../../utils/harbor/harborAnalytics', () => ({logHarborOperation: jest.fn()}));
 jest.mock('../../../../utils/harbor/harborApi', () => ({}));
 jest.mock('../../../../utils/harbor/harborChat', () => ({formatHarborChatListTime: () => ''}));
 jest.mock('../../../../utils/harbor/harborManualUnread', () => ({useManualUnread: () => null}));
 jest.mock('../../../../utils/harbor/harborQueryCache', () => ({
+    fetchHarborQueryCache: jest.fn(),
+    invalidateHarborQueryCache: jest.fn(),
     setHarborQueryNamespaceLimit: jest.fn(),
     readHarborQueryCache: () => ({items: mockTopics, hasMore: false}),
 }));
@@ -93,6 +96,8 @@ let root;
 
 beforeEach(() => {
     global.IS_REACT_ACT_ENVIRONMENT = true;
+    fetchHarborQueryCache.mockReset();
+    invalidateHarborQueryCache.mockClear();
     root = createRoot();
 });
 
@@ -186,4 +191,100 @@ it('同一寬屏實際排成雙欄瀑布流時，保留獨立圓角卡片', asyn
     });
     expect(StyleSheet.flatten(topicButton().style).borderRadius).toBeGreaterThan(0);
     expect(separators()).toHaveLength(0);
+});
+
+describe('論壇首頁角標', () => {
+    const newTopic = {id: 3, title: '新帖', createdAt: '2026-07-31T09:00:00Z'};
+    const showLatest = (forumBadge, isActive = true) => act(async () => {
+        root.render(
+            <HarborTopicList
+                source={{view: 'latest'}}
+                preserveItemsUntilRefresh
+                isActive={isActive}
+                forumBadge={forumBadge}
+            />,
+        );
+    });
+
+    beforeEach(() => {
+        useWindowDimensions.mockReturnValue({width: 390, height: 844});
+    });
+
+    it('有快取時仍刷新，訪客看見對應新帖的紅點後才確認角標', async () => {
+        const badge = {pending: true, guestTopicIds: [3], onLatestLoaded: jest.fn()};
+        let finish;
+        fetchHarborQueryCache.mockReturnValueOnce(new Promise(resolve => {finish = resolve;}));
+        await showLatest(badge, false);
+        expect(fetchHarborQueryCache).not.toHaveBeenCalled();
+        await showLatest(badge);
+        expect(invalidateHarborQueryCache).toHaveBeenCalledWith(
+            ['topic-list', 'latest::::', 1], {cancelInFlight: true},
+        );
+        expect(fetchHarborQueryCache).toHaveBeenCalledWith(
+            ['topic-list', 'latest::::', 1], expect.any(Function), expect.objectContaining({force: true}),
+        );
+        expect(badge.onLatestLoaded).not.toHaveBeenCalled();
+        await act(async () => finish({items: [newTopic], hasMore: false}));
+        expect(badge.onLatestLoaded).toHaveBeenCalledWith([{...newTopic, isNew: true}]);
+        await showLatest({...badge, pending: false, guestTopicIds: []});
+        expect(root.container.queryAll(node => node.props?.accessibilityLabel === '新話題')).toHaveLength(1);
+        expect(fetchHarborQueryCache).toHaveBeenCalledTimes(1);
+    });
+
+    it('先從首頁看過的帖子不再亮點，其他新帖和未讀回覆仍保留', async () => {
+        const badge = {pending: true, readTopicIds: [3, 5], onLatestLoaded: jest.fn()};
+        fetchHarborQueryCache.mockResolvedValueOnce({
+            items: [
+                {...newTopic, isNew: true},
+                {id: 4, title: '另一篇', isNew: true},
+                {id: 5, title: '有回覆', isNew: true, unreadCount: 2},
+            ],
+            hasMore: false,
+        });
+        await showLatest(badge);
+        expect(badge.onLatestLoaded).toHaveBeenCalledWith([
+            {...newTopic, isNew: false},
+            {id: 4, title: '另一篇', isNew: true},
+            {id: 5, title: '有回覆', isNew: false, unreadCount: 2},
+        ]);
+        expect(root.container.queryAll(node => node.props?.accessibilityLabel === '新話題')).toHaveLength(1);
+    });
+
+    it('刷新失敗保留角標，再次點擊論壇成功後才確認', async () => {
+        const badge = {pending: true, onLatestLoaded: jest.fn()};
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            fetchHarborQueryCache.mockRejectedValueOnce(new Error('offline'));
+            await showLatest(badge);
+            expect(badge.onLatestLoaded).not.toHaveBeenCalled();
+            fetchHarborQueryCache.mockResolvedValueOnce({items: [newTopic], hasMore: false});
+            await showLatest({...badge, press: 2});
+            expect(badge.onLatestLoaded).toHaveBeenCalledTimes(1);
+            expect(badge.onLatestLoaded).toHaveBeenCalledWith([newTopic]);
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it('離開最新分頁後的回應不能清零，返回時舊請求也不能覆蓋新列表', async () => {
+        const badge = {pending: true, onLatestLoaded: jest.fn()};
+        let finishHidden;
+        let finishOld;
+        fetchHarborQueryCache
+            .mockReturnValueOnce(new Promise(resolve => {finishHidden = resolve;}))
+            .mockReturnValueOnce(new Promise(resolve => {finishOld = resolve;}))
+            .mockResolvedValueOnce({items: [newTopic], hasMore: false});
+        await showLatest(badge);
+        await showLatest(badge, false);
+        await act(async () => finishHidden({items: mockTopics, hasMore: false}));
+        expect(badge.onLatestLoaded).not.toHaveBeenCalled();
+        await showLatest(badge);
+        await showLatest({...badge, press: 2});
+        await act(async () => finishOld({items: mockTopics, hasMore: false}));
+        expect(badge.onLatestLoaded).toHaveBeenCalledTimes(1);
+        expect(badge.onLatestLoaded).toHaveBeenCalledWith([newTopic]);
+        expect(root.container.queryAll(node =>
+            node.props?.accessibilityRole === 'button' && node.props.accessibilityLabel?.includes('新帖'),
+        )).toHaveLength(1);
+    });
 });

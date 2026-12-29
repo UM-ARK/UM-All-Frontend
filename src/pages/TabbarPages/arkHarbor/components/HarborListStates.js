@@ -60,6 +60,7 @@ export const HarborFullState = ({
     actionDisabled = false,
     busy = false,
     chat = false,
+    bubble = false,
     fillList = false,
     secondaryLabel,
     onSecondaryAction,
@@ -81,9 +82,9 @@ export const HarborFullState = ({
     return (
         <View style={[styles.fullState, listSpace, compact && styles.compactState, style]}>
             <HarborBubbleFrame
-                backgroundColor={inline ? 'transparent' : theme.white}
+                backgroundColor={bubble ? theme.white : 'transparent'}
                 showTail={false}
-                style={[styles.stateBubble, inline ? styles.inlineState : theme.viewShadow]}>
+                style={[styles.stateBubble, bubble && theme.viewShadow, inline && styles.inlineState]}>
                 {loading ? (
                     <ActivityIndicator color={accent} />
                 ) : illustration || (icon ? (
@@ -111,8 +112,8 @@ export const HarborFullState = ({
                         onPress={onAction}
                         disabled={actionDisabled}
                         busy={busy}
-                        compact={compact}
-                        style={[styles.stateButton, chat && { backgroundColor: theme.harborChat.action }]}
+                        compact={compact || !bubble}
+                        style={[styles.stateButton, !bubble && styles.plainButton, chat && { backgroundColor: theme.harborChat.action }]}
                     />
                 ) : null}
                 {secondaryLabel && onSecondaryAction ? (
@@ -120,8 +121,8 @@ export const HarborFullState = ({
                         label={secondaryLabel}
                         onPress={onSecondaryAction}
                         variant="tonal"
-                        compact={compact}
-                        style={styles.secondaryButton}
+                        compact={compact || !bubble}
+                        style={[styles.secondaryButton, !bubble && styles.plainButton]}
                     />
                 ) : null}
             </HarborBubbleFrame>
@@ -199,6 +200,12 @@ const styles = StyleSheet.create({
     secondaryButton: {
         alignSelf: 'stretch',
         marginTop: scale(8),
+    },
+    plainButton: {
+        alignSelf: 'center',
+        minWidth: scale(136),
+        maxWidth: '100%',
+        paddingHorizontal: scale(18),
     },
     inlineRetry: {
         marginHorizontal: scale(14),
