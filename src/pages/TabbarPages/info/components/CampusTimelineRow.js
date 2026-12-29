@@ -59,7 +59,7 @@ const CampusTimelineRow = ({
 
     const isRead = useCampusCardRead(
         isBulletin && item?.id != null
-            ? { _id: `um_bulletin:${item.id}` }
+            ? { _id: `um_bulletin:${item.id}`, bulletin: item }
             : isNews && item?._id
                 ? { _id: `news:${item._id}` }
                 : null,

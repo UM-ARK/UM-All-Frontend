@@ -769,7 +769,7 @@ const SearchScreen = ({ navigation, searchQuery, onSelectQuery, submitRef, activ
             : isEvent && (item.um_event
                 ? `um:${item.ark_event_id}`
                 : item.activity?._id || item.activity_id || item.id);
-        const isRead = readKey && isCampusCardRead({ _id: readKey });
+        const isRead = readKey && isCampusCardRead({ _id: readKey, bulletin: isBulletin ? item : undefined });
         const open = isEvent
             ? openCampusEvent
             : isOrganization

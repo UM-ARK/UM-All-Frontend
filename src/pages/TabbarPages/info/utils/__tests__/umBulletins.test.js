@@ -229,6 +229,23 @@ describe('umBulletins', () => {
         expect(global.fetch.mock.calls[0][0]).toBe('http://localhost:8019/api/v2/um-events/bulletins/?fresh=1');
     });
 
+    test('合併公告保留舊編號，學生及教職員共用同一則快取', async () => {
+        global.fetch.mockResolvedValue({
+            ...await jsonResponse([rawBulletin({
+                id: 567163,
+                aliasIds: [567430],
+                'bulletin-board': ['Student bulletin board', 'Staff bulletin board'],
+            })]),
+            headers: { get: () => '"merged"' },
+        });
+        const items = await umBulletins.loadBulletins({ audience: 'student' });
+        expect(items).toEqual([expect.objectContaining({
+            id: 567163, aliasIds: [567430], audiences: ['student', 'staff'],
+        })]);
+        await expect(umBulletins.readCachedBulletins({ audience: 'staff' })).resolves.toEqual(items);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
     test('請求超時會中止並報錯', async () => {
         jest.useFakeTimers();
         let signal;
