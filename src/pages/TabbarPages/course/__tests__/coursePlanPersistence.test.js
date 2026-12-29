@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-simple-toast';
 
 import { CoursePlanProvider, useCoursePlan } from '../context/CoursePlanContext';
+import { loadCourseOfferings } from '../../../../utils/courseOfferings';
 import { importTimetable } from '../pages/courseSim/utils/importTimetable';
 import {
     getCoursePlanBackupStorageKey,
@@ -39,6 +40,12 @@ const slot = { Day: 'MON', 'Time From': '09:00', 'Time To': '10:00', 'Credit Uni
 jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn() }));
 jest.mock('react-native-simple-toast', () => ({ show: jest.fn() }));
 jest.mock('i18next', () => ({ t: key => key }));
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
+jest.mock('../../../../utils/courseOfferings', () => ({
+    getBundledCourseOfferings: () => ({}),
+    loadCourseOfferings: jest.fn(async () => ({})),
+    getCourseOfferingsRefreshDelay: () => 0,
+}));
 jest.mock('../../../../contexts/ProgrammeLevelContext', () => ({
     useProgrammeLevel: () => ({ programmeLevel: 'undergraduate' }),
 }));
@@ -63,6 +70,17 @@ async function openPlan() {
     root = createRoot();
     await act(async () => root.render(<CoursePlanProvider><Consumer /></CoursePlanProvider>));
 }
+
+test('選課容器共用開課索引，手動更新時一併重新查詢', async () => {
+    const index = { periods: ['2018-1'] };
+    loadCourseOfferings.mockResolvedValueOnce(index);
+    mockData.refreshCourseData = jest.fn(async () => true);
+    await openPlan();
+    expect(plan.offeringIndex).toBe(index);
+    expect(loadCourseOfferings).toHaveBeenCalledTimes(1);
+    await act(async () => expect(plan.refreshCourseData({ force: true })).resolves.toBe(true));
+    expect(loadCourseOfferings).toHaveBeenLastCalledWith(s2, expect.any(Function), true);
+});
 
 beforeEach(() => {
     jest.clearAllMocks();

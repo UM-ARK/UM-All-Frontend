@@ -6,6 +6,7 @@ import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from 'i18next';
 import { Calendar } from 'phosphor-react-native/src/icons/Calendar';
+import { CaretLeft } from 'phosphor-react-native/src/icons/CaretLeft';
 import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
 
 import Text from '../../../../../../components/AppText';
@@ -28,6 +29,12 @@ import {
 import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import CoursePlanContext from '../../../context/CoursePlanContext';
+import { useLocalCourseInspector } from '../../../context/LocalCourseInspectorContext';
+import CourseOfferingPill from '../../../components/CourseOfferingPill';
+import CourseOfferingHistory from '../../../components/CourseOfferingHistory';
+import useCourseOfferings from '../../../hooks/useCourseOfferings';
+import { openAliasReviews, openLocalCourse } from '../../../utils/courseInfoMenu';
+import { getCourseOfferingHistory } from '../../../../../../utils/courseOfferings';
 import { hasTimetableSlot, resolveCoursePlan } from '../../../utils/resolveCoursePlan';
 import { getConflictLabels } from '../../courseSim/utils/manualCourseResults';
 import { isLiquidGlassSupported } from '../../../../../../utils/glassEffect';
@@ -35,6 +42,7 @@ import {
     getCourseCatalogs,
     getHistoricalCourseCatalog,
     getPostgraduateCatalog,
+    getRecentCoursePeriods,
     getUnclassifiedCourseReference,
 } from '../../../../../../utils/checkCoursesKits';
 import { getLocalStorage } from '../../../../../../utils/storageKits';
@@ -146,7 +154,8 @@ const LocalCourse = (props) => {
     } = theme;
     const insets = useSafeAreaInsets();
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
-    const { navigation, embedded = false, onClose, afterClose, renderSheet, timetable, onShareReady } = props;
+    const { navigation, embedded = false, onClose, afterClose, renderSheet, timetable, onHeaderReady } = props;
+    const inspector = useLocalCourseInspector();
     const overlayHeaderHeight = embedded || !isLiquidGlassSupported
         ? 0
         : headerHeight;
@@ -158,6 +167,19 @@ const LocalCourse = (props) => {
 
     // 狀態管理
     const routeParams = props.route.params;
+    const [showHistory, setShowHistory] = useState(routeParams?.initialView === 'history');
+    const openHistory = useCallback(() => setShowHistory(true), []);
+    const historyBack = useMemo(() => showHistory ? (
+        <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={t('返回', { ns: 'timetable' })}
+            hitSlop={scale(6)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: scale(2) }}
+            onPress={() => setShowHistory(false)}>
+            {embedded ? <CaretLeft size={scale(15)} color={themeColor} weight="regular" /> : null}
+            <Text style={[uiStyle.defaultText, { color: themeColor, fontSize: scale(14) }]}>{t('返回', { ns: 'timetable' })}</Text>
+        </ScalePressable>
+    ) : null, [embedded, showHistory, themeColor]);
     const entrySource = ['study_plan', 'course_search'].includes(routeParams?.entrySource)
         ? routeParams.entrySource : undefined;
     const selectedProgrammeLevel = isProgrammeLevel(routeParams?.programmeLevel)
@@ -231,6 +253,35 @@ const LocalCourse = (props) => {
             String(itm['Course Code'] || '').trim().toUpperCase() === courseCode,
         ) || null;
     }, [isLoading, courseInfo, courseCode, historicalPeriod, localPreenrollCatalog, selectedProgrammeLevel]);
+    const targetCatalog = preenrollCourseInfo ? localPreenrollCatalog : localAdddropCatalog;
+    const sharedPeriod = shareCatalog && !preenrollCourseInfo ? plan.activeCoursePeriod : null;
+    const period = useMemo(() => {
+        if (historicalPeriod) return historicalPeriod;
+        if (isLoading) return null;
+        return sharedPeriod ?? getRecentCoursePeriods(targetCatalog)[0];
+    }, [historicalPeriod, isLoading, sharedPeriod, targetCatalog]);
+    const { offeringIndex } = useCourseOfferings(period, plan?.offeringIndex);
+    const history = useMemo(() => getCourseOfferingHistory(offeringIndex, selectedProgrammeLevel, courseCode, period),
+        [offeringIndex, selectedProgrammeLevel, courseCode, period]);
+    const offeringHistoryHandler = period ? openHistory : undefined;
+    const offeringPill = period ? (
+        <CourseOfferingPill code={courseCode} period={period} history={history} onPress={openHistory} />
+    ) : null;
+    const selectOffering = id => {
+        if (id === 'selected') {
+            setShowHistory(false);
+            return;
+        }
+        const match = history.periods.find(item => item.id === id);
+        if (!match) return;
+        const { courseCode: code, ...past } = match;
+        const open = () => openLocalCourse({
+            navigation, inspector,
+            params: { courseCode: code, programmeLevel: selectedProgrammeLevel, historicalPeriod: past, referenceOnly: true, entrySource },
+        });
+        if (afterClose) afterClose(open);
+        else open();
+    };
     const relateSectionObj = useMemo(() => (
         relateList.length ? groupBy(relateList, 'Section') : null
     ), [relateList]);
@@ -342,7 +393,7 @@ const LocalCourse = (props) => {
             return () => {
                 cancelled = true;
             };
-        }, [courseCode, planStorageKey, referenceOnly, sharePlan]),
+        }, [planStorageKey, referenceOnly, sharePlan]),
     );
 
     const selectedSectionSummary = useMemo(
@@ -373,20 +424,20 @@ const LocalCourse = (props) => {
         };
     }, [courseCode, courseInfo, preenrollCourseInfo]);
     useLayoutEffect(() => {
-        onShareReady?.(sharePayload);
-    }, [onShareReady, sharePayload]);
+        onHeaderReady?.({ sharePayload, historyBack });
+    }, [onHeaderReady, sharePayload, historyBack]);
 
     useLayoutEffect(() => {
         if (embedded || !courseCode) {return;}
         navigation.setOptions({
             headerTitle: courseCode,
-            ...(sharePayload ? getDeepLinkShareHeaderOptions({
+            ...(historyBack ? { headerRight: () => historyBack, unstable_headerRightItems: undefined } : sharePayload ? getDeepLinkShareHeaderOptions({
                 accessibilityLabel: t('分享'),
                 onPress: () => openShare(sharePayload),
                 themeColor: black.main,
             }) : { headerRight: undefined, unstable_headerRightItems: undefined }),
         });
-    }, [black.main, courseCode, embedded, navigation, openShare, sharePayload]);
+    }, [black.main, courseCode, embedded, navigation, openShare, sharePayload, historyBack]);
 
     useEffect(() => {
         // 課格來自已載入的學期目錄，直接沿用，避免再請求歷史課表。
@@ -540,6 +591,7 @@ const LocalCourse = (props) => {
                                     referenceOnly={referenceOnly}
                                     paneWidth={paneWidth}
                                     stayInPlace={embedded}
+                                    onOpenOfferingHistory={offeringHistoryHandler}
                                     onMenuOpen={() => logSectionView(itm, 'section_menu')}
                                     highlightStatus={
                                         sectionStatuses[itm] ||
@@ -588,6 +640,7 @@ const LocalCourse = (props) => {
                                             teacherName={teacherName}
                                             paneWidth={paneWidth}
                                             stayInPlace={embedded}
+                                            onOpenOfferingHistory={offeringHistoryHandler}
                                             onMenuOpen={() => logSectionView(itm, 'teacher_menu')}
                                             highlightStatus={
                                                 sectionStatuses[itm] ||
@@ -681,6 +734,7 @@ const LocalCourse = (props) => {
                                 {offering}
                             </Text>
                         ) : null}
+                        {offeringPill}
                         {quickActions}
                         {timetable ? timetable.renderActions(afterClose) : selectedSections.length > 0 ? (
                             <Text style={{ ...uiStyle.defaultText, marginTop: scale(8), fontSize: scale(11), color: themeColor, textAlign: 'center' }}>
@@ -723,6 +777,7 @@ const LocalCourse = (props) => {
                                 referenceOnly={referenceOnly}
                                 stayInPlace
                                 afterClose={afterClose}
+                                onOpenOfferingHistory={offeringHistoryHandler}
                                 onMenuOpen={() => logSectionView(item.section, byTeacher ? 'teacher_menu' : 'section_menu')}
                                 highlightStatus={sectionStatuses[item.section]}
                                 isSelected={selectedSections.includes(item.section)}
@@ -755,6 +810,18 @@ const LocalCourse = (props) => {
                     referenceOnly={referenceOnly}
                     sectionCount={routeParams?.sectionCount}
                     topInset={overlayHeaderHeight}
+                />
+            ) : showHistory ? (
+                <CourseOfferingHistory
+                    code={courseCode}
+                    history={history}
+                    index={offeringIndex}
+                    period={period}
+                    selectedCode={courseInfo || preenrollCourseInfo ? courseCode : null}
+                    renderScrollComponent={afterClose ? SheetScrollView : undefined}
+                    contentContainerStyle={{ paddingTop: overlayHeaderHeight + scale(10), paddingBottom: bottomInset + scale(16) }}
+                    onSelect={selectOffering}
+                    onOpenAlias={alias => afterClose ? afterClose(() => openAliasReviews(alias)) : openAliasReviews(alias)}
                 />
             ) : historicalPeriod && !relateList.length ? (
                 <DetailScrollView
@@ -800,6 +867,7 @@ const LocalCourse = (props) => {
                         </Text>
                     </View>
 
+                    {offeringPill}
                     <View
                         style={{
                             alignSelf: 'center',
@@ -1005,6 +1073,7 @@ const LocalCourse = (props) => {
                             {'Course Type' in courseInfo && courseInfo['Course Type'].length > 0 && (
                                 <Text style={{ ...uiStyle.defaultText, fontSize: scale(10), color: black.third }}>{courseInfo['Course Type']}</Text>
                             )}
+                            {offeringPill}
                         </View>
                     ) : null}
 
@@ -1060,7 +1129,7 @@ const LocalCourse = (props) => {
     } else if (preenrollCourseInfo || (historicalPeriod && (!isLoading || historyAttempt > 0) && !relateList.length)) {
         sectionCount = 0;
     }
-    return renderSheet(content, sectionCount, sharePayload);
+    return renderSheet(content, sectionCount, sharePayload, historyBack);
 };
 
 export default LocalCourse;

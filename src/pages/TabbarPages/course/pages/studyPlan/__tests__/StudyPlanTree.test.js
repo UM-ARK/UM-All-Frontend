@@ -2,10 +2,11 @@ import { dirname } from 'node:path';
 import React, { act } from 'react';
 
 import { getBundledCourseOfferings, loadCourseOfferings } from '../../../../../../utils/courseOfferings';
+import { openLink } from '../../../../../../utils/browser';
 import { openLocalCourse, handleCourseInfoMenuAction } from '../../../utils/courseInfoMenu';
 import StudyPlanTree from '../StudyPlanTree';
-import useStudyPlanOfferings from '../useStudyPlanOfferings';
-import { alignStudyPlanCredits } from '../studyPlanCourseCodes';
+import useCourseOfferings from '../../../hooks/useCourseOfferings';
+import { alignStudyPlanCredits, getStudyPlanHistoryPeriod } from '../studyPlanCourseCodes';
 import { getStudyPlanProgress } from '../studyPlanProgress';
 
 const { createRoot } = require(require.resolve('test-renderer', {
@@ -24,7 +25,11 @@ jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({}),
 }));
 jest.mock('@shopify/flash-list', () => ({
-    FlashList: ({ data, renderItem }) => {
+    FlashList: ({ data, renderItem, ListHeaderComponent }) => {
+        if (data[0]?.cells) {
+            return [ListHeaderComponent, ...data.map(item => renderItem({ item }))].map((element, key) =>
+                jest.requireActual('react').cloneElement(element, { key }));
+        }
         mockRows = data;
         return data.map(item => jest.requireActual('react').cloneElement(renderItem({ item }), { key: item.path }));
     },
@@ -77,7 +82,7 @@ jest.mock('../../../../../../utils/trigger', () => ({ trigger: jest.fn() }));
 jest.mock('../../../../../../utils/firebaseAnalytics', () => ({ logToFirebase: jest.fn() }));
 jest.mock('../../../../../../utils/checkCoursesKits', () => ({ getBundledCourseOfferings: jest.fn() }));
 jest.mock('../../../../../../utils/storageKits', () => ({}));
-jest.mock('../../../../../../utils/pathMap', () => ({}));
+jest.mock('../../../../../../utils/pathMap', () => ({ WHAT_2_REG: 'https://umeh.top' }));
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('../../../../../../utils/courseOfferings', () => {
     const actual = jest.requireActual('../../../../../../utils/courseOfferings');
@@ -85,10 +90,9 @@ jest.mock('../../../../../../utils/courseOfferings', () => {
 });
 jest.mock('../../../context/CoursePlanContext', () => ({ useCoursePlan: () => mockCoursePlan }));
 jest.mock('../../../context/LocalCourseInspectorContext', () => ({ useLocalCourseInspector: () => null }));
+jest.mock('../../../../../../utils/browser', () => ({ openLink: jest.fn() }));
 jest.mock('../../../utils/courseInfoMenu', () => ({
-    getCourseInfoMenuActions: ({ includeSection, previousSemester }) => includeSection
-        ? [{ id: previousSemester ? 'previous-section' : 'section' }]
-        : [],
+    ...jest.requireActual('../../../utils/courseInfoMenu'),
     handleCourseInfoMenuAction: jest.fn(),
     openLocalCourse: jest.fn(),
 }));
@@ -115,7 +119,8 @@ let onToggle;
 
 function Tree({ selectedCodes = new Set(), currentCodes = new Set() }) {
     const { programmeLevel, planCredits } = mockCoursePlan;
-    const { offeringIndex, historyPeriod } = useStudyPlanOfferings(mockCoursePlan);
+    const historyPeriod = getStudyPlanHistoryPeriod(mockCoursePlan);
+    const { offeringIndex } = useCourseOfferings(historyPeriod);
     const alignedCredits = alignStudyPlanCredits(plan, selectedCodes, planCredits, offeringIndex, programmeLevel);
     return <StudyPlanTree plan={plan} selectedCodes={selectedCodes} currentCodes={currentCodes}
         alignedCredits={alignedCredits} offeringIndex={offeringIndex} historyPeriod={historyPeriod} onToggle={onToggle} />;
@@ -125,7 +130,8 @@ const mount = () => act(async () => {
     root.render(<Tree />);
 });
 const label = code => mockMenus.get(code).children.props.accessibilityLabel;
-const actions = code => mockMenus.get(code).actions.map(action => action.id);
+const actions = code => mockMenus.get(code).actions.map(action => action.id)
+    .filter(id => ['section', 'previous-section', 'offering-history'].includes(id));
 const pressMenu = (code, action) => act(async () => {
     mockMenus.get(code).onPressAction({ nativeEvent: { event: action } });
 });
@@ -171,7 +177,7 @@ test('上課時段改變時沿用已攤開的列，切換篩選後重新計算',
 test('本學期開課優先，簡短標籤保留上學期實際課號的班別入口', async () => {
     await mount();
 
-    expect(loadCourseOfferings).toHaveBeenCalledWith(current, expect.any(Function));
+    expect(loadCourseOfferings).toHaveBeenCalledWith(current, expect.any(Function), false);
     expect(label('COMP1000')).toBe('COMP1000 · 開課');
     expect(label('COMP2000')).toBe('COMP2000 · 不定期');
     expect(label('COMP3000')).toBe('COMP3000 · 多年未開');
@@ -238,6 +244,17 @@ test('新舊課號同時排課只計一次，已勾選的舊課號不再抵扣�
     expect(alignStudyPlanCredits(source, new Set(), timetable, index, 'postgraduate').codes).toEqual(timetable.codes);
 });
 
+test('修讀計劃沿用歷年課號查評價，等面板收起才開啟選咩課', async () => {
+    await mount();
+    await pressMenu('COMP2000', 'offering-history');
+    await act(async () => mockButtons.get('用 COMP2001 查選咩課').onPress());
+    expect(mockHideSheet).toHaveBeenCalledTimes(1);
+    expect(openLink).not.toHaveBeenCalled();
+    await act(async () => mockSheet.onClose());
+    expect(openLink).toHaveBeenCalledWith('https://umeh.top/course/COMP2001');
+    expect(openLocalCourse).not.toHaveBeenCalled();
+});
+
 test('以三個完整學年判斷常開學期，已完成的課仍可查看班別', async () => {
     const regular = {
         ...index,
@@ -259,7 +276,7 @@ test('歷史模式只列所選學期之前的紀錄，選學期後待清單收�
     mockCoursePlan.previousCoursePeriod = null;
     await mount();
 
-    expect(loadCourseOfferings).toHaveBeenCalledWith(previous, expect.any(Function));
+    expect(loadCourseOfferings).toHaveBeenCalledWith(previous, expect.any(Function), false);
     expect(label('COMP1000')).toBe('COMP1000 · 該學期開課');
     expect(label('COMP2000')).toBe('COMP2000 · 不定期');
     await pressMenu('COMP2000', 'offering-history');

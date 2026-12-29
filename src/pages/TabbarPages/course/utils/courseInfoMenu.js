@@ -15,8 +15,30 @@ export function openLocalCourse({navigation, params, inspector}) {
         inspector.open(nextParams);
         return true;
     }
+    if (Platform.OS === 'web' && nextParams.referenceOnly && navigation.push) {
+        navigation.push('LocalCourse', nextParams);
+        return true;
+    }
     navigation.navigate(Platform.OS === 'web' ? 'LocalCourse' : 'LocalCourseSheet', nextParams);
     return true;
+}
+
+export function openAliasReviews(code) {
+    logToFirebase('funcUse', {funcName: 'course_alias_reviews'});
+    openLink(`${WHAT_2_REG}/course/${encodeURIComponent(code)}`);
+}
+
+export function getOfferingHistoryAction(t, secondaryColor) {
+    return {
+        id: 'offering-history',
+        title: t('歷年開課紀錄', {ns: 'studyPlan'}),
+        image: Platform.select({
+            ios: 'clock.arrow.circlepath',
+            android: 'ic_menu_recent_history',
+        }),
+        imageColor: secondaryColor,
+        titleColor: secondaryColor,
+    };
 }
 
 /** 建立課程卡片共用的查詢選項。 */
@@ -25,6 +47,7 @@ export function getCourseInfoMenuActions({
     themeColor,
     secondaryColor,
     includeSection = true,
+    includeOfferingHistory = false,
     previousSemester = false,
 }) {
     return [
@@ -72,6 +95,7 @@ export function getCourseInfoMenuActions({
                 },
             ]
             : []),
+        ...(includeOfferingHistory ? [getOfferingHistoryAction(t, secondaryColor)] : []),
     ];
 }
 
@@ -126,6 +150,7 @@ export function handleCourseInfoMenuAction({
                     referenceOnly: true,
                 },
             });
+        case 'offering-history':
         case 'section': {
             // 面板會列出所選學期的全部班別，包括平替篩選後隱藏的班別。
             const slots = sectionsByCourseCode?.[courseCode];
@@ -134,6 +159,7 @@ export function handleCourseInfoMenuAction({
                 inspector,
                 params: {
                     courseCode,
+                    ...(actionId === 'offering-history' ? {initialView: 'history'} : {}),
                     ...(slots?.length ? {sectionCount: new Set(slots.map(slot => slot.Section)).size} : {}),
                     ...(entrySource && {entrySource}),
                     ...(programmeLevel ? {programmeLevel} : {}),

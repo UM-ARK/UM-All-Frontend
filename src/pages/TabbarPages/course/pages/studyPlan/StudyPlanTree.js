@@ -15,7 +15,7 @@ import { useTheme, uiStyle } from '../../../../../components/ThemeContext';
 import { useAppReducedMotion } from '../../../../../contexts/ReducedMotionContext';
 import { logToFirebase } from '../../../../../utils/firebaseAnalytics';
 
-import { getCourseCodeCandidates, getCourseOfferingHistory, getOfferingHistoryRows } from '../../../../../utils/courseOfferings';
+import { getCourseCodeCandidates, getCourseOfferingHistory } from '../../../../../utils/courseOfferings';
 import { useCoursePlan } from '../../context/CoursePlanContext';
 import { useLocalCourseInspector } from '../../context/LocalCourseInspectorContext';
 import { getCourseInfoMenuActions, handleCourseInfoMenuAction, openLocalCourse } from '../../utils/courseInfoMenu';
@@ -172,21 +172,9 @@ export default function StudyPlanTree({
         navigation, inspector,
         params: { courseCode, programmeLevel, historicalPeriod, referenceOnly: true, entrySource: 'study_plan' },
     });
-    const menuActions = (includeSection, previousSemester = false) => [
-        ...getCourseInfoMenuActions({
-            t, secondaryColor: theme.black.third, includeSection, previousSemester,
-        }),
-        ...(historyPeriod ? [{
-            id: 'offering-history',
-            title: t('歷年開課紀錄'),
-            image: Platform.select({
-                ios: 'clock.arrow.circlepath',
-                android: 'ic_menu_recent_history',
-            }),
-            imageColor: theme.black.third,
-            titleColor: theme.black.third,
-        }] : []),
-    ];
+    const menuActions = (includeSection, previousSemester = false) => getCourseInfoMenuActions({
+        t, secondaryColor: theme.black.third, includeSection, previousSemester, includeOfferingHistory: !!historyPeriod,
+    });
     const basicActions = menuActions(false);
     const sectionActions = menuActions(true);
     const previousActions = menuActions(true, previousCoursePeriod?.sem);
@@ -502,7 +490,8 @@ export default function StudyPlanTree({
                 code={historyCode}
                 history={shownHistory}
                 selectedCode={historySectionCode}
-                rows={shownHistory ? getOfferingHistoryRows(offeringIndex, historyPeriod, shownHistory) : []}
+                index={offeringIndex}
+                period={historyPeriod}
                 onClose={periodId => {
                     setHistoryCode(null);
                     if (periodId === 'selected' && historySectionCode) {

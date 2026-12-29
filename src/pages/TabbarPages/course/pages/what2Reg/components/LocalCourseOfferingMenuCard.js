@@ -21,6 +21,7 @@ import { WHAT_2_REG } from '../../../../../../utils/pathMap';
 import { openLink } from '../../../../../../utils/browser';
 import { logToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
+import { getOfferingHistoryAction } from '../../../utils/courseInfoMenu';
 import { getCourseSectionDisplayTitle } from '../utils/courseTitle';
 import { getSectionClassFor } from '../utils/classFor';
 import { canSearchTeacher, getTeacherNames, openTeacherSearch } from '../utils/teacherSearch';
@@ -52,6 +53,7 @@ const LocalCourseOfferingMenuCard = ({
     isSelected = false,
     studyPlan,
     onMenuOpen,
+    onOpenOfferingHistory,
     paneWidth,
     stayInPlace = false,
     entrySource,
@@ -148,6 +150,7 @@ const LocalCourseOfferingMenuCard = ({
             imageColor: black.third,
             titleColor: black.third,
         },
+        ...(onOpenOfferingHistory ? [getOfferingHistoryAction(t, black.third)] : []),
         ...(teacherActions.length ? [{
             id: searchId,
             title: teacherActions.length === 1
@@ -262,7 +265,12 @@ const LocalCourseOfferingMenuCard = ({
     };
 
     const handleAction = actionId => {
+        if (actionId === 'offering-history') {
+            onOpenOfferingHistory?.();
+            return;
+        }
         const navigates = actionId === `${keyPrefix}-harbor-discuss` ||
+            actionId === reviewId || reviewActions.some(action => action.id === actionId) ||
             actionId === `${keyPrefix}-coursesim` ||
             actionId === `${keyPrefix}-add-coursesim`;
         if (afterClose && navigates) afterClose(() => runAction(actionId));

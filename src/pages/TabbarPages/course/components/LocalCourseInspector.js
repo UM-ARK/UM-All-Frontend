@@ -47,7 +47,7 @@ const LocalCourseInspectorPane = ({
     const {theme} = useTheme();
     const {black, bg_color, white, viewShadow} = theme;
     const {openShare} = useAppShare();
-    const [sharePayload, setSharePayload] = useState(null);
+    const [{sharePayload, historyBack}, setHeader] = useState({});
     const reducedMotion = useAppReducedMotion();
     const insets = useSafeAreaInsets();
     const {width: windowWidth, height: windowHeight} = useWindowDimensions();
@@ -166,6 +166,7 @@ const LocalCourseInspectorPane = ({
                     borderBottomWidth: StyleSheet.hairlineWidth,
                     borderBottomColor: black.third + '33',
                 }}>
+                {historyBack}
                 <GestureDetector gesture={panGesture}>
                     <View
                         style={{
@@ -228,11 +229,11 @@ const LocalCourseInspectorPane = ({
             </View>
             <View style={{flex: 1}}>
                 <LocalCourse
-                    key={`${params.programmeLevel}-${params.historicalPeriod?.id || 'current'}-${params.catalogSource || 'auto'}-${Boolean(params.referenceOnly)}`}
+                    key={`${params.programmeLevel}-${params.historicalPeriod?.id || 'current'}-${params.catalogSource || 'auto'}-${Boolean(params.referenceOnly)}-${params.initialView || 'detail'}`}
                     embedded
                     navigation={navigation}
                     route={{params}}
-                    onShareReady={setSharePayload}
+                    onHeaderReady={setHeader}
                     onClose={onClose}
                 />
             </View>

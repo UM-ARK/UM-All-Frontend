@@ -44,7 +44,6 @@ jest.mock('../../../../../../utils/checkCoursesKits', () => ({}));
 jest.mock('../../../../../../utils/pathMap', () => ({}));
 jest.mock('../../../context/CourseChromeContext', () => ({ useCourseChrome: () => ({ topChromeHeight: 0 }) }));
 jest.mock('../../../context/CoursePlanContext', () => ({ useCoursePlan: () => mockCoursePlan }));
-jest.mock('../useStudyPlanOfferings', () => () => ({}));
 jest.mock('../StudyPlanCredits', () => () => null);
 jest.mock('../StudyPlanImport', () => props => { mockImport = props; return null; });
 jest.mock('../StudyPlanTree', () => props => { mockTree = props; return null; });

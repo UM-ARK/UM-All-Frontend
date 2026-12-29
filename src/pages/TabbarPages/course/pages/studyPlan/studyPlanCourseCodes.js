@@ -1,4 +1,11 @@
 import { getCourseCodeCandidates } from '../../../../../utils/courseOfferings';
+import { PROGRAMME_LEVELS } from '../../../../../utils/courseProgramme';
+
+export function getStudyPlanHistoryPeriod(coursePlan) {
+    const canLookUpSections = coursePlan?.catalogReady && coursePlan.historicalCatalogStatus !== 'loading' &&
+        (coursePlan.programmeLevel === PROGRAMME_LEVELS.postgraduate || coursePlan.courseMode === 'ad');
+    return canLookUpSections ? coursePlan.activeCoursePeriod : null;
+}
 
 export function alignStudyPlanCredits(plan, selectedCodes, planCredits, offeringIndex, programmeLevel) {
     const codes = new Set();

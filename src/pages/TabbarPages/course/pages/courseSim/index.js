@@ -349,6 +349,7 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
 
     const textSearchRef = useRef();
     const bottomSheetRef = useRef();
+    const pendingHistory = useRef(null);
     const sheetListScrollable = useBottomSheetScrollableCreator({
         focusHook: useFocusEffect,
     });
@@ -1299,10 +1300,11 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
     const renderSectionMenu = (course, description, content) => (
         <CourseActionMenuCard
             accessibilityLabel={`${course['Course Code']} · ${description} · ${t('更多操作', { ns: 'timetable' })}`}
-            actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third })}
+            actions={getCourseInfoMenuActions({ t, themeColor, secondaryColor: black.third, includeOfferingHistory: true })}
             onPressAction={event => {
-                handleCourseInfoMenuAction({
-                    actionId: event.nativeEvent.event,
+                const actionId = event.nativeEvent.event;
+                const open = () => handleCourseInfoMenuAction({
+                    actionId,
                     programmeLevel,
                     activeCoursePeriod,
                     sectionsByCourseCode,
@@ -1310,6 +1312,12 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     navigation,
                     inspector,
                 });
+                if (actionId === 'offering-history') {
+                    pendingHistory.current = open;
+                    closeCourseSearch();
+                } else {
+                    open();
+                }
             }}
             menuStyle={{ flex: 1 }}>
             {content}
@@ -1786,6 +1794,9 @@ function CourseSim({ route, navigation, isSplitPane = false }) {
                     setSheetIndex(-1);
                     setReplacementCourseCode(null);
                     setReplacementTarget(null);
+                    const open = pendingHistory.current;
+                    pendingHistory.current = null;
+                    open?.();
                 }}>
                 <CourseSearchViewport>
                     {bottomSheetMode === 'replacement'

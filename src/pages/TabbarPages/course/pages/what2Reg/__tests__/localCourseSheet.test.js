@@ -7,7 +7,9 @@ import CourseCard from '../components/CourseCard';
 import FilterPanel from '../components/FilterPanel';
 import { adpeMap, modeENStr, CMGEList, dayList } from '../constants/options';
 import LocalCourseSheet, { LocalCourseSheetScreen } from '../components/LocalCourseSheet';
-import { openLocalCourse } from '../../../utils/courseInfoMenu';
+import LocalCourse from '../pages/LocalCourse';
+import { getCourseInfoMenuActions, handleCourseInfoMenuAction, openLocalCourse } from '../../../utils/courseInfoMenu';
+import { getOfferingHistoryRows, loadCourseOfferings } from '../../../../../../utils/courseOfferings';
 import { logToFirebase, logScreenViewToFirebase } from '../../../../../../utils/firebaseAnalytics';
 import { navigateToCourseTab } from '../../../../../../utils/courseNavigation';
 import { openLink } from '../../../../../../utils/browser';
@@ -26,6 +28,12 @@ const mockCourse = {
 };
 const navigation = { navigate: jest.fn(), isFocused: () => true };
 const params = { courseCode: 'GEGA1000', programmeLevel: 'undergraduate', entrySource: 'course_search' };
+const mockIndex = {
+    schemaVersion: 1, updatedAt: '2026-12-01',
+    periods: Array.from({ length: 17 }, (_, i) => `${2018 + Math.floor(i / 2)}-${i % 2 + 1}`),
+    courses: { UG: { GEGA1000: [16], HSCI1003: [14, 15] }, PG: { GEGA1000: [15] }, unclassified: {} },
+    aliases: { HSCI1003: 'BMSC1003' },
+};
 
 jest.mock('../../../components/CourseTimeRangePicker', () => () => null);
 jest.mock('../../../components/PlanCapsule', () => () => null);
@@ -39,8 +47,18 @@ jest.mock('@react-navigation/bottom-tabs', () => ({
 }));
 jest.mock('../../../../../../components/TouchableScale', () => 'Button');
 jest.mock('i18next', () => ({ t: key => key }));
+jest.mock('react-i18next', () => ({
+    useTranslation: () => ({ t: (key, values) => key.replace(/{{(\w+)}}/g, (token, name) => values?.[name] ?? token) }),
+}));
+jest.mock('phosphor-react-native/src/icons/CaretLeft', () => ({ CaretLeft: 'CaretLeft' }));
+jest.mock('phosphor-react-native/src/icons/CaretRight', () => ({ CaretRight: 'Caret' }));
+jest.mock('phosphor-react-native/src/icons/Calendar', () => ({ Calendar: 'Calendar' }));
+jest.mock('phosphor-react-native/src/icons/CloudSlash', () => ({ CloudSlash: 'CloudSlash' }));
+jest.mock('../../../../../../components/PageState', () => 'PageState');
+jest.mock('../../../../../../components/Skeleton', () => ({ __esModule: true, default: 'Skeleton', SkeletonBone: 'Bone' }));
 jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: 'GestureRoot' }));
 jest.mock('@react-navigation/native', () => ({
+    useIsFocused: () => true,
     useNavigation: () => ({ isFocused: () => true }),
     NavigationContainerRefContext: jest.requireActual('react').createContext(null),
     StackActions: { pop: count => ({ type: 'POP', payload: { count } }) },
@@ -70,12 +88,14 @@ jest.mock('../../../../../../components/ControlledActionSheet', () => ({
     ScrollView: 'ScrollView',
 }));
 jest.mock('../../../../../../components/AppText', () => 'Text');
-jest.mock('../../../../../../components/DeepLinkShareButton', () => 'Share');
+jest.mock('../../../../../../components/DeepLinkShareButton', () => ({
+    __esModule: true, default: 'Share', getDeepLinkShareHeaderOptions: () => ({}),
+}));
 jest.mock('../../../../../../components/ScalePressable', () => 'Button');
 jest.mock('../../../../../../components/SegmentedTabControl', () => 'Segments');
 jest.mock('../../../../../../components/NativeHeaderSegmentControl', () => 'NativeSegments');
 jest.mock('../../../../../../components/ThemeContext', () => ({
-    uiStyle: { defaultText: {} }, useTheme: () => ({ theme: { black: {}, tonal: {} } }),
+    uiStyle: { defaultText: {} }, useTheme: () => ({ theme: { black: {}, tonal: {}, featureIconTones: { orange: {} }, featuresScreen: {} } }),
 }));
 jest.mock('../../../../info/home/search/components/PhosphorFeatureIcon', () => 'Icon');
 jest.mock('../../../../../../contexts/AppShareContext', () => ({ useAppShare: () => ({}) }));
@@ -92,10 +112,25 @@ jest.mock('../../../../../../utils/storageKits', () => ({ getLocalStorage: jest.
 jest.mock('../../../../../../utils/firebaseAnalytics', () => ({ logToFirebase: jest.fn(), logScreenViewToFirebase: jest.fn() }));
 jest.mock('../../../../../../utils/browser', () => ({ openLink: jest.fn() }));
 jest.mock('../../../../../../utils/courseNavigation', () => ({ navigateToCourseTab: jest.fn(), COURSE_SEARCH_SEGMENT: 'CourseSearchSegment' }));
-jest.mock('../../../../../../utils/pathMap', () => ({ WHAT_2_REG: 'https://umeh.top', getOfficialCourseSearchUrl: code => code }));
+jest.mock('../../../../../../utils/pathMap', () => ({
+    WHAT_2_REG: 'https://umeh.top', getOfficialCourseSearchUrl: code => code, ARK_COURSE_SHARE_URL: code => code,
+}));
+jest.mock('../../../../../../utils/appUpdateKits', () => ({}));
+jest.mock('../../../../../../utils/courseOfferings', () => {
+    const actual = jest.requireActual('../../../../../../utils/courseOfferings');
+    return {
+        ...actual,
+        getBundledCourseOfferings: () => mockIndex,
+        getOfferingHistoryRows: jest.fn(actual.getOfferingHistoryRows),
+        loadCourseOfferings: jest.fn(async () => mockIndex),
+        getCourseOfferingsRefreshDelay: () => 0,
+    };
+});
 jest.mock('../../../../../../utils/checkCoursesKits', () => ({
+    getRecentCoursePeriods: jest.requireActual('../../../../../../utils/checkCoursesKits').getRecentCoursePeriods,
     getCourseCatalogs: jest.fn(async () => ({
-        adddropCatalog: { Courses: [mockCourse] }, preenrollCatalog: { Courses: [mockCourse] },
+        adddropCatalog: { Courses: [mockCourse], academicYear: '26/27', sem: '1' },
+        preenrollCatalog: { Courses: [mockCourse], academicYear: '26/27', sem: '2' },
     })),
     getHistoricalCourseCatalog: jest.fn(async () => ({ catalog: { Courses: [mockCourse] } })),
 }));
@@ -127,6 +162,104 @@ const open = async (options = {}) => act(async () => root.render(
     <LocalCourseSheet navigation={navigation} params={{ ...params, ...options }} onClose={jest.fn()} />,
 ));
 const finishClosing = () => act(async () => find('SheetHost').onClose());
+
+test('課名下只顯示狀態，點按才建立表格，可原地返回或從班別選單重開', async () => {
+    await open();
+    expect(getOfferingHistoryRows).not.toHaveBeenCalled();
+    expect(loadCourseOfferings).toHaveBeenCalledWith(expect.objectContaining({ year: 2026, sem: '1' }), expect.any(Function), false);
+    await act(async () => find('Button', '首次開課 · 歷年開課紀錄').onPress());
+    expect(getOfferingHistoryRows).toHaveBeenCalledTimes(1);
+    expect(root.container.queryAll(node => node.props?.children === '首次開課，選咩課可能暫無評價。')).toHaveLength(1);
+    expect(find('Menu')).toBeUndefined();
+    await act(async () => find('Button', '返回').onPress());
+    const menu = find('Menu');
+    expect(menu.actions).toContainEqual(expect.objectContaining({ id: 'offering-history', title: '歷年開課紀錄' }));
+    await act(async () => menu.onPressAction({ nativeEvent: { event: 'offering-history' } }));
+    expect(find('Button', '返回')).toBeDefined();
+    expect(mockHide).not.toHaveBeenCalled();
+});
+
+test('預選按預選學期查詢，點歷年班別等課程面板關閉後才開唯讀頁', async () => {
+    await open({ catalogSource: 'preenroll' });
+    await act(async () => find('Button', '近期新開 · 曾開 1 次').onPress());
+    expect(find('Button', '26/27 第2學期 · 所選學期')).toBeDefined();
+    find('Button', '26/27 第1學期 · 開課').onPress();
+    expect(mockHide).toHaveBeenCalledTimes(1);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    await finishClosing();
+    expect(navigation.navigate).toHaveBeenCalledWith('LocalCourseSheet', expect.objectContaining({
+        courseCode: 'GEGA1000', referenceOnly: true,
+        historicalPeriod: expect.objectContaining({ id: '2026-1', isHistorical: true }),
+    }));
+});
+
+test('沿用容器索引，改號課可以在收起面板後用原課號查選咩課', async () => {
+    const course = { ...mockCourse, 'Course Code': 'BMSC1003' };
+    const shared = {
+        programmeLevel: params.programmeLevel, catalogReady: true, offeringIndex: mockIndex,
+        activeCoursePeriod: { year: 2026, sem: '1' }, sectionsByCourseCode: { BMSC1003: [course] },
+    };
+    await act(async () => root.render(
+        <CoursePlanContext.Provider value={shared}>
+            <LocalCourseSheet navigation={navigation} params={{ ...params, courseCode: 'BMSC1003' }} onClose={jest.fn()} />
+        </CoursePlanContext.Provider>,
+    ));
+    expect(loadCourseOfferings).not.toHaveBeenCalled();
+    await act(async () => find('Button', '原 HSCI1003 · 曾開 2 次').onPress());
+    expect(find('Button', '25/26 第2學期 · 開課').accessibilityHint).toBe('查看 HSCI1003 班別');
+    find('Button', '用 HSCI1003 查選咩課').onPress();
+    expect(openLink).not.toHaveBeenCalled();
+    await finishClosing();
+    expect(openLink).toHaveBeenCalledWith('https://umeh.top/course/HSCI1003');
+    expect(logToFirebase).toHaveBeenCalledWith('funcUse', { funcName: 'course_alias_reviews' });
+});
+
+test('共用查詢選單按需加入歷年紀錄，保留研究生及指定歷史學期', async () => {
+    const options = { t: key => key, includeSection: false };
+    const hasHistory = actions => actions.some(action => action.id === 'offering-history');
+    expect(hasHistory(getCourseInfoMenuActions(options))).toBe(false);
+    expect(hasHistory(getCourseInfoMenuActions({ ...options, includeOfferingHistory: true }))).toBe(true);
+    const activeCoursePeriod = { year: 2025, sem: '2', id: '2025-2', isHistorical: true };
+    handleCourseInfoMenuAction({
+        actionId: 'offering-history', navigation, course: mockCourse, programmeLevel: 'postgraduate', activeCoursePeriod,
+    });
+    const [, next] = navigation.navigate.mock.calls[0];
+    expect(next).toMatchObject({ initialView: 'history', programmeLevel: 'postgraduate', historicalPeriod: activeCoursePeriod });
+    await open(next);
+    expect(find('SheetHost').snapPoints).toEqual([100]);
+    expect(find('Button', '返回')).toBeDefined();
+    expect(find('Button', '25/26 第2學期 · 所選學期')).toBeDefined();
+    await act(async () => find('Button', '返回').onPress());
+    expect(find('Button', '首次開課 · 歷年開課紀錄')).toBeDefined();
+});
+
+test('獨立詳情頁在頂欄提供返回按鈕', async () => {
+    const stack = { ...navigation, setOptions: jest.fn() };
+    await act(async () => root.render(<LocalCourse navigation={stack} route={{ params }} />));
+    await act(async () => find('Button', '首次開課 · 歷年開課紀錄').onPress());
+    const back = stack.setOptions.mock.calls.at(-1)[0].headerRight();
+    expect(back.props.accessibilityLabel).toBe('返回');
+    await act(async () => back.props.onPress());
+    expect(find('Menu')).toBeDefined();
+});
+
+test('研究生只讀取同學位的紀錄，索引未齊時保留中性入口', async () => {
+    const shared = {
+        programmeLevel: 'postgraduate', catalogReady: true, offeringIndex: mockIndex,
+        activeCoursePeriod: { year: 2026, sem: '1' }, sectionsByCourseCode: { GEGA1000: [mockCourse] },
+    };
+    const render = index => act(async () => root.render(
+        <CoursePlanContext.Provider value={{ ...shared, offeringIndex: index }}>
+            <LocalCourseSheet navigation={navigation} params={{ ...params, programmeLevel: 'postgraduate' }} onClose={jest.fn()} />
+        </CoursePlanContext.Provider>,
+    ));
+    await render(mockIndex);
+    expect(find('Button', '近期新開 · 曾開 1 次')).toBeDefined();
+    await render({ ...mockIndex, periods: [], courses: { UG: {}, PG: {}, unclassified: {} } });
+    expect(find('Button', '首次開課 · 歷年開課紀錄')).toBeUndefined();
+    await act(async () => find('Button', '歷年開課紀錄').onPress());
+    expect(root.container.queryAll(node => node.props?.children === '部分學期的開課資料未能確認')).toHaveLength(1);
+});
 
 test('並排的選課階段和課程類型仍傳回原有篩選欄位和埋點類型', async () => {
     const onUpdateFilterOptions = jest.fn();
@@ -178,7 +311,7 @@ test('搵課同行卡片自然等高，搜尋、點選及關閉面板後仍保�
     ));
     const grid = root.container.queryAll(node => node.type === 'ListHost')[0].parent;
     await act(async () => grid.props.onLayout({ nativeEvent: { layout: { width: 390 } } }));
-    const cards = () => root.container.queryAll(node => node.type === 'AnimatedView' && StyleSheet.flatten(node.props.style)?.flexGrow === 1);
+    const cards = () => root.container.queryAll(node => node.parent?.type === 'Button' && StyleSheet.flatten(node.props.style)?.flexGrow === 1);
     expect(cards()).toHaveLength(2);
     const [first, second] = cards();
     expect(first.parent.parent).toBe(second.parent.parent);
@@ -288,7 +421,7 @@ test('歷年開課唯讀面板不提供加課或模擬課表預覽', async () =>
     expect(find('Button', '模擬課表預覽')).toBeUndefined();
     expect(find('Button', '添加至模擬課表 · Section 002')).toBeUndefined();
     expect(find('Menu').actions.map(action => action.id)).toEqual([
-        'section-harbor-discuss', 'section-what2reg', 'section-search-teacher',
+        'section-harbor-discuss', 'section-what2reg', 'offering-history', 'section-search-teacher',
     ]);
     expect(logToFirebase).toHaveBeenCalledWith('course_detail_view', expect.objectContaining({
         catalog_source: 'historical', entry_source: 'study_plan',

@@ -155,14 +155,14 @@ export function getCourseOfferingsRefreshDelay(missingPeriods = false) {
     return Number.isFinite(elapsed) && elapsed >= 0 ? Math.max(0, REFRESH_INTERVAL_MS - elapsed) : 0;
 }
 
-export async function loadCourseOfferings(period, onLocal) {
+export async function loadCourseOfferings(period, onLocal, force = false) {
     localIndexPromise ??= loadLocalIndex();
     await localIndexPromise;
 
     const requiredPeriodCount = getRequiredPeriodCount(period);
     const availablePeriodCount = prepareIndex(latestRecord.index)?.periods.length ?? 0;
     const missingPeriods = requiredPeriodCount > availablePeriodCount;
-    if (requiredPeriodCount !== null && getCourseOfferingsRefreshDelay(missingPeriods) === 0) {
+    if (requiredPeriodCount !== null && (force || getCourseOfferingsRefreshDelay(missingPeriods) === 0)) {
         // 磁碟可能比內置資料多幾個學期，先顯示已有紀錄，不等網絡。
         onLocal?.(latestRecord.index);
         requestedPeriodCount = Math.max(requestedPeriodCount, requiredPeriodCount);
@@ -170,6 +170,40 @@ export async function loadCourseOfferings(period, onLocal) {
         await refreshPromise;
     }
     return latestRecord.index;
+}
+
+// 只按已匹配的學期判斷，不為課程面板預先建立學年表格。
+export function getOfferingStatus(history, code, period) {
+    const {complete, periods} = history;
+    const count = periods.length;
+    if (!count) {
+        return {kind: complete === true && getRequiredPeriodCount(period) > 0 ? 'first' : 'unknown'};
+    }
+
+    const normalizedCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    // 同一課號出現次數相同時，沿用最近一次的舊課號。
+    const counts = new Map();
+    for (const {courseCode} of periods) {
+        counts.set(courseCode, (counts.get(courseCode) || 0) + 1);
+    }
+    let alias;
+    for (const [candidate, total] of counts) {
+        if (candidate !== normalizedCode && total > (counts.get(alias) || 0)) alias = candidate;
+    }
+    if (alias && counts.get(alias) > (counts.get(normalizedCode) || 0)) return {kind: 'alias', alias};
+    if (!complete) return {kind: 'partial', alias};
+    const year = Number(period?.year);
+    if (year - periods[0].year > 3) return {kind: 'returning', alias};
+    if (count === 1 && year - periods[0].year <= 1) return {kind: 'recent'};
+
+    // 與修讀計劃一樣，只用所選學年之前的三個完整學年推斷規律。
+    const years = Math.min(3, year - FIRST_YEAR);
+    const recent = periods.filter(item => item.year >= year - years && item.year < year);
+    if (years >= 2 && recent.length === years * 2) return {kind: 'every', alias};
+    if (recent.length >= 2 && recent.every(item => item.sem === recent[0].sem)) {
+        return {kind: 'usual', sem: recent[0].sem, alias};
+    }
+    return {kind: 'other', alias};
 }
 
 // 只在展開紀錄時建立表格，未收錄的學期不能當作沒有開課。
